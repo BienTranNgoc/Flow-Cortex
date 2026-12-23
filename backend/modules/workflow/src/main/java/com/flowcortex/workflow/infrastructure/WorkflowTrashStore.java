@@ -87,7 +87,7 @@ public class WorkflowTrashStore {
         jdbc.update("UPDATE workflow SET purged_at = :now, published_version_id = NULL, visibility = 'private', "
                 + "is_shared = false, unlisted_key = NULL, unlisted_key_generated_at = NULL, "
                 + "unlisted_key_expires_at = NULL, cover_asset_id = NULL, sample_run_id = NULL, "
-                + "sample_hash = NULL WHERE id = :id",
+                + "sample_hash = NULL, input_form = NULL WHERE id = :id",
                 byId(id).addValue("now", Timestamp.from(now)));
         for (String table : OWNED_TABLES) {
             jdbc.update("DELETE FROM " + table + " WHERE workflow_id = :id", byId(id));

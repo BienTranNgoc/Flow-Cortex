@@ -5,6 +5,7 @@ import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.PageView;
 import com.flowcortex.shared.web.UnprocessableEntityException;
+import com.flowcortex.workflow.api.InputField;
 import com.flowcortex.workflow.api.batch.BatchFormat;
 import com.flowcortex.workflow.api.batch.BatchRequestException;
 import com.flowcortex.workflow.api.batch.BatchRowView;
@@ -103,13 +104,25 @@ class BatchRunServiceImpl implements BatchRunService {
             throw rejected(invalid);
         }
         Workflow workflow = preflight.resolve(callerId, workflowId);
-        checkCanStart(callerId, workflow, request.acknowledgeCost());
+        List<InputField> fields = preflight.inputFields(callerId, workflow);
+        checkCanStart(callerId, workflow, fields, request.acknowledgeCost());
+        List<String> stored = fields.isEmpty() ? inputs : BatchFormRows.of(fields, tableLines(request));
         UUID batchId = UUID.randomUUID();
         BatchRun batch = new BatchRun(batchId, callerId, workflow.getId(), null, cleanName(request.name()),
-                (short) concurrency, request.acknowledgeCost(), inputs.size(), clock.instant());
-        return store(batch, workflow, IntStream.range(0, inputs.size())
-                .mapToObj(index -> new BatchRunRow(UUID.randomUUID(), batchId, index, null, inputs.get(index)))
+                (short) concurrency, request.acknowledgeCost(), stored.size(), clock.instant())
+                .withFormInput(!fields.isEmpty());
+        return store(batch, workflow, IntStream.range(0, stored.size())
+                .mapToObj(index -> new BatchRunRow(UUID.randomUUID(), batchId, index, null, stored.get(index)))
                 .toList());
+    }
+
+    /** The first line of a table names the columns the answers are read from, so a form batch never drops it. */
+    private static List<String> tableLines(CreateBatch request) {
+        try {
+            return BatchInput.tableLines(request.rows(), request.content(), format(request.format()));
+        } catch (BatchInput.Invalid invalid) {
+            throw rejected(invalid);
+        }
     }
 
     @Override
@@ -193,7 +206,9 @@ class BatchRunServiceImpl implements BatchRunService {
                     "workflow.batch.noFailedRows");
         }
         Workflow workflow = preflight.resolve(callerId, parent.getWorkflowId());
-        List<WorkflowStep> steps = checkCanStart(callerId, workflow, parent.isAcknowledgeCost());
+        List<InputField> fields = preflight.inputFields(callerId, workflow);
+        InputAnswers.requireSameKind(fields, parent.isFormInput());
+        List<WorkflowStep> steps = checkCanStart(callerId, workflow, fields, parent.isAcknowledgeCost());
         if (!acknowledgeRepeat && steps.stream().anyMatch(step -> DeliveryRepeats.mayDeliver(step.getType()))) {
             deliveryRepeats.requireNothingSentByRuns(failed.stream().map(BatchRunRow::lastRunId)
                     .filter(Objects::nonNull).toList());
@@ -202,7 +217,7 @@ class BatchRunServiceImpl implements BatchRunService {
             UUID retryId = UUID.randomUUID();
             BatchRun retry = new BatchRun(retryId, callerId, workflow.getId(), parent.getId(),
                     retryName(parent.getName()), parent.getConcurrency(), parent.isAcknowledgeCost(), failed.size(),
-                    now).withRepeatConfirmedAt(acknowledgeRepeat ? now : null);
+                    now).withFormInput(parent.isFormInput()).withRepeatConfirmedAt(acknowledgeRepeat ? now : null);
             return store(retry, workflow, IntStream.range(0, failed.size())
                     .mapToObj(index -> BatchRunRow.retryOf(failed.get(index), UUID.randomUUID(), retryId, index))
                     .toList());
@@ -220,9 +235,11 @@ class BatchRunServiceImpl implements BatchRunService {
      * its workflow's first step must take text, and a member holds a bounded number of unfinished batches.
      * @return the steps each run would execute
      */
-    private List<WorkflowStep> checkCanStart(UUID ownerId, Workflow workflow, boolean acknowledgeCost) {
+    private List<WorkflowStep> checkCanStart(UUID ownerId, Workflow workflow, List<InputField> fields,
+            boolean acknowledgeCost) {
         List<WorkflowStep> steps = preflight.checkStepsWithoutClaim(ownerId, workflow, acknowledgeCost);
-        if (!steps.isEmpty() && registry.isRemote(steps.getFirst().getType())) {
+        if (!steps.isEmpty() && registry.isRemote(steps.getFirst().getType())
+                || fields.stream().anyMatch(InputField::takesFile)) {
             throw new UnprocessableEntityException(new LocalizedMessage("workflow.batch.textInputOnly"),
                     "workflow.batch.textInputOnly");
         }

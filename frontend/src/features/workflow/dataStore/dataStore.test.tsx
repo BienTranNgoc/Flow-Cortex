@@ -17,6 +17,7 @@ const WORKFLOW: WorkflowResponse = {
   bookmarked: false,
   forkCount: 0,
   startInput: 'text',
+  inputFields: [],
   steps: [],
 };
 const DATA = '/api/v1/workflows/w1/data';

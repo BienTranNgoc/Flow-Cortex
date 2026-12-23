@@ -29,6 +29,9 @@ public interface UserDirectory {
      */
     Map<UUID, String> findEmailsByIds(Collection<UUID> ids);
 
+    /** {@link #findEmailsByIds} masked as the users list masks them, for a reader without the identity key. */
+    Map<UUID, String> findMaskedEmailsByIds(Collection<UUID> ids);
+
     /**
      * The name other people may read for each id that still has a row, SUSPENDED ones included, in one
      * lookup; an id with no row is absent from the map. Never exposes an email or its local part: the

@@ -52,6 +52,11 @@ export const SetScheduleRequestDayOfWeek = {
   sunday: 'sunday',
 } as const;
 
+/**
+ * The answers of the workflow's input form by field key, as a run start takes them; only for a workflow that has one
+ */
+export type SetScheduleRequestValues = { [key: string]: unknown };
+
 export interface SetScheduleRequest {
   /** @pattern daily|weekly|monthly */
   frequency: SetScheduleRequestFrequency;
@@ -76,6 +81,8 @@ export interface SetScheduleRequest {
    */
   input?: string;
   acknowledgeCost?: boolean;
+  /** The answers of the workflow's input form by field key, as a run start takes them; only for a workflow that has one */
+  values?: SetScheduleRequestValues;
 }
 
 export type ScheduleResponseFrequency =
@@ -126,6 +133,11 @@ export const ScheduleResponsePauseReason = {
   ruleInvalid: 'ruleInvalid',
 } as const;
 
+/**
+ * @nullable
+ */
+export type ScheduleResponseValues = { [key: string]: unknown } | null;
+
 export interface ScheduleResponse {
   id: string;
   workflowId: string;
@@ -150,6 +162,8 @@ export interface ScheduleResponse {
   acknowledgeCost: boolean;
   createdAt: string;
   updatedAt: string;
+  /** @nullable */
+  values?: ScheduleResponseValues;
 }
 
 export interface SampleRequest {
@@ -221,6 +235,127 @@ export interface ReviewResponse {
   helpfulCount: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export type WorkflowInputFieldType =
+  (typeof WorkflowInputFieldType)[keyof typeof WorkflowInputFieldType];
+
+export const WorkflowInputFieldType = {
+  short_text: 'short_text',
+  long_text: 'long_text',
+  number: 'number',
+  yes_no: 'yes_no',
+  choice: 'choice',
+  date: 'date',
+  link: 'link',
+  file: 'file',
+} as const;
+
+export interface WorkflowInputField {
+  /**
+   * @maxLength 40
+   * @pattern [a-z][a-z0-9_]{0,39}
+   */
+  key: string;
+  /** @maxLength 120 */
+  label: string;
+  /**
+   * @maxLength 300
+   * @nullable
+   */
+  help?: string | null;
+  type: WorkflowInputFieldType;
+  required: boolean;
+  /** @nullable */
+  defaultValue?: string | null;
+  /** @nullable */
+  maxLength?: number | null;
+  /** @nullable */
+  min?: number | null;
+  /** @nullable */
+  max?: number | null;
+  options?: string[];
+}
+
+export interface SetInputFormRequest {
+  /**
+   * @minItems 0
+   * @maxItems 100
+   */
+  fields: WorkflowInputField[];
+}
+
+export type WorkflowResponseVisibility =
+  (typeof WorkflowResponseVisibility)[keyof typeof WorkflowResponseVisibility];
+
+export const WorkflowResponseVisibility = {
+  private: 'private',
+  unlisted: 'unlisted',
+  public: 'public',
+} as const;
+
+export type WorkflowResponseStatus =
+  (typeof WorkflowResponseStatus)[keyof typeof WorkflowResponseStatus];
+
+export const WorkflowResponseStatus = {
+  draft: 'draft',
+  published: 'published',
+} as const;
+
+export type WorkflowResponseStartInput =
+  (typeof WorkflowResponseStartInput)[keyof typeof WorkflowResponseStartInput];
+
+export const WorkflowResponseStartInput = {
+  link: 'link',
+  image: 'image',
+  document: 'document',
+  upload: 'upload',
+  text: 'text',
+} as const;
+
+export type WorkflowStepResponseMode =
+  (typeof WorkflowStepResponseMode)[keyof typeof WorkflowStepResponseMode];
+
+export const WorkflowStepResponseMode = {
+  inline: 'inline',
+  remote: 'remote',
+} as const;
+
+export interface WorkflowStepResponse {
+  id?: string;
+  stepOrder?: number;
+  name?: string;
+  type?: string;
+  mode: WorkflowStepResponseMode;
+  /** @nullable */
+  inputRef?: string | null;
+  /** @nullable */
+  config?: string | null;
+}
+
+export interface WorkflowResponse {
+  id?: string;
+  name?: string;
+  visibility?: WorkflowResponseVisibility;
+  createdAt?: string;
+  updatedAt?: string;
+  steps?: WorkflowStepResponse[];
+  estimatedCredits?: number;
+  available: boolean;
+  status?: WorkflowResponseStatus;
+  /** @nullable */
+  publishedVersionId?: string | null;
+  /** @nullable */
+  servedVersion?: number | null;
+  allowFork: boolean;
+  forkCount: number;
+  /** @nullable */
+  forkedFromId?: string | null;
+  startInput: WorkflowResponseStartInput;
+  generateInsight: boolean;
+  owned: boolean;
+  bookmarked: boolean;
+  inputFields: WorkflowInputField[];
 }
 
 export interface PutDataEntryRequest {
@@ -1624,78 +1759,6 @@ export interface CreateWorkflowRequest {
   name: string;
 }
 
-export type WorkflowResponseVisibility =
-  (typeof WorkflowResponseVisibility)[keyof typeof WorkflowResponseVisibility];
-
-export const WorkflowResponseVisibility = {
-  private: 'private',
-  unlisted: 'unlisted',
-  public: 'public',
-} as const;
-
-export type WorkflowResponseStatus =
-  (typeof WorkflowResponseStatus)[keyof typeof WorkflowResponseStatus];
-
-export const WorkflowResponseStatus = {
-  draft: 'draft',
-  published: 'published',
-} as const;
-
-export type WorkflowResponseStartInput =
-  (typeof WorkflowResponseStartInput)[keyof typeof WorkflowResponseStartInput];
-
-export const WorkflowResponseStartInput = {
-  link: 'link',
-  image: 'image',
-  document: 'document',
-  upload: 'upload',
-  text: 'text',
-} as const;
-
-export type WorkflowStepResponseMode =
-  (typeof WorkflowStepResponseMode)[keyof typeof WorkflowStepResponseMode];
-
-export const WorkflowStepResponseMode = {
-  inline: 'inline',
-  remote: 'remote',
-} as const;
-
-export interface WorkflowStepResponse {
-  id?: string;
-  stepOrder?: number;
-  name?: string;
-  type?: string;
-  mode: WorkflowStepResponseMode;
-  /** @nullable */
-  inputRef?: string | null;
-  /** @nullable */
-  config?: string | null;
-}
-
-export interface WorkflowResponse {
-  id?: string;
-  name?: string;
-  visibility?: WorkflowResponseVisibility;
-  createdAt?: string;
-  updatedAt?: string;
-  steps?: WorkflowStepResponse[];
-  estimatedCredits?: number;
-  available: boolean;
-  status?: WorkflowResponseStatus;
-  /** @nullable */
-  publishedVersionId?: string | null;
-  /** @nullable */
-  servedVersion?: number | null;
-  allowFork: boolean;
-  forkCount: number;
-  /** @nullable */
-  forkedFromId?: string | null;
-  startInput: WorkflowResponseStartInput;
-  generateInsight: boolean;
-  owned: boolean;
-  bookmarked: boolean;
-}
-
 export interface SaveVersionRequest {
   /**
    * @minLength 0
@@ -1924,6 +1987,8 @@ export interface RunOptionsRequest {
   voice?: RunOptionsRequestVoice;
 }
 
+export type StartRunRequestValues = { [key: string]: unknown };
+
 export interface StartRunRequest {
   /**
    * @minLength 0
@@ -1943,6 +2008,7 @@ export interface StartRunRequest {
   originalName?: string;
   options?: RunOptionsRequest;
   acknowledgeCost?: boolean;
+  values?: StartRunRequestValues;
 }
 
 export type ReportRequestReason = (typeof ReportRequestReason)[keyof typeof ReportRequestReason];
@@ -3769,6 +3835,8 @@ export interface WorkflowArtifact {
   steps: WorkflowArtifactStep[];
   /** The workflow's data-store entries; absent when it has none */
   dataStore?: WorkflowArtifactDataEntry[];
+  /** The fields of the workflow's input form; absent when it has none */
+  inputForm?: WorkflowInputField[];
 }
 
 export type ImportIssueResponseSeverity =
@@ -4229,6 +4297,73 @@ export interface ContentDocumentPublication {
   publishedAt: string;
   sections: ContentSection[];
   seoMeta: ContentSeoMeta;
+}
+
+export interface AdminChatLogRead {
+  /**
+   * @minLength 10
+   * @maxLength 500
+   */
+  reason: string;
+}
+
+export interface AdminChatConversation {
+  id: string;
+  memberId: string;
+  /** @nullable */
+  memberEmail: string | null;
+  createdAt: string;
+  lastActivityAt: string;
+  messages: number;
+}
+
+export interface AdminChatLogMessage {
+  id: string;
+  role: string;
+  kind: string;
+  status: string;
+  /** @nullable */
+  body: string | null;
+  /** @nullable */
+  payload: JsonNode | null;
+  createdAt: string;
+  superseded: boolean;
+  /** @nullable */
+  feedback: ChatMessageFeedback | null;
+}
+
+export interface AdminChatLog {
+  readId: string;
+  conversation: AdminChatConversation;
+  title: string;
+  messages: AdminChatLogMessage[];
+  /** @nullable */
+  nextAfter: number | null;
+}
+
+export interface AdminChatConversationSearch {
+  /**
+   * @minLength 0
+   * @maxLength 255
+   */
+  q: string;
+  /**
+   * @minimum 0
+   * @maximum 21474836
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
+}
+
+export interface PageViewAdminChatConversation {
+  items: AdminChatConversation[];
+  page: number;
+  size: number;
+  total: number;
 }
 
 export interface ProbeResult {
@@ -5049,6 +5184,7 @@ export interface WorkflowVersionDiffResponse {
   skeleton: boolean;
   name: NameChangeResponse;
   steps: StepChangeResponse[];
+  inputFormChanged: boolean;
 }
 
 export interface DataEntrySummary {
@@ -5496,6 +5632,11 @@ export const ScheduleListItemPauseReason = {
   ruleInvalid: 'ruleInvalid',
 } as const;
 
+/**
+ * @nullable
+ */
+export type ScheduleListItemValues = { [key: string]: unknown } | null;
+
 export interface ScheduleListItem {
   id: string;
   workflowId: string;
@@ -5521,6 +5662,8 @@ export interface ScheduleListItem {
   acknowledgeCost: boolean;
   createdAt: string;
   updatedAt: string;
+  /** @nullable */
+  values?: ScheduleListItemValues;
 }
 
 export interface PageViewScheduleListItem {
@@ -7735,42 +7878,10 @@ export interface PageViewAdminChatUsageMember {
   total: number;
 }
 
-export interface AdminChatConversation {
-  id: string;
-  memberId: string;
-  /** @nullable */
-  memberEmail: string | null;
-  createdAt: string;
-  lastActivityAt: string;
-  messages: number;
-}
-
-export interface PageViewAdminChatConversation {
-  items: AdminChatConversation[];
-  page: number;
-  size: number;
-  total: number;
-}
-
-export interface AdminChatLogMessage {
-  id: string;
-  role: string;
-  kind: string;
-  status: string;
-  /** @nullable */
-  body: string | null;
-  /** @nullable */
-  payload: JsonNode | null;
-  createdAt: string;
-  superseded: boolean;
-  /** @nullable */
-  feedback: ChatMessageFeedback | null;
-}
-
-export interface AdminChatLog {
-  conversation: AdminChatConversation;
-  title: string;
+export interface AdminChatLogPage {
   messages: AdminChatLogMessage[];
+  /** @nullable */
+  nextAfter: number | null;
 }
 
 export interface AuditLogItem {
@@ -9552,26 +9663,11 @@ export const ExportAdminChatUsageBy = {
   member: 'member',
 } as const;
 
-export type ListAdminChatConversationsParams = {
-  /**
-   * @minLength 0
-   * @maxLength 255
-   */
-  q: string;
+export type ReadAdminChatConversationPageParams = {
   /**
    * @minimum 0
-   * @maximum 21474836
    */
-  page?: number;
-  /**
-   * @minimum 1
-   * @maximum 100
-   */
-  size?: number;
-};
-
-export type ReadAdminChatConversationParams = {
-  reason: string;
+  after: number;
 };
 
 export type ListAuditLogParams = {
@@ -10171,6 +10267,88 @@ export const deleteMyWorkflowReview = async (
   return customFetch<deleteMyWorkflowReviewResponse>(getDeleteMyWorkflowReviewUrl(id), {
     ...options,
     method: 'DELETE',
+  });
+};
+
+export type setWorkflowInputFormResponse200 = {
+  data: WorkflowResponse;
+  status: 200;
+};
+
+export type setWorkflowInputFormResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type setWorkflowInputFormResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type setWorkflowInputFormResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type setWorkflowInputFormResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type setWorkflowInputFormResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type setWorkflowInputFormResponseSuccess = setWorkflowInputFormResponse200 & {
+  headers: Headers;
+};
+export type setWorkflowInputFormResponseError = (
+  | setWorkflowInputFormResponse400
+  | setWorkflowInputFormResponse403
+  | setWorkflowInputFormResponse404
+  | setWorkflowInputFormResponse422
+  | setWorkflowInputFormResponse429
+) & {
+  headers: Headers;
+};
+
+export type setWorkflowInputFormResponse =
+  setWorkflowInputFormResponseSuccess | setWorkflowInputFormResponseError;
+
+export const getSetWorkflowInputFormUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/input-form`;
+};
+
+export const setWorkflowInputForm = async (
+  id: string,
+  setInputFormRequest: SetInputFormRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<setWorkflowInputFormResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<setWorkflowInputFormResponse>(getSetWorkflowInputFormUrl(id), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(setInputFormRequest),
   });
 };
 
@@ -24250,6 +24428,98 @@ export const publishContentDocument = async (
   });
 };
 
+export type readAdminChatConversationResponse200 = {
+  data: AdminChatLog;
+  status: 200;
+};
+
+export type readAdminChatConversationResponseSuccess = readAdminChatConversationResponse200 & {
+  headers: Headers;
+};
+export type readAdminChatConversationResponse = readAdminChatConversationResponseSuccess;
+
+export const getReadAdminChatConversationUrl = (id: string) => {
+  return `/api/v1/admin/chat/conversations/${id}/log`;
+};
+
+export const readAdminChatConversation = async (
+  id: string,
+  adminChatLogRead: AdminChatLogRead,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<readAdminChatConversationResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<readAdminChatConversationResponse>(getReadAdminChatConversationUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminChatLogRead),
+  });
+};
+
+export type searchAdminChatConversationsResponse200 = {
+  data: PageViewAdminChatConversation;
+  status: 200;
+};
+
+export type searchAdminChatConversationsResponseSuccess =
+  searchAdminChatConversationsResponse200 & {
+    headers: Headers;
+  };
+export type searchAdminChatConversationsResponse = searchAdminChatConversationsResponseSuccess;
+
+export const getSearchAdminChatConversationsUrl = () => {
+  return `/api/v1/admin/chat/conversations/search`;
+};
+
+export const searchAdminChatConversations = async (
+  adminChatConversationSearch: AdminChatConversationSearch,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<searchAdminChatConversationsResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<searchAdminChatConversationsResponse>(getSearchAdminChatConversationsUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminChatConversationSearch),
+  });
+};
+
 export type testAdminAiProviderResponse200 = {
   data: ProbeResult;
   status: 200;
@@ -33690,55 +33960,21 @@ export const exportAdminChatUsage = async (
   });
 };
 
-export type listAdminChatConversationsResponse200 = {
-  data: PageViewAdminChatConversation;
+export type readAdminChatConversationPageResponse200 = {
+  data: AdminChatLogPage;
   status: 200;
 };
 
-export type listAdminChatConversationsResponseSuccess = listAdminChatConversationsResponse200 & {
-  headers: Headers;
-};
-export type listAdminChatConversationsResponse = listAdminChatConversationsResponseSuccess;
+export type readAdminChatConversationPageResponseSuccess =
+  readAdminChatConversationPageResponse200 & {
+    headers: Headers;
+  };
+export type readAdminChatConversationPageResponse = readAdminChatConversationPageResponseSuccess;
 
-export const getListAdminChatConversationsUrl = (params: ListAdminChatConversationsParams) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value));
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0
-    ? `/api/v1/admin/chat/conversations?${stringifiedParams}`
-    : `/api/v1/admin/chat/conversations`;
-};
-
-export const listAdminChatConversations = async (
-  params: ListAdminChatConversationsParams,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<listAdminChatConversationsResponse> => {
-  return customFetch<listAdminChatConversationsResponse>(getListAdminChatConversationsUrl(params), {
-    ...options,
-    method: 'GET',
-  });
-};
-
-export type readAdminChatConversationResponse200 = {
-  data: AdminChatLog;
-  status: 200;
-};
-
-export type readAdminChatConversationResponseSuccess = readAdminChatConversationResponse200 & {
-  headers: Headers;
-};
-export type readAdminChatConversationResponse = readAdminChatConversationResponseSuccess;
-
-export const getReadAdminChatConversationUrl = (
+export const getReadAdminChatConversationPageUrl = (
   id: string,
-  params: ReadAdminChatConversationParams,
+  readId: string,
+  params: ReadAdminChatConversationPageParams,
 ) => {
   const normalizedParams = new URLSearchParams();
 
@@ -33751,17 +33987,18 @@ export const getReadAdminChatConversationUrl = (
   const stringifiedParams = normalizedParams.toString();
 
   return stringifiedParams.length > 0
-    ? `/api/v1/admin/chat/conversations/${id}/log?${stringifiedParams}`
-    : `/api/v1/admin/chat/conversations/${id}/log`;
+    ? `/api/v1/admin/chat/conversations/${id}/log/${readId}?${stringifiedParams}`
+    : `/api/v1/admin/chat/conversations/${id}/log/${readId}`;
 };
 
-export const readAdminChatConversation = async (
+export const readAdminChatConversationPage = async (
   id: string,
-  params: ReadAdminChatConversationParams,
+  readId: string,
+  params: ReadAdminChatConversationPageParams,
   options?: Parameters<typeof customFetch>[1],
-): Promise<readAdminChatConversationResponse> => {
-  return customFetch<readAdminChatConversationResponse>(
-    getReadAdminChatConversationUrl(id, params),
+): Promise<readAdminChatConversationPageResponse> => {
+  return customFetch<readAdminChatConversationPageResponse>(
+    getReadAdminChatConversationPageUrl(id, readId, params),
     {
       ...options,
       method: 'GET',

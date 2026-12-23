@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flowcortex.media.api.MediaJobInput;
 import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.workflow.application.WorkflowMapper.StoredOutput;
+import com.flowcortex.workflow.domain.WorkflowRun;
 import java.io.IOException;
 import java.io.InputStream;
 import java.text.Normalizer;
@@ -14,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
@@ -43,6 +45,17 @@ class SampleInputGuard {
 
     SampleInputGuard(MediaJobs mediaJobs) {
         this.mediaJobs = mediaJobs;
+    }
+
+    /**
+     * {@link #repeatsInput(String, String)} for what {@code run} was started with. Each answer of an input form is
+     * compared on its own too, a file answer by its name: the run's input joins them with their labels, so a short
+     * answer would never be equal to it.
+     */
+    static boolean repeatsInput(String text, WorkflowRun run) {
+        Map<String, String> answers = InputAnswers.readValues(run.getInputValues());
+        return repeatsInput(text, run.getInput())
+                || answers != null && answers.values().stream().anyMatch(answer -> repeatsInput(text, answer));
     }
 
     /** Whether {@code text} is the input itself or contains one of its longer values, however either is written. */

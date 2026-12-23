@@ -60,6 +60,7 @@ erDiagram
     uuid cover_asset_id "the owner's space_asset image, no FK; reads drop one that is no longer live"
     uuid sample_run_id FK "the owner's completed run shown as the sample, ON DELETE SET NULL"
     varchar sample_hash "SHA-256 of the sample the owner confirmed; a read shows the sample only while its content has it"
+    jsonb input_form "ordered fields of the input form; NULL = no form"
     timestamptz created_at
     timestamptz updated_at
   }
@@ -89,6 +90,7 @@ erDiagram
     uuid owner_id "runs are always owner-scoped, even for shared workflows"
     varchar status "running | completed | error"
     text input
+    jsonb input_values "checked form answers by field key, read as {input:key}; NULL = run without a form"
     text error_message
     timestamptz started_at
     timestamptz finished_at
@@ -595,6 +597,7 @@ erDiagram
     varchar name "NULL = unnamed; varchar(200)"
     smallint concurrency "1-10"
     boolean acknowledge_cost
+    boolean form_input "true = each row's input is form answers as a JSON object"
     varchar status "running | paused | completed | completed_with_errors | cancelled"
     varchar pause_reason "member | insufficientCredits | unavailable"
     varchar cancel_reason "member | workflowUnavailable | ownerInactive"
@@ -630,6 +633,8 @@ Các chỉ mục gồm `idx_batch_run_owner_created` (`owner_id, created_at DESC
 `uq_batch_run_parent` (duy nhất, chỉ các hàng có `parent_batch_id IS NOT NULL`, bảo đảm mỗi lô chỉ có một lần chạy lại),
 `idx_batch_run_row_open` (chỉ các hàng có `status IN ('pending','starting','running')`, `batch_id, row_index`),
 `idx_batch_run_row_status` (`batch_id, status, row_index` cho số lượng theo trạng thái và danh sách hàng).
+
+`form_input` (`V2026.12.23.402`, có cả ở `workflow_schedule`) cho biết đầu vào đã lưu là câu trả lời của biểu mẫu; lượt chạy bị từ chối, không chạy như văn bản, khi workflow không còn biểu mẫu.
 
 `batch_run` không lưu số lượng hàng. Số lượng được tính bằng một lần đọc có nhóm trên `idx_batch_run_row_status`.
 
@@ -1044,7 +1049,7 @@ Không có khóa ngoại xuyên module tới `app_user`, `space` hay `media_asse
 `uq_teammate_turn_active_root` bảo đảm mỗi luồng chỉ có tối đa một root turn đang hoạt động (`queued`, `running`,
 `waiting_input`) trong khi vẫn cho phép child turn chạy song song dưới cùng root turn.
 
-## Tin nhắn trò chuyện và đánh giá (`V2026.11.09.001`, `V2026.12.23.300` – `V2026.12.23.301`)
+## Tin nhắn trò chuyện và đánh giá (`V2026.11.09.001`, `V2026.12.23.300` – `V2026.12.23.301`, `V2026.12.23.400`)
 
 Sơ đồ chỉ gồm các bảng giữ luồng tin. Cột ghim, thư mục và lịch ghi nhớ của `chat_conversation` nằm trong `V2026.11.24.400` và `V2026.12.06.200`.
 
@@ -1053,6 +1058,8 @@ erDiagram
   app_user ||--o{ chat_conversation : "owner_id (no FK)"
   chat_conversation ||--o{ chat_message : "conversation_id, ON DELETE CASCADE"
   chat_message ||--o{ chat_message_feedback : "message_id, ON DELETE CASCADE"
+  chat_conversation ||--o{ chat_log_read : "conversation_id, ON DELETE CASCADE"
+  app_user ||--o{ chat_log_read : "reader_id, ON DELETE CASCADE"
 
   chat_conversation {
     uuid id PK
@@ -1081,7 +1088,15 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
   }
+  chat_log_read {
+    uuid id PK
+    uuid reader_id FK "the admin who gave a reason"
+    uuid conversation_id FK
+    timestamptz opened_at "a page is served for one hour from here"
+  }
 ```
+
+`chat_log_read` là một lần đọc đã ghi audit của quản trị viên; mỗi trang nội dung chỉ được trả dưới một hàng ở đây.
 
 Hàng có `superseded_at` được giữ lại nhưng bị bỏ qua khi đọc luồng tin, dòng xem trước, tìm kiếm, ngữ cảnh gửi cho mô hình và phần học để ghi nhớ.
 

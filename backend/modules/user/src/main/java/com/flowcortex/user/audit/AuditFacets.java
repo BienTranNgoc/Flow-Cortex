@@ -16,7 +16,8 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 class AuditFacets {
 
     private static final List<String> RECORDED_READS =
-            List.of("user.reveal_identity", "user.export", AuditLogExportService.ACTION, "chat_conversation.read");
+            List.of("user.reveal_identity", "user.export", AuditLogExportService.ACTION, "chat_conversation.read",
+                    "chat_usage.export");
 
     private final List<String> actions;
     private final List<String> resourceTypes;

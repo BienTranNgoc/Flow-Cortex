@@ -48,6 +48,26 @@ export interface BatchProblem {
   readonly credits?: { readonly canAcknowledge: boolean };
   /** The create refused for the five-batch limit: show the link to the list (S4-6). */
   readonly linkToList?: boolean;
+  /** The answers of an input form the server refused, in row order. */
+  readonly rows?: readonly RowProblem[];
+}
+
+/** `row` counts from 1; `field` is the key of the refused answer, undefined when the whole row is unreadable. */
+export interface RowProblem {
+  readonly row: number;
+  readonly field: string | undefined;
+  readonly reason: string;
+}
+
+const ROW_KEY = /^rows\[(\d+)\](?:\.values\.(.+))?$/;
+
+function rowProblems(error: ApiError): RowProblem[] {
+  return Object.entries(error.problem?.errors ?? {})
+    .flatMap(([path, reason]) => {
+      const match = ROW_KEY.exec(path);
+      return match ? [{ row: Number(match[1]) + 1, field: match[2], reason }] : [];
+    })
+    .sort((a, b) => a.row - b.row);
 }
 
 const STEP_KEY = /^step(\d+)$/;
@@ -137,6 +157,8 @@ function unprocessable(error: ApiError, route: BatchRoute, t: TFunction): BatchP
       : problem(t, 'incomplete', 'none', extra, { n: step });
   }
   if (code === 'CONNECTOR_STEP_NOT_OWNER') return problem(t, 'connectorNotOwner', 'none', extra);
+  const rows = code === 'INPUT_FORM_INVALID' ? rowProblems(error) : [];
+  if (rows.length > 0) return { ...problem(t, 'formRows'), rows };
   return undefined;
 }
 

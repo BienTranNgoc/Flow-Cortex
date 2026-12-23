@@ -89,6 +89,12 @@ public class ChatProblemException extends RuntimeException {
                 new LocalizedMessage("chat.log.disabled"));
     }
 
+    /** 404 {@code chat-log-read-ended}: no open read by this admin; reading on needs a new reason. */
+    public static ChatProblemException logReadEnded() {
+        return new ChatProblemException(HttpStatus.NOT_FOUND, "chat-log-read-ended",
+                new LocalizedMessage("chat.log.readEnded"));
+    }
+
     public static ChatProblemException turnInProgress() {
         return new ChatProblemException(HttpStatus.CONFLICT, "chat-turn-in-progress",
                 new LocalizedMessage("chat.turn.inProgress"));

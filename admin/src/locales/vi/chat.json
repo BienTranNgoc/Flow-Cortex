@@ -107,6 +107,11 @@
       "ratedUp": "Đánh giá tốt",
       "ratedDown": "Đánh giá chưa tốt",
       "ratingReason": "Lý do đánh giá: {{reason}}",
+      "more": "Tải các tin tiếp theo",
+      "loadingMore": "Đang tải…",
+      "moreFailed": "Không tải được các tin tiếp theo. Hãy thử lại.",
+      "readEnded": "Lượt đọc này đã hết hạn sau một giờ. Hãy nhập lại lý do để đọc tiếp.",
+      "readAgain": "Đọc lại",
       "noText": "Không có văn bản",
       "data": "Dữ liệu kèm theo",
       "kind": {

@@ -34,26 +34,33 @@ class RunCreation {
     /**
      * A run to create; the parent fields are null (and {@code callDepth} 0) for a run a member started, and
      * {@code requestKey} is null for a child run. {@code rerunOf} is null for a run that repeats no earlier one.
+     * {@code inputValues} holds the checked answers of the workflow's input form, null when it has none.
      */
     record NewRun(UUID runId, UUID workflowId, UUID ownerId, List<WorkflowStep> steps, String input,
             String optionsJson, String stepInputJson, List<MediaAssetInput> copies, UUID parentRunId,
-            UUID parentStepId, Short parentStepAttempt, short callDepth, String requestKey, RerunOf rerunOf) {
+            UUID parentStepId, Short parentStepAttempt, short callDepth, String requestKey, RerunOf rerunOf,
+            String inputValues) {
 
         static NewRun started(UUID runId, UUID workflowId, UUID ownerId, List<WorkflowStep> steps, String input,
                 String optionsJson, String stepInputJson, List<MediaAssetInput> copies, String requestKey) {
             return new NewRun(runId, workflowId, ownerId, steps, input, optionsJson, stepInputJson, copies, null,
-                    null, null, (short) 0, requestKey, null);
+                    null, null, (short) 0, requestKey, null, null);
         }
 
         NewRun repeating(RerunOf earlier) {
             return new NewRun(runId, workflowId, ownerId, steps, input, optionsJson, stepInputJson, copies,
-                    parentRunId, parentStepId, parentStepAttempt, callDepth, requestKey, earlier);
+                    parentRunId, parentStepId, parentStepAttempt, callDepth, requestKey, earlier, inputValues);
+        }
+
+        NewRun withInputValues(String values) {
+            return new NewRun(runId, workflowId, ownerId, steps, input, optionsJson, stepInputJson, copies,
+                    parentRunId, parentStepId, parentStepAttempt, callDepth, requestKey, rerunOf, values);
         }
 
         static NewRun child(UUID workflowId, UUID ownerId, List<WorkflowStep> steps, String input,
                 String optionsJson, UUID parentRunId, UUID parentStepId, short parentStepAttempt, short callDepth) {
             return new NewRun(UUID.randomUUID(), workflowId, ownerId, steps, input, optionsJson, null, List.of(),
-                    parentRunId, parentStepId, parentStepAttempt, callDepth, null, null);
+                    parentRunId, parentStepId, parentStepAttempt, callDepth, null, null, null);
         }
     }
 
@@ -87,7 +94,8 @@ class RunCreation {
         String traceId = CurrentTrace.idFor(tracer.getIfAvailable(() -> Tracer.NOOP));
         return transactionTemplate.execute(status -> {
             Map<String, Deque<RunStep>> earlier = deliveriesOfEarlierRun(newRun);
-            WorkflowRun run = workflowRunRepository.save(toRun(newRun).withTraceId(traceId));
+            WorkflowRun run = workflowRunRepository.save(
+                    toRun(newRun).withInputValues(newRun.inputValues()).withTraceId(traceId));
             if (!newRun.copies().isEmpty()) {
                 mediaJobs.bindRunInputs(run.getId(), newRun.copies());
             }

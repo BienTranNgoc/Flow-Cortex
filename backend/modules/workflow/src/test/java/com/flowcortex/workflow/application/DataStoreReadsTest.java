@@ -46,6 +46,19 @@ class DataStoreReadsTest {
     }
 
     @Test
+    void aReferenceInsideAnAnswerAnEntryOrAnOutputIsTextAndIsNeverReadInTurn() {
+        stored("tone", "\"{input:topic}\"");
+        run.withInputValues("{\"topic\":\"{data:tone}\"}");
+        Map<Integer, String> outputs = Map.of(1, "{data:tone}");
+
+        assertThat(resolver.resolveFor(run, 1, "{input:topic}", Map.of())).isEqualTo("{data:tone}");
+        assertThat(resolver.resolveFor(run, 2, "{input:topic}", outputs)).isEqualTo("{data:tone}");
+        assertThat(resolver.resolveFor(run, 2, "{data:tone}", outputs)).isEqualTo("{input:topic}");
+        assertThat(resolver.resolveFor(run, 2, "{step:1}", outputs)).isEqualTo("{data:tone}");
+        assertThat(resolver.resolveFor(run, 2, null, outputs)).isEqualTo("{data:tone}");
+    }
+
+    @Test
     void anUnknownKeyFailsWithItsNameAndItsOwnCode() {
         when(entries.findReadableByRun(run.getId(), "gone")).thenReturn(Optional.empty());
 

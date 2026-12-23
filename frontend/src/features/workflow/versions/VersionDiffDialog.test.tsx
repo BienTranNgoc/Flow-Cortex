@@ -14,6 +14,7 @@ const diff = (skeleton: boolean): WorkflowVersionDiffResponse => ({
   target: { ref: '3', version: 3 },
   skeleton,
   name: { changed: false },
+  inputFormChanged: false,
   steps: [
     { stepId: 's1', status: 'added', name: 'Summarise', type: 'llm', changedFields: [] },
     {
@@ -63,6 +64,19 @@ describe('VersionDiffDialog', () => {
     expect(await within(dialog).findByRole('cell', { name: 'Added' })).toBeInTheDocument();
     expect(within(dialog).getByRole('cell', { name: 'Changed' })).toBeInTheDocument();
     expect(requestedUrls()).toEqual(['/api/v1/workflows/w1/diff?source=draft&target=3']);
+  });
+
+  it('says the input form changed instead of "no differences"', async () => {
+    stubApi({
+      [DIFF]: { status: 200, body: { ...diff(false), steps: [], inputFormChanged: true } },
+    });
+    const { user, dialog } = await openDialog(true);
+    await user.selectOptions(within(dialog).getByLabelText('From'), 'draft');
+    await user.selectOptions(within(dialog).getByLabelText('To'), '3');
+    await user.click(within(dialog).getByRole('button', { name: 'Show differences' }));
+
+    expect(await within(dialog).findByText('The input form changed.')).toBeInTheDocument();
+    expect(within(dialog).queryByText('No differences.')).not.toBeInTheDocument();
   });
 
   it('does not offer draft to a non-owner', async () => {

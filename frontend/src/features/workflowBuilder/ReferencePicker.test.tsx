@@ -105,6 +105,45 @@ describe('ReferencePicker', () => {
     expect(screen.getByRole('option', { name: 'Data store: tone' })).toBeVisible();
   });
 
+  it('offers steps, data store keys and form answers together and leaves file fields out', async () => {
+    stubBuilderApi({
+      steps: STEPS,
+      dataKeys: ['tone'],
+      inputFields: [
+        { key: 'topic', label: 'Main topic', type: 'short_text', required: true },
+        { key: 'photo', label: 'Photo', type: 'file', required: false },
+      ],
+    });
+    const user = await openPanel('Name2');
+
+    await user.type(field(), '@');
+    await waitFor(() =>
+      expect(screen.getAllByRole('option', { name: /: / }).map((o) => o.textContent)).toEqual([
+        'Step 1: Name1 (Echo)',
+        'Data store: tone',
+        'Input form: Main topic',
+      ]),
+    );
+    await user.type(field(), 'main');
+    await user.keyboard('{ArrowDown}{Enter}');
+
+    const input = field() as HTMLInputElement;
+    expect(input).toHaveValue('{input:topic}');
+    expect(input.selectionStart).toBe('{input:topic}'.length);
+  });
+
+  it('lets the first step choose a form answer', async () => {
+    stubBuilderApi({
+      steps: STEPS,
+      inputFields: [{ key: 'topic', label: 'Main topic', type: 'short_text', required: true }],
+    });
+    const user = await openPanel('Name1');
+
+    await user.click(await screen.findByRole('button', { name: 'Reads from' }));
+
+    expect(screen.getByRole('option', { name: 'Input form: Main topic' })).toBeVisible();
+  });
+
   it('closes on Escape and keeps the at-sign and the focus', async () => {
     stubBuilderApi({ steps: STEPS });
     const user = await openPanel('Name3');

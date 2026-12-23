@@ -20,11 +20,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Copies a workflow another member shared into the caller's own drafts. The copy carries the steps the caller is
- * served (their pin, else the published version) under the name the caller sees; it takes no lock on the source, so
- * it holds what was served at read time while the source's count moves by one atomic update. The data-store entries
- * the owner marked readable by runners are copied as they are then (the store keeps no versions), and a source whose
- * {@code workflow.call} step names a workflow the caller cannot read is refused, since the copy would fail at that step.
+ * Copies a workflow another member shared into the caller's own drafts. The copy carries the steps and the input form
+ * the caller is served (their pin, else the published version) under the name the caller sees; it takes no lock on
+ * the source, so it holds what was served at read time while the source's count moves by one atomic update. The
+ * data-store entries the owner marked readable by runners are copied as they are then (the store keeps no versions),
+ * and a source whose {@code workflow.call} step names a workflow the caller cannot read is refused, since the copy
+ * would fail at that step.
  */
 @Service
 public class WorkflowForkService {
@@ -68,8 +69,9 @@ public class WorkflowForkService {
                 callerId).ifPresent(WorkflowForkService::refuse);
         refuseUnresolvedCalls(served, callerId);
 
-        Workflow fork = workflowRepository.save(
-                Workflow.forkOf(UUID.randomUUID(), callerId, source.getName(), source.getId()));
+        Workflow copy = Workflow.forkOf(UUID.randomUUID(), callerId, source.getName(), source.getId());
+        copy.setInputForm(InputForm.write(servedDefinitions.inputFieldsFor(source, callerId)));
+        Workflow fork = workflowRepository.save(copy);
         List<WorkflowStep> steps = workflowStepRepository.saveAll(WorkflowCarry.copySteps(served, fork.getId()));
         dataStore.seed(fork.getId(), WorkflowCarry.seedsOf(dataEntryRepository.findMarked(source.getId())));
         workflowRepository.incrementForkCount(source.getId());

@@ -284,6 +284,84 @@ class DeliveryStepsIT extends AbstractWorkflowHttpIT {
         verify(slack, times(2)).post(any(), any());
     }
 
+    /** The first step keeps one answer and the second sends the other, so both features meet in every run of it. */
+    private WorkflowView formThatDelivers(UserView user, String token) {
+        WorkflowView workflow = newWorkflow(user.id(), false, new NewWorkflowStep("Keep", "echo", null, null),
+                new NewWorkflowStep("Send", "slack.deliver", null, null));
+        Map<String, Object> note = Map.of("key", "note", "label", "Note", "type", "short_text", "required", true);
+        Map<String, Object> tone = Map.of("key", "tone", "label", "Tone", "type", "short_text", "required", false);
+        ResponseEntity<String> set = put("/api/v1/workflows/" + workflow.id() + "/input-form", token,
+                Map.of("fields", List.of(note, tone)));
+        assertThat(set.getStatusCode()).as(set.getBody()).isEqualTo(HttpStatus.OK);
+        db.update("UPDATE workflow_step SET input_ref = CASE step_order WHEN 1 THEN '{input:tone}' "
+                + "ELSE '{input:note}' END WHERE workflow_id = ?", workflow.id());
+        return workflow;
+    }
+
+    private Map<String, Object> answersOf(UUID runId) {
+        return db.queryForMap("SELECT input_values ->> 'note' AS note, input_values ->> 'tone' AS tone "
+                + "FROM workflow_run WHERE id = ?", runId);
+    }
+
+    @Test
+    void retryingABatchOfAFormAsksBeforeSendingAgainAndKeepsTheAnswers() {
+        closeOpenBatches();
+        UserView user = newUser("slack-form-batch");
+        String token = loginAs(user);
+        connectSlack(token);
+        when(slack.post(any(), any())).thenReturn(new SlackWebhookApi.Reply(502, null),
+                new SlackWebhookApi.Reply(200, null));
+        ResponseEntity<Batch> created = post("/api/v1/workflows/" + formThatDelivers(user, token).id() + "/batches",
+                token, Map.of("rows", List.of("tone\tnote", "\tGreen tea")), Batch.class);
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        awaitFinished(token, created.getBody().id());
+        String retry = "/api/v1/batches/" + created.getBody().id() + "/retry";
+
+        ResponseEntity<String> asked = post(retry, token, null, String.class);
+        assertThat(asked.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        assertThat(asked.getBody()).contains("DELIVERY_REPEAT_UNCONFIRMED");
+        verify(slack, times(1)).post(any(), any());
+
+        ResponseEntity<Batch> confirmed = post(retry, token, Map.of("acknowledgeRepeat", true), Batch.class);
+        assertThat(confirmed.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        awaitFinished(token, confirmed.getBody().id());
+        Map<String, Object> row = db.queryForMap("SELECT r.input, r.run_id, b.form_input, s.output "
+                + "FROM batch_run_row r JOIN batch_run b ON b.id = r.batch_id "
+                + "JOIN run_step s ON s.run_id = r.run_id AND s.step_order = 2 WHERE b.id = ?",
+                confirmed.getBody().id());
+        assertThat(row).containsEntry("input", "{\"note\":\"Green tea\"}").containsEntry("form_input", true);
+        assertThat((String) row.get("output")).contains("\"mayRepeat\":true");
+        assertThat(answersOf((UUID) row.get("run_id"))).containsEntry("note", "Green tea").containsEntry("tone", null);
+        verify(slack, times(2)).post(any(), Mockito.argThat(body -> "Green tea".equals(body.get("text"))));
+    }
+
+    @Test
+    void runningAFormAgainFromItsSentStepAsksAndSendsTheSameAnswer() {
+        UserView user = newUser("slack-form-again");
+        String token = loginAs(user);
+        connectSlack(token);
+        ResponseEntity<StartedRun> started = post("/api/v1/workflows/" + formThatDelivers(user, token).id() + "/runs",
+                token, Map.of("values", Map.of("note", "Green tea", "tone", "warm")), StartedRun.class);
+        RunView first = awaitTerminal(user.id(), started.getBody().id());
+        assertThat(first.status()).isEqualTo("completed");
+        String path = "/api/v1/runs/" + first.id() + "/retry";
+
+        ResponseEntity<String> asked = post(path, token, Map.of("fromStepOrder", 2), String.class);
+        assertThat(asked.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        assertThat(asked.getBody()).contains("DELIVERY_REPEAT_UNCONFIRMED");
+
+        ResponseEntity<StartedRun> confirmed = post(path, token,
+                Map.of("fromStepOrder", 2, "acknowledgeRepeat", true), StartedRun.class);
+        assertThat(confirmed.getStatusCode()).isEqualTo(HttpStatus.OK);
+        RunView second = awaitTerminal(user.id(), confirmed.getBody().id());
+        assertThat(second.steps().get(0).output()).isEqualTo("warm");
+        assertThat(second.steps().get(1).output()).contains("\"repeat\":true");
+        assertThat(answersOf(second.id())).isEqualTo(answersOf(first.id())).containsEntry("note", "Green tea");
+        assertThat(db.queryForObject("SELECT reused_from_step_id FROM run_step WHERE run_id = ? AND step_order = 1",
+                UUID.class, second.id())).isEqualTo(first.steps().getFirst().id());
+        verify(slack, times(2)).post(any(), Mockito.argThat(body -> "Green tea".equals(body.get("text"))));
+    }
+
     @Test
     void aStepWithNowhereToSendStopsABatchAndPausesASchedule() {
         UserView user = newUser("slack-unready");

@@ -56,6 +56,7 @@
     "workflow_call_child_incomplete": { "category": "configuration", "source": "system" },
     "workflow_call_child_connector_not_owner": { "category": "configuration", "source": "system" },
     "workflow_call_child_capability_off": { "category": "configuration", "source": "system" },
+    "workflow_call_child_input": { "category": "configuration", "source": "system" },
     "load_template_not_found": { "category": "configuration", "source": "system" },
     "load_template_invalid_template": { "category": "configuration", "source": "system" },
     "connector_url_outside_base_url": { "category": "configuration", "source": "system" },

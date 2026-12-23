@@ -14,10 +14,12 @@ import com.flowcortex.media.api.UploadRejectedException;
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.PageView;
+import com.flowcortex.shared.web.UnprocessableEntityException;
 import com.flowcortex.user.api.UserDirectory;
 import com.flowcortex.workflow.api.AdminRunDetailView;
 import com.flowcortex.workflow.api.AdminRunFilter;
 import com.flowcortex.workflow.api.AdminRunView;
+import com.flowcortex.workflow.api.InputField;
 import com.flowcortex.workflow.api.IterateStepConfig;
 import com.flowcortex.workflow.api.MediaJobView;
 import com.flowcortex.workflow.api.RerunOf;
@@ -42,6 +44,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -71,6 +74,7 @@ class WorkflowRunServiceImpl implements WorkflowRunService {
     /** Kept out of a displayed file name: control and format characters, and path separators. */
     private static final Pattern UNSAFE_IN_FILE_NAME = Pattern.compile("[\\p{Cc}\\p{Cf}/\\\\]");
     private static final int MAX_FILE_NAME_LENGTH = 255;
+    private static final Pattern INDEXED = Pattern.compile("\\[(\\d{1,3})]");
 
     /** Open ends of the admin start-time filter: outside any real run, inside what PostgreSQL stores. */
     private static final Instant EARLIEST_START = Instant.EPOCH;
@@ -141,25 +145,46 @@ class WorkflowRunServiceImpl implements WorkflowRunService {
     @Override
     public RunView startRun(UUID currentUserId, UUID workflowId, String input, UUID uploadId, List<UUID> uploadIds,
             String originalName, RunOptions options, boolean acknowledgeCost) {
-        return start(currentUserId, workflowId, input, uploadId, uploadIds, originalName, options, acknowledgeCost,
-                null, null);
+        return start(currentUserId, workflowId, new Given(input, uploadId, uploadIds, originalName, null), options,
+                acknowledgeCost, null, null);
     }
 
     @Override
-    public RunView startRerun(UUID currentUserId, UUID workflowId, String input, boolean acknowledgeCost,
-            String requestKey, RerunOf rerunOf) {
-        return start(currentUserId, workflowId, input, null, null, null, null, acknowledgeCost, requestKey, rerunOf);
+    public RunView startRerun(UUID currentUserId, UUID workflowId, String input, Map<String, Object> values,
+            boolean acknowledgeCost, String requestKey, RerunOf rerunOf) {
+        return start(currentUserId, workflowId, new Given(input, null, null, null, values), null, acknowledgeCost,
+                requestKey, rerunOf);
     }
 
     @Override
     public RunView startRun(UUID currentUserId, UUID workflowId, String input, UUID uploadId, List<UUID> uploadIds,
             String originalName, boolean acknowledgeCost, String requestKey) {
-        return start(currentUserId, workflowId, input, uploadId, uploadIds, originalName, null, acknowledgeCost,
+        return start(currentUserId, workflowId, new Given(input, uploadId, uploadIds, originalName, null), null,
+                acknowledgeCost, requestKey, null);
+    }
+
+    @Override
+    public RunView startRun(UUID currentUserId, UUID workflowId, Map<String, Object> values, RunOptions options,
+            boolean acknowledgeCost, String requestKey) {
+        return start(currentUserId, workflowId, new Given(null, null, null, null, values), options, acknowledgeCost,
                 requestKey, null);
     }
 
-    private RunView start(UUID currentUserId, UUID workflowId, String input, UUID uploadId, List<UUID> uploadIds,
-            String originalName, RunOptions options, boolean acknowledgeCost, String requestKey, RerunOf rerunOf) {
+    /** What the member gave the run: a text or uploads, or, for a workflow with an input form, {@code values}. */
+    private record Given(String input, UUID uploadId, List<UUID> uploadIds, String originalName,
+            Map<String, Object> values) {
+
+        /** Checked answers as the text and the uploads a first step of {@code firstType} takes. */
+        static Given of(InputAnswers answers, String firstType) {
+            List<UUID> files = answers.uploads().stream().map(InputAnswers.Upload::id).toList();
+            boolean one = files.size() == 1 && !"ingest_image".equals(firstType);
+            return new Given(answers.text(), one ? files.getFirst() : null, one || files.isEmpty() ? null : files,
+                    null, null);
+        }
+    }
+
+    private RunView start(UUID currentUserId, UUID workflowId, Given given, RunOptions options,
+            boolean acknowledgeCost, String requestKey, RerunOf rerunOf) {
         Workflow workflow = preflight.resolve(currentUserId, workflowId);
         // A retried start answers with its run before any cost guard or object copy runs again.
         Optional<RunView> started = RunRequestKeys.existing(workflowRunRepository, runStepRepository, registry,
@@ -168,17 +193,67 @@ class WorkflowRunServiceImpl implements WorkflowRunService {
             return started.get();
         }
         return RunRequestKeys.orWinner(
-                () -> startNew(currentUserId, workflow, input, uploadId, uploadIds, originalName, options,
-                        acknowledgeCost, requestKey, rerunOf),
+                () -> startNew(currentUserId, workflow, given, options, acknowledgeCost, requestKey, rerunOf),
                 workflowRunRepository, runStepRepository, registry,
                 mediaJobs::isDownloadable, viewFacts, currentUserId, requestKey);
     }
 
-    private RunView startNew(UUID currentUserId, Workflow workflow, String input, UUID uploadId,
-            List<UUID> uploadIds, String originalName, RunOptions options, boolean acknowledgeCost,
-            String requestKey, RerunOf rerunOf) {
-        List<WorkflowStep> stepDefs = preflight.checkSteps(currentUserId, workflow, acknowledgeCost);
-        if (!stepDefs.isEmpty() && WorkflowMapper.takesLink(stepDefs.getFirst())
+    private RunView startNew(UUID currentUserId, Workflow workflow, Given given, RunOptions options,
+            boolean acknowledgeCost, String requestKey, RerunOf rerunOf) {
+        ServedDefinitions.ServedSteps served = preflight.served(currentUserId, workflow);
+        List<InputField> fields = served.inputFields();
+        InputAnswers.requireSameKind(fields, given.values() != null);
+        // Before the guards, which take a place in the member's daily allowance: refused answers cost nothing.
+        InputAnswers answers = fields.isEmpty() ? null : InputAnswers.check(fields, given.values());
+        List<WorkflowStep> stepDefs = preflight.checkSteps(currentUserId, workflow, served, acknowledgeCost);
+        if (answers == null) {
+            return create(currentUserId, workflow, stepDefs, given, options, null, requestKey, rerunOf);
+        }
+        requireAnsweredLink(fields, answers, stepDefs);
+        try {
+            return create(currentUserId, workflow, stepDefs,
+                    Given.of(answers, stepDefs.isEmpty() ? null : stepDefs.getFirst().getType()), options, answers,
+                    requestKey, rerunOf);
+        } catch (UploadRejectedException refused) {
+            throw answerRefused(fileKeyOf(answers, refused.field()), refused.detail());
+        }
+    }
+
+    /** With a form the link the first step downloads may be any text field, or the whole form when it names none. */
+    private static void requireAnsweredLink(List<InputField> fields, InputAnswers answers,
+            List<WorkflowStep> stepDefs) {
+        if (stepDefs.isEmpty() || !WorkflowMapper.takesLink(stepDefs.getFirst())) {
+            return;
+        }
+        Optional<String> named = StepReferences.inputKey(stepDefs.getFirst().getInputRef());
+        String link = named.map(key -> answers.values().get(key)).orElse(named.isPresent() ? null : answers.text());
+        if (FetchVideoConfig.linkFault(link) != null) {
+            String key = named.orElseGet(() -> fields.stream()
+                    .filter(field -> InputField.LINK.equals(field.type())).findFirst().orElse(fields.getFirst()).key());
+            throw answerRefused(key, new LocalizedMessage("workflow.start.linkRequired"));
+        }
+    }
+
+    /** The field a refusal of {@code uploadId} or {@code uploadIds[n]} belongs to. */
+    private static String fileKeyOf(InputAnswers answers, String uploadField) {
+        Matcher indexed = INDEXED.matcher(uploadField == null ? "" : uploadField);
+        int index = indexed.find() ? Integer.parseInt(indexed.group(1)) : 0;
+        List<InputAnswers.Upload> uploads = answers.uploads();
+        return uploads.isEmpty() ? "" : uploads.get(Math.min(index, uploads.size() - 1)).key();
+    }
+
+    private static UnprocessableEntityException answerRefused(String key, LocalizedMessage reason) {
+        return new UnprocessableEntityException(new LocalizedMessage("workflow.form.invalid"), InputAnswers.CODE,
+                Map.of("values." + key, reason));
+    }
+
+    /** {@code answers} is null for a workflow without an input form. */
+    private RunView create(UUID currentUserId, Workflow workflow, List<WorkflowStep> stepDefs, Given given,
+            RunOptions options, InputAnswers answers, String requestKey, RerunOf rerunOf) {
+        String input = given.input();
+        UUID uploadId = given.uploadId();
+        List<UUID> uploadIds = given.uploadIds();
+        if (answers == null && !stepDefs.isEmpty() && WorkflowMapper.takesLink(stepDefs.getFirst())
                 && FetchVideoConfig.linkFault(input) != null) {
             throw new UploadRejectedException("input", new LocalizedMessage("workflow.start.linkRequired"));
         }
@@ -202,7 +277,7 @@ class WorkflowRunServiceImpl implements WorkflowRunService {
             } else {
                 throw new UploadRejectedException("uploadId", new LocalizedMessage("upload.mediaRequired"));
             }
-            runInput = displayName(originalName);
+            runInput = answers == null ? displayName(given.originalName()) : answers.text();
         }
 
         UUID runId = UUID.randomUUID();
@@ -214,7 +289,8 @@ class WorkflowRunServiceImpl implements WorkflowRunService {
         String displayedInput = runInput;
         String runOptions = json(options == null || options.voice() == null ? RunOptions.DEFAULTS : options);
         return runCreation.create(RunCreation.NewRun.started(runId, workflow.getId(), currentUserId, stepDefs,
-                displayedInput, runOptions, stepInputJson, copies, requestKey).repeating(rerunOf));
+                displayedInput, runOptions, stepInputJson, copies, requestKey).repeating(rerunOf)
+                .withInputValues(answers == null ? null : answers.valuesJson()));
     }
 
     private String json(Object value) {

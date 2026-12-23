@@ -279,7 +279,9 @@ class BatchDispatcher {
                 BatchRunRow row = claimedRows.get(index);
                 RunView run;
                 try {
-                    run = start(batch, row);
+                    run = StoredInputStart.start(runService, batch.getOwnerId(), batch.getWorkflowId(),
+                            row.getInput(), batch.isFormInput(), batch.isAcknowledgeCost(),
+                            requestKey(batchId, row), rerunOf(batch, row));
                 } catch (RuntimeException refusal) {
                     if (!handleRefusal(batch, row, refusal, claimedRows.subList(index + 1, claimedRows.size()))) {
                         return;
@@ -293,14 +295,10 @@ class BatchDispatcher {
             }
         }
 
-        private RunView start(BatchRun batch, BatchRunRow row) {
-            if (row.getRetryOfRunId() == null) {
-                return runService.startRun(batch.getOwnerId(), batch.getWorkflowId(), row.getInput(), null, null, null,
-                        batch.isAcknowledgeCost(), requestKey(batchId, row));
-            }
-            return runService.startRerun(batch.getOwnerId(), batch.getWorkflowId(), row.getInput(),
-                    batch.isAcknowledgeCost(), requestKey(batchId, row),
-                    new RerunOf(row.getRetryOfRunId(), batch.getRepeatConfirmedAt()));
+        /** Null for a row whose input never had a run. */
+        private static RerunOf rerunOf(BatchRun batch, BatchRunRow row) {
+            return row.getRetryOfRunId() == null ? null
+                    : new RerunOf(row.getRetryOfRunId(), batch.getRepeatConfirmedAt());
         }
 
         /** Applies the refusal's outcome; false when the rest of the claimed rows must not be started. */

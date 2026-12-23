@@ -107,6 +107,11 @@
       "ratedUp": "Rated good",
       "ratedDown": "Rated bad",
       "ratingReason": "Rating reason: {{reason}}",
+      "more": "Load later messages",
+      "loadingMore": "Loading…",
+      "moreFailed": "Could not load the later messages. Try again.",
+      "readEnded": "This read ended after one hour. Give a reason again to read on.",
+      "readAgain": "Read again",
       "noText": "No text",
       "data": "Attached data",
       "kind": {

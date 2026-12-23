@@ -20,6 +20,7 @@ const ECHO: WorkflowResponse = {
   bookmarked: false,
   owned: false,
   startInput: 'text',
+  inputFields: [],
   steps: [{ id: 'ws1', stepOrder: 1, name: 'Echo', type: 'echo', mode: 'inline' }],
 };
 

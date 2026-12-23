@@ -105,6 +105,8 @@ export interface BuilderApiOptions {
   readiness?: ReadinessSeed;
   /** The keys the workflow's data store holds; none by default. */
   dataKeys?: string[];
+  /** The fields of the workflow's input form; none by default. */
+  inputFields?: WorkflowResponse['inputFields'];
   /** What the step-types read answers; defaults to the 39 types of the contract snapshot. */
   stepTypes?: StepTypesAnswer;
   /** The workflow's status and cost line, for the publish tests. */
@@ -190,6 +192,7 @@ export function stubBuilderApi(options: BuilderApiOptions = {}): BuilderApi {
     generateInsight: false,
     forkCount: 0,
     startInput: 'text',
+    inputFields: options.inputFields ?? [],
     steps: state.steps.map((seed, index) => stepView(seed, index)),
     status: state.status,
     ...(options.estimatedCredits === undefined

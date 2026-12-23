@@ -38,6 +38,7 @@ import com.flowcortex.workflow.infrastructure.WorkflowShowcaseStore.ShowcaseRow;
 import java.io.ByteArrayInputStream;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -223,6 +224,39 @@ class WorkflowShowcasesTest {
         completedRun("eleven char");
         lastStep("this has eleven char in it", null);
         assertThat(showcases.previewSample(owner, workflowId, runId).sample().text()).contains("eleven char");
+    }
+
+    /** The run's own input joins the answers with their labels, so no answer alone equals it. */
+    @Test
+    void anAnswerOfAnInputFormIsRefusedOnItsOwn() {
+        WorkflowRun run = run(workflowId, "Topic: Tea\nClient: Nguyen Van An\nPhoto: my-passport.png", true)
+                .withInputValues("{\"topic\":\"Tea\",\"client\":\"Nguyen Van An\",\"photo\":\"my-passport.png\"}");
+        when(runs.findByIdAndOwnerId(runId, owner)).thenReturn(Optional.of(run));
+
+        for (String output : List.of("tea", "Dear Nguyen Van An, welcome", "Read from my-passport.png")) {
+            lastStep(output, null);
+            assertNothingToShow();
+        }
+        lastStep("A cup of tea a day", null);
+        assertThat(showcases.previewSample(owner, workflowId, runId).sample().text()).contains("cup of tea");
+    }
+
+    @Test
+    void theFileOfAnyFileAnswerIsRefused() {
+        String output = ownKey("attempts/1/out.png");
+        lastStep("{}", "[" + file("out.png", BUCKET, output) + "]");
+        List<MediaAssetInput> uploads = new ArrayList<>();
+        for (int index = 1; index <= 2; index++) {
+            String key = "runs/" + runId + "/inputs/image_" + index;
+            uploads.add(new MediaAssetInput(UUID.randomUUID(), new MediaJobInput("image_" + index, BUCKET, key)));
+            byte[] content = {(byte) index};
+            when(mediaJobs.openDownloadable(BUCKET, key)).thenAnswer(call -> new ByteArrayInputStream(content));
+        }
+        when(mediaJobs.boundRunInputs(runId)).thenReturn(uploads);
+        when(mediaJobs.openDownloadable(BUCKET, output))
+                .thenAnswer(call -> new ByteArrayInputStream(new byte[] {2}));
+
+        assertNothingToShow();
     }
 
     @Test

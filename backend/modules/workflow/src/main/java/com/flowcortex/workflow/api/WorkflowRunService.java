@@ -3,6 +3,7 @@ package com.flowcortex.workflow.api;
 import com.flowcortex.shared.web.PageView;
 import java.util.UUID;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Public API backing {@code /api/v1/workflows/{id}/runs} (start), {@code /api/v1/runs/{id}}
@@ -48,10 +49,21 @@ public interface WorkflowRunService {
 
     /**
      * Starts a run that does {@code rerunOf} over again, idempotent per owner by {@code requestKey}: a delivery step
-     * of it knows what the earlier run sent, and repeats that only when the member agreed to.
+     * of it knows what the earlier run sent, and repeats that only when the member agreed to. Exactly one of
+     * {@code input} and {@code values} is given: {@code values} for a workflow with an input form, checked as below.
      */
-    RunView startRerun(UUID currentUserId, UUID workflowId, String input, boolean acknowledgeCost, String requestKey,
-            RerunOf rerunOf);
+    RunView startRerun(UUID currentUserId, UUID workflowId, String input, Map<String, Object> values,
+            boolean acknowledgeCost, String requestKey, RerunOf rerunOf);
+
+    /**
+     * Starts a run of a workflow with an input form from {@code values}, one entry per answered field by its key; the
+     * other overloads refuse such a workflow and this one refuses a workflow without a form, so an answer never
+     * reaches a step as something else. A file is {@code {uploadId, name}}. {@code requestKey} as above.
+     * @throws com.flowcortex.shared.web.UnprocessableEntityException {@code INPUT_FORM_INVALID} with one reason per
+     *         refused field ({@code values.key}), or {@code INPUT_FORM_CHANGED} when the workflow has no form
+     */
+    RunView startRun(UUID currentUserId, UUID workflowId, Map<String, Object> values, RunOptions options,
+            boolean acknowledgeCost, String requestKey);
 
     /** {@link #startRun(UUID, UUID, String, UUID, String)} without an upload: a workflow whose first step takes text. */
     RunView startRun(UUID currentUserId, UUID workflowId, String input);

@@ -65,6 +65,19 @@ class WorkflowGraphTest {
     }
 
     @Test
+    void aStepReadingAnAnswerReadsTheRunInputWhereverItStandsAndOneReadingAnEntryDoesNot() {
+        List<WorkflowStep> steps = List.of(echo(1, "a", "{input:topic}"), echo(2, "b", "{data:tone}"),
+                echo(3, "c", "{input:topic}"), echo(4, "d", "{step:1}"));
+
+        WorkflowGraphView view = project(steps);
+
+        assertThat(view.nodes()).extracting(WorkflowGraphView.Node::readsRunInput)
+                .containsExactly(true, false, true, false);
+        assertThat(edges(view, steps)).containsExactly("1>4:reference");
+        assertThat(view.problems()).isEmpty();
+    }
+
+    @Test
     void aNamedReferenceDrawsAReferenceEdgeAndNoPreviousEdge() {
         List<WorkflowStep> steps = List.of(echo(1, "draft", null), echo(2, "voice", null),
                 echo(3, "mix", "{step:draft.title}"));

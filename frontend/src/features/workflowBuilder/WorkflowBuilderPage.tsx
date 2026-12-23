@@ -24,6 +24,7 @@ import {
 import { mapRefusal, type Refusal } from './builderErrors';
 import { builderKeys, invalidateWorkflow } from './builderKeys';
 import { isTypingTarget, shortcutOf } from './builderShortcuts';
+import { InputFormDialog } from './InputFormDialog';
 import { ReadersDialog } from './ReadersDialog';
 import { ReadsFromDialog } from './ReadsFromDialog';
 import { referenceText } from './referenceText';
@@ -750,6 +751,11 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
         onAddStep={openPalette}
       />
       <WorkflowTotal workflowId={workflowId} />
+      <InputFormDialog
+        workflowId={workflowId}
+        fields={workflow.inputFields ?? []}
+        enqueue={enqueue}
+      />
       <SaveVersionDialog workflowId={workflowId} flush={settlePanelEdits} enqueue={enqueue} />
       <PublishControl
         workflow={workflow}
@@ -890,6 +896,7 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
             onForbidden={setOwnerOnlyText}
             readersOf={(stepId) => findReaders(queryClient, workflowId, stepId)}
             steps={pickerSteps}
+            inputFields={workflow.inputFields}
             problems={graphProblems.flatMap((p) => (p.stepId === selected.id ? p.kind : []))}
             onFocusStepName={(stepId) => {
               setSelectedId(stepId);

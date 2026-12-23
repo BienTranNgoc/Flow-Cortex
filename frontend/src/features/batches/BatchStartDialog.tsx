@@ -1,3 +1,4 @@
+import type { WorkflowInputField } from '@flow-cortex/api-client';
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
@@ -23,6 +24,8 @@ const CONCURRENCIES = Array.from({ length: MAX_CONCURRENCY - MIN_CONCURRENCY + 1
 interface BatchStartDialogProps {
   readonly open: boolean;
   readonly workflowId: string;
+  /** The workflow's input form: the first line then names the columns. Empty for a workflow that takes one text. */
+  readonly fields?: readonly WorkflowInputField[];
   readonly onClose: () => void;
   /** The server said this workflow cannot run as a batch: the entry is removed once the dialog closes. */
   readonly onUnavailable: () => void;
@@ -68,9 +71,12 @@ function ruleField(problem: InputProblem): BatchField | 'file' {
 export function BatchStartDialog({
   open,
   workflowId,
+  fields = [],
   onClose,
   onUnavailable,
 }: Readonly<BatchStartDialogProps>) {
+  const hasForm = fields.length > 0;
+  const columns = fields.map((field) => field.key).join(',');
   const { t } = useTranslation();
   const navigate = useNavigate();
   const create = useCreateBatch(workflowId);
@@ -82,7 +88,7 @@ export function BatchStartDialog({
   const tabRefs = useRef<Record<Source, HTMLButtonElement | null>>({ paste: null, upload: null });
 
   const [source, setSource] = useState<Source>('paste');
-  const [text, setText] = useState('');
+  const [text, setText] = useState(hasForm ? `${columns}\n` : '');
   const [file, setFile] = useState<{ name: string; content: string } | null>(null);
   const [skipFirstLine, setSkipFirstLine] = useState(false);
   const [name, setName] = useState('');
@@ -93,7 +99,10 @@ export function BatchStartDialog({
   const [shown, setShown] = useState<BatchProblem | null>(null);
 
   const pending = create.isPending;
-  const rowCount = parsePastedRows(text).length;
+  const pastedLines = parsePastedRows(text);
+  const hasColumnLine = hasForm && pastedLines.length > 0 && !pastedLines[0]?.trimStart().startsWith('{');
+  const rowCount = pastedLines.length - (hasColumnLine ? 1 : 0);
+  const labelOf = (key: string) => fields.find((field) => field.key === key)?.label ?? key;
 
   function chooseSource(next: Source) {
     setSource(next);
@@ -142,7 +151,7 @@ export function BatchStartDialog({
             mode: 'file',
             content: file?.content ?? '',
             fileName: file?.name ?? '',
-            skipFirstLine,
+            skipFirstLine: skipFirstLine && !hasForm,
           };
     const built = buildBatchBody(input, {
       name,
@@ -152,6 +161,10 @@ export function BatchStartDialog({
     setShown(null);
     if (!built.ok) {
       setLocal(source === 'upload' && file === null ? { kind: 'noContent' } : built.problem);
+      return;
+    }
+    if (source === 'paste' && rowCount === 0) {
+      setLocal({ kind: 'noRows' });
       return;
     }
     setLocal(null);
@@ -245,7 +258,9 @@ export function BatchStartDialog({
               }}
             />
             <p id={`${ids}-rows-help`} className="batch-help">
-              {t('batches.dialog.rowsHelp')}
+              {hasForm
+                ? t('batches.dialog.formRowsHelp', { columns })
+                : t('batches.dialog.rowsHelp')}
             </p>
             <p className="batch-counter">{t('batches.dialog.rowCount', { count: rowCount })}</p>
             {rowsText && (
@@ -272,21 +287,25 @@ export function BatchStartDialog({
               onChange={(event) => void onFile(event.target.files?.[0])}
             />
             <p id={`${ids}-file-help`} className="batch-help">
-              {t('batches.dialog.fileHelp')}
+              {hasForm
+                ? t('batches.dialog.formFileHelp', { columns })
+                : t('batches.dialog.fileHelp')}
             </p>
             <p aria-live="polite" className="batch-counter">
               {file
                 ? t('batches.dialog.fileChosen', { name: file.name })
                 : t('batches.dialog.fileNone')}
             </p>
-            <label className="batch-check">
-              <input
-                type="checkbox"
-                checked={skipFirstLine}
-                onChange={(event) => setSkipFirstLine(event.target.checked)}
-              />
-              {t('batches.dialog.skipFirstLine')}
-            </label>
+            {!hasForm && (
+              <label className="batch-check">
+                <input
+                  type="checkbox"
+                  checked={skipFirstLine}
+                  onChange={(event) => setSkipFirstLine(event.target.checked)}
+                />
+                {t('batches.dialog.skipFirstLine')}
+              </label>
+            )}
             {contentText && (
               <p className="batch-error" role="alert">
                 {contentText}
@@ -362,6 +381,17 @@ export function BatchStartDialog({
               <div role="alert" className="batch-alert">
                 <p>{alertProblem.message}</p>
                 {alertProblem.detail && <p>{alertProblem.detail}</p>}
+                {alertProblem.rows && (
+                  <ul>
+                    {alertProblem.rows.map(({ row, field, reason }) => (
+                      <li key={`${row}-${field ?? ''}`}>
+                        {field
+                          ? t('batches.errors.formAnswer', { row, field: labelOf(field), reason })
+                          : reason}
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {alertProblem.linkToList && (
                   <Link className="batch-link" to="/runs/batches">
                     {t('batches.errors.unfinishedLink')}

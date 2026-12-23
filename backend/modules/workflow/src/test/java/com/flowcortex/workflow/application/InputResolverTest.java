@@ -140,6 +140,23 @@ class InputResolverTest {
     }
 
     @Test
+    void aFieldReferenceReadsTheRunsAnswerOnAnyStep() {
+        Map<String, String> answers = Map.of("topic", "Tea");
+
+        assertThat(resolver.resolve(1, "{input:topic}", "all", answers, Map.of())).isEqualTo("Tea");
+        assertThat(resolver.resolve(3, "{input:topic}", "all", answers, Map.of())).isEqualTo("Tea");
+        assertThat(resolver.resolve(2, "{input:left_empty}", "all", answers, Map.of())).isEmpty();
+        assertThat(resolver.resolve(1, null, "all", answers, Map.of())).isEqualTo("all");
+    }
+
+    @Test
+    void aFieldReferenceInARunWithoutAFormThrows() {
+        assertThatThrownBy(() -> resolver.resolve(1, "{input:topic}", "all", null, Map.of()))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("{input:topic}");
+    }
+
+    @Test
     void inputRefToAMissingFieldThrows() {
         Map<Integer, String> priorOutputs = new LinkedHashMap<>();
         priorOutputs.put(1, "{\"other\":\"value\"}");

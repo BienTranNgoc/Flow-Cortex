@@ -48,6 +48,10 @@ public class BatchRun {
     @Column(name = "acknowledge_cost", nullable = false, updatable = false)
     private boolean acknowledgeCost;
 
+    /** Whether each row's input is a JSON object of answers to the workflow's input form, not a plain text. */
+    @Column(name = "form_input", nullable = false, updatable = false)
+    private boolean formInput;
+
     @Column(name = "status", nullable = false, updatable = false)
     private String status;
 
@@ -124,6 +128,15 @@ public class BatchRun {
 
     public short getConcurrency() {
         return concurrency;
+    }
+
+    public BatchRun withFormInput(boolean formInput) {
+        this.formInput = formInput;
+        return this;
+    }
+
+    public boolean isFormInput() {
+        return formInput;
     }
 
     public boolean isAcknowledgeCost() {

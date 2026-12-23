@@ -223,7 +223,7 @@ public class WorkflowShowcases {
         }
         Content content = steps.findLastSteps(List.of(runId)).stream().findFirst().map(this::content).orElse(null);
         if (content == null || registry.ingestTypes().contains(content.step().getType())
-                || (content.text() != null && SampleInputGuard.repeatsInput(content.text(), run.getInput()))) {
+                || (content.text() != null && SampleInputGuard.repeatsInput(content.text(), run))) {
             throw nothingToShow();
         }
         String privateKey = privateEntries.privateKeys(List.of(runId)).get(runId);

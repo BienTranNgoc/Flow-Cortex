@@ -16,6 +16,7 @@ import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.LocalizedStatusException;
 import com.flowcortex.shared.web.UnprocessableEntityException;
 import com.flowcortex.workflow.api.AdVideoWorkflow;
+import com.flowcortex.workflow.api.InputField;
 import com.flowcortex.workflow.api.RunOptions;
 import com.flowcortex.workflow.api.RunStartGuard.StartContext;
 import com.flowcortex.workflow.domain.Workflow;
@@ -92,9 +93,13 @@ class WorkflowCallStepExecutorTest {
         return parent;
     }
 
+    private void serves(Workflow workflow, List<WorkflowStep> steps) {
+        when(served.served(workflow, owner)).thenReturn(new ServedDefinitions.ServedSteps(steps, null, List.of()));
+    }
+
     private void givenValidChild() {
         when(workflows.findVisibleTo(childWorkflowId, owner)).thenReturn(Optional.of(child));
-        when(served.stepsFor(child, owner)).thenReturn(childSteps);
+        serves(child, childSteps);
         when(registry.isAvailable(any(), any())).thenReturn(true);
         when(mediaJobs.isEnabled()).thenReturn(true);
     }
@@ -205,7 +210,7 @@ class WorkflowCallStepExecutorTest {
         parentAtDepth(0, null);
         Workflow adVideo = new Workflow(AdVideoWorkflow.ID, Workflow.SYSTEM_OWNER_ID, "Ad Video", true);
         when(workflows.findVisibleTo(AdVideoWorkflow.ID, owner)).thenReturn(Optional.of(adVideo));
-        when(served.stepsFor(adVideo, owner)).thenReturn(childSteps);
+        serves(adVideo, childSteps);
 
         assertFails(contextFor(AdVideoWorkflow.ID), "workflow_call_unsupported");
     }
@@ -227,8 +232,7 @@ class WorkflowCallStepExecutorTest {
 
     private void givenChildStartingWith(String type) {
         when(workflows.findVisibleTo(childWorkflowId, owner)).thenReturn(Optional.of(child));
-        when(served.stepsFor(child, owner)).thenReturn(List.of(
-                new WorkflowStep(UUID.randomUUID(), childWorkflowId, (short) 1, "a", type, null)));
+        serves(child, List.of(new WorkflowStep(UUID.randomUUID(), childWorkflowId, (short) 1, "a", type, null)));
         when(mediaJobs.isEnabled()).thenReturn(true);
     }
 
@@ -281,7 +285,7 @@ class WorkflowCallStepExecutorTest {
         parentAtDepth(0, null);
         givenValidChild();
         String config = "{\"child\":{\"type\":\"tts\"}}";
-        when(served.stepsFor(child, owner)).thenReturn(List.of(
+        serves(child, List.of(
                 new WorkflowStep(UUID.randomUUID(), childWorkflowId, (short) 1, "each", "iterate", null, config)));
         when(registry.isAvailable("iterate")).thenReturn(true);
         when(registry.isAvailable("iterate", config)).thenReturn(false);
@@ -327,13 +331,20 @@ class WorkflowCallStepExecutorTest {
         List<WorkflowStep> send = List.of(new WorkflowStep(UUID.randomUUID(), childWorkflowId, (short) 1, "Send",
                 "slack.deliver", null));
         when(workflows.findVisibleTo(childWorkflowId, owner)).thenReturn(Optional.of(own));
-        when(served.stepsFor(own, owner)).thenReturn(send);
+        serves(own, send);
         when(registry.isAvailable(any(), any())).thenReturn(true);
         when(mediaJobs.isEnabled()).thenReturn(true);
         when(workflows.findById(parentWorkflowId))
                 .thenReturn(Optional.of(new Workflow(parentWorkflowId, UUID.randomUUID(), "Public", true)));
 
         assertFails(contextFor(childWorkflowId), "workflow_call_child_connector_not_owner");
+
+        // The same answer when the called workflow has a form the input does not fit: nothing about the form is said.
+        InputField topic = new InputField("topic", "Topic", null, InputField.SHORT_TEXT, true, null, null, null, null,
+                null);
+        when(served.served(own, owner)).thenReturn(new ServedDefinitions.ServedSteps(send, null, List.of(topic)));
+        assertFails(contextFor(childWorkflowId), "workflow_call_child_connector_not_owner");
+        serves(own, send);
 
         when(workflows.findById(parentWorkflowId))
                 .thenReturn(Optional.of(new Workflow(parentWorkflowId, owner, "Mine", true)));
@@ -396,7 +407,7 @@ class WorkflowCallStepExecutorTest {
         parentAtDepth(0, null);
         when(workflows.findVisibleTo(childWorkflowId, owner)).thenReturn(Optional.of(child));
         IllegalArgumentException cause = new IllegalArgumentException("snapshot unreadable");
-        when(served.stepsFor(child, owner)).thenThrow(cause);
+        when(served.served(child, owner)).thenThrow(cause);
 
         assertThatThrownBy(() -> executor(true).execute(contextFor(childWorkflowId)))
                 .isInstanceOfSatisfying(StepFailedException.class, e -> {

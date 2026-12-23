@@ -1,8 +1,8 @@
 import {
   ApiError,
   authHeaders,
-  listAdminChatConversations,
   readAdminChatConversation,
+  searchAdminChatConversations,
 } from '@flow-cortex/api-client';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
@@ -42,7 +42,7 @@ export function ChatLogPage() {
   const query = useQuery({
     queryKey: ['admin', 'chat', 'conversations', q, page],
     queryFn: () =>
-      unwrapSupport(listAdminChatConversations({ q, page, size: PAGE_SIZE }, authHeaders())),
+      unwrapSupport(searchAdminChatConversations({ q, page, size: PAGE_SIZE }, authHeaders())),
     enabled: q !== '',
     placeholderData: keepPreviousData,
   });
@@ -80,7 +80,14 @@ export function ChatLogPage() {
         description={t('chat.log.description')}
       />
       {read.data ? (
-        <ChatLogThread log={read.data} onBack={() => read.reset()} />
+        <ChatLogThread
+          log={read.data}
+          onBack={() => read.reset()}
+          onReadAgain={() => {
+            setTarget(read.data.conversation.id);
+            read.reset();
+          }}
+        />
       ) : (
         <>
           <form className="cortex-admin-toolbar" role="search" onSubmit={search}>

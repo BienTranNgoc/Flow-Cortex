@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://flowcortex.dev/contracts/workflow-artifact.schema.json",
   "title": "WorkflowArtifact",
-  "description": "A workflow definition moved between environments: its name, its ordered steps and, when it has any, its data-store entries; nothing environment-bound (no id, owner, status, sharing or fork data). Every key of a step is always written (null, never omitted); the dataStore section is written only when there are entries and a file without it is valid. Rules a schema cannot state, enforced by the importer: stepOrder equals the step's 1-based position; each step's config, serialized, is at most 50000 characters; a data-store entry must satisfy the store's own rules (key of 1 to 100 letters, digits, dot, underscore or hyphen and not only dots, a dataType of 1 to 32 lowercase letters, digits, underscore or hyphen, a value of at most 524288 bytes compact, at most 100 distinct keys); documents nested deeper than 64 levels and object keys longer than 1000 characters are refused; duplicate keys are refused. String lengths count code points.",
+  "description": "A workflow definition moved between environments: its name, its ordered steps and, when it has any, its data-store entries and the fields of its input form (the inputForm section, written only when the workflow has a form); nothing environment-bound (no id, owner, status, sharing or fork data). Every key of a step is always written (null, never omitted); the dataStore section is written only when there are entries and a file without it is valid. Rules a schema cannot state, enforced by the importer: stepOrder equals the step's 1-based position; each step's config, serialized, is at most 50000 characters; a data-store entry must satisfy the store's own rules (key of 1 to 100 letters, digits, dot, underscore or hyphen and not only dots, a dataType of 1 to 32 lowercase letters, digits, underscore or hyphen, a value of at most 524288 bytes compact, at most 100 distinct keys); documents nested deeper than 64 levels and object keys longer than 1000 characters are refused; duplicate keys are refused. String lengths count code points.",
   "type": "object",
   "additionalProperties": false,
   "required": ["formatVersion", "exportedAt", "workflow", "steps"],
@@ -25,9 +25,37 @@
     "dataStore": {
       "type": "array",
       "items": { "$ref": "#/$defs/dataEntry" }
+    },
+    "inputForm": {
+      "type": "array",
+      "maxItems": 30,
+      "items": { "$ref": "#/$defs/inputField" }
     }
   },
   "$defs": {
+    "inputField": {
+      "title": "WorkflowInputField",
+      "description": "One field a member fills in to start the workflow; a step reads its answer with {input:key}. Keys are unique; maxLength is for a text, min and max for a number, options for a choice; a file has no default.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "label", "type", "required"],
+      "properties": {
+        "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,39}$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "help": { "type": ["string", "null"], "maxLength": 300 },
+        "type": { "enum": ["short_text", "long_text", "number", "yes_no", "choice", "date", "link", "file"] },
+        "required": { "type": "boolean" },
+        "defaultValue": { "type": ["string", "null"] },
+        "maxLength": { "type": ["integer", "null"], "minimum": 1, "maximum": 10000 },
+        "min": { "type": ["number", "null"] },
+        "max": { "type": ["number", "null"] },
+        "options": {
+          "type": "array",
+          "maxItems": 50,
+          "items": { "type": "string", "minLength": 1, "maxLength": 200 }
+        }
+      }
+    },
     "dataEntry": {
       "title": "WorkflowArtifactDataEntry",
       "type": "object",

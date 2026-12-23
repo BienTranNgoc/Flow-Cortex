@@ -19,6 +19,7 @@ const WORKFLOW: WorkflowResponse = {
   bookmarked: false,
   forkCount: 0,
   startInput: 'text',
+  inputFields: [],
   steps: [],
 };
 const SHOWCASE = '/api/v1/workflows/w1/showcase';
