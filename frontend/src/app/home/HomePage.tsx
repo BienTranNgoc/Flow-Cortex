@@ -1,6 +1,5 @@
 import type { RunHistoryRowResponse, WorkflowResponse } from '@flow-cortex/api-client';
-import { NodiMark } from '@flow-cortex/ui-kit';
-import { ArrowRight, ChatsCircle, Plus } from '@phosphor-icons/react';
+import { ArrowRight } from '@phosphor-icons/react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -21,6 +20,8 @@ import { PageContainer } from '../layout/PageContainer';
 import { Skeleton } from '../Skeleton';
 import { StatusBlock } from '../StatusBlock';
 import { useFeatures } from '../useFeatures';
+import { HomeHero } from './HomeHero';
+import { HomeShowcase, type ShowcaseCardItem } from './HomeShowcase';
 import { coverAsset, coverForWorkflow, type CoverKind } from './workflowCover';
 import { WorkflowCoverMedia } from './WorkflowCoverMedia';
 import './HomePage.css';
@@ -48,7 +49,7 @@ const EMPTY_RUNS: readonly RunHistoryRowResponse[] = [];
 
 function HomeSkeleton({ label }: Readonly<{ label: string }>) {
   return (
-    <PageContainer variant="launchpad" className="launchpad">
+    <PageContainer variant="launchpad" className="launchpad home-page">
       <BusyRegion label={label}>
         <Skeleton shape="row" />
         <div className="launchpad-cover-grid">
@@ -119,7 +120,7 @@ function toCardItem(
     key: workflow.id ?? workflow.name ?? 'workflow',
     to: isBuiltinCv ? '/check-cv' : workflow.id ? `/workflows/${workflow.id}` : '/workflows',
     title: isBuiltinCv
-      ? t('cvCheck.card.title', 'CV Checker')
+      ? t('cvCheck.homeCard.title', 'CV Checker')
       : (workflow.name ?? t('dashboard.card.untitled')),
     description: meta.description,
     categoryLabel: t(`dashboard.filter.${meta.category}`),
@@ -133,7 +134,7 @@ function toCardItem(
 export function HomePage() {
   const { t } = useTranslation();
   const locale = activeLocale();
-  const { chat } = useFeatures();
+  const features = useFeatures();
   const meQuery = useMeQuery();
   const workflowsQuery = useWorkflowsQuery();
   const capabilitiesQuery = useCapabilitiesQuery();
@@ -179,6 +180,38 @@ export function HomePage() {
     [t, locale],
   );
 
+  const showcaseItems = useMemo<ShowcaseCardItem[]>(() => {
+    const items: ShowcaseCardItem[] = [
+      {
+        key: 'showcase-cv-check',
+        to: '/check-cv',
+        title: cvCheckCard.title,
+        description: cvCheckCard.description,
+        badge: t('common.home.showcase.badgeTool'),
+        coverSrc: coverAsset('cv-check'),
+      },
+    ];
+    const featuredWorkflow = workflows.find((w) => {
+      if (isBuiltinCvCheckWorkflow(w)) return false;
+      const cover = coverForWorkflow(w);
+      return cover !== null && cover.src !== null;
+    });
+    if (featuredWorkflow) {
+      const card = toCardItem(featuredWorkflow, t, locale);
+      if (card.coverSrc) {
+        items.push({
+          key: `showcase-${card.key}`,
+          to: card.to,
+          title: card.title,
+          description: card.description,
+          badge: t('common.home.showcase.badgeWorkflow'),
+          coverSrc: card.coverSrc,
+        });
+      }
+    }
+    return items;
+  }, [cvCheckCard, workflows, t, locale]);
+
   const displayedCards = useMemo<LaunchpadCardItem[]>(() => {
     if (activeTab === 'saved') {
       return workflows
@@ -212,7 +245,7 @@ export function HomePage() {
   if (meQuery.isLoading) return <HomeSkeleton label={t('common.home.loading')} />;
   if (meQuery.isError) {
     return (
-      <PageContainer variant="launchpad" className="launchpad">
+      <PageContainer variant="launchpad" className="launchpad home-page">
         <StatusBlock
           kind="error"
           message={t('common.home.loadProfileError')}
@@ -242,9 +275,13 @@ export function HomePage() {
   }
 
   const recentSection = (
-    <section className="launchpad-recent" aria-labelledby="launchpad-recent-title">
+    <section
+      className="launchpad-recent"
+      data-testid="home-section-recent"
+      aria-labelledby="launchpad-recent-title"
+    >
       <header className="launchpad-cards__head">
-        <h2 id="launchpad-recent-title" className="launchpad-section-title">
+        <h2 id="launchpad-recent-title" className="home-section-title">
           {t('common.home.recentRunsTitle')}
         </h2>
         <Link to="/runs" className="launchpad-section-link">
@@ -317,10 +354,14 @@ export function HomePage() {
   );
 
   const cardsSection = (
-    <section className="launchpad-cards" aria-labelledby="launchpad-cards-title">
+    <section
+      className="launchpad-cards"
+      data-testid="home-section-foryou"
+      aria-labelledby="launchpad-cards-title"
+    >
       <header className="launchpad-cards__head">
         <div className="launchpad-cards__title-group">
-          <h2 id="launchpad-cards-title" className="launchpad-section-title">
+          <h2 id="launchpad-cards-title" className="home-section-title">
             {t('common.home.popularTitle')}
           </h2>
           <fieldset className="launchpad-pill-tabs">
@@ -423,70 +464,44 @@ export function HomePage() {
   );
 
   return (
-    <PageContainer variant="launchpad" className="launchpad">
-      <section className="launchpad-hero" aria-labelledby="launchpad-hero-heading">
-        <div className="launchpad-hero__main">
-          <div className="launchpad-hero__halo" aria-hidden="true">
-            <NodiMark size={64} />
-          </div>
-          <div className="launchpad-hero__copy">
-            <h1 id="launchpad-hero-heading" className="launchpad-hero__title" tabIndex={-1}>
-              {greeting}
-            </h1>
-            <p className="launchpad-hero__lede">{t('common.home.lede')}</p>
-            <div className="launchpad-hero__actions">
-              <Link to="/workflows" className="cortex-btn cortex-btn--primary">
-                <Plus size={16} weight="bold" aria-hidden="true" />
-                {t('common.home.start')}
-              </Link>
-              {chat && (
-                <Link to="/chat" className="cortex-btn cortex-btn--ghost">
-                  <ChatsCircle size={16} aria-hidden="true" />
-                  {t('common.home.openAssistant')}
-                  <ArrowRight size={14} weight="bold" aria-hidden="true" />
-                </Link>
-              )}
-            </div>
-          </div>
-        </div>
+    <PageContainer variant="launchpad" className="launchpad home-page" data-testid="home-page">
+      <HomeHero greeting={greeting} features={features} />
 
-        <aside className="launchpad-hero__focus" aria-label={t('common.home.attentionTitle')}>
-          <div className="launchpad-hero__focus-label">{t('common.home.attentionTitle')}</div>
-          {trayStatus ??
-            (attentionRuns.length > 0 ? (
-              <ul className="launchpad-attention-list">
-                {attentionRuns.map((run) => (
-                  <li key={run.id}>
-                    <Link to={`/runs/${run.id}`} className="launchpad-attention-row">
-                      <span className="launchpad-attention-row__name">{runName(run)}</span>
-                      <span className={statusPillClass(run.status)}>
-                        {t(`runHistory.status.${run.status}`)}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="launchpad-hero__focus-desc">{t('common.home.attentionEmpty')}</p>
-            ))}
-          <Link to="/runs" className="cortex-btn cortex-btn--ghost launchpad-hero__focus-btn">
-            {t('common.home.openRuns')}
-            <ArrowRight size={14} weight="bold" aria-hidden="true" />
-          </Link>
+      <div className="home-curated">
+        <aside className="home-attention" aria-label={t('common.home.attentionTitle')}>
+          <div className="home-attention__head">
+            <span className="home-attention__label">{t('common.home.attentionTitle')}</span>
+            <Link to="/runs" className="home-attention__link">
+              {t('common.home.openRuns')}
+              <ArrowRight size={14} weight="bold" aria-hidden="true" />
+            </Link>
+          </div>
+          <div className="home-attention__body">
+            {trayStatus ??
+              (attentionRuns.length > 0 ? (
+                <ul className="home-attention__list">
+                  {attentionRuns.map((run) => (
+                    <li key={run.id}>
+                      <Link to={`/runs/${run.id}`} className="home-attention__row">
+                        <span className="home-attention__name">{runName(run)}</span>
+                        <span className={statusPillClass(run.status)}>
+                          {t(`runHistory.status.${run.status}`)}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="home-attention__empty">{t('common.home.attentionEmpty')}</p>
+              ))}
+          </div>
         </aside>
-      </section>
 
-      {continueRuns.length > 0 ? (
-        <>
-          {recentSection}
-          {cardsSection}
-        </>
-      ) : (
-        <>
-          {cardsSection}
-          {recentSection}
-        </>
-      )}
+        <HomeShowcase items={showcaseItems} loading={workflowsQuery.isLoading} />
+
+        {cardsSection}
+        {recentSection}
+      </div>
     </PageContainer>
   );
 }
