@@ -18,6 +18,7 @@ import { RegisterPage } from './features/auth/RegisterPage';
 import { ProfilePage } from './features/auth/ProfilePage';
 import { RequireAuth } from './features/auth/RequireAuth';
 import { SetPasswordPage } from './features/auth/SetPasswordPage';
+import { PassportPage } from './features/passport/PassportPage';
 import { RunProgressPage } from './features/workflow/RunProgressPage';
 import { WorkflowDetailPage } from './features/workflow/WorkflowDetailPage';
 import { WorkflowsListPage } from './features/workflow/WorkflowsListPage';
@@ -50,6 +51,8 @@ export function App() {
             {/* Not behind RequireAuth: the emailed link opens it signed out. */}
             <Route path="/set-password" element={<SetPasswordPage />} />
           </Route>
+          {/* Outside both shells: open to strangers, and in Vietnamese while the shells are English. */}
+          <Route path="/p/:code" element={<PassportPage />} />
           <Route
             element={
               <RequireAuth>

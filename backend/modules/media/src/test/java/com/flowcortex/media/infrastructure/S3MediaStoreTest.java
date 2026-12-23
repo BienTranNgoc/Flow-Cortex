@@ -3,6 +3,7 @@ package com.flowcortex.media.infrastructure;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.flowcortex.media.api.MediaDigest;
 import com.flowcortex.media.api.UploadRejectedException;
 import com.flowcortex.media.application.MediaProperties;
 import com.sun.net.httpserver.HttpServer;
@@ -184,6 +185,57 @@ class S3MediaStoreTest {
                     .isInstanceOfAny(ApiCallTimeoutException.class, ApiCallAttemptTimeoutException.class);
         } finally {
             slower.stop(0);
+        }
+    }
+
+    @Test
+    void anObjectsDigestIsTheSha256AndTheSizeOfItsBytes() throws IOException {
+        HttpServer known = fakeStore(200, "abc", new ConcurrentHashMap<>());
+        try (S3MediaStore local = storeAt(known)) {
+            assertThat(local.digest("flowcortex-media", "runs/r/steps/8/dubbed.mp4")).contains(new MediaDigest(
+                    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", 3));
+        } finally {
+            known.stop(0);
+        }
+
+        // The published SHA-256 vector of one million letters a: far longer than one read buffer.
+        HttpServer million = fakeStore(200, "a".repeat(1_000_000), new ConcurrentHashMap<>());
+        try (S3MediaStore local = storeAt(million)) {
+            assertThat(local.digest("flowcortex-media", "runs/r/steps/8/dubbed.mp4")).contains(new MediaDigest(
+                    "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0", 1_000_000));
+        } finally {
+            million.stop(0);
+        }
+    }
+
+    @Test
+    void onlyAMissingObjectHasNoDigestARefusedReadFails() throws IOException {
+        HttpServer missing = fakeStore(404, "<Error><Code>NoSuchKey</Code>"
+                + "<Message>The specified key does not exist.</Message></Error>", new ConcurrentHashMap<>());
+        try (S3MediaStore local = storeAt(missing)) {
+            assertThat(local.digest("flowcortex-media", "runs/r/steps/8/dubbed.mp4")).isEmpty();
+        } finally {
+            missing.stop(0);
+        }
+
+        HttpServer denied = fakeStore(403, "<Error><Code>AccessDenied</Code><Message>Access Denied.</Message></Error>",
+                new ConcurrentHashMap<>());
+        try (S3MediaStore local = storeAt(denied)) {
+            assertThatThrownBy(() -> local.digest("flowcortex-media", "runs/r/steps/8/dubbed.mp4"))
+                    .isInstanceOf(S3Exception.class);
+        } finally {
+            denied.stop(0);
+        }
+    }
+
+    @Test
+    void aDigestOutlivesTheApiCallTimeouts() throws IOException {
+        HttpServer slow = fakeStore(200, "abc", new ConcurrentHashMap<>(), Duration.ofMillis(700));
+        try (S3MediaStore local = new S3MediaStore(properties("http://127.0.0.1:" + slow.getAddress().getPort(),
+                Duration.ofMillis(400), Duration.ofMillis(200), Duration.ofSeconds(5)))) {
+            assertThat(local.digest("flowcortex-media", "runs/r/steps/8/dubbed.mp4")).isPresent();
+        } finally {
+            slow.stop(0);
         }
     }
 

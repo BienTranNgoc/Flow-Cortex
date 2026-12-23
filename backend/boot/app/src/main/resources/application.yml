@@ -389,4 +389,5 @@ flowcortex:
       api-call-attempt-timeout: 2s
       # Except a run-input copy: server-side, but it grows with the file (up to max-video-bytes),
       # so it has its own bound for the call and each attempt. It runs before any run transaction.
+      # Reading an output to digest it grows the same way and shares the bound.
       copy-timeout: 2m

@@ -1,11 +1,19 @@
 package com.flowcortex.media.infrastructure;
 
+import com.flowcortex.media.api.MediaDigest;
 import com.flowcortex.media.api.UploadRejectedException;
 import com.flowcortex.media.application.MediaProperties;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.URI;
+import java.security.DigestOutputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -134,6 +142,34 @@ public class S3MediaStore implements AutoCloseable {
         } catch (NoSuchKeyException e) {
             return Optional.empty();
         }
+    }
+
+    /**
+     * SHA-256 and size of the object, streamed through one small buffer, or empty if there is no object at
+     * {@code key}. Bounded by the copy timeout: like a copy, its duration grows with the object.
+     */
+    public Optional<MediaDigest> digest(String bucket, String key) {
+        try {
+            return Optional.of(client.getObject(request -> request
+                    .bucket(bucket).key(key)
+                    .overrideConfiguration(timeouts -> timeouts
+                            .apiCallTimeout(copyTimeout)
+                            .apiCallAttemptTimeout(copyTimeout)),
+                    (response, body) -> digest(body)));
+        } catch (NoSuchKeyException e) {
+            return Optional.empty();
+        }
+    }
+
+    private static MediaDigest digest(InputStream body) throws IOException {
+        MessageDigest sha256;
+        try {
+            sha256 = MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("Every JDK provides SHA-256", e);
+        }
+        long bytes = body.transferTo(new DigestOutputStream(OutputStream.nullOutputStream(), sha256));
+        return new MediaDigest(HexFormat.of().formatHex(sha256.digest()), bytes);
     }
 
     /**

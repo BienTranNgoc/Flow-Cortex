@@ -1863,6 +1863,29 @@ describe('RunProgressPage — a dub run', () => {
     expect(calls.some((call) => call.path.startsWith('/api/v1/workflows'))).toBe(false);
   });
 
+  it('offers the passport on a completed dub run, and keeps the video when it cannot be read', async () => {
+    renderRun(dubRun(), {
+      [`GET ${DUBBED_URL}`]: { status: 200, body: LINK },
+      'GET /api/v1/runs/r1/passport': { status: 500, body: { status: 500 } },
+    });
+
+    const card = await screen.findByRole('region', { name: 'Video passport' });
+    expect(await within(card).findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Download video' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['a failed dub run', () => dubRun({ order: 8, code: 'compose_failed' })],
+    ['a dub run still going', () => ({ ...dubRun(), status: 'running' })],
+    ['a completed run that is not a dub', completedPipeline],
+  ])('offers no passport on %s', async (_, body) => {
+    const { calls } = renderRun(body());
+
+    await screen.findByText('File: ' + body().input);
+    expect(screen.queryByRole('region', { name: 'Video passport' })).not.toBeInTheDocument();
+    expect(calls.some((call) => call.path.endsWith('/passport'))).toBe(false);
+  });
+
   it('shows no "Your video" block on a run whose last step stored no video', async () => {
     const { queryClient } = renderRun(completedPipeline());
 

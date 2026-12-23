@@ -102,6 +102,20 @@
   margin-top: 0;
 }
 
+@media (min-width: 900px) {
+  .run-result-pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    align-items: start;
+    gap: 1.25rem;
+  }
+
+  /* Level with the video card, which starts under the "Your video" heading. */
+  .run-result-pair .run-result + .passport-card {
+    margin-top: 2rem;
+  }
+}
+
 .run-result-loading {
   display: block;
   margin: 0.5rem 0;

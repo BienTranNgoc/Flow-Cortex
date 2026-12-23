@@ -2,6 +2,7 @@ package com.flowcortex.media.application;
 
 import com.flowcortex.media.api.MediaCapability;
 import com.flowcortex.media.api.MediaAssetInput;
+import com.flowcortex.media.api.MediaDigest;
 import com.flowcortex.media.api.MediaDownload;
 import com.flowcortex.media.api.MediaJob;
 import com.flowcortex.media.api.MediaJobInput;
@@ -358,6 +359,20 @@ class MediaJobsImpl implements MediaJobs {
         }
         LOG.info("Run object stored: bucket={} key={} bytes={}", bucket, key, bytes.length);
         return new MediaOutput(name, bucket, key, mime, (long) bytes.length, null);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NEVER)
+    public Optional<MediaDigest> digest(String bucket, String key) {
+        if (!isDownloadable(bucket)) {
+            throw new IllegalArgumentException("Only objects in the media bucket are digested, not " + bucket);
+        }
+        try {
+            return store.digest(bucket, key);
+        } catch (SdkException e) {
+            LOG.warn("Stored output not digested: bucket={} key={}", bucket, key, e);
+            throw new MediaStoreUnavailableException("The object store did not serve the file", e);
+        }
     }
 
     private static UploadRejectedException refused(String bucket, String key, String reason, String sentence) {

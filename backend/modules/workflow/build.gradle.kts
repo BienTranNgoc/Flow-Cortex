@@ -23,6 +23,8 @@ dependencies {
     implementation("io.micrometer:micrometer-core")
     // The run id travels as trace baggage on everything a run sends.
     implementation("io.micrometer:micrometer-tracing")
+    // The QR code of a video passport's link.
+    implementation("com.google.zxing:core:${providers.gradleProperty("zxingVersion").get()}")
     // @Schema marks always-present response fields required in the OpenAPI snapshot; :boot:app
     // brings springdoc (and these annotations) at runtime, so compile-only here.
     compileOnly("org.springdoc:springdoc-openapi-starter-common:${providers.gradleProperty("springdocVersion").get()}")

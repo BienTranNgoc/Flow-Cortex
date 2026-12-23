@@ -3,6 +3,7 @@ package com.flowcortex.media.api;
 import com.flowcortex.media.api.provider.ProviderJob;
 import java.util.UUID;
 import java.util.List;
+import java.util.Optional;
 
 /** Port of the media engine for the modules that dispatch remote work. */
 public interface MediaJobs {
@@ -101,4 +102,14 @@ public interface MediaJobs {
      * @throws MediaStoreUnavailableException if the store does not take the write
      */
     MediaOutput putRunObject(UUID runId, int stepOrder, String name, String mime, byte[] bytes);
+
+    /**
+     * Reads the stored output {@code bucket}/{@code key} once, without holding it in memory, and digests the
+     * same bytes {@link #presignedGet} serves. Call it outside any transaction: it takes as long as the read.
+     * @return empty if there is no such object
+     * @throws IllegalArgumentException if {@code bucket} is not the media bucket
+     * @throws MediaStoreUnavailableException if the store does not serve the object
+     * @throws org.springframework.transaction.IllegalTransactionStateException if a transaction is active
+     */
+    Optional<MediaDigest> digest(String bucket, String key);
 }

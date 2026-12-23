@@ -16,6 +16,7 @@ import static org.mockito.Mockito.when;
 
 import com.flowcortex.media.api.MediaCapability;
 import com.flowcortex.media.api.MediaAssetInput;
+import com.flowcortex.media.api.MediaDigest;
 import com.flowcortex.media.api.MediaDownload;
 import com.flowcortex.media.api.MediaJob;
 import com.flowcortex.media.api.MediaJobInput;
@@ -365,6 +366,30 @@ class MediaJobsImplTest {
             assertThatThrownBy(() -> tx.executeWithoutResult(status -> jobs.copyRunInputs(runId, upload)))
                     .isInstanceOf(IllegalTransactionStateException.class);
             verify(store, org.mockito.Mockito.times(1)).copy(anyString(), anyString(), anyString(), anyString());
+        });
+    }
+
+    @Test
+    void anOutputIsDigestedOnlyFromTheMediaBucketAndOutsideAnyTransaction() {
+        runner.run(context -> {
+            MediaJobs jobs = context.getBean(MediaJobs.class);
+            S3MediaStore store = context.getBean(S3MediaStore.class);
+            TransactionTemplate tx = new TransactionTemplate(context.getBean(PlatformTransactionManager.class));
+            MediaDigest digest = new MediaDigest("ab".repeat(32), 3);
+            when(store.digest("flowcortex-media", "k")).thenReturn(Optional.of(digest));
+            when(store.digest("flowcortex-media", "gone")).thenReturn(Optional.empty());
+            when(store.digest("flowcortex-media", "down")).thenThrow(SdkException.create("timed out", null));
+
+            assertThat(jobs.digest("flowcortex-media", "k")).contains(digest);
+            assertThat(jobs.digest("flowcortex-media", "gone")).isEmpty();
+            assertThatThrownBy(() -> jobs.digest("flowcortex-media", "down"))
+                    .isInstanceOf(MediaStoreUnavailableException.class);
+            assertThatThrownBy(() -> jobs.digest("flowcortex-uploads", "k"))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> tx.executeWithoutResult(status -> jobs.digest("flowcortex-media", "k")))
+                    .isInstanceOf(IllegalTransactionStateException.class);
+            verify(store, never()).digest(eq("flowcortex-uploads"), anyString());
+            verify(store, org.mockito.Mockito.times(1)).digest("flowcortex-media", "k");
         });
     }
 

@@ -93,7 +93,7 @@ class TtsStepExecutorTest {
 
         verify(gemini, times(1)).speak("Xin chào <long pause> Tạm biệt", "Charon");
         verify(gemini, never()).generateJson(anyString(), anyString());
-        assertThat(output).isEqualTo("{\"voiced\":2}");
+        assertThat(output).isEqualTo("{\"voiced\":2,\"reworded\":[]}");
         assertThat(storedText.get("voice-manifest.json")).isEqualTo("{\"voice\":\"Charon\",\"model\":\""
                 + VOICE_MODEL + "\",\"segments\":[{\"index\":1,\"startMs\":500,\"endMs\":3100,\"vi\":\"Xin chào\"},"
                 + "{\"index\":3,\"startMs\":5000,\"endMs\":9800,\"vi\":\"Tạm biệt\"}]}");
@@ -123,8 +123,10 @@ class TtsStepExecutorTest {
                 segment(2, 3500, 9800, "Vừa vặn", false),
                 segment(3, 10000, 12600, LONG_LINE, false)), "female");
 
-        executor().execute(context);
+        String output = executor().execute(context);
 
+        assertThat(output).isEqualTo("{\"voiced\":3,\"reworded\":[{\"index\":1,\"vi\":\"Chào cả nhà\"},"
+                + "{\"index\":3,\"vi\":\"Đi chợ sớm\"}]}");
         verify(gemini, times(1)).generateJson(prompt.capture(), anyString());
         assertThat(prompt.getValue()).contains("1 (max 33 characters): " + LONG_LINE)
                 .contains("3 (max 33 characters): " + LONG_LINE).doesNotContain("Vừa vặn");
@@ -170,19 +172,21 @@ class TtsStepExecutorTest {
                 + "{\"index\":2,\"vi\":\"Chỉ 99 nghìn thôi\"},{\"index\":3,\"vi\":\"Mua ngay\"}]");
         String line = "Hôm nay cả nhà mình mua chỉ với giá 199 nghìn thôi";
 
-        executor().execute(context("tts", 7, reviewed(
+        String output = executor().execute(context("tts", 7, reviewed(
                 segment(1, 500, 3100, line, false),
                 segment(2, 3500, 6100, line, false),
                 segment(3, 6500, 9100, line, false)), "female"));
 
+        assertThat(output).isEqualTo("{\"voiced\":3,\"reworded\":[{\"index\":1,\"vi\":\"Chỉ 199k thôi\"}]}");
         verify(gemini).speak("Chỉ 199k thôi <long pause> " + line + " <long pause> " + line, "Kore");
     }
 
     @Test
     void anApprovedLineOfASalesRunIsNeverReworded() {
-        executor().execute(context("tts", 7, reviewed(segment(1, 500, 3100, LONG_LINE, false)),
+        String output = executor().execute(context("tts", 7, reviewed(segment(1, 500, 3100, LONG_LINE, false)),
                 new RunOptions("female", new RunOptions.Sales(null, 199_000L, null))));
 
+        assertThat(output).isEqualTo("{\"voiced\":1,\"reworded\":[]}");
         verify(gemini, never()).generateJson(anyString(), anyString());
         verify(gemini).speak(LONG_LINE, "Kore");
     }
@@ -217,7 +221,7 @@ class TtsStepExecutorTest {
         String output = executor().execute(context);
 
         verify(gemini, never()).speak(anyString(), anyString());
-        assertThat(output).isEqualTo("{\"voiced\":0}");
+        assertThat(output).isEqualTo("{\"voiced\":0,\"reworded\":[]}");
         assertThat(storedText).containsOnlyKeys("voice-manifest.json");
         assertThat(storedText.get("voice-manifest.json"))
                 .isEqualTo("{\"voice\":\"Kore\",\"model\":null,\"segments\":[]}");
@@ -258,7 +262,7 @@ class TtsStepExecutorTest {
                 .execute(context("tts", 7, reviewed(segment(1, 500, 3100, "Xin chào", false)), "female"));
 
         provider.verify();
-        assertThat(output).isEqualTo("{\"voiced\":1}");
+        assertThat(output).isEqualTo("{\"voiced\":1,\"reworded\":[]}");
         verify(mediaJobs).putRunObject(any(), eq(7), eq("voice.wav"), eq("audio/wav"), eq(WAV));
         assertThat(storedText.get("voice-manifest.json")).contains("\"model\":\"" + LITE_VOICE_MODEL + "\"");
     }
@@ -294,7 +298,7 @@ class TtsStepExecutorTest {
                 segment(3, 5000, 9800, "<whisper>Tạm biệt", false)), "female"));
 
         verify(gemini).speak("Xin chào các bạn <long pause> Tạm biệt", "Kore");
-        assertThat(output).isEqualTo("{\"voiced\":2}");
+        assertThat(output).isEqualTo("{\"voiced\":2,\"reworded\":[]}");
         assertThat(storedText.get("voice-manifest.json")).isEqualTo("{\"voice\":\"Kore\",\"model\":\"" + VOICE_MODEL
                 + "\",\"segments\":[{\"index\":1,\"startMs\":500,\"endMs\":3100,\"vi\":\"Xin chào các bạn\"},"
                 + "{\"index\":3,\"startMs\":5000,\"endMs\":9800,\"vi\":\"Tạm biệt\"}]}");

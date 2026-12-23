@@ -2,6 +2,7 @@ import { ApiError, type RunResponse } from '@flow-cortex/api-client';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useFeatures } from '../../app/useFeatures';
+import { PassportCard } from '../passport/PassportCard';
 import './WorkflowPages.css';
 import { isDubWorkflow } from './dubWorkflow';
 import { Pipeline } from './Pipeline';
@@ -218,7 +219,14 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
           Dub another video
         </Link>
       )}
-      <ResultVideo run={run} runId={runId} />
+      {dub && run.status === 'completed' ? (
+        <div className="run-result-pair">
+          <ResultVideo run={run} runId={runId} />
+          <PassportCard runId={runId} />
+        </div>
+      ) : (
+        <ResultVideo run={run} runId={runId} />
+      )}
       {selected && (
         <div className="run-layout">
           <div className="run-layout-pipeline">

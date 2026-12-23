@@ -177,7 +177,8 @@ public record MediaProperties(
 
     /**
      * Provider-neutral object-store settings; {@link #toString()} never prints the credential.
-     * {@code copyTimeout} bounds a run-input copy, call and attempt alike, in place of the two API-call timeouts.
+     * {@code copyTimeout} bounds a run-input copy and the digest of an output, call and attempt alike, in place of
+     * the two API-call timeouts.
      */
     public record S3(
             String endpoint,
