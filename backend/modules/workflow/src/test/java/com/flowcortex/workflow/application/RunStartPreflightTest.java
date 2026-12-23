@@ -13,6 +13,7 @@ import com.flowcortex.shared.web.LocalizedStatusException;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.api.RunStartGuard.StartContext;
+import com.flowcortex.workflow.application.ServedDefinitions.ServedSteps;
 import com.flowcortex.workflow.domain.Workflow;
 import com.flowcortex.workflow.domain.WorkflowStep;
 import com.flowcortex.workflow.infrastructure.WorkflowRepository;
@@ -79,23 +80,23 @@ class RunStartPreflightTest {
         StepExecutorRegistry registry = new StepExecutorRegistry(List.of(new EchoStepExecutor(), remoteExec, downExec));
 
         WorkflowStep remoteStep = new WorkflowStep(UUID.randomUUID(), wf.getId(), (short) 1, "r", "remote_step", null);
-        when(servedDefinitions.stepsFor(wf, ownerId)).thenReturn(List.of(remoteStep));
+        ServedSteps remote = new ServedSteps(List.of(remoteStep), null, List.of());
         when(mediaJobs.isEnabled()).thenReturn(false);
 
-        assertThatThrownBy(() -> preflight(registry, true).checkSteps(ownerId, wf, false))
+        assertThatThrownBy(() -> preflight(registry, true).checkSteps(ownerId, wf, remote, false))
                 .isInstanceOf(LocalizedStatusException.class)
                 .satisfies(ex -> assertThat(((LocalizedStatusException) ex).getStatusCode())
                         .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));
 
         when(mediaJobs.isEnabled()).thenReturn(true);
-        List<WorkflowStep> okSteps = preflight(registry, true).checkSteps(ownerId, wf, true);
+        List<WorkflowStep> okSteps = preflight(registry, true).checkSteps(ownerId, wf, remote, true);
         assertThat(okSteps).containsExactly(remoteStep);
         verify(runStartGuards).check(eq(ownerId), eq(wf.getId()), eq(List.of(remoteStep)),
                 eq(new StartContext(true)));
 
         WorkflowStep downStep = new WorkflowStep(UUID.randomUUID(), wf.getId(), (short) 1, "d", "down_step", null);
-        when(servedDefinitions.stepsFor(wf, ownerId)).thenReturn(List.of(downStep));
-        assertThatThrownBy(() -> preflight(registry, true).checkSteps(ownerId, wf, false))
+        ServedSteps down = new ServedSteps(List.of(downStep), null, List.of());
+        assertThatThrownBy(() -> preflight(registry, true).checkSteps(ownerId, wf, down, false))
                 .isInstanceOf(LocalizedStatusException.class)
                 .satisfies(ex -> assertThat(((LocalizedStatusException) ex).getStatusCode())
                         .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));

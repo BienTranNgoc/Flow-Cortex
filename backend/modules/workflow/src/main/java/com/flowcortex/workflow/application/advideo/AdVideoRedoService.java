@@ -166,7 +166,7 @@ class AdVideoRedoService {
                             step.getInput(), step.getConfig(), step.getInputRef(), step.getOutput(),
                             reusedOutputsJson.get(step.getId()), step.getStartedAt(), step.getFinishedAt(),
                             step.getEditedOutput(), step.getEditedAt(), step.getEditDiffPct(),
-                            step.getEditedOutput() == null ? 0 : 1));
+                            step.getEditedOutput() == null ? 0 : 1).reusedFrom(step.getId()));
                 } else {
                     String storedInput = null;
                     if (registry.snapshotsRunInputs(step.getType())

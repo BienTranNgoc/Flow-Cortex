@@ -124,6 +124,10 @@ describe('stepErrorSentence', () => {
       'media_disabled',
       'store_unavailable',
       'translation_invalid',
+      'no_speech_detected',
+      'separation_failed',
+      'compose_failed',
+      'voice_alignment_failed',
       'dub_disabled',
       'speech_too_long',
       'provider_quota_exceeded',
@@ -136,9 +140,64 @@ describe('stepErrorSentence', () => {
       'load_template_not_found',
       'load_template_invalid_template',
       'load_template_missing_input',
+      'step_config_invalid',
+      'text_validation_failed',
+      'text_pattern_too_slow',
+      'save_template_invalid',
+      'save_template_not_owner',
+      'data_store_key_not_found',
+      'data_store_set_invalid',
+      'data_store_set_not_owner',
+      'document_encrypted',
+      'document_old_format',
+      'document_unreadable',
+      'document_no_text',
+      'document_sheet_not_found',
+      'export_needs_table',
+      'export_empty',
+      'export_too_large',
+      'delivery_no_text',
+      'delivery_no_file',
+      'delivery_file_too_large',
+      'delivery_unclear',
+      'delivery_daily_limit',
+      'delivery_no_chat',
+      'delivery_email_unverified',
+      'workflow_call_child_delivery_not_ready',
+      'table_needs_table',
+      'table_column_missing',
+      'table_expression_invalid',
+      'table_not_a_number',
+      'table_too_large',
     ];
 
     expect(backendCodes.filter((code) => !KNOWN_STEP_ERROR_CODES.includes(code))).toEqual([]);
+  });
+
+  it('says a message may already have arrived when a sending step was cut off', () => {
+    const sentence = (type: string) =>
+      stepErrorSentence('lease_expired', undefined, false, vi, 'vi', type);
+
+    expect(sentence('telegram.deliver')).toBe(viWorkflow.stepError.delivery_reaped);
+    expect(sentence('echo')).toBe(viWorkflow.stepError.reapedInline);
+    expect(
+      stepErrorSentence('connector_not_connected', 'x', false, en, 'en', 'slack.deliver'),
+    ).toBe(enWorkflow.stepError.delivery_not_connected);
+    expect(
+      stepErrorSentence('connector_turned_off', 'x', false, en, 'en', 'email.deliver'),
+    ).toBe('Sending over this channel is switched off right now, so nothing was sent.');
+  });
+
+  it('names the column and the row a table step stopped at', () => {
+    expect(
+      stepErrorSentence('table_not_a_number', 'Not a number in row 3 of column: Giá', false, vi, 'vi'),
+    ).toBe('Hàng 3 của cột Giá không phải là số.');
+    expect(stepErrorSentence('table_column_missing', 'No column named: a&b', false, en, 'en')).toBe(
+      'The table has no column named a&b.',
+    );
+    expect(stepErrorSentence('table_column_missing', 'Odd.', false, en, 'en')).toBe(
+      enWorkflow.stepError.table_column_missing,
+    );
   });
 
   it('tells the member a busy provider pool is temporary, in both languages', () => {
@@ -294,6 +353,26 @@ describe('recoveryKey', () => {
   it('gives no advice for none or a missing recovery', () => {
     expect(recoveryKey('none')).toBeNull();
     expect(recoveryKey(undefined)).toBeNull();
+  });
+
+  describe('text_validation_failed', () => {
+    const fromServer =
+      'Too short: 8 of at least 10 characters.\nMissing words: a&b, giảm giá.\nPattern not matched.';
+
+    it('names every failed check in the member language', () => {
+      expect(stepErrorSentence('text_validation_failed', fromServer, false, vi, 'vi')).toBe(
+        'Văn bản không đạt các điều kiện của bước này: có 8 ký tự, cần ít nhất 10; thiếu a&b, giảm giá; không khớp mẫu quy định.',
+      );
+      expect(stepErrorSentence('text_validation_failed', fromServer, false, en, 'en')).toContain(
+        'it has 8 characters, at least 10 are needed; it lacks a&b, giảm giá;',
+      );
+    });
+
+    it('falls back to the plain sentence for a line it does not know', () => {
+      expect(stepErrorSentence('text_validation_failed', 'Odd.', false, en, 'en')).toBe(
+        enWorkflow.stepError.text_validation_failed,
+      );
+    });
   });
 
   describe('load_template_missing_input', () => {

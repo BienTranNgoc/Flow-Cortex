@@ -157,6 +157,11 @@ class WorkflowVersionServiceImpl implements WorkflowVersionService {
         Workflow current = workflowRepository.findByIdAndDeletedAtIsNull(workflowId)
                 .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.notFound", workflowId)));
         List<WorkflowStep> saved = workflowStepRepository.saveAll(restored);
+        String inputForm = InputForm.write(WorkflowSnapshots.inputFieldsOf(snapshot));
+        if (inputForm != null || current.getInputForm() != null) {
+            current.setInputForm(inputForm);
+            workflowRepository.save(current);
+        }
 
         VersionWriter.Appended appended = versionWriter.append(current, saved, WorkflowVersionSource.ROLLBACK,
                 emptyToNull(changelog), version, callerId);
@@ -183,7 +188,8 @@ class WorkflowVersionServiceImpl implements WorkflowVersionService {
         }
         return new VersionDiffView(before.side(), after.side(), !owner,
                 new VersionDiffView.NameChange(diff.name().changed(), diff.name().before(), diff.name().after()),
-                diff.steps().stream().map(WorkflowVersionServiceImpl::stepChange).toList());
+                diff.steps().stream().map(WorkflowVersionServiceImpl::stepChange).toList(),
+                !WorkflowSnapshots.sameInputForm(before.snapshot(), after.snapshot()));
     }
 
     @Override

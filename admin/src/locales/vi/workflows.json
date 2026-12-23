@@ -51,5 +51,39 @@
     "runs": "Lượt chạy",
     "failed": "Lỗi"
   },
+  "transfer": {
+    "export": "Xuất tệp",
+    "exporting": "Đang xuất…",
+    "exportFailed": "Không xuất được quy trình này. Hãy thử lại.",
+    "import": "Nhập tệp",
+    "importTitle": "Nhập quy trình",
+    "file": "Tệp quy trình",
+    "fileHint": "Tệp JSON xuất từ FlowCortex, tối đa {{max}} MB. Chưa tạo gì cho tới khi bạn xác nhận.",
+    "tooLarge": "Tệp này quá lớn.",
+    "unreadable": "Không đọc được tệp này. Hãy chọn lại.",
+    "notJson": "Tệp này không phải JSON hợp lệ.",
+    "reviewing": "Đang kiểm tra tệp…",
+    "reviewFailed": "Không kiểm tra được tệp này. Hãy thử lại.",
+    "preview": "Xem trước tệp",
+    "steps_one": "{{n}} bước",
+    "steps_other": "{{n}} bước",
+    "blocked": "Không nhập được tệp này. Hãy sửa các lỗi chặn rồi chọn lại tệp.",
+    "canImport": "Sẵn sàng nhập thành bản nháp của bạn tới {{time}}.",
+    "issues": "Vấn đề",
+    "severity": {
+      "blocking": "Chặn",
+      "advisory": "Lưu ý"
+    },
+    "atStep": "Bước {{n}}: {{message}}",
+    "outbound": "Địa chỉ quy trình này gọi tới",
+    "chosen": "Tệp đã chọn: {{name}}",
+    "dataStore_one": "Sẽ tạo {{n}} mục trong kho dữ liệu",
+    "dataStore_other": "Sẽ tạo {{n}} mục trong kho dữ liệu",
+    "acknowledge": "Tôi đã kiểm tra các địa chỉ này và muốn nhập quy trình.",
+    "cancel": "Hủy",
+    "confirm": "Nhập thành bản nháp",
+    "importing": "Đang nhập…",
+    "importFailed": "Không nhập được quy trình này. Hãy thử lại."
+  },
   "metadata": "Mốc thời gian"
 }

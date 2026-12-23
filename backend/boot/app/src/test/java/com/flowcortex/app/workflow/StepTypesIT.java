@@ -63,11 +63,11 @@ class StepTypesIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
-    void listsTheThirtyNineTypesInNaturalStringOrder() {
+    void listsEveryTypeInNaturalStringOrder() {
         List<Map<String, Object>> entries = read(loginAs(newUser("step-types-order")));
 
         List<String> types = entries.stream().map(entry -> (String) entry.get("type")).toList();
-        assertThat(types).hasSize(41).isSorted().first().isEqualTo("APPROVAL_CHECKPOINT");
+        assertThat(types).hasSize(57).isSorted().first().isEqualTo("APPROVAL_CHECKPOINT");
     }
 
     @Test

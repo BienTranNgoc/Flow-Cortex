@@ -5,7 +5,7 @@ import { Skeleton } from '../../app/Skeleton';
 import { StatusBlock } from '../../app/StatusBlock';
 import type { NotificationPreferencesOutlet } from './NotificationPreferencesLayout';
 import { NotificationsHeader } from './NotificationsHeader';
-import { PREFERENCE_FIELDS, type PreferenceField } from './usePreferences';
+import { usePreferenceFields, type PreferenceField } from './usePreferences';
 import './NotificationPreferencesPage.css';
 
 export function NotificationPreferencesPage() {
@@ -21,6 +21,7 @@ export function NotificationPreferencesPanel({ quick = false }: Readonly<{ quick
   const { t } = useTranslation();
   const idBase = useId();
   const { query, update } = useOutletContext<NotificationPreferencesOutlet>();
+  const fields = usePreferenceFields();
 
   return (
     <section className="notification-preferences page-card" aria-labelledby={`${idBase}-title`}>
@@ -41,7 +42,7 @@ export function NotificationPreferencesPanel({ quick = false }: Readonly<{ quick
       )}
       {query.data && (
         <ul className="notification-preferences__list">
-          {PREFERENCE_FIELDS.map((field: PreferenceField) => {
+          {fields.map((field: PreferenceField) => {
             const labelId = `${idBase}-${field}-label`;
             const descriptionId = `${idBase}-${field}-description`;
             const checked = query.data[field] ?? true;

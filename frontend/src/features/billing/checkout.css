@@ -1,0 +1,122 @@
+.checkout-page {
+  max-width: 640px;
+}
+
+.test-payment-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px dashed var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--primary-soft);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.test-payment-notice svg {
+  flex: none;
+}
+
+.topup-packages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.topup-package {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.pricing-plans {
+  margin-top: 2rem;
+}
+
+.pricing-plans__benefits {
+  margin: 0 0 0.5rem;
+  padding-inline-start: 1.125rem;
+  color: var(--ink);
+  font-size: 0.875rem;
+}
+
+.billing-detail__credit-status {
+  display: block;
+  color: var(--ink-3);
+  font-size: 0.8125rem;
+}
+
+.topup-package p,
+.topup-package h2,
+.topup-package h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.topup-package__eyebrow {
+  color: var(--primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.topup-package__name {
+  font-size: 1.0625rem;
+}
+
+.topup-package__credits {
+  color: var(--ink);
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.topup-package__price {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.topup-package__description {
+  color: var(--ink-3);
+  font-size: 0.875rem;
+}
+
+.topup-package .topup-package__buy {
+  margin-top: auto;
+}
+
+.checkout-result__title {
+  margin: 0 0 0.25rem;
+  font-size: 1.25rem;
+}
+
+.checkout-result[data-state='PAID'] .checkout-result__title {
+  color: var(--green);
+}
+
+.checkout-result[data-state='FAILED'] .checkout-result__title {
+  color: var(--red);
+}
+
+.checkout-result__text {
+  margin: 0 0 1rem;
+  color: var(--ink-3);
+}
+
+.checkout-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-top: 1rem;
+}
+
+.checkout-actions button {
+  margin: 0;
+}

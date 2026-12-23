@@ -20,11 +20,8 @@ final class WorkflowCarry {
 
     static final Set<String> CARRIED_STEP_FIELDS = Set.of("stepOrder", "name", "type", "config", "inputRef");
 
-    /** Every persistent field of a data-store row except its id, workflow id, size and timestamps. */
+    /** Every persistent field of a data-store row except its id, workflow id, size, timestamps and runners' mark. */
     static final Set<String> CARRIED_ENTRY_FIELDS = Set.of("key", "dataType", "value");
-
-    /** The data type {@code load_template} reads. */
-    private static final String TEMPLATE_TYPE = "template";
 
     private WorkflowCarry() {
     }
@@ -45,16 +42,13 @@ final class WorkflowCarry {
     }
 
     /**
-     * The rows of a workflow a member may copy: the {@code template}-typed ones, which the owner opted in to
-     * sharing with whoever runs the workflow. Any other row stays the owner's private data.
+     * The entries a store hands on: those the owner marked readable by runners; any other row stays the owner's
+     * private data. The rest (ids, size, timestamps) is the new row's own, and so is the mark: the new owner decides
+     * again who reads their copy.
      */
-    static List<WorkflowDataEntry> sharedWithRunners(List<WorkflowDataEntry> rows) {
-        return rows.stream().filter(row -> TEMPLATE_TYPE.equals(row.getDataType())).toList();
-    }
-
-    /** The entries a store row hands on: the rest (ids, size, timestamps) is the new row's own. */
     static List<WorkflowDataStore.Seed> seedsOf(List<WorkflowDataEntry> rows) {
         return rows.stream()
+                .filter(WorkflowDataEntry::isReadableByRunners)
                 .map(row -> new WorkflowDataStore.Seed(row.getKey(), row.getDataType(), valueOf(row)))
                 .toList();
     }

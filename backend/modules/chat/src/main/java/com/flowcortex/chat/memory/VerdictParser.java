@@ -65,7 +65,8 @@ final class VerdictParser {
         if (value.isEmpty() || FactText.looksLikeContact(value) || FactText.looksLikeContact(label)) {
             return Optional.empty();
         }
-        return Optional.of(new Verdict(op.get(), key.get(), label.isEmpty() ? key.get() : label, value));
+        return Optional.of(new Verdict(op.get(), key.get(), label.isEmpty() ? key.get() : label, value,
+                MemoryTopic.of(text(item, "topic").strip().toLowerCase(Locale.ROOT)).orElse(null)));
     }
 
     private static Optional<Op> op(String name) {

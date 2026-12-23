@@ -1,5 +1,6 @@
 package com.flowcortex.llm.ollama;
 
+import com.flowcortex.llm.api.LlmImage;
 import com.flowcortex.llm.api.LlmJsonResult;
 import com.flowcortex.llm.api.LlmJsonResult.Kind;
 import com.flowcortex.llm.api.LlmSpeechResult;
@@ -15,6 +16,8 @@ import java.net.UnknownHostException;
 import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpTimeoutException;
 import java.time.Duration;
+import java.util.Base64;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -37,6 +40,9 @@ import tools.jackson.databind.node.ObjectNode;
 public final class OllamaModelPort implements ModelPort {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    /** The telemetry outcome of a request refused by {@link OllamaWindow}; callers see {@code REJECTED}. */
+    static final String PROMPT_TOO_LONG = "prompt_too_long";
 
     private static final int TOO_MANY_REQUESTS = 429;
 
@@ -65,7 +71,11 @@ public final class OllamaModelPort implements ModelPort {
 
     @Override
     public AttemptResult<LlmJsonResult> sendJson(JsonAttempt attempt) {
-        byte[] body = JSON.writeValueAsBytes(jsonBody(attempt));
+        ObjectNode request = jsonBody(attempt);
+        if (!OllamaWindow.fits(request, properties.contextLength())) {
+            return AttemptResult.failed(Kind.REJECTED, 0, PROMPT_TOO_LONG, "", false);
+        }
+        byte[] body = JSON.writeValueAsBytes(request);
         RestClient http = clients.computeIfAbsent(attempt.settings().callTimeout(), clientFor);
         Raw raw;
         try {
@@ -74,7 +84,7 @@ public final class OllamaModelPort implements ModelPort {
                     .contentType(MediaType.APPLICATION_JSON)
                     .accept(MediaType.APPLICATION_JSON)
                     .body(body)
-                    .exchange((request, response) -> new Raw(response.getStatusCode().value(),
+                    .exchange((sent, response) -> new Raw(response.getStatusCode().value(),
                             response.getBody().readAllBytes()));
         } catch (RestClientException ex) {
             // Only the cause's type is kept: its text may carry the URL.
@@ -100,7 +110,13 @@ public final class OllamaModelPort implements ModelPort {
         if (attempt.request().systemInstruction() != null) {
             messages.addObject().put("role", "system").put("content", attempt.request().systemInstruction());
         }
-        messages.addObject().put("role", "user").put("content", attempt.request().userText());
+        ObjectNode user = messages.addObject().put("role", "user");
+        List<LlmImage> images = attempt.request().images();
+        if (images.isEmpty()) {
+            user.put("content", attempt.request().userText());
+        } else {
+            addParts(user.putArray("content"), attempt.request().userText(), images);
+        }
         if (attempt.schema() != null) {
             ObjectNode jsonSchema = body.putObject("response_format").put("type", "json_schema")
                     .putObject("json_schema").put("name", "response");
@@ -111,9 +127,24 @@ public final class OllamaModelPort implements ModelPort {
         if (attempt.request().temperature() != null) {
             body.put("temperature", attempt.request().temperature());
         }
-        // Ollama reads max_tokens and ignores max_completion_tokens.
-        body.put("max_tokens", OutputTokenPolicy.jsonCap(model));
+        body.put("max_completion_tokens", OutputTokenPolicy.jsonCap(model));
+        withoutThinking(body);
         return body;
+    }
+
+    /** The question, then each image after its label, in the order the Gemini port sends them. */
+    private static void addParts(ArrayNode content, String userText, List<LlmImage> images) {
+        content.addObject().put("type", "text").put("text", userText);
+        for (LlmImage image : images) {
+            content.addObject().put("type", "text").put("text", image.label());
+            content.addObject().put("type", "image_url").putObject("image_url").put("url",
+                    "data:" + image.mimeType() + ";base64," + Base64.getEncoder().encodeToString(image.bytes()));
+        }
+    }
+
+    /** Ollama lets a thinking model think unless the request says otherwise; a local model has no time for it. */
+    static void withoutThinking(ObjectNode body) {
+        body.put("reasoning_effort", "none");
     }
 
     private static AttemptResult<LlmJsonResult> read(String model, Raw raw) {

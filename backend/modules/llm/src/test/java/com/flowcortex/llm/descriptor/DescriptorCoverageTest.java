@@ -105,7 +105,17 @@ class DescriptorCoverageTest {
 
         assertThat(DescriptorRules.violations(seeded.all())).isEmpty();
         assertThat(seeded.all()).extracting(ModelDescriptor::id)
-                .containsExactly("gemini-3.5-flash-lite", "gemini-3.8-flash", "ollama/qwen2.5:3b");
+                .containsExactly("gemini-3.5-flash-lite", "gemini-3.8-flash", "ollama/qwen2.5:3b", "ollama/qwen3.5:4b");
+    }
+
+    @Test
+    void theDefaultLocalModelReadsImagesAndCallsTools() {
+        ModelDescriptor local = new SeededModelDescriptors().describe("ollama/qwen3.5:4b").orElseThrow();
+
+        assertThat(local.providerKey()).isEqualTo("ollama");
+        assertThat(local.inputModalities()).containsExactly(Modality.TEXT, Modality.IMAGE);
+        assertThat(local.functionCalling()).isTrue();
+        assertThat(local.limits().context()).isEqualTo(16_384);
     }
 
     @Test

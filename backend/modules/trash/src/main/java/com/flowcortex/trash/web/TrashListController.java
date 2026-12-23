@@ -5,6 +5,7 @@ import com.flowcortex.trash.domain.TrashKeys;
 import com.flowcortex.trash.domain.TrashText;
 import com.flowcortex.trash.web.dto.TrashItemView;
 import com.flowcortex.trash.web.dto.TrashListView;
+import com.flowcortex.user.api.CurrentUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -12,7 +13,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import java.util.List;
 import java.util.Locale;
-import java.util.UUID;
 import org.springframework.context.MessageSource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -63,10 +63,10 @@ class TrashListController {
                     defaultValue = "20"))
             @RequestParam(name = "size", defaultValue = "20") int size,
             Locale locale) {
-        UUID ownerId = caller.require(jwt);
+        CurrentUser owner = caller.account(jwt);
         TrashListing.Query query = query(type, q, sort, page, size);
-        TrashListing.Result result = listing.list(ownerId, query);
-        List<TrashItemView> items = result.items().stream().map(entry -> view(entry, locale)).toList();
+        TrashListing.Result result = listing.list(owner.id(), query);
+        List<TrashItemView> items = result.items().stream().map(entry -> view(entry, owner, locale)).toList();
         return new TrashListView(items, query.page(), query.size(), result.total(), result.counts());
     }
 
@@ -92,10 +92,11 @@ class TrashListController {
     }
 
     /** A code with no text in the reader's language, or in any, is shown as itself, so a missing key never fails the list. */
-    private TrashItemView view(TrashListing.Entry entry, Locale locale) {
+    private TrashItemView view(TrashListing.Entry entry, CurrentUser owner, Locale locale) {
         String name = entry.name() != null ? entry.name() : text("trash.name.untitled", locale);
         return new TrashItemView(entry.type(), entry.itemId(), name, text(entry.locationCode(), locale),
-                entry.deletedAt(), entry.expiresAt(), entry.remainingDays());
+                entry.deletedAt(), entry.deletedByOwner() ? "member" : "staff",
+                entry.deletedByOwner() ? owner.name() : null, entry.expiresAt(), entry.remainingDays());
     }
 
     private String text(String code, Locale locale) {

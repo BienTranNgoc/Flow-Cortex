@@ -34,6 +34,7 @@ Flow-Cortex/
 ├─ observability/   optional overlay config: collector, Tempo, Loki, Prometheus, Grafana dashboards
 ├─ docker-compose.yml          one-command stack: postgres, rabbitmq, store, backend, worker, both SPAs
 ├─ compose.observability.yaml  the optional traces/logs/metrics overlay
+├─ compose.gpu.yaml            optional: the local model server on an NVIDIA GPU
 ├─ docs/         ADR.md — the decision log · ERD.md — the schema · openapi.yaml — committed contract-first snapshot (ADR-0005)
 ├─ openspec/     spec-driven change workspace (local, gitignored)
 ├─ scripts/      hook setup, commit-subject validation, smoke-probe.sh (compose smoke), check-telemetry.sh

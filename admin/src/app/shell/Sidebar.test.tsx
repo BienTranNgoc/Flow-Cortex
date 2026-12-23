@@ -95,7 +95,6 @@ describe('Sidebar', () => {
 
   it.each([
     'Approval Queue',
-    'Credits & Wallets',
     'Voice Quota',
     'Health',
   ])(
@@ -110,6 +109,20 @@ describe('Sidebar', () => {
       expect(screen.queryByRole('link', { name: new RegExp(label, 'i') })).not.toBeInTheDocument();
     },
   );
+
+  it('links Credits & Wallets, routable and with no coming-soon tag, only with user.account.view', () => {
+    stubApi({ [`GET ${OPEN_COUNT_PATH}`]: { status: 200, body: { count: 0 } } });
+    const { unmount } = renderSidebar(ADMIN_ME);
+    const link = screen.getByRole('link', { name: /Credits & Wallets/ });
+    expect(link).toHaveAttribute('href', '/credits');
+    expect(link).not.toHaveTextContent('Coming soon');
+    unmount();
+
+    const editor: Caller = { permissions: ['content.document.view'], adminDisabled: false };
+    renderSidebar(editor);
+    expect(screen.queryByText('Credits & Wallets')).not.toBeInTheDocument();
+    expect(reachableItems(editor).map((item) => item.path)).not.toContain('/credits');
+  });
 
   it('links Audit Log, routable and with no coming-soon tag, only with system.audit_log.view', () => {
     stubApi({ [`GET ${OPEN_COUNT_PATH}`]: { status: 200, body: { count: 0 } } });

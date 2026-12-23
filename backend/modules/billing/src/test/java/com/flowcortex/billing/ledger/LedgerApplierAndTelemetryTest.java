@@ -61,7 +61,8 @@ class LedgerApplierAndTelemetryTest {
     void providerAnswerApplierCoversEmptyMissingRefusedAndApplied() {
         PaymentTransactionRepository payments = mock(PaymentTransactionRepository.class);
         ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
-        ProviderAnswerApplier applier = new ProviderAnswerApplier(payments, publisher);
+        PaymentReviewRepository reviews = mock(PaymentReviewRepository.class);
+        ProviderAnswerApplier applier = new ProviderAnswerApplier(payments, reviews, publisher);
 
         AnswerApplication empty = applier.apply("momo", Optional.empty(), "ev-0", NOW);
         assertThat(empty.decision()).isInstanceOf(Refused.class);
@@ -90,6 +91,13 @@ class LedgerApplierAndTelemetryTest {
         verify(payments).insertHistory(TX, MoneyStatus.PENDING, MoneyStatus.SUCCEEDED, "provider_code:0", "0",
                 "ev-3", NOW, NOW);
         verify(publisher).publishEvent(any(PaymentStatusChangedEvent.class));
+        verify(reviews, never()).insert(any(), any(), any(), any(), any());
+        verify(reviews, never()).holdOrder(any(), any());
+
+        when(reviews.orderWithdrawn(TX)).thenReturn(true);
+        applier.apply("momo", Optional.of(success), "ev-5", NOW);
+        verify(reviews).insert(TX, ReviewReason.PAID_AFTER_CLOSE, success, "ev-5", NOW);
+        verify(reviews).holdOrder(TX, NOW);
 
         when(payments.applyMove(eq(TX), eq(MoneyStatus.PENDING), eq(MoneyStatus.SUCCEEDED), any(), eq(NOW)))
                 .thenReturn(0);

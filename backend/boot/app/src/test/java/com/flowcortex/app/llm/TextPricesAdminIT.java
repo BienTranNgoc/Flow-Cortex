@@ -156,10 +156,10 @@ class TextPricesAdminIT extends AbstractPostgresBootTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         List<Map<String, Object>> models = response.getBody();
         assertThat(models).extracting(model -> model.get("modelKey")).containsExactly(LITE, FLASH,
-                OllamaTextSeed.MODEL_KEY);
+                OllamaTextSeed.MODEL_KEY, OllamaTextSeed.DEFAULT_MODEL_KEY);
         assertThat(models).allSatisfy(model -> {
             assertThat(model.get("providerKey"))
-                    .isEqualTo(OllamaTextSeed.MODEL_KEY.equals(model.get("modelKey")) ? "ollama" : "gemini");
+                    .isEqualTo(((String) model.get("modelKey")).startsWith("ollama/") ? "ollama" : "gemini");
             assertThat(model.get("status")).isNotNull();
             assertThat(model).containsKeys("in", "out");
             assertThat(model.get("in")).isNull();

@@ -2,6 +2,7 @@ import {
   ApiError,
   authHeaders,
   getBillingTransaction,
+  getPurchaseAgreement,
   listBillingTransactions,
   unwrap,
   type TransactionDetailResponse,
@@ -26,6 +27,21 @@ export function useTransactionList(page: number, settled: boolean) {
         ),
       ),
     placeholderData: keepPreviousData,
+  });
+}
+
+/** The terms behind one payment; `null` when the payment is not the member's or does not exist. */
+export function usePurchaseAgreement(id: string) {
+  return useQuery({
+    queryKey: ['billing', 'agreement', id],
+    queryFn: async () => {
+      try {
+        return await unwrap(getPurchaseAgreement(encodeURIComponent(id), authHeaders()));
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      }
+    },
   });
 }
 

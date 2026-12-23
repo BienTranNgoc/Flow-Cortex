@@ -21,6 +21,7 @@ import java.lang.annotation.Target;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Request bodies of the schedule routes. Every rule is a constraint that reports under the field it concerns, so
@@ -107,13 +108,21 @@ final class ScheduleRequests {
             String timezone,
             @Schema(defaultValue = "true") Boolean active,
             @Size(max = 10_000) String input,
-            @Schema(defaultValue = "false") Boolean acknowledgeCost) {
+            @Schema(defaultValue = "false") Boolean acknowledgeCost,
+            @Schema(description = "The answers of the workflow's input form by field key, as a run start takes them; "
+                    + "only for a workflow that has one")
+            @Size(max = 100) Map<String, Object> values) {
+
+        SetScheduleRequest(String frequency, String dayOfWeek, Integer dayOfMonth, String time, String timezone,
+                Boolean active, String input, Boolean acknowledgeCost) {
+            this(frequency, dayOfWeek, dayOfMonth, time, timezone, active, input, acknowledgeCost, null);
+        }
 
         SetSchedule toSetSchedule() {
             return new SetSchedule(ScheduleFrequency.fromWire(frequency),
                     dayOfWeek == null ? null : DayOfWeek.valueOf(dayOfWeek.toUpperCase(Locale.ROOT)), dayOfMonth,
                     LocalTime.parse(time), timezone == null ? DEFAULT_TIME_ZONE : timezone,
-                    active == null || active, input, Boolean.TRUE.equals(acknowledgeCost));
+                    active == null || active, input, Boolean.TRUE.equals(acknowledgeCost), values);
         }
     }
 }

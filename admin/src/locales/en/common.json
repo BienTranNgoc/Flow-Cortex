@@ -90,11 +90,13 @@
         "workflows": "Workflows & Templates",
         "runs": "Runs",
         "workflowReports": "Reported workflows",
+        "communityReports": "Community reports",
         "approvals": "Approval Queue",
         "credits": "Credits & Wallets",
         "providers": "Model Providers",
         "modelCatalog": "Model catalog",
         "paymentSettings": "Payment settings",
+        "paymentReviews": "Payments to check",
         "users": "Users",
         "smsOutbox": "SMS Outbox",
         "phoneVerification": "Phone verification",
@@ -114,7 +116,9 @@
         "contentDocuments": "Documents",
         "contentMedia": "Media library",
         "trendTaxonomy": "Trend taxonomy",
-        "chatSettings": "Settings"
+        "chatSettings": "Settings",
+        "chatUsage": "Usage & cost",
+        "chatConversations": "Conversation log"
       }
     },
     "noAccess": {

@@ -88,6 +88,17 @@ final class MediaStepParamSchemas {
                 outputInputs());
     }
 
+    /** {@code handlers/transcribe.py}: the one language the worker reads. */
+    static StepParamSchema transcribe() {
+        return StepParamSchema.open(ParamField.choice("language", List.of("zh")).withDefault("zh"), outputInputs());
+    }
+
+    /** {@code handlers/compose_sales_dub.py}: a blank label or one with a line break is refused by the worker only. */
+    static StepParamSchema composeSalesDub() {
+        return StepParamSchema.open(ParamField.text("label").withMaxLength(64).withDefault("Lồng tiếng AI"),
+                outputInputs());
+    }
+
     /** {@code handlers/inspect.py}: {@code faces: true} is refused at run time, so only the kind is declared. */
     static StepParamSchema inspect() {
         return StepParamSchema.open(ParamField.bool("faces").withDefault(false), outputInputs());

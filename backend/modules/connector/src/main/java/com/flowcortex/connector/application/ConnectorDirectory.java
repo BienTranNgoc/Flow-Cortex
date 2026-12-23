@@ -11,6 +11,7 @@ public final class ConnectorDirectory {
 
     static final String GOOGLE = "google";
     static final String TELEGRAM = "telegram";
+    static final String SLACK = "slack";
     static final String HTTP = "http";
 
     static final String AVAILABLE = "available";
@@ -25,11 +26,12 @@ public final class ConnectorDirectory {
     private ConnectorDirectory() {
     }
 
-    /** The eight entries; Google and Telegram are {@code turned_off} while their server switch is off. */
-    public static List<Entry> entries(boolean googleOn, boolean telegramOn) {
+    /** The entries; Google, Telegram and Slack are {@code turned_off} while their server switch is off. */
+    public static List<Entry> entries(boolean googleOn, boolean telegramOn, boolean slackOn) {
         return List.of(
                 new Entry(GOOGLE, "Google", "oauth2", googleOn ? AVAILABLE : TURNED_OFF),
                 new Entry(TELEGRAM, "Telegram", "bot_token", telegramOn ? AVAILABLE : TURNED_OFF),
+                new Entry(SLACK, "Slack", "webhook", slackOn ? AVAILABLE : TURNED_OFF),
                 new Entry(HTTP, "Custom API", "api_key", AVAILABLE),
                 comingSoon("gmail", "Gmail"),
                 comingSoon("zalo", "Zalo"),
@@ -42,10 +44,11 @@ public final class ConnectorDirectory {
      * The server switch that guards a connection row of {@code provider}; a Custom API key has none. Only a row the
      * listing classifies as {@code http} may reach the {@code true} branch.
      */
-    public static boolean switchOn(String provider, boolean googleOn, boolean telegramOn) {
+    public static boolean switchOn(String provider, boolean googleOn, boolean telegramOn, boolean slackOn) {
         return switch (provider) {
             case GOOGLE -> googleOn;
             case TELEGRAM -> telegramOn;
+            case SLACK -> slackOn;
             default -> true;
         };
     }

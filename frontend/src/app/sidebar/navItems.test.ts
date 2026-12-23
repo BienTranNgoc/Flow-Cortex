@@ -69,6 +69,14 @@ describe('primaryNavItems', () => {
     );
   });
 
+  it('adds Community in the Workspace group only while the community switch is on', () => {
+    const on = primaryNavItems(undefined, { chat: true, community: true });
+    const names = on.map((item) => item.label);
+    expect(names[names.indexOf('Chat') + 1]).toBe('Community');
+    expect(on.find((item) => item.label === 'Community')?.to).toBe('/community');
+    expect(labels()).not.toContain('Community');
+  });
+
   it('adds Drive in the Data group after Entities when the drive switch is on', () => {
     const labelsOf = (options: { chat?: boolean; drive?: boolean }) =>
       primaryNavItems(undefined, options).map((item) => item.label);
@@ -88,5 +96,16 @@ describe('primaryNavItems', () => {
     const drive = primaryNavItems(undefined, { drive: true }).find((item) => item.label === 'Drive');
     expect(drive?.to).toBe('/drive');
     expect(drive?.icon).toBe(HardDrives);
+  });
+
+  it('ends the data entries with Trash only while its option is on', () => {
+    const on = primaryNavItems(undefined, { drive: true, trash: true });
+    const at = on.findIndex((item) => item.to === '/trash');
+
+    expect(on[at]?.label).toBe('Trash');
+    expect(on[at - 1]?.to).toBe('/drive');
+    expect(primaryNavItems(undefined, { drive: true }).some((item) => item.to === '/trash')).toBe(
+      false,
+    );
   });
 });

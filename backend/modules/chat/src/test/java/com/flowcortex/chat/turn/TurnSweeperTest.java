@@ -33,7 +33,8 @@ class TurnSweeperTest {
     private final ChatTelemetry telemetry = mock(ChatTelemetry.class);
     private final ChatProperties properties = new ChatProperties(true, "model",
             new ChatProperties.Quota(100, 5000, 10), Duration.ofSeconds(90), GRACE, 4, 8, 32, 8192, 1024);
-    private final TurnSweeper sweeper = new TurnSweeper(store, events, quota, telemetry, properties,
+    private final TurnUsageLedger usageLedger = mock(TurnUsageLedger.class);
+    private final TurnSweeper sweeper = new TurnSweeper(store, events, quota, telemetry, usageLedger, properties,
             Clock.fixed(NOW, ZoneOffset.UTC));
 
     private static Stuck stuck(LocalDate chargeDay) {
@@ -52,6 +53,7 @@ class TurnSweeperTest {
         verify(quota).refund(turn.ownerId(), turn.chargeDay());
         verify(events).updated(turn.conversationId(), turn.messageId());
         verify(telemetry).turn(eq("failed"), eq("swept"), anyInt(), anyInt(), anyLong());
+        verify(usageLedger).recordSwept(turn);
         verify(store).purgeIdempotency(NOW.minus(TurnService.IDEMPOTENCY_WINDOW));
     }
 

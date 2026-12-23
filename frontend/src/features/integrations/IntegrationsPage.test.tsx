@@ -210,4 +210,64 @@ describe('IntegrationsPage', () => {
     expect(calls.find((call) => call.method === 'POST')?.body).toEqual({ botToken: '123:secret' });
     expect(screen.getByLabelText('Bot token')).toHaveValue('');
   });
+
+  describe('Slack', () => {
+    const SLACK_ENTRY = { key: 'slack', label: 'Slack', auth: 'webhook', state: 'available' };
+    const SLACK = {
+      provider: 'slack',
+      kind: 'slack',
+      state: 'connected',
+      account: '#ops',
+      usageEnabled: true,
+    };
+    const CONNECT = 'POST /api/v1/connectors/slack/connect';
+    const WEBHOOK = 'https://hooks.slack.com/services/T0/B0/notReal';
+
+    async function openForm(user: ReturnType<typeof userEvent.setup>) {
+      renderPage();
+      const slack = (await screen.findByRole('heading', { name: 'Slack' })).closest('li');
+      await user.click(within(slack as HTMLElement).getByRole('button', { name: 'Connect' }));
+      await user.type(await screen.findByLabelText('Webhook address'), WEBHOOK);
+      await user.type(screen.getByLabelText('Name (optional)'), '#ops');
+      await user.click(screen.getByRole('button', { name: 'Connect Slack' }));
+    }
+
+    it('sends the webhook once, then shows only the name and a way to disconnect', async () => {
+      let list: FakeReply = { status: 200, body: [] };
+      const calls = stubApi({
+        [DIRECTORY]: { status: 200, body: [SLACK_ENTRY] },
+        [LIST]: () => list,
+        [CONNECT]: () => {
+          list = { status: 200, body: [SLACK] };
+          return { status: 200, body: { provider: 'slack', label: '#ops', usageEnabled: true } };
+        },
+      });
+      const user = userEvent.setup();
+
+      await openForm(user);
+
+      const dialog = await screen.findByRole('dialog', { name: 'Slack', hidden: true });
+      expect(await within(dialog).findByText('#ops')).toBeInTheDocument();
+      expect(within(dialog).queryByLabelText('Webhook address')).toBeNull();
+      expect(within(dialog).getByRole('button', { name: /Disconnect/ })).toBeInTheDocument();
+      expect(document.body).not.toHaveTextContent('hooks.slack.com');
+      expect(calls.filter((call) => call.method === 'POST').map((call) => call.body)).toEqual([
+        { webhookUrl: WEBHOOK, label: '#ops' },
+      ]);
+    });
+
+    it('shows the refusal and leaves the address field empty', async () => {
+      stubApi({
+        [DIRECTORY]: { status: 200, body: [SLACK_ENTRY] },
+        [LIST]: { status: 200, body: [] },
+        [CONNECT]: { status: 400, body: { status: 400, detail: 'Not a Slack webhook.' } },
+      });
+      const user = userEvent.setup();
+
+      await openForm(user);
+
+      expect(await screen.findByText('Not a Slack webhook.')).toBeInTheDocument();
+      expect(screen.getByLabelText('Webhook address')).toHaveValue('');
+    });
+  });
 });

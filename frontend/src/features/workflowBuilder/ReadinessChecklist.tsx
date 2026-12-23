@@ -20,7 +20,7 @@ interface ReadinessChecklistProps {
   readonly onAddStep: () => void;
 }
 
-/** What stops the draft from running, one line per fault, or "Ready to run". */
+/** What stops the draft from running, one line per fault, or "Ready to run"; then what may still fail a run. */
 export function ReadinessChecklist({
   workflowId,
   steps,
@@ -66,7 +66,7 @@ export function ReadinessChecklist({
     );
   }
 
-  const { ready, faults } = readiness.data;
+  const { ready, faults, warnings } = readiness.data;
   return (
     <section
       id={READINESS_ID}
@@ -110,6 +110,32 @@ export function ReadinessChecklist({
                       </button>
                     )
                   )}
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+      {warnings.length > 0 && (
+        <>
+          <p className="wb-readiness__count">
+            {t('workflowBuilder.readiness.warnings', { count: warnings.length })}
+          </p>
+          <ul className="wb-readiness__faults">
+            {warnings.map((warning) => {
+              const step = steps.find((entry) => entry.id === warning.stepId);
+              return (
+                <li key={warning.stepId}>
+                  <span>
+                    {t('workflowBuilder.readiness.step', {
+                      order: warning.stepOrder,
+                      name: step ? stepDisplayName(t, step) : '',
+                    }).trim()}
+                    : {warning.message}
+                  </span>
+                  <button type="button" onClick={() => onGoToStep(warning.stepId)}>
+                    {t('workflowBuilder.readiness.goTo')}
+                  </button>
                 </li>
               );
             })}

@@ -9,6 +9,9 @@ import { FakeXhr } from '../../../test/fakeXhr';
 import { stubModalDialog } from '../../../test/modalDialog';
 import { WorkflowDetailPage } from '../WorkflowDetailPage';
 
+// These tests look for the start form's own alert and Retry; the reviews below it are tested on their own.
+vi.mock('../reviews/WorkflowReviews', () => ({ WorkflowReviews: () => null }));
+
 const AD_VIDEO_ID = '9aa35334-b672-4b6c-93e8-1a4c2cc14301';
 
 const AD_VIDEO: WorkflowResponse = {
@@ -22,6 +25,7 @@ const AD_VIDEO: WorkflowResponse = {
   bookmarked: false,
   owned: false,
   startInput: 'upload',
+  inputFields: [],
   steps: [
     { id: 's1', stepOrder: 1, name: 'Generate script', type: 'provider-script', mode: 'remote' },
   ],

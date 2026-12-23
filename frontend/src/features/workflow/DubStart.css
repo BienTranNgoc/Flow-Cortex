@@ -1,0 +1,56 @@
+.voice-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  max-width: 420px;
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.voice-choice legend {
+  padding: 0 0.25rem;
+  font-weight: 600;
+}
+
+.sales-details .field {
+  flex: 1 1 100%;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.voice-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--target-min);
+  cursor: pointer;
+}
+
+.voice-option input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: inherit;
+}
+
+.voice-option input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.voice-choice:disabled .voice-option {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.run-file-hint span {
+  display: block;
+}
+
+.start-switched-off {
+  margin: 0.5rem 0;
+  font-weight: 600;
+}

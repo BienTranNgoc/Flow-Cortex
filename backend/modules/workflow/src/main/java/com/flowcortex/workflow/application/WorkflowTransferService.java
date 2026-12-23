@@ -75,9 +75,12 @@ public class WorkflowTransferService {
     public record Exported(ObjectNode artifact, String filename) {
     }
 
-    /** What a review answers; {@code message} of each issue is resolved in the caller's language by the web layer. */
+    /**
+     * What a review answers; {@code message} of each issue is resolved in the caller's language by the web layer.
+     * {@code dataStoreKeys} names the data store entries the import writes, sorted.
+     */
     public record ReviewView(UUID token, Instant expiresAt, String workflowName, int stepCount, boolean blocked,
-            boolean outbound, List<IssueView> issues, List<TargetView> outboundTargets) {
+            boolean outbound, List<IssueView> issues, List<TargetView> outboundTargets, List<String> dataStoreKeys) {
     }
 
     /** {@code severity} is {@code blocking} or {@code advisory}; {@code stepOrder} and {@code field} may be null. */
@@ -129,7 +132,10 @@ public class WorkflowTransferService {
         this.outboundTable = outboundTable;
     }
 
-    /** The artifact of the live definition of any workflow but Ad Video; the caller has verified the ADMIN role. */
+    /**
+     * The artifact of the live definition of any workflow but Ad Video, its input form included, with the data-store
+     * entries its owner marked readable by runners; the caller has verified the ADMIN role.
+     */
     @Transactional(readOnly = true)
     public Exported export(UUID adminId, UUID workflowId) {
         Workflow workflow = workflowRepository.findActiveById(workflowId)
@@ -139,8 +145,9 @@ public class WorkflowTransferService {
         }
         List<StepDefinition> steps = WorkflowCarry.of(stepRepository.findByWorkflowIdOrderByStepOrderAsc(workflowId));
         List<WorkflowDataStore.Seed> entries =
-                WorkflowCarry.seedsOf(dataEntryRepository.findByWorkflowIdOrderByUpdatedAtDesc(workflowId));
-        ObjectNode artifact = WorkflowArtifacts.write(workflow.getName(), steps, entries, clock.instant());
+                WorkflowCarry.seedsOf(dataEntryRepository.findMarked(workflowId));
+        ObjectNode artifact = WorkflowArtifacts.write(workflow.getName(), steps, entries,
+                InputForm.read(workflow.getInputForm()), clock.instant());
         byte[] bytes = artifact.toString().getBytes(StandardCharsets.UTF_8);
         if (bytes.length > MAX_ARTIFACT_BYTES) {
             throw new UnprocessableEntityException(new LocalizedMessage("workflow.artifact.tooLarge"),
@@ -175,12 +182,13 @@ public class WorkflowTransferService {
                     new LocalizedMessage("workflow.artifact.tooManyReviews"));
         }
         WorkflowImportReview row = reviewRepository.saveAndFlush(new WorkflowImportReview(UUID.randomUUID(), adminId,
-                WorkflowArtifacts.write(artifact.name(), artifact.steps(), artifact.dataStore(), artifact.exportedAt())
-                        .toString(),
+                WorkflowArtifacts.write(artifact.name(), artifact.steps(), artifact.dataStore(), artifact.inputForm(),
+                        artifact.exportedAt()).toString(),
                 reviewJson(graded), graded.outbound(), body.length, now, now.plus(REVIEW_TTL)));
         return new ReviewView(row.getToken(), row.getExpiresAt(), artifact.name(), artifact.steps().size(),
                 graded.blocked(), graded.outbound(), graded.issues().stream().map(WorkflowTransferService::view).toList(),
-                graded.targets().stream().map(WorkflowTransferService::view).toList());
+                graded.targets().stream().map(WorkflowTransferService::view).toList(),
+                artifact.dataStore().stream().map(WorkflowDataStore.Seed::key).sorted().toList());
     }
 
     /**
@@ -219,8 +227,9 @@ public class WorkflowTransferService {
             throw new UnprocessableEntityException(new LocalizedMessage("workflow.import.ackRequired"),
                     "OUTBOUND_ACK_REQUIRED");
         }
-        Workflow workflow = workflowRepository
-                .save(Workflow.draft(UUID.randomUUID(), adminId, artifact.name()));
+        Workflow draft = Workflow.draft(UUID.randomUUID(), adminId, artifact.name());
+        draft.setInputForm(InputForm.write(artifact.inputForm()));
+        Workflow workflow = workflowRepository.save(draft);
         List<WorkflowStep> steps = stepRepository.saveAll(WorkflowCarry.copySteps(artifact.steps(), workflow.getId()));
         dataStore.seed(workflow.getId(), artifact.dataStore());
         row.markImported(workflow.getId(), now);
@@ -270,6 +279,8 @@ public class WorkflowTransferService {
                     new LocalizedMessage("workflow.artifact.reason.too_many_steps");
             case WorkflowArtifacts.Reason.NOT_POSITION -> new LocalizedMessage("workflow.artifact.reason.not_position");
             case WorkflowArtifacts.Reason.INVALID_TEXT -> new LocalizedMessage("workflow.artifact.reason.invalid_text");
+            case WorkflowArtifacts.Reason.INVALID_FIELD ->
+                    new LocalizedMessage("workflow.artifact.reason.invalid_field");
             default -> throw new IllegalArgumentException("no message for artifact reason " + reason);
         };
     }
@@ -289,7 +300,10 @@ public class WorkflowTransferService {
         List<StepDef> runSteps = steps.stream()
                 .map(step -> new StepDef(step.stepOrder(), step.name(), step.type(), step.config(), step.inputRef()))
                 .toList();
-        return ImportGrading.grade(artifact, definitionFaults(steps), readinessGuard.faults(runSteps),
+        Map<Integer, LocalizedMessage> incomplete = new TreeMap<>(readinessGuard.faults(runSteps));
+        InputFormSteps.faults(artifact.inputForm(), runSteps, registry::snapshotsRunInputs)
+                .forEach(incomplete::putIfAbsent);
+        return ImportGrading.grade(artifact, definitionFaults(steps), incomplete,
                 OutboundTargets.targetsOf(steps, outboundTable),
                 WorkflowCallReferences.unresolved(steps, adminId, workflowRepository));
     }

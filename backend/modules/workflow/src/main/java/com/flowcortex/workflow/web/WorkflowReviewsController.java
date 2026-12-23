@@ -133,7 +133,7 @@ class WorkflowReviewsController {
      */
     record ReviewRequest(
             @JsonDeserialize(using = StrictRatingDeserializer.class)
-            @Schema(type = "integer", minimum = "1", maximum = "5") BigDecimal rating,
+            @Schema(implementation = Integer.class, minimum = "1", maximum = "5") BigDecimal rating,
             @Schema(maxLength = 5000, nullable = true) String body,
             @Schema(nullable = true) List<UUID> images) {
     }
@@ -197,6 +197,7 @@ class WorkflowReviewsController {
             @Schema(requiredMode = RequiredMode.REQUIRED) List<ReviewListItemResponse> data,
             @Schema(requiredMode = RequiredMode.REQUIRED) Meta meta) {
 
+        @Schema(name = "ReviewPageMeta")
         record Meta(
                 @Schema(requiredMode = RequiredMode.REQUIRED) long total,
                 @Schema(requiredMode = RequiredMode.REQUIRED) int page,
