@@ -261,7 +261,7 @@ class WorkflowKillSwitchIT extends AbstractWorkflowHttpIT {
             assertThat(jdbc.queryForObject("SELECT output FROM run_step WHERE run_id = ? AND step_order = 2",
                     String.class, runId)).contains("\"vi\":\"Xin chào các bạn\"").contains("\"zh\":\"你好朋友们\"");
             assertThat(jdbc.queryForObject("SELECT output FROM run_step WHERE run_id = ? AND step_order = 3",
-                    String.class, runId)).isEqualTo("{\"voiced\":1}");
+                    String.class, runId)).isEqualTo("{\"voiced\":1,\"reworded\":[]}");
             assertThat(jdbc.queryForObject("SELECT outputs::text FROM run_step WHERE run_id = ? AND step_order = 3",
                     String.class, runId)).contains("\"name\": \"voice.wav\"")
                     .contains("\"name\": \"voice-manifest.json\"")

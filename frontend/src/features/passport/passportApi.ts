@@ -1,4 +1,12 @@
-import { ApiError, authHeaders, unwrap, type ProblemDetail } from '@flow-cortex/api-client';
+import {
+  ApiError,
+  authHeaders,
+  createRunPassport,
+  getRunPassport,
+  unwrap,
+  updateRunPassport,
+  type ProblemDetail,
+} from '@flow-cortex/api-client';
 import { z } from 'zod';
 
 const ownerPassportSchema = z.object({
@@ -48,37 +56,10 @@ const publicPassportSchema = z.object({
 export type PassportLine = z.infer<typeof lineSchema>;
 export type PublicPassport = z.infer<typeof publicPassportSchema>;
 
-async function send(url: string, init: RequestInit): Promise<{ status: number; data: unknown }> {
-  const response = await fetch(url, init);
-  const body = await response.text();
-  let data: unknown;
-  try {
-    data = body ? JSON.parse(body) : undefined;
-  } catch {
-    // A proxy's own error page is not JSON; the status still says what happened.
-    if (response.ok) throw new Error('The answer is not JSON');
-  }
-  return { status: response.status, data };
-}
-
-// shortcut: a 401 here signs out instead of refreshing the session first; replace this and `send`
-// with the generated client's passport calls once it has them.
-function sendOwner(runId: string, method: string, body?: PassportSettings) {
-  const headers = new Headers(authHeaders().headers);
-  if (body) headers.set('Content-Type', 'application/json');
-  return unwrap(
-    send(`/api/v1/runs/${runId}/passport`, {
-      method,
-      headers,
-      ...(body ? { body: JSON.stringify(body) } : {}),
-    }),
-  );
-}
-
 /** The run's passport, or `null` when none was created yet. */
 export async function readOwnerPassport(runId: string): Promise<OwnerPassport | null> {
   try {
-    return ownerPassportSchema.parse(await sendOwner(runId, 'GET'));
+    return ownerPassportSchema.parse(await unwrap(getRunPassport(runId, authHeaders())));
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) return null;
     throw error;
@@ -86,22 +67,27 @@ export async function readOwnerPassport(runId: string): Promise<OwnerPassport | 
 }
 
 export async function createPassport(runId: string, showLines: boolean): Promise<OwnerPassport> {
-  return ownerPassportSchema.parse(await sendOwner(runId, 'POST', { showLines }));
+  return ownerPassportSchema.parse(
+    await unwrap(createRunPassport(runId, { showLines }, authHeaders())),
+  );
 }
 
 export async function changePassport(
   runId: string,
   settings: PassportSettings,
 ): Promise<OwnerPassport> {
-  return ownerPassportSchema.parse(await sendOwner(runId, 'PATCH', settings));
+  return ownerPassportSchema.parse(await unwrap(updateRunPassport(runId, settings, authHeaders())));
 }
 
 /** Read as a stranger would: no token and no cookie, so a sign-in never changes what is shown. */
 export async function readPublicPassport(code: string): Promise<PublicPassport> {
-  const { status, data } = await send(`/api/v1/passports/${encodeURIComponent(code)}`, {
-    method: 'GET',
+  const response = await fetch(`/api/v1/passports/${encodeURIComponent(code)}`, {
     credentials: 'omit',
   });
-  if (status >= 400) throw new ApiError(status, data as ProblemDetail | undefined);
-  return publicPassportSchema.parse(data);
+  if (!response.ok) {
+    // A proxy's own error page is not JSON; the status still says what happened.
+    const problem = (await response.json().catch(() => undefined)) as ProblemDetail | undefined;
+    throw new ApiError(response.status, problem);
+  }
+  return publicPassportSchema.parse(await response.json());
 }

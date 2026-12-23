@@ -186,6 +186,73 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UploadResponse"
+  /api/v1/runs/{id}/passport:
+    get:
+      tags:
+      - run-passport-controller
+      operationId: getRunPassport
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerPassportResponse"
+    post:
+      tags:
+      - run-passport-controller
+      operationId: createRunPassport
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePassportRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerPassportResponse"
+    patch:
+      tags:
+      - run-passport-controller
+      operationId: updateRunPassport
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePassportRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerPassportResponse"
   /api/v1/runs/{id}/cancel:
     post:
       tags:
@@ -635,6 +702,25 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/OutputUrlResponse"
+  /api/v1/passports/{code}:
+    get:
+      tags:
+      - public-passport-controller
+      operationId: getPublicPassport
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicPassportResponse"
+      security: []
   /api/v1/me/phone:
     get:
       tags:
@@ -1194,6 +1280,38 @@ components:
       - method
       - uploadId
       - url
+    CreatePassportRequest:
+      type: object
+      properties:
+        showLines:
+          type: boolean
+    OwnerPassportResponse:
+      type: object
+      properties:
+        code:
+          type: string
+        url:
+          type:
+          - string
+          - "null"
+        qr:
+          type:
+          - string
+          - "null"
+        enabled:
+          type: boolean
+        showLines:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - code
+      - createdAt
+      - enabled
+      - qr
+      - showLines
+      - url
     CreateScriptRevisionRequest:
       type: object
       properties:
@@ -1463,6 +1581,13 @@ components:
       required:
       - email
       - password
+    UpdatePassportRequest:
+      type: object
+      properties:
+        showLines:
+          type: boolean
+        enabled:
+          type: boolean
     WorkflowResponse:
       type: object
       properties:
@@ -1569,6 +1694,100 @@ components:
       required:
       - expiresAt
       - url
+    PassportFileResponse:
+      type: object
+      properties:
+        sha256:
+          type: string
+        bytes:
+          type: integer
+          format: int64
+      required:
+      - bytes
+      - sha256
+    PassportLineResponse:
+      type: object
+      properties:
+        index:
+          type: integer
+          format: int32
+        startMs:
+          type: integer
+          format: int64
+        endMs:
+          type: integer
+          format: int64
+        zh:
+          type: string
+        draft:
+          type: string
+        approved:
+          type: string
+        voiced:
+          type:
+          - string
+          - "null"
+        class:
+          type: string
+          enum:
+          - kept
+          - edited
+          - shortened
+      required:
+      - approved
+      - class
+      - draft
+      - endMs
+      - index
+      - startMs
+      - voiced
+      - zh
+    PublicPassportResponse:
+      type: object
+      properties:
+        total:
+          type: integer
+          format: int32
+        kept:
+          type: integer
+          format: int32
+        edited:
+          type: integer
+          format: int32
+        shortened:
+          type:
+          - integer
+          - "null"
+          format: int32
+        voice:
+          type: string
+          enum:
+          - female
+          - male
+        durationMs:
+          type: integer
+          format: int64
+        exportedAt:
+          type: string
+          format: date-time
+        file:
+          $ref: "#/components/schemas/PassportFileResponse"
+        linesPublic:
+          type: boolean
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PassportLineResponse"
+      required:
+      - durationMs
+      - edited
+      - exportedAt
+      - file
+      - kept
+      - linesPublic
+      - shortened
+      - total
+      - voice
     HealthResponse:
       type: object
       properties:
