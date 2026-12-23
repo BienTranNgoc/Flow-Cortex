@@ -26,12 +26,13 @@ import org.springframework.web.client.RestClientException;
  *
  * <p>A translation request tries each model in turn; on a model, a quota refusal, a server error or
  * a call that does not answer in time is tried again after the next configured wait, and any other
- * refusal moves straight on. A speech request moves to the next voice model at once on a quota
- * refusal, because a daily quota does not come back within any wait, and after a server error or a
- * missed answer on every attempt; a next voice model gets that one request only, and any other
- * refusal ends the request. An interrupt ends it as an {@link IllegalStateException}, not as a
- * provider failure. Each call is one {@value #OBSERVATION} observation and one log line with model,
- * attempt, outcome and latency — never the request, the answer or the key.
+ * refusal moves straight on; its short variant tries each model once, without a wait. A speech
+ * request moves to the next voice model at once on a quota refusal, because a daily quota does not
+ * come back within any wait, and after a server error or a missed answer on every attempt; a next
+ * voice model gets that one request only, and any other refusal ends the request. An interrupt ends
+ * it as an {@link IllegalStateException}, not as a provider failure. Each call is one
+ * {@value #OBSERVATION} observation and one log line with model, attempt, outcome and latency —
+ * never the request, the answer or the key.
  */
 public class GeminiClient {
 
@@ -113,14 +114,28 @@ public class GeminiClient {
      * @throws GeminiException when no model answered
      */
     public String generateJson(String prompt, String responseSchema) {
+        return askForJson("translate", prompt, responseSchema, config.attempts());
+    }
+
+    /**
+     * {@link #generateJson} for a caller somebody is waiting on: each translation model is asked once, without a
+     * wait, so the answer or the failure comes within one call timeout per model.
+     * @param operation the name the calls are recorded under
+     * @throws GeminiException when no model answered
+     */
+    public String generateJsonOnce(String operation, String prompt, String responseSchema) {
+        return askForJson(operation, prompt, responseSchema, 1);
+    }
+
+    private String askForJson(String operation, String prompt, String responseSchema, int attempts) {
         ObjectNode body = json.createObjectNode();
         body.putArray("contents").addObject().putArray("parts").addObject().put("text", prompt);
         ObjectNode generation = body.putObject("generationConfig");
         generation.put("responseMimeType", "application/json");
         generation.set("responseSchema", schema(responseSchema));
         String request = write(body);
-        Answer answer = request("translate", config.translateModels(),
-                model -> "/models/" + model + ":generateContent", model -> request, false);
+        Answer answer = request(operation, config.translateModels(),
+                model -> "/models/" + model + ":generateContent", model -> request, attempts, false);
         JsonNode text = read(answer.body()).path("candidates").path(0).path("content").path("parts").path(0)
                 .path("text");
         return text.isTextual() ? text.asText() : null;
@@ -137,7 +152,7 @@ public class GeminiClient {
             body.put("input", input);
             body.putObject("generation_config").putArray("speech_config").addObject().put("voice", voice);
             return write(body);
-        }, true);
+        }, config.attempts(), true);
         for (JsonNode step : read(answer.body()).path("steps")) {
             for (JsonNode content : step.path("content")) {
                 if (content.path("data").isTextual()) {
@@ -154,7 +169,7 @@ public class GeminiClient {
     }
 
     private Answer request(String operation, List<String> models, Function<String, String> path,
-            Function<String, String> body, boolean speech) {
+            Function<String, String> body, int attemptsPerModel, boolean speech) {
         // A spent daily quota outlasts any outage of a later model, so it is what the member is told.
         boolean quotaSpent = false;
         String model = models.getFirst();
@@ -163,7 +178,7 @@ public class GeminiClient {
             String request = body.apply(model);
             // A fallback voice model gets one request: the voice file is wanted now, and each request spends
             // one of a handful of daily requests.
-            int attempts = speech && index > 0 ? 1 : config.attempts();
+            int attempts = speech && index > 0 ? 1 : attemptsPerModel;
             boolean refused = false;
             attempts:
             for (int attempt = 1; attempt <= attempts; attempt++) {

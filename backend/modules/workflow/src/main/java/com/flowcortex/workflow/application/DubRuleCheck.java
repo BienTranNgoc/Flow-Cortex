@@ -25,9 +25,9 @@ final class DubRuleCheck {
     }
 
     private static final int MAX_VI = 40;
-    private static final int IGNORE_CASE = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
-    private static final String WORD_START = "(?<![\\p{L}\\p{N}])";
-    private static final String WORD_END = "(?![\\p{L}\\p{N}])";
+    static final int IGNORE_CASE = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
+    static final String WORD_START = "(?<![\\p{L}\\p{N}])";
+    static final String WORD_END = "(?![\\p{L}\\p{N}])";
     private static final Pattern PHRASE = Pattern.compile("\\p{IsHan}{2,12}");
     /** Control characters and broken surrogates too: the database refuses some of them. */
     private static final Pattern BLANKS = Pattern.compile("[\\p{Z}\\p{Cc}\\p{Cs}]+");
@@ -105,7 +105,8 @@ final class DubRuleCheck {
         return words;
     }
 
-    private static String plain(String text) {
+    /** {@code text} composed, with each run of blanks as one space and none around it. */
+    static String plain(String text) {
         return BLANKS.matcher(Normalizer.normalize(text, Normalizer.Form.NFC)).replaceAll(" ").strip();
     }
 

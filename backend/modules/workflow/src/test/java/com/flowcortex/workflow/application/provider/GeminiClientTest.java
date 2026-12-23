@@ -218,6 +218,44 @@ class GeminiClientTest {
     }
 
     @Test
+    void theShortRequestAsksEachModelOnceWithoutWaitingUnderItsOwnName(CapturedOutput output) {
+        expectTranslate(LITE).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        expectTranslate(FLASH).andRespond(withSuccess(candidate("[\"Xin chào\"]"), MediaType.APPLICATION_JSON));
+
+        assertThat(client().generateJsonOnce("audience", "translate these", SCHEMA)).isEqualTo("[\"Xin chào\"]");
+
+        assertThat(waits).isEmpty();
+        assertThat(output).contains("operation=audience").doesNotContain("operation=translate")
+                .doesNotContain("translate these").doesNotContain("Xin chào");
+        server.verify();
+    }
+
+    @Test
+    void theShortRequestIsUnavailableAfterOneFailurePerModel() {
+        expectTranslate(LITE).andRespond(withException(new SocketTimeoutException("timed out")));
+        expectTranslate(FLASH).andRespond(withServerError());
+
+        assertThatThrownBy(() -> client().generateJsonOnce("audience", "translate these", SCHEMA))
+                .isInstanceOfSatisfying(GeminiException.class,
+                        e -> assertThat(e.code()).isEqualTo("provider_unavailable"));
+        assertThat(waits).isEmpty();
+        server.verify();
+    }
+
+    @Test
+    void theShortRequestTellsASpentQuotaBeforeAnOutageOfTheFallbackModel() {
+        expectTranslate(LITE).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS)
+                .contentType(MediaType.APPLICATION_JSON).body(QUOTA_BODY));
+        expectTranslate(FLASH).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+
+        assertThatThrownBy(() -> client().generateJsonOnce("audience", "translate these", SCHEMA))
+                .isInstanceOfSatisfying(GeminiException.class,
+                        e -> assertThat(e.code()).isEqualTo("provider_quota_exceeded"));
+        assertThat(waits).isEmpty();
+        server.verify();
+    }
+
+    @Test
     void aSpeechQuotaRefusalSendsTheSameRequestOnceToTheLiteVoiceModelWithoutWaiting() {
         byte[] wav = "RIFF".getBytes(StandardCharsets.US_ASCII);
         expectSpeech(TTS).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS)
