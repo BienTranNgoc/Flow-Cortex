@@ -95,7 +95,10 @@ import { WorkflowsListPage } from './features/workflow/WorkflowsListPage';
 import { SharedWorkflowPage } from './features/workflow/sharing/SharedWorkflowPage';
 import { WorkflowBuilderPage } from './features/workflowBuilder/WorkflowBuilderPage';
 
-/** A route's page area; keyed by path so navigating away from a failed page clears it. */
+/**
+ * A route's page area; keyed by path so navigating away from a failed page clears it. Used again
+ * inside a section, so its menu outlives a failed page.
+ */
 function ContainedOutlet() {
   const { pathname } = useLocation();
   const context = useOutletContext();
@@ -249,47 +252,51 @@ export function App() {
             <Route element={<ContainedOutlet />}>
               <Route index element={<HomePage />} />
               <Route element={<SectionFrame section="mySpace" />}>
-                <Route path="workflows" element={<WorkflowsListPage />} />
-                <Route path="runs" element={<RunHistoryPage />} />
-                <Route
-                  path="runs/schedules"
-                  element={
-                    <SchedulesFeatureGate>
-                      <SchedulesPage />
-                    </SchedulesFeatureGate>
-                  }
-                />
-                <Route path="runs/batches" element={<BatchesPage />} />
-                <Route path="assets" element={<AssetsPage />} />
-                <Route path="entities" element={<EntitiesPage />} />
-                <Route
-                  path="trash"
-                  element={
-                    <TrashFeatureGate>
-                      <TrashPage />
-                    </TrashFeatureGate>
-                  }
-                />
-                <Route
-                  path="drive"
-                  element={
-                    <DriveFeatureGate>
-                      <DrivePage />
-                    </DriveFeatureGate>
-                  }
-                />
+                <Route element={<ContainedOutlet />}>
+                  <Route path="workflows" element={<WorkflowsListPage />} />
+                  <Route path="runs" element={<RunHistoryPage />} />
+                  <Route
+                    path="runs/schedules"
+                    element={
+                      <SchedulesFeatureGate>
+                        <SchedulesPage />
+                      </SchedulesFeatureGate>
+                    }
+                  />
+                  <Route path="runs/batches" element={<BatchesPage />} />
+                  <Route path="assets" element={<AssetsPage />} />
+                  <Route path="entities" element={<EntitiesPage />} />
+                  <Route
+                    path="trash"
+                    element={
+                      <TrashFeatureGate>
+                        <TrashPage />
+                      </TrashFeatureGate>
+                    }
+                  />
+                  <Route
+                    path="drive"
+                    element={
+                      <DriveFeatureGate>
+                        <DrivePage />
+                      </DriveFeatureGate>
+                    }
+                  />
+                </Route>
               </Route>
               <Route element={<SectionFrame section="settings" />}>
-                <Route path="profile" element={<ProfilePage />} />
-                <Route path="billing/plans" element={<PlansPage />} />
-                <Route path="billing/topup" element={<TopupEntryPage />} />
-                <Route path="billing/topups" element={<TopupEntryPage />} />
-                <Route path="billing/profiles" element={<BillingProfilesPage />} />
-                <Route path="billing/transactions" element={<PaymentHistoryPage />} />
-                <Route path="billing/credits" element={<CreditLedgerPage />} />
-                <Route path="pricing" element={<PricingPage />} />
-                <Route path="wording-memory" element={<WordingMemoryPage />} />
-                <Route path="integrations" element={<IntegrationsPage />} />
+                <Route element={<ContainedOutlet />}>
+                  <Route path="profile" element={<ProfilePage />} />
+                  <Route path="billing/plans" element={<PlansPage />} />
+                  <Route path="billing/topup" element={<TopupEntryPage />} />
+                  <Route path="billing/topups" element={<TopupEntryPage />} />
+                  <Route path="billing/profiles" element={<BillingProfilesPage />} />
+                  <Route path="billing/transactions" element={<PaymentHistoryPage />} />
+                  <Route path="billing/credits" element={<CreditLedgerPage />} />
+                  <Route path="pricing" element={<PricingPage />} />
+                  <Route path="wording-memory" element={<WordingMemoryPage />} />
+                  <Route path="integrations" element={<IntegrationsPage />} />
+                </Route>
               </Route>
               <Route path="billing/plans/upgrade/:planId" element={<UpgradePlanPage />} />
               <Route path="billing/topups/:orderId" element={<TopupPaymentPage />} />
@@ -356,7 +363,9 @@ export function App() {
               <Route element={<ContainedOutlet />}>
                 <Route index element={<NotificationsPage />} />
                 <Route element={<SectionFrame section="settings" />}>
-                  <Route path="preferences" element={<NotificationPreferencesPage />} />
+                  <Route element={<ContainedOutlet />}>
+                    <Route path="preferences" element={<NotificationPreferencesPage />} />
+                  </Route>
                 </Route>
               </Route>
             </Route>

@@ -1,5 +1,20 @@
 /* Pages that belong together: one menu entry in the sidebar, their own menu here. */
 
+/* Every tab stays in sight on a phone; a row that scrolls would hide the last ones. */
+.section-frame > .page-tabs {
+  flex-wrap: wrap;
+}
+
+/* Settings pages differ in width, so they share a left edge instead of a centre. */
+.section-frame--settings {
+  max-width: var(--content-max);
+  margin-inline: auto;
+}
+
+.section-frame--settings > .section-frame__page > :not(dialog) {
+  margin-inline: 0;
+}
+
 @media (min-width: 1440px) {
   .section-frame--settings {
     display: grid;

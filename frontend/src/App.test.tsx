@@ -7,7 +7,7 @@ import i18n from './lib/i18n';
 import { stubApi } from './test/fakeApi';
 
 const loginPage = vi.hoisted(() => ({ throws: false }));
-const pages = vi.hoisted(() => ({ homeThrows: true }));
+const pages = vi.hoisted(() => ({ homeThrows: true, workflowsThrow: false }));
 
 vi.mock('./app/home/HomePage', () => ({
   HomePage: () => {
@@ -29,7 +29,12 @@ vi.mock('./features/workflow/WorkflowDetailPage', () => ({
 
 vi.mock('./features/workflow/WorkflowsListPage', async () => {
   const { PageHeading } = await import('./app/PageHeading');
-  return { WorkflowsListPage: () => <PageHeading title="Workflows" /> };
+  return {
+    WorkflowsListPage: () => {
+      if (pages.workflowsThrow) throw new TypeError('Workflows exploded');
+      return <PageHeading title="Workflows" />;
+    },
+  };
 });
 
 vi.mock('./features/integrations/IntegrationsPage', async () => {
@@ -39,6 +44,7 @@ vi.mock('./features/integrations/IntegrationsPage', async () => {
 
 afterEach(() => {
   pages.homeThrows = true;
+  pages.workflowsThrow = false;
 });
 
 const MEMBER_ME = {
@@ -269,6 +275,24 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Home page' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
     expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument();
+
+    setToken(null);
+    vi.unstubAllGlobals();
+    consoleError.mockRestore();
+  });
+
+  it('keeps the section tabs when the page of a tab throws', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    pages.workflowsThrow = true;
+    stubApi({ ...MEMBER_ME, ...FEATURES_OFF });
+    setToken('t', true);
+    window.history.pushState({}, '', '/workflows');
+
+    render(<App />);
+
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    const tabs = screen.getByRole('navigation', { name: 'My space' });
+    expect(within(tabs).getByRole('link', { name: 'Assets' })).toHaveAttribute('href', '/assets');
 
     setToken(null);
     vi.unstubAllGlobals();
