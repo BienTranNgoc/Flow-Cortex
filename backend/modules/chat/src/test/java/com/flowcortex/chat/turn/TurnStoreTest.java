@@ -20,10 +20,10 @@ import java.sql.ResultSet;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -198,7 +198,7 @@ class TurnStoreTest {
     }
 
     @Test
-    void requestStopStopRequestedAndPayloadAtReturnExpectedValues() {
+    void requestStopAndStopRequestedReturnExpectedValues() {
         when(jdbc.update(anyString(), eq(messageId), eq(conversation))).thenReturn(1);
         assertThat(store.requestStop(conversation, messageId)).isEqualTo(1);
 
@@ -206,11 +206,22 @@ class TurnStoreTest {
                 .thenReturn(List.of(Boolean.TRUE), List.of());
         assertThat(store.stopRequested(messageId)).contains(true);
         assertThat(store.stopRequested(messageId)).isEmpty();
+    }
 
-        when(jdbc.queryForList(anyString(), eq(String.class), eq(conversation), eq(1)))
-                .thenReturn(Arrays.asList(null, "{\"a\":1}"), List.of());
-        assertThat(store.payloadAt(conversation, 1)).isEqualTo("{\"a\":1}");
-        assertThat(store.payloadAt(conversation, 1)).isNull();
+    /** What the statement selects from real rows is checked in ChatCardsIT. */
+    @Test
+    void latestAttachmentsReadsOnlyLiveMemberMessagesOfTheConversationInsideTheWindow() {
+        when(jdbc.queryForList(anyString(), eq(String.class), eq(conversation), eq(5), eq(20)))
+                .thenReturn(List.of("{\"attachments\":[]}"), List.of());
+
+        assertThat(store.latestAttachments(conversation, 5, 20)).isEqualTo("{\"attachments\":[]}");
+        assertThat(store.latestAttachments(conversation, 5, 20)).isNull();
+
+        ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
+        verify(jdbc, org.mockito.Mockito.times(2)).queryForList(sql.capture(), eq(String.class), eq(conversation),
+                eq(5), eq(20));
+        assertThat(sql.getValue()).contains("conversation_id = ? AND seq <= ? AND superseded_at IS NULL "
+                + "ORDER BY seq DESC LIMIT ?", "role = 'user'");
     }
 
     @Test

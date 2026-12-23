@@ -6,7 +6,6 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
@@ -206,11 +205,13 @@ class TurnStore {
         return newestFirst.reversed();
     }
 
-    /** The payload of the message at {@code seq}, or null. */
-    String payloadAt(UUID conversationId, int seq) {
-        return jdbcTemplate.queryForList("SELECT payload::text FROM chat_message WHERE conversation_id = ? "
-                + "AND seq = ?", String.class, conversationId, seq).stream().filter(Objects::nonNull)
-                .findFirst().orElse(null);
+    /** The payload of the newest member message with attachments among the messages of {@link #window}, or null. */
+    String latestAttachments(UUID conversationId, int untilSeq, int limit) {
+        return jdbcTemplate.queryForList("SELECT payload::text FROM (SELECT seq, role, payload FROM chat_message "
+                + "WHERE conversation_id = ? AND seq <= ? AND superseded_at IS NULL ORDER BY seq DESC LIMIT ?) recent "
+                + "WHERE role = 'user' AND CASE WHEN jsonb_typeof(payload->'attachments') = 'array' "
+                + "THEN jsonb_array_length(payload->'attachments') > 0 ELSE false END ORDER BY seq DESC LIMIT 1",
+                String.class, conversationId, untilSeq, limit).stream().findFirst().orElse(null);
     }
 
     int checkpoint(UUID messageId, String body) {
