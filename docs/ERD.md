@@ -172,9 +172,9 @@ erDiagram
     uuid id PK
     uuid space_id "owning space, no FK"
     uuid owner_id "no FK"
-    uuid media_asset_id UK "the stored file; an upload asset points at the run's copy, no FK"
-    varchar source "run | upload"
-    varchar kind "video | image | audio"
+    uuid media_asset_id UK "the stored file; an upload asset points at the run's copy, a library asset is its upload id, no FK"
+    varchar source "run | upload | library (index on space_id where library serves the storage sum)"
+    varchar kind "video | image | audio | document"
     text title "1-200 code points"
     text title_base "run titles: the name before the (N) and index suffixes"
     integer title_version "N of the (N) suffix, 1 = none"
@@ -182,7 +182,7 @@ erDiagram
     varchar object_key
     varchar mime_type
     bigint bytes
-    uuid run_id "producing run, or the run that bound the upload"
+    uuid run_id "producing run, or the run that bound the upload; NULL exactly when source = library"
     uuid run_step_id "NOT NULL exactly when source = run"
     uuid workflow_id
     text workflow_name "copied at registration"

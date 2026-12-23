@@ -3921,6 +3921,71 @@ export interface ResetRequestedResponse {
   status: string;
 }
 
+export interface AssetCreateRequest {
+  uploadId: string;
+  /**
+   * @minLength 0
+   * @maxLength 255
+   */
+  fileName: string;
+}
+
+export type AssetItemResponseKind =
+  (typeof AssetItemResponseKind)[keyof typeof AssetItemResponseKind];
+
+export const AssetItemResponseKind = {
+  video: 'video',
+  image: 'image',
+  audio: 'audio',
+  document: 'document',
+} as const;
+
+export type AssetItemResponseSource =
+  (typeof AssetItemResponseSource)[keyof typeof AssetItemResponseSource];
+
+export const AssetItemResponseSource = {
+  run: 'run',
+  upload: 'upload',
+  library: 'library',
+} as const;
+
+export interface AssetItemResponse {
+  id: string;
+  kind: AssetItemResponseKind;
+  title: string;
+  source: AssetItemResponseSource;
+  mimeType: string;
+  bytes: number;
+  createdAt: string;
+  runId?: string;
+  workflowId?: string;
+  workflowName?: string;
+  favorite: boolean;
+  tags: string[];
+  missing: boolean;
+  thumbnailUrl?: string;
+}
+
+export interface AssetUploadRequest {
+  /**
+   * @minLength 0
+   * @maxLength 255
+   */
+  fileName: string;
+  size: number;
+}
+
+export type AssetUploadResponseHeaders = { [key: string]: string };
+
+export interface AssetUploadResponse {
+  uploadId: string;
+  url: string;
+  method: string;
+  headers: AssetUploadResponseHeaders;
+  expiresAt: string;
+  maxBytes: number;
+}
+
 export type AssetBulkBodyAction = (typeof AssetBulkBodyAction)[keyof typeof AssetBulkBodyAction];
 
 export const AssetBulkBodyAction = {
@@ -4978,40 +5043,6 @@ export interface AssetPatchBody {
   favorite?: boolean;
   /** Replaces the tags: at most 20, each 1-40 characters, one per folded key */
   tags?: string[];
-}
-
-export type AssetItemResponseKind =
-  (typeof AssetItemResponseKind)[keyof typeof AssetItemResponseKind];
-
-export const AssetItemResponseKind = {
-  video: 'video',
-  image: 'image',
-  audio: 'audio',
-} as const;
-
-export type AssetItemResponseSource =
-  (typeof AssetItemResponseSource)[keyof typeof AssetItemResponseSource];
-
-export const AssetItemResponseSource = {
-  run: 'run',
-  upload: 'upload',
-} as const;
-
-export interface AssetItemResponse {
-  id: string;
-  kind: AssetItemResponseKind;
-  title: string;
-  source: AssetItemResponseSource;
-  mimeType: string;
-  bytes: number;
-  createdAt: string;
-  runId: string;
-  workflowId?: string;
-  workflowName?: string;
-  favorite: boolean;
-  tags: string[];
-  missing: boolean;
-  thumbnailUrl?: string;
 }
 
 export interface AdminTrendTagUpdateRequest {
@@ -7494,6 +7525,7 @@ export interface AssetCountsResponse {
   video: number;
   image: number;
   audio: number;
+  document: number;
   favorite: number;
 }
 
@@ -7514,6 +7546,11 @@ export interface AssetLinkResponse {
   expiresAt: string;
 }
 
+export interface AssetUploadUsageResponse {
+  usedBytes: number;
+  maxBytes: number;
+}
+
 export interface AssetUsageEntryResponse {
   count: number;
   bytes: number;
@@ -7523,11 +7560,13 @@ export interface AssetUsageByKindResponse {
   video: AssetUsageEntryResponse;
   image: AssetUsageEntryResponse;
   audio: AssetUsageEntryResponse;
+  document: AssetUsageEntryResponse;
 }
 
 export interface AssetUsageResponse {
   total: AssetUsageEntryResponse;
   byKind: AssetUsageByKindResponse;
+  uploads: AssetUploadUsageResponse;
 }
 
 export interface AssetTagResponse {
@@ -8670,6 +8709,69 @@ export const ListChatConversationsPinned = {
 
 export type RecordPaymentJourneyEventBody = { [key: string]: unknown };
 
+export type ListAssetsParams = {
+  /**
+   * Comma-separated kinds: video, image, audio, document
+   */
+  kind?: string;
+  /**
+   * Comma-separated sources: run, upload, library
+   */
+  source?: string;
+  /**
+   * A group key: workflow:<id>, upload or day:<YYYY-MM-DD>
+   */
+  group?: string;
+  runId?: string;
+  /**
+   * Search in titles and tags, at most 200 characters
+   */
+  q?: string;
+  tag?: string;
+  favorite?: boolean;
+  time?: ListAssetsTime;
+  /**
+   * First day, Asia/Ho_Chi_Minh; with time=custom
+   */
+  from?: string;
+  /**
+   * Last day, inclusive; with time=custom
+   */
+  to?: string;
+  sort?: ListAssetsSort;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /**
+   * meta.nextCursor of the previous page
+   */
+  cursor?: string;
+  /**
+   * Snapshot instant of a walk
+   */
+  mark?: string;
+};
+
+export type ListAssetsTime = (typeof ListAssetsTime)[keyof typeof ListAssetsTime];
+
+export const ListAssetsTime = {
+  all: 'all',
+  '7d': '7d',
+  '30d': '30d',
+  custom: 'custom',
+} as const;
+
+export type ListAssetsSort = (typeof ListAssetsSort)[keyof typeof ListAssetsSort];
+
+export const ListAssetsSort = {
+  newest: 'newest',
+  oldest: 'oldest',
+  size_desc: 'size_desc',
+  size_asc: 'size_asc',
+} as const;
+
 export type ListAdminWorkflowsParams = {
   /**
    * @minimum 0
@@ -9441,69 +9543,6 @@ export type AuthorizeParams = {
   return_to?: string;
 };
 
-export type ListAssetsParams = {
-  /**
-   * Comma-separated kinds: video, image, audio
-   */
-  kind?: string;
-  /**
-   * Comma-separated sources: run, upload
-   */
-  source?: string;
-  /**
-   * A group key: workflow:<id>, upload or day:<YYYY-MM-DD>
-   */
-  group?: string;
-  runId?: string;
-  /**
-   * Search in titles and tags, at most 200 characters
-   */
-  q?: string;
-  tag?: string;
-  favorite?: boolean;
-  time?: ListAssetsTime;
-  /**
-   * First day, Asia/Ho_Chi_Minh; with time=custom
-   */
-  from?: string;
-  /**
-   * Last day, inclusive; with time=custom
-   */
-  to?: string;
-  sort?: ListAssetsSort;
-  /**
-   * @minimum 1
-   * @maximum 100
-   */
-  pageSize?: number;
-  /**
-   * meta.nextCursor of the previous page
-   */
-  cursor?: string;
-  /**
-   * Snapshot instant of a walk
-   */
-  mark?: string;
-};
-
-export type ListAssetsTime = (typeof ListAssetsTime)[keyof typeof ListAssetsTime];
-
-export const ListAssetsTime = {
-  all: 'all',
-  '7d': '7d',
-  '30d': '30d',
-  custom: 'custom',
-} as const;
-
-export type ListAssetsSort = (typeof ListAssetsSort)[keyof typeof ListAssetsSort];
-
-export const ListAssetsSort = {
-  newest: 'newest',
-  oldest: 'oldest',
-  size_desc: 'size_desc',
-  size_asc: 'size_asc',
-} as const;
-
 export type ListRunResultsParams = {
   /**
    * 1-100 distinct run ids; a repeated id answers once
@@ -9530,11 +9569,11 @@ export type ListAssetGroupsParams = {
    */
   itemsPerGroup?: number;
   /**
-   * Comma-separated kinds: video, image, audio
+   * Comma-separated kinds: video, image, audio, document
    */
   kind?: string;
   /**
-   * Comma-separated sources: run, upload
+   * Comma-separated sources: run, upload, library
    */
   source?: string;
   runId?: string;
@@ -23378,6 +23417,135 @@ export const confirmEmail = async (
   });
 };
 
+export type listAssetsResponse200 = {
+  data: AssetPageResponse;
+  status: 200;
+};
+
+export type listAssetsResponseSuccess = listAssetsResponse200 & {
+  headers: Headers;
+};
+export type listAssetsResponse = listAssetsResponseSuccess;
+
+export const getListAssetsUrl = (params?: ListAssetsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/assets?${stringifiedParams}` : `/api/v1/assets`;
+};
+
+export const listAssets = async (
+  params?: ListAssetsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAssetsResponse> => {
+  return customFetch<listAssetsResponse>(getListAssetsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type createAssetResponse200 = {
+  data: AssetItemResponse;
+  status: 200;
+};
+
+export type createAssetResponse201 = {
+  data: AssetItemResponse;
+  status: 201;
+};
+
+export type createAssetResponseSuccess = (createAssetResponse200 | createAssetResponse201) & {
+  headers: Headers;
+};
+export type createAssetResponse = createAssetResponseSuccess;
+
+export const getCreateAssetUrl = () => {
+  return `/api/v1/assets`;
+};
+
+export const createAsset = async (
+  assetCreateRequest: AssetCreateRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createAssetResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<createAssetResponse>(getCreateAssetUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(assetCreateRequest),
+  });
+};
+
+export type requestAssetUploadResponse201 = {
+  data: AssetUploadResponse;
+  status: 201;
+};
+
+export type requestAssetUploadResponseSuccess = requestAssetUploadResponse201 & {
+  headers: Headers;
+};
+export type requestAssetUploadResponse = requestAssetUploadResponseSuccess;
+
+export const getRequestAssetUploadUrl = () => {
+  return `/api/v1/assets/uploads`;
+};
+
+export const requestAssetUpload = async (
+  assetUploadRequest: AssetUploadRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<requestAssetUploadResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<requestAssetUploadResponse>(getRequestAssetUploadUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(assetUploadRequest),
+  });
+};
+
 export type bulkUpdateAssetsResponse200 = {
   data: AssetBulkResponse;
   status: 200;
@@ -33633,40 +33801,6 @@ export const getMeUrl = () => {
 
 export const me = async (options?: Parameters<typeof customFetch>[1]): Promise<meResponse> => {
   return customFetch<meResponse>(getMeUrl(), {
-    ...options,
-    method: 'GET',
-  });
-};
-
-export type listAssetsResponse200 = {
-  data: AssetPageResponse;
-  status: 200;
-};
-
-export type listAssetsResponseSuccess = listAssetsResponse200 & {
-  headers: Headers;
-};
-export type listAssetsResponse = listAssetsResponseSuccess;
-
-export const getListAssetsUrl = (params?: ListAssetsParams) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value));
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0 ? `/api/v1/assets?${stringifiedParams}` : `/api/v1/assets`;
-};
-
-export const listAssets = async (
-  params?: ListAssetsParams,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<listAssetsResponse> => {
-  return customFetch<listAssetsResponse>(getListAssetsUrl(params), {
     ...options,
     method: 'GET',
   });

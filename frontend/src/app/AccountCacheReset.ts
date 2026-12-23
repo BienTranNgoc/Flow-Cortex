@@ -1,6 +1,7 @@
 import { useAuthToken } from '@flow-cortex/api-client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
+import { clearUploads } from '../features/assets/uploadQueue';
 import { clearChatStorage } from '../features/chat/chatStorage';
 import { accountIdOf } from '../lib/tokenAccount';
 
@@ -25,14 +26,15 @@ export function useAccountLeft(onLeave: () => void) {
 }
 
 /**
- * Empties the query cache and the chat drafts and queues kept in the tab when the account is left, so no
- * screen shows the previous account's data.
+ * Empties the query cache, the upload queue and the chat drafts and queues kept in the tab when the
+ * account is left, so no screen shows the previous account's data and nothing is sent for it.
  */
 export function AccountCacheReset() {
   const queryClient = useQueryClient();
   useAccountLeft(() => {
     queryClient.clear();
     clearChatStorage();
+    clearUploads();
   });
   return null;
 }
