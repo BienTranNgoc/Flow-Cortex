@@ -523,12 +523,18 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
   // A completed run leads with its result; what started it and "Retry run" follow the steps.
   const resultFirst = run.status === 'completed' && !isAdVideo;
   // Completion can take away the control that had focus; the heading then says what happened.
-  const lastFocused = useRef<Element | null>(null);
+  const lastFocused = useRef<EventTarget | null>(null);
+  useEffect(() => {
+    const remember = (event: FocusEvent) => {
+      lastFocused.current = event.target;
+    };
+    document.addEventListener('focusin', remember);
+    return () => document.removeEventListener('focusin', remember);
+  }, []);
   useEffect(() => {
     const left = lastFocused.current;
-    if (resultFirst && left && !left.isConnected && document.activeElement === document.body) {
-      headingRef.current?.focus();
-    }
+    if (!resultFirst || !(left instanceof Element) || left.isConnected) return;
+    if (document.activeElement === document.body) headingRef.current?.focus();
   }, [resultFirst]);
   const finalVideo =
     isAdVideo && run.status === 'completed' ? findFinalVideoArtifact(steps) : null;
@@ -757,12 +763,7 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
   );
 
   return (
-    <div
-      className={isAdVideo ? 'pv-run-shell' : undefined}
-      onFocus={(event) => {
-        lastFocused.current = event.target;
-      }}
-    >
+    <div className={isAdVideo ? 'pv-run-shell' : undefined}>
       {header}
       {celebratingCompletion && (
         <AdVideoCompletionBanner
