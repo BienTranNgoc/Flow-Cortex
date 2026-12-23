@@ -16,4 +16,12 @@ class TopupRoutesGateTest {
                 .extracting("name")
                 .containsExactly("open");
     }
+
+    @Test
+    void openingAPlanOrderIsRegionGatedAndReadingThePlanIsNot() {
+        assertThat(Arrays.stream(PlanOrdersController.class.getDeclaredMethods())
+                .filter(method -> method.isAnnotationPresent(PaymentsRegionGated.class)))
+                .extracting("name")
+                .containsExactly("open");
+    }
 }

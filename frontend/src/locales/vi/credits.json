@@ -40,7 +40,9 @@
       "REFUND": "Hoàn lại",
       "ADJUSTMENT": "Điều chỉnh",
       "PURCHASE": "Nạp Điểm",
-      "REVERSAL": "Thu hồi do hoàn tiền"
+      "REVERSAL": "Thu hồi do hoàn tiền",
+      "PLAN": "Điểm của gói",
+      "EXPIRY": "Điểm của gói hết hạn"
     },
     "openRun": "Mở lượt chạy",
     "noRun": "Không thuộc lượt chạy nào",

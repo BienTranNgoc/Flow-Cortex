@@ -2,8 +2,11 @@ package com.flowcortex.credit.web;
 
 import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.credit.application.CreditLedgerPages;
+import com.flowcortex.credit.application.PlanCredits;
 import com.flowcortex.credit.domain.LedgerEntryType;
 import com.flowcortex.credit.domain.LedgerLine;
+import com.flowcortex.credit.infrastructure.PlanCreditRepository.Grant;
+import com.flowcortex.credit.infrastructure.PlanCreditRepository.Wallet;
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.LocalizedStatusException;
 import com.flowcortex.shared.web.NotFoundException;
@@ -37,18 +40,23 @@ class CreditsController {
 
     private final CreditAccounts creditAccounts;
     private final CreditLedgerPages ledger;
+    private final PlanCredits planCredits;
     private final UserDirectory userDirectory;
 
-    CreditsController(CreditAccounts creditAccounts, CreditLedgerPages ledger, UserDirectory userDirectory) {
+    CreditsController(CreditAccounts creditAccounts, CreditLedgerPages ledger, PlanCredits planCredits,
+            UserDirectory userDirectory) {
         this.creditAccounts = creditAccounts;
         this.ledger = ledger;
+        this.planCredits = planCredits;
         this.userDirectory = userDirectory;
     }
 
     @GetMapping(value = "/balance", produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<BalanceResponse> balance(@AuthenticationPrincipal Jwt jwt) {
         UUID userId = caller(jwt);
-        return ResponseEntity.ok(new BalanceResponse(creditAccounts.balance(userId), creditAccounts.granted(userId)));
+        Wallet wallet = planCredits.wallet(userId);
+        return ResponseEntity.ok(new BalanceResponse(wallet.balance(), creditAccounts.granted(userId),
+                wallet.planBalance()));
     }
 
     /** Never says who made an adjustment or why: both are for staff. */
@@ -70,8 +78,12 @@ class CreditsController {
     ResponseEntity<TopupCreditResponse> getTopupCredit(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID paymentId) {
         UUID userId = caller(jwt);
         // The entry is read first: once it is there, so is its amount in the balance read after it.
-        Long amount = creditAccounts.toppedUp(userId, paymentId).orElse(null);
-        return ResponseEntity.ok(new TopupCreditResponse(amount != null, amount, creditAccounts.balance(userId)));
+        Grant plan = planCredits.grantOf(userId, paymentId).orElse(null);
+        Long amount = plan != null ? Long.valueOf(plan.credits())
+                : creditAccounts.toppedUp(userId, paymentId).orElse(null);
+        Long carriedOver = plan != null ? Long.valueOf(plan.carried()) : null;
+        return ResponseEntity.ok(new TopupCreditResponse(amount != null, amount, creditAccounts.balance(userId),
+                carriedOver));
     }
 
     private UUID caller(Jwt jwt) {
@@ -88,7 +100,8 @@ class CreditsController {
         }
     }
 
-    record BalanceResponse(long balance, long granted) {
+    /** {@code planBalance} is the part of {@code balance} that came from a plan. */
+    record BalanceResponse(long balance, long granted, long planBalance) {
     }
 
     /** {@code amount} is what the entry did to the balance: negative for a charge. */
@@ -109,7 +122,11 @@ class CreditsController {
             @Schema(nullable = true) String nextCursor) {
     }
 
-    /** {@code amount} is what the payment added, null while {@code credited} is false. */
-    record TopupCreditResponse(boolean credited, Long amount, long balance) {
+    /**
+     * {@code amount} is what the payment added, null while {@code credited} is false. {@code carriedOver} is the
+     * plan credit a credited plan payment carried over, else null.
+     */
+    record TopupCreditResponse(boolean credited, Long amount, long balance,
+            @Schema(nullable = true) Long carriedOver) {
     }
 }

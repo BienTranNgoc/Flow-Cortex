@@ -2,11 +2,16 @@ import { setToken } from '@flow-cortex/api-client';
 import { screen } from '@testing-library/react';
 import { Route } from 'react-router-dom';
 import { renderRoute, stubApi } from '../../test/fakeApi';
+import { RUNNING, runningPlan } from '../../test/planFixtures';
 import { FEATURES, PACKAGES, PACKS, features, packages } from '../../test/topupFixtures';
 import { TopupEntryPage } from './TopupEntryPage';
 
 function show(flags: Record<string, unknown>, url = '/billing/topup', packs = PACKS) {
-  stubApi({ [FEATURES]: features(flags), [PACKAGES]: packages(packs) });
+  stubApi({
+    [FEATURES]: features(flags),
+    [PACKAGES]: packages(packs),
+    [RUNNING]: runningPlan('basic'),
+  });
   renderRoute(
     '/billing/topup',
     url,

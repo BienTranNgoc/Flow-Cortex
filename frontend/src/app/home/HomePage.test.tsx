@@ -78,7 +78,10 @@ describe('HomePage — Studio Launchpad', () => {
       '/',
       '/',
       <HomePage />,
-      <Route path="/workflows/:id" element={<p>Detail page</p>} />,
+      <>
+        <Route path="/workflows/:id" element={<p>Detail page</p>} />
+        <Route path="/chat/:id" element={<p>Chat thread page</p>} />
+      </>,
     );
   }
 
@@ -326,5 +329,68 @@ describe('HomePage — Studio Launchpad', () => {
 
     expect(await attention.findByText(/No active runs/)).toBeInTheDocument();
     expect(recent.getByText(/No recent runs yet/)).toBeInTheDocument();
+  });
+
+  it('shows the Agents / Tools switch and submits an inline chat prompt when chat feature is enabled', async () => {
+    const user = userEvent.setup();
+    stubApi({
+      'GET /api/v1/features': { status: 200, body: { chat: true, drive: true, schedules: true } },
+      'GET /api/v1/auth/me': { status: 200, body: ME },
+      'GET /api/v1/workflows': { status: 200, body: [] },
+      'GET /api/v1/runs/tray': { status: 200, body: { active: [], recent: [] } },
+      'POST /api/v1/chat/conversations': {
+        status: 201,
+        body: { id: 'conv-42', title: 'New chat' },
+      },
+    });
+
+    renderHome();
+
+    const agentsBtn = await screen.findByRole('button', { name: 'Agents' });
+    const toolsBtn = screen.getByRole('button', { name: 'Tools' });
+    expect(agentsBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(toolsBtn).toHaveAttribute('aria-pressed', 'false');
+
+    const input = screen.getByRole('textbox', { name: 'Message' });
+    await user.type(input, 'Build an ad video for my coffee mug');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(await screen.findByText('Chat thread page')).toBeInTheDocument();
+  });
+
+  it('switches to the Tools panel with category tabs and renders the Showcase section', async () => {
+    const user = userEvent.setup();
+    stubApi({
+      'GET /api/v1/features': { status: 200, body: { chat: true, drive: true, schedules: false } },
+      'GET /api/v1/auth/me': { status: 200, body: ME },
+      'GET /api/v1/workflows': {
+        status: 200,
+        body: [workflow('ad-video-main', 'Ad Video', DOUYIN_STEPS)],
+      },
+      'GET /api/v1/runs/tray': { status: 200, body: { active: [], recent: [] } },
+    });
+
+    renderHome();
+
+    const showcase = within(await screen.findByTestId('home-section-showcase'));
+    expect(showcase.getByRole('heading', { name: 'Start right away' })).toBeInTheDocument();
+    expect(showcase.getByRole('link', { name: /CV Checker/ })).toHaveAttribute('href', '/check-cv');
+    expect(showcase.getByRole('link', { name: /Ad Video/ })).toHaveAttribute(
+      'href',
+      '/workflows/ad-video-main',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Tools' }));
+
+    const toolsView = within(screen.getByTestId('home-tools-view'));
+    const allTab = toolsView.getByRole('tab', { name: 'All' });
+    expect(allTab).toHaveAttribute('aria-selected', 'true');
+    expect(toolsView.getByRole('link', { name: /Drive/ })).toHaveAttribute('href', '/drive');
+    expect(toolsView.queryByRole('link', { name: /Schedules/ })).not.toBeInTheDocument();
+
+    allTab.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(toolsView.getByRole('tab', { name: 'Create' })).toHaveAttribute('aria-selected', 'true');
+    expect(toolsView.queryByRole('link', { name: /Drive/ })).not.toBeInTheDocument();
   });
 });
