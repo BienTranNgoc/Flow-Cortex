@@ -1,13 +1,14 @@
 import { setToken } from '@flow-cortex/api-client';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { renderRoute, settled, stubApi } from '../../test/fakeApi';
+import { RUNNING, runningPlan } from '../../test/planFixtures';
 import { FEATURES, features } from '../../test/topupFixtures';
 import { CreditsRefusal } from '../credits/CreditsRefusal';
 import { WalletBadge } from '../credits/WalletBadge';
 import { BillingHubHeader } from './BillingHubHeader';
 
-function show(flags: Record<string, unknown>) {
-  stubApi({ [FEATURES]: features(flags) });
+function show(flags: Record<string, unknown>, running = runningPlan('basic')) {
+  stubApi({ [FEATURES]: features(flags), [RUNNING]: running });
   return renderRoute(
     '/workflows/:id',
     { pathname: '/workflows/w1', search: '?tab=run' },
@@ -29,17 +30,16 @@ describe('top-up entry points', () => {
   it('adds the tabs first, sends the wallet badge and the refusal to the payment pages', async () => {
     show({});
 
-    expect(await screen.findAllByRole('link', { name: 'Top up credits' })).toHaveLength(2);
+    await waitFor(() =>
+      expect(screen.getAllByRole('link', { name: 'Top up credits' })).toHaveLength(2),
+    );
     const tabs = screen.getByRole('navigation', { name: 'Billing sections' });
     expect([...tabs.querySelectorAll('a')].slice(0, 2).map((a) => a.getAttribute('href'))).toEqual([
       '/billing/plans',
       '/billing/topup',
     ]);
     expect(screen.queryByRole('link', { name: 'Pricing' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Upgrade plan' })).toHaveAttribute('href', '/billing/plans');
-    expect(screen.getByRole('alert')).toContainElement(
-      screen.getByRole('link', { name: 'Upgrade plan' }),
-    );
+    expect(screen.queryByRole('link', { name: 'Upgrade to a paid plan' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /credits, .*Open top-up/ })).toHaveAttribute(
       'href',
       '/billing/topup',
@@ -48,6 +48,15 @@ describe('top-up entry points', () => {
       'href',
       '/billing/topup?returnTo=%2Fworkflows%2Fw1%3Ftab%3Drun',
     );
+  });
+
+  it('sends a refused member without a paid plan to the plans', async () => {
+    show({}, runningPlan());
+
+    const link = await screen.findByRole('link', { name: 'Upgrade to a paid plan' });
+    expect(screen.getByRole('alert')).toContainElement(link);
+    expect(link).toHaveAttribute('href', '/billing/plans?returnTo=%2Fworkflows%2Fw1%3Ftab%3Drun');
+    expect(screen.getAllByRole('link', { name: 'Top up credits' })).toHaveLength(1);
   });
 
   it('keeps the pricing tab and leaves the plans page out when only checkout is on', async () => {
@@ -59,7 +68,7 @@ describe('top-up entry points', () => {
       '/billing/topup',
       '/pricing',
     ]);
-    expect(screen.queryByRole('link', { name: 'Upgrade plan' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Upgrade to a paid plan' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /credits, .*Open top-up/ })).toHaveAttribute(
       'href',
       '/billing/topup',
@@ -77,9 +86,14 @@ describe('top-up entry points', () => {
       await settled(queryClient);
 
       expect(screen.queryByRole('link', { name: 'Top up credits' })).not.toBeInTheDocument();
-      expect(screen.queryByRole('link', { name: 'Upgrade plan' })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('link', { name: 'Upgrade to a paid plan' }),
+      ).not.toBeInTheDocument();
       expect(screen.queryByRole('link', { name: 'Monthly plans' })).not.toBeInTheDocument();
-      expect(screen.getByRole('link', { name: /Open your profile/ })).toHaveAttribute('href', '/profile');
+      expect(screen.getByRole('link', { name: /Open your profile/ })).toHaveAttribute(
+        'href',
+        '/profile',
+      );
       expect(screen.getByRole('alert').querySelector('a')).toBeNull();
     },
   );

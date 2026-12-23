@@ -76,7 +76,7 @@ public class AdVideoInputChecks {
                     issues.add(new Issue(target, "duplicate_image", first));
                 }
             } catch (UploadRejectedException ex) {
-                issues.add(new Issue(target, "invalid_image", null));
+                issues.add(new Issue(target, issueCode(ex), null));
             }
         }
         if (!issues.isEmpty()) {
@@ -87,5 +87,13 @@ public class AdVideoInputChecks {
         return new Result(result.status().name().toLowerCase(Locale.ROOT), result.findings().stream()
                 .map(finding -> new Issue(finding.target(), finding.code().name().toLowerCase(Locale.ROOT), null))
                 .toList());
+    }
+
+    private static String issueCode(UploadRejectedException refusal) {
+        return switch (refusal.detail().code()) {
+            case "upload.again" -> "expired_image";
+            case "upload.imageTooLarge" -> "image_too_large";
+            default -> "invalid_image";
+        };
     }
 }

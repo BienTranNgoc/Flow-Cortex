@@ -93,6 +93,9 @@ public record MediaProperties(
         static final long DOCUMENT_MAX_BYTES = 20L * 1024 * 1024;
         /** The documents a run may start with; no other purpose and no media capability takes them. */
         static final Map<String, String> DOCUMENT_MIME_TYPES = documentMimeTypes();
+        /** A document only the asset library takes, so it is not one of the run-input documents above. */
+        static final String PPTX_MIME_TYPE =
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 
         /** Insertion order is the order formats are listed to the member. */
         private static final Map<String, String> CANONICAL_MIME_TYPES = canonicalMimeTypes();
@@ -162,7 +165,7 @@ public record MediaProperties(
 
         /** The kind of a canonical MIME type: {@code document}, its prefix before {@code /}, or {@code binary}. */
         public static String kindOf(String mimeType) {
-            if (DOCUMENT_MIME_TYPES.containsValue(mimeType)) {
+            if (DOCUMENT_MIME_TYPES.containsValue(mimeType) || PPTX_MIME_TYPE.equals(mimeType)) {
                 return DOCUMENT;
             }
             int separator = mimeType == null ? -1 : mimeType.indexOf('/');

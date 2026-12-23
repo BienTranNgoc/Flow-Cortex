@@ -8,6 +8,10 @@ Danh mục ca tiêu biểu cho [UC-PV-01](README.md#uc-pv-01--tạo-video-từ-t
 
 Hai upload ID khác nhau chứa cùng dữ liệu bị chặn ở bước kiểm tra ảnh và khi gọi thẳng API tạo lượt chạy. Migration mặc định bật `image.inspect`. Khi không có model AI nào chạy được, API kiểm tra ảnh trả `unavailable` và API tạo lượt chạy vẫn xử lý được ảnh hợp lệ. Khi Admin tắt AI, service không gọi model. Với cảnh báo AI, Ad Video chờ xác nhận và dùng lại ID ảnh đã tải. [Trạng thái mặc định trong AI Catalog](../../../backend/boot/app/src/test/java/com/flowcortex/app/llm/ModelCatalogCoverageIT.java#L73) · [Kiểm tra HTTP và lượt chạy](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/AdVideoRoundTripIT.java#L54) · [Kiểm tra khi tắt AI](../../../backend/modules/llm/src/test/java/com/flowcortex/llm/inspection/ImageInspectionServiceTest.java#L34) · [Kiểm tra dialog](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L145)
 
+### PV-INPUT-02
+
+Ảnh WebP được lưu với loại `image/png` vẫn qua bước kiểm tra, được ghi nhận và sao chép vào lượt chạy với loại `image/webp`; tệp văn bản đổi tên thành PNG vẫn bị từ chối. Mỗi lý do từ chối trả đúng mã `expired_image`, `image_too_large` hoặc `invalid_image`. Khi ảnh hết hạn, biểu mẫu tự tải lại một lần và chỉ tạo một lượt chạy; hết hạn lần nữa thì báo lỗi và không tạo lượt chạy. Sửa biểu mẫu trong lúc tải lại sẽ dừng lần gửi đó. [Loại ảnh khi bắt đầu](../../../backend/modules/media/src/test/java/com/flowcortex/media/application/MediaJobsImplTest.java#L936) · [Loại ảnh khi kiểm tra](../../../backend/modules/media/src/test/java/com/flowcortex/media/application/MediaJobsImplTest.java#L969) · [Mã lỗi](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/advideo/AdVideoInputChecksTest.java#L60) · [Tự tải lại](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L192) · [Hết hạn lần nữa](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L208)
+
 ### PV-UT-01
 
 Đọc thời lượng từ hợp đồng dùng chung. Kỳ vọng khớp hằng số của workflow. [Kiểm tra thời lượng](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/api/AdVideoDurationLimitTest.java#L18)
@@ -58,7 +62,7 @@ Giả lập thiếu credit ở clip đầu hoặc clip thứ hai. Kỳ vọng cl
 
 ### PV-UT-13
 
-**UC-PV-01 · Unit và Web slice.** Khi tải ảnh MC bị tắt, khởi chạy và kiểm tra ảnh có `mcUploadId` bị từ chối `400` trước khi đọc ảnh, hỏi giới hạn hoặc tạo lượt chạy; MC có sẵn vẫn chạy được. Phản hồi mẫu video nêu `mcUploadEnabled` ở cả hai trạng thái. [Khởi chạy](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/advideo/AdVideoServiceTest.java#L210) · [Kiểm tra ảnh](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/advideo/AdVideoInputChecksTest.java#L23) · [MC có sẵn](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/advideo/AdVideoServiceTest.java#L315) · [Phản hồi](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/web/advideo/AdVideosControllerClipAvailabilityWebTest.java#L72)
+**UC-PV-01 · Unit và Web slice.** Khi tải ảnh MC bị tắt, khởi chạy và kiểm tra ảnh có `mcUploadId` bị từ chối `400` trước khi đọc ảnh, hỏi giới hạn hoặc tạo lượt chạy; MC có sẵn vẫn chạy được. Phản hồi mẫu video nêu `mcUploadEnabled` ở cả hai trạng thái. [Khởi chạy](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/advideo/AdVideoServiceTest.java#L210) · [Kiểm tra ảnh](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/advideo/AdVideoInputChecksTest.java#L25) · [MC có sẵn](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/advideo/AdVideoServiceTest.java#L315) · [Phản hồi](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/web/advideo/AdVideosControllerClipAvailabilityWebTest.java#L72)
 
 ### PV-UT-14
 
@@ -105,11 +109,11 @@ Kiểm tra khi cờ làm lại cảnh tắt, lượt chỉ có cảnh phải ẩ
 
 ### PV-CT-09
 
-Chọn duyệt **Tự động**. Với mẫu MC, biểu mẫu nói kịch bản được tự duyệt và lượt chạy vẫn dừng ở ảnh mở đầu; với mẫu Showroom, biểu mẫu nói video chạy liền mạch không dừng. [MC](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L465) · [Showroom](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L476)
+Chọn duyệt **Tự động**. Với mẫu MC, biểu mẫu nói kịch bản được tự duyệt và lượt chạy vẫn dừng ở ảnh mở đầu; với mẫu Showroom, biểu mẫu nói video chạy liền mạch không dừng. [MC](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L547) · [Showroom](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L558)
 
 ### PV-CT-10
 
-Với mẫu MC, khi phản hồi mẫu video không bật hoặc không nêu `mcUploadEnabled`, biểu mẫu chỉ có MC có sẵn và vẫn tải được ảnh bối cảnh; khi bật thì có chỗ tải ảnh MC. [Tắt hoặc thiếu](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L439) · [Bật](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L455)
+Với mẫu MC, khi phản hồi mẫu video không bật hoặc không nêu `mcUploadEnabled`, biểu mẫu chỉ có MC có sẵn và vẫn tải được ảnh bối cảnh; khi bật thì có chỗ tải ảnh MC. [Tắt hoặc thiếu](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L521) · [Bật](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L537)
 
 ## Integration test
 

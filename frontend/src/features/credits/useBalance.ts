@@ -20,6 +20,8 @@ const POLL_MS = 90_000;
 export interface Wallet {
   readonly balance: number;
   readonly granted: number;
+  /** The part of the balance that came from the plan. */
+  readonly planBalance?: number;
 }
 
 /**
@@ -56,5 +58,9 @@ export function useBalance(): Wallet | undefined {
   if (!credits || query.data?.balance === undefined) {
     return undefined;
   }
-  return { balance: query.data.balance, granted: query.data.granted ?? 0 };
+  return {
+    balance: query.data.balance,
+    granted: query.data.granted ?? 0,
+    planBalance: query.data.planBalance ?? 0,
+  };
 }

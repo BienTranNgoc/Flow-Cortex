@@ -1,4 +1,5 @@
 import type { RunResponse } from '@flow-cortex/api-client';
+import { NodiAvatar } from '@flow-cortex/ui-kit';
 import {
   ArrowsOutSimple,
   FrameCorners,
@@ -10,7 +11,7 @@ import {
   applyNodeChanges,
   Background,
   BackgroundVariant,
-  getStraightPath,
+  getBezierPath,
   Handle,
   MiniMap,
   Panel,
@@ -43,7 +44,6 @@ import {
   useReducer,
   useRef,
   useState,
-  type CSSProperties,
   type FocusEvent,
   type ReactNode,
 } from 'react';
@@ -130,6 +130,7 @@ interface NodeInfo {
 }
 
 interface CanvasContextValue {
+  runId: string | undefined;
   info: ReadonlyMap<string, NodeInfo>;
   input: InputSummary;
   /** The Input node is a button that selects the run input; false leaves it a plain node. */
@@ -242,6 +243,16 @@ function StepNode({ id }: Readonly<NodeProps>) {
   }
   return (
     <div className="run-canvas__node" {...focusHandlers}>
+      {(info.state === 'running' || info.state === 'needs-you') && (
+        <span className="run-canvas__nodi-runner" aria-hidden="true">
+          <NodiAvatar size={30} mood="thinking" decorative />
+        </span>
+      )}
+      {info.state === 'error' && (
+        <span className="run-canvas__nodi-runner run-canvas__nodi-runner--error" aria-hidden="true">
+          <NodiAvatar size={28} mood="error" decorative />
+        </span>
+      )}
       <Handle type="target" position={Position.Left} isConnectable={false} className="run-canvas__handle" />
       <PipelineNode
         step={info.step}
@@ -254,6 +265,7 @@ function StepNode({ id }: Readonly<NodeProps>) {
         elapsed={info.elapsed}
         nameId={context.nameSuffix ? `${stepNameId(id)}${context.nameSuffix}` : undefined}
         buttonRef={buttonRef}
+        runId={context.runId}
       />
       <Handle type="source" position={Position.Right} isConnectable={false} className="run-canvas__handle" />
     </div>
@@ -307,26 +319,29 @@ function InputNode({ id }: Readonly<NodeProps>) {
   );
 }
 
-/** Length of the bright segment travelling along an active edge. */
-const EDGE_SEGMENT = 16;
-
-function ChainEdgeLine({ sourceX, sourceY, targetX, data }: Readonly<EdgeProps<ChainEdge>>) {
+function ChainEdgeLine({
+  sourceX,
+  sourceY,
+  targetX,
+  targetY,
+  data,
+}: Readonly<EdgeProps<ChainEdge>>) {
   const state = data?.state ?? 'pending';
-  const [path] = getStraightPath({ sourceX, sourceY, targetX, targetY: sourceY });
-  const run = Math.max(0, targetX - sourceX - EDGE_SEGMENT);
+  const [path] = getBezierPath({
+    sourceX,
+    sourceY,
+    sourcePosition: Position.Right,
+    targetX,
+    targetY,
+    targetPosition: Position.Left,
+  });
   return (
     <g className="run-canvas__edge" data-state={state}>
+      {state === 'active' && <path className="run-canvas__edge-halo" d={path} />}
       <path className="run-canvas__edge-line" d={path} />
-      {state === 'active' && (
-        <line
-          className="run-canvas__edge-flow"
-          x1={sourceX}
-          y1={sourceY}
-          x2={sourceX + EDGE_SEGMENT}
-          y2={sourceY}
-          style={{ '--edge-run': `${run}px` } as CSSProperties}
-        />
-      )}
+      {state === 'active' && <path className="run-canvas__edge-flow" d={path} />}
+      <circle className="run-canvas__edge-port" cx={sourceX} cy={sourceY} r={3.5} />
+      <circle className="run-canvas__edge-port" cx={targetX} cy={targetY} r={3.5} />
     </g>
   );
 }
@@ -719,7 +734,7 @@ export function RunCanvas({
   }
 
   const input = inputSummary(run);
-  const shared = { info, input, inputSelectable, selectedId, panelId, viewDuration };
+  const shared = { runId: run.id, info, input, inputSelectable, selectedId, panelId, viewDuration };
   const pageContext: CanvasContextValue = {
     ...shared,
     onSelect: selectOnPage,

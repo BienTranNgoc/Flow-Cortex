@@ -719,7 +719,9 @@
         "sceneNote": "Background description"
       },
       "issues": {
-        "invalid_image": "{{target}} is invalid or has expired. Choose the image again.",
+        "invalid_image": "{{target}} is not a valid JPG, PNG or WebP image. Choose another image.",
+        "expired_image": "{{target}} has expired. Choose the image again.",
+        "image_too_large": "{{target}} is larger than 25 megapixels. Choose a smaller image.",
         "duplicate_image": "{{target}} duplicates {{related}}.",
         "product_mismatch": "The image appears to show a different kind of product.",
         "product_unclear": "The product is hard to identify in the image. Consider using a clearer photo.",
@@ -905,6 +907,7 @@
     "stepCount_other": "{{n}} steps",
     "rowActions": "Row actions",
     "runTitle": "Run workflow",
+    "runShort": "Run",
     "runNamed": "Run {{name}}",
     "showing_one": "Showing {{shown}} of {{total}} workflow",
     "showing_other": "Showing {{shown}} of {{total}} workflows"

@@ -215,7 +215,7 @@ describe('stepErrorSentence', () => {
     const fromServer = 'H3 had no free machine for 600 s';
 
     expect(stepErrorSentence('provider_no_capacity', fromServer, false, vi, 'vi')).toBe(
-      'Máy tạo clip đang hết chỗ nên lượt này đã dừng, chưa trừ credit. Thử lại sau ít phút.',
+      'Máy tạo clip đang hết chỗ nên lượt này đã dừng, chưa trừ điểm. Thử lại sau ít phút.',
     );
     const english = stepErrorSentence('provider_no_capacity', fromServer, false, en, 'en');
     expect(english).toBe(enWorkflow.stepError.provider_no_capacity);

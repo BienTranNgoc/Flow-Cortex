@@ -299,6 +299,69 @@ class UploadPurposePolicyTest {
     }
 
     @Test
+    void libraryAcceptsItsFixedTypeTableAtEachCapAndRefusesOneByteMore() {
+        record Row(String file, String type, String kind, long cap) {
+        }
+
+        long documentCap = 20L * 1024 * 1024;
+        List<Row> rows = List.of(
+                new Row("a.jpg", "image/jpeg", "image", IMAGE_CAP),
+                new Row("a.JPEG", "image/jpeg", "image", IMAGE_CAP),
+                new Row("a.png", "image/png", "image", IMAGE_CAP),
+                new Row("a.webp", "image/webp", "image", IMAGE_CAP),
+                new Row("a.mp4", "video/mp4", "video", VIDEO_CAP),
+                new Row("a.mov", "video/quicktime", "video", VIDEO_CAP),
+                new Row("a.mp3", "audio/mpeg", "audio", AUDIO_CAP),
+                new Row("a.wav", "audio/wav", "audio", AUDIO_CAP),
+                new Row("a.m4a", "audio/mp4", "audio", AUDIO_CAP),
+                new Row("a.pdf", "application/pdf", "document", documentCap),
+                new Row("a.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                        "document", documentCap),
+                new Row("a.pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                        "document", documentCap));
+
+        assertThat(policy.mimeTypes(UploadPurpose.LIBRARY_ASSET)).containsOnlyKeys("jpg", "jpeg", "png", "webp",
+                "mp4", "mov", "mp3", "wav", "m4a", "pdf", "docx", "pptx");
+        for (Row row : rows) {
+            UploadPurposePolicy.Allowed allowed = policy.grant(UploadPurpose.LIBRARY_ASSET, row.file(), row.cap());
+            assertThat(allowed.contentType()).as(row.file()).isEqualTo(row.type());
+            assertThat(allowed.kind()).as(row.file()).isEqualTo(row.kind());
+            assertThat(allowed.maxBytes()).as(row.file()).isEqualTo(row.cap());
+            assertThatThrownBy(() -> policy.grant(UploadPurpose.LIBRARY_ASSET, row.file(), row.cap() + 1))
+                    .isInstanceOfSatisfying(UploadRejectedException.class, e -> {
+                        assertThat(e.field()).as(row.file()).isEqualTo("size");
+                        assertThat(e.detail().args()[0]).isEqualTo(row.cap() / (1024 * 1024));
+                    });
+            assertThatThrownBy(() -> policy.grant(UploadPurpose.LIBRARY_ASSET, row.file(), 0L))
+                    .isInstanceOfSatisfying(UploadRejectedException.class,
+                            e -> assertThat(e.field()).isEqualTo("size"));
+        }
+        UUID owner = UUID.randomUUID();
+        UUID upload = UUID.randomUUID();
+        assertThat(policy.objectKey(UploadPurpose.LIBRARY_ASSET, owner, upload))
+                .isEqualTo("library-asset/" + owner + "/" + upload);
+    }
+
+    @Test
+    void libraryRefusesHtmlSpreadsheetsAndWebmNamingWhatItTakes() {
+        for (String fileName : List.of("trang.html", "bang-gia.xlsx", "clip.webm", "clip.mkv", "noextension")) {
+            assertThatThrownBy(() -> policy.grant(UploadPurpose.LIBRARY_ASSET, fileName, 16L))
+                    .isInstanceOfSatisfying(UploadRejectedException.class, e -> {
+                        assertThat(e.field()).as(fileName).isEqualTo("fileName");
+                        assertThat(e.detail().code()).isEqualTo("upload.typeMany");
+                        assertThat(e.detail().args()[1]).isEqualTo(".pptx");
+                    });
+        }
+    }
+
+    @Test
+    void runInputsStillRefusePresentations() {
+        assertThatThrownBy(() -> policy.grant(UploadPurpose.RUN_INPUT, "slides.pptx", 16L))
+                .isInstanceOfSatisfying(UploadRejectedException.class,
+                        e -> assertThat(e.field()).isEqualTo("fileName"));
+    }
+
+    @Test
     void noPurposeAcceptsASizeBelowOneByte() {
         for (UploadPurpose purpose : UploadPurpose.values()) {
             for (long size : new long[] {0L, -1L}) {

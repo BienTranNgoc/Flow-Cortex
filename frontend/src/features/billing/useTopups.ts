@@ -11,6 +11,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useFeatures } from '../../app/useFeatures';
 import { invalidateBalance } from '../credits/useBalance';
+import { RUNNING_PLAN_KEY } from './plans';
 
 const ORDER_POLL_MS = 3_000;
 const CREDIT_POLL_MS = 2_000;
@@ -65,9 +66,10 @@ export function useTopupOrder(orderId: string, watchUntil: number) {
     refetchInterval: (query) => {
       const data = query.state.data;
       if (data?.kind !== 'found') return false;
-      const { status } = data.order;
+      const { status, plan } = data.order;
       const watched = status !== 'succeeded' && performance.now() < watchUntil;
-      return status === 'pending' || watched ? ORDER_POLL_MS : false;
+      const planWaiting = status === 'succeeded' && plan?.outcome === 'waiting';
+      return status === 'pending' || watched || planWaiting ? ORDER_POLL_MS : false;
     },
     refetchOnWindowFocus: true,
   });
@@ -89,6 +91,8 @@ export function useTopupCredit(orderId: string, paid: boolean) {
     void invalidateBalance(queryClient);
     void queryClient.invalidateQueries({ queryKey: ['billing', 'transactions'] });
     void queryClient.invalidateQueries({ queryKey: ['billing', 'transaction', orderId] });
+    void queryClient.invalidateQueries({ queryKey: RUNNING_PLAN_KEY });
+    void queryClient.invalidateQueries({ queryKey: ['credits', 'ledger'] });
   }, [credited, orderId, queryClient]);
 
   return credited ? query.data : undefined;

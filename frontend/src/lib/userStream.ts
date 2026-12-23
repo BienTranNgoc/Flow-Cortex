@@ -36,17 +36,30 @@ function sync(): void {
   }
 }
 
+function closeForUnload(): void {
+  if (stream === null) return;
+  generation += 1;
+  stream.close();
+  stream = null;
+}
+
 /**
  * Follows the tab's one shared `user` stream: open while the tab is visible and anyone follows,
  * closed when it is hidden or the last follower leaves. Returns the unfollow function.
  */
 export function followUserStream(follower: UserStreamFollower): () => void {
-  if (followers.size === 0) document.addEventListener('visibilitychange', sync);
+  if (followers.size === 0) {
+    document.addEventListener('visibilitychange', sync);
+    window.addEventListener('pagehide', closeForUnload);
+  }
   followers.add(follower);
   sync();
   return () => {
     if (!followers.delete(follower)) return;
-    if (followers.size === 0) document.removeEventListener('visibilitychange', sync);
+    if (followers.size === 0) {
+      document.removeEventListener('visibilitychange', sync);
+      window.removeEventListener('pagehide', closeForUnload);
+    }
     sync();
   };
 }

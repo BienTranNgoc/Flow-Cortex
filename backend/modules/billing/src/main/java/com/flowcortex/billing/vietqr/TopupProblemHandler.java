@@ -36,6 +36,19 @@ class TopupProblemHandler {
         return detail;
     }
 
+    @ExceptionHandler(PlanRefusedException.class)
+    ProblemDetail planRefused(PlanRefusedException e, HttpServletRequest request) {
+        String code = e.samePlan() ? "plan_already_active" : "plan_change_not_allowed";
+        ProblemDetail detail = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, messages.getMessage(
+                e.samePlan() ? "billing.planAlreadyActive" : "billing.planChangeNotAllowed", null,
+                localeResolver.resolveLocale(request)));
+        detail.setType(URI.create("https://flow-cortex.dev/problems/" + code.replace('_', '-')));
+        detail.setProperty("code", code);
+        detail.setProperty("planId", e.planId());
+        detail.setProperty("endsAt", e.endsAt().toString());
+        return detail;
+    }
+
     @ExceptionHandler(OpenOrderExistsException.class)
     ProblemDetail openOrderExists(OpenOrderExistsException e, HttpServletRequest request) {
         ProblemDetail detail = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,

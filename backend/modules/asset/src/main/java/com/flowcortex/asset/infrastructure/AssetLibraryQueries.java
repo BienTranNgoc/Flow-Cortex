@@ -53,7 +53,7 @@ public class AssetLibraryQueries {
     }
 
     /** What the counts statement answers: under every filter except kind, plus the total under all of them. */
-    public record Counts(long all, long video, long image, long audio, long favorite, long total) {
+    public record Counts(long all, long video, long image, long audio, long document, long favorite, long total) {
     }
 
     /** One group of assets and its first items in the requested sort. */
@@ -81,12 +81,13 @@ public class AssetLibraryQueries {
                 + "count(*) FILTER (WHERE a.kind = 'video') AS video_count, "
                 + "count(*) FILTER (WHERE a.kind = 'image') AS image_count, "
                 + "count(*) FILTER (WHERE a.kind = 'audio') AS audio_count, "
+                + "count(*) FILTER (WHERE a.kind = 'document') AS document_count, "
                 + "count(*) FILTER (WHERE a.favorite) AS favorite_count, "
                 + selected + " AS total_count "
                 + "FROM space_asset a WHERE " + AssetSql.listable("a") + where, params,
                 (rs, row) -> new Counts(rs.getLong("all_count"), rs.getLong("video_count"),
-                        rs.getLong("image_count"), rs.getLong("audio_count"), rs.getLong("favorite_count"),
-                        rs.getLong("total_count")));
+                        rs.getLong("image_count"), rs.getLong("audio_count"), rs.getLong("document_count"),
+                        rs.getLong("favorite_count"), rs.getLong("total_count")));
     }
 
     /**
