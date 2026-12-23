@@ -24996,6 +24996,27 @@ components:
           $ref: "#/components/schemas/BillingProfileResponse"
       required:
       - profile
+    PlanCampaign:
+      type: object
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+        nameEn:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+      required:
+      - endsAt
+      - name
+      - nameEn
+      - slug
+      - startsAt
     PlanCycle:
       type: object
       properties:
@@ -25010,10 +25031,16 @@ components:
         includedCreditsPerMonth:
           type: integer
           format: int64
+        sale:
+          type:
+          - object
+          - "null"
+          $ref: "#/components/schemas/PlanSale"
       required:
       - billingCycle
       - includedCreditsPerMonth
       - priceVnd
+      - sale
     PlanItem:
       type: object
       properties:
@@ -25073,6 +25100,21 @@ components:
       required:
       - en
       - vi
+    PlanSale:
+      type: object
+      properties:
+        priceVnd:
+          type: integer
+          format: int64
+        percent:
+          type: integer
+          format: int32
+        campaign:
+          $ref: "#/components/schemas/PlanCampaign"
+      required:
+      - campaign
+      - percent
+      - priceVnd
     ChangeOfMindResponse:
       type: object
       properties:

@@ -185,6 +185,32 @@
       "more": "Top up again"
     }
   },
+  "plans": {
+    "tab": "Monthly plans",
+    "loading": "Loading…",
+    "loadError": "The plans could not be loaded.",
+    "empty": "No plan is on sale right now.",
+    "paymentOff": "Payment is not open yet, so the monthly plans cannot be shown.",
+    "heading": "Choose the plan that fits your needs",
+    "subheading": "Explore a wide range of automation workflows. Upgrade anytime",
+    "soonNote": "Paid plans open soon. For now you can top up credits.",
+    "popular": "Top pick",
+    "planName": "{{name}} Plan",
+    "was": "Regular price {{amount}}",
+    "percentOff": "{{percent}}% off for {{campaign}}",
+    "unit": "/month\n(VAT included)",
+    "perMonth": "{{credits}} credits/month",
+    "cheaper": "Lower cost per credit than the {{name}} plan",
+    "current": "Current plan",
+    "soon": "Coming soon",
+    "trust": "Prices include 10% VAT, with no hidden fees. Plan credits are issued per billing cycle. Nodi charges once per plan and does not auto-renew.",
+    "upgrade": "Upgrade",
+    "upgradeSale": "Upgrade, up to {{percent}}% off for {{campaign}}",
+    "upgradePlan": "Upgrade plan",
+    "strip": "{{campaign}}: up to {{percent}}% off monthly plans, until the end of {{date}}",
+    "seePrices": "See prices",
+    "closeStrip": "Close the offer notice"
+  },
   "amount": "{{amount}} ₫",
   "none": "Not available",
   "status": {

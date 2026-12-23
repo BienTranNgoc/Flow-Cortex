@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
+import { PLANS_PATH } from '../billing/plans';
 import { TOPUPS_PATH, withReturn } from '../billing/topups';
 import { useTopupsAvailable } from '../billing/useTopups';
 
@@ -22,6 +23,9 @@ export function CreditsRefusal({
         <p>
           <Link to={withReturn(TOPUPS_PATH, pathname + search)} className="action-link">
             {t('billing.topup.tab')}
+          </Link>{' '}
+          <Link to={PLANS_PATH} className="action-link">
+            {t('billing.plans.upgradePlan')}
           </Link>
         </p>
       )}

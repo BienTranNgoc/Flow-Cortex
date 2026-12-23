@@ -13,6 +13,7 @@ import { useFeatures } from './app/useFeatures';
 import { AuthLayout } from './features/auth/AuthLayout';
 import { BillingProfilesPage } from './features/billing/BillingProfilesPage';
 import { PaymentHistoryPage } from './features/billing/PaymentHistoryPage';
+import { PlansPage } from './features/billing/PlansPage';
 import { TopupPage } from './features/billing/TopupPage';
 import { TopupPaymentPage } from './features/billing/TopupPaymentPage';
 import { TransactionDetailPage } from './features/billing/TransactionDetailPage';
@@ -204,6 +205,7 @@ export function App() {
             <Route element={<ContainedOutlet />}>
               <Route index element={<HomePage />} />
               <Route path="profile" element={<ProfilePage />} />
+              <Route path="billing/plans" element={<PlansPage />} />
               <Route path="billing/topups" element={<TopupPage />} />
               <Route path="billing/topups/:orderId" element={<TopupPaymentPage />} />
               <Route path="billing/profiles" element={<BillingProfilesPage />} />
