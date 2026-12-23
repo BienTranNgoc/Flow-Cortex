@@ -50,12 +50,13 @@ fail() { echo "FAIL  $*" >&2; exit 1; }
 
 # The six-digit TOTP code (RFC 6238, SHA-1, 30 s step) of a base32 secret at this moment.
 totp_code() {
+  local base32=$1
   python3 -c 'import base64, hmac, struct, sys, time
 secret = sys.argv[1].upper()
 key = base64.b32decode(secret + "=" * (-len(secret) % 8))
 digest = hmac.new(key, struct.pack(">Q", int(time.time()) // 30), "sha1").digest()
 offset = digest[-1] & 15
-print("%06d" % ((struct.unpack(">I", digest[offset:offset + 4])[0] & 0x7FFFFFFF) % 1000000))' "$1"
+print("%06d" % ((struct.unpack(">I", digest[offset:offset + 4])[0] & 0x7FFFFFFF) % 1000000))' "$base32"
 }
 
 # Prints the access token. An account with TOTP on answers 202 with a challenge
