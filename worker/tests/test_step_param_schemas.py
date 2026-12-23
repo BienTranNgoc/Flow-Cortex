@@ -30,6 +30,7 @@ from flowcortex_worker.errors import PermanentError
 from flowcortex_worker.handlers import (
     align_audio,
     compose_dub,
+    compose_sales_dub,
     concat_video,
     contact_sheet,
     derive,
@@ -41,6 +42,7 @@ from flowcortex_worker.handlers import (
     render_video,
     separate_audio,
     still,
+    transcribe,
 )
 from flowcortex_worker.overlay import params as overlay_params
 from flowcortex_worker.render import document
@@ -89,6 +91,11 @@ def _overlay(params: Mapping[str, Any]) -> None:
     overlay_params.parse_params(params)
 
 
+def _sales_dub(params: Mapping[str, Any]) -> None:
+    # compose_sales_dub reads its manifest file before its first tool: drive its pure param reader.
+    compose_sales_dub._label(params)
+
+
 DRIVERS: dict[str, Callable[[Mapping[str, Any]], None]] = {
     "probe": _handler(probe, {"media": NOWHERE}),
     "align_audio": _handler(align_audio, {"speech": NOWHERE}),
@@ -105,6 +112,8 @@ DRIVERS: dict[str, Callable[[Mapping[str, Any]], None]] = {
     "concat_video": _handler(concat_video, {"clip_1": NOWHERE, "clip_2": NOWHERE}),
     "caption_burn": _caption,
     "clean_overlay": _overlay,
+    "transcribe": _handler(transcribe, {"media": NOWHERE, "audio": NOWHERE}),
+    "compose_sales_dub": _sales_dub,
 }
 
 # A valid value for each key the reader needs, on top of which one value at a time is made invalid.
@@ -124,6 +133,8 @@ VALID: dict[str, dict[str, Any]] = {
     "concat_video": {},
     "caption_burn": {"words": [{"start": 0, "end": 1, "word": "a"}]},
     "clean_overlay": {},
+    "transcribe": {},
+    "compose_sales_dub": {},
 }
 
 # A key that matters only under another one is tested with that one set.
@@ -236,6 +247,8 @@ def test_every_media_type_of_the_snapshot_has_a_driver() -> None:
         "concat_video",
         "caption_burn",
         "clean_overlay",
+        "transcribe",
+        "compose_sales_dub",
     }
     types = _snapshot()
     assert media <= set(types)
@@ -439,12 +452,20 @@ def _bounds(step_type: str, path: str) -> tuple[Any, Any]:
         ("caption_burn", "style.outlineWidth", list(caption_style._OUTLINE_W)),
         ("caption_burn", "style.position", list(caption_style._ALIGN)),
         ("clean_overlay", "region", list(overlay_params.REGIONS)),
+        ("transcribe", "language", [transcribe.LANGUAGE]),
     ],
 )
 def test_a_declared_choice_list_equals_the_handlers_list(
     step_type: str, path: str, worker: list[str]
 ) -> None:
     assert _choices(step_type, path) == worker
+
+
+def test_the_declared_label_equals_the_handlers_constants() -> None:
+    label = dict(_walk(_snapshot()["compose_sales_dub"]["fields"]))["label"]
+
+    assert label["maxLength"] == compose_sales_dub.MAX_LABEL_CHARS
+    assert label["default"] == compose_sales_dub.DEFAULT_LABEL
 
 
 def test_the_declared_ranges_equal_the_handlers_constants() -> None:

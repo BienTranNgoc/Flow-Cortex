@@ -926,19 +926,21 @@ class WorkflowServiceImplTest {
                         .extracting(violation -> violation.getPropertyPath() + " " + violation.getMessage())
                         .containsExactlyInAnyOrder(
                                 "steps[1].type unknown capability 'transcode'; allowed: APPROVAL_CHECKPOINT, align_audio, "
-                                        + "caption_burn, clean_overlay, compose_dub, concat_video, contact_sheet, "
+                                        + "caption_burn, clean_overlay, compose_dub, compose_sales_dub, "
+                                        + "concat_video, contact_sheet, "
                                         + "derive, detect_shots, echo, extract_audio, fail, fetch_video, flip, "
                                         + "generate_keyframe, generate_script, "
                                         + "generate_speech, generate_storyboard, generate_video, grade_match, "
                                         + "ingest_image, ingest_video, inspect, lipsync_video, probe, qa.review, "
-                                        + "reframe, render_video, separate_audio, still",
+                                        + "reframe, render_video, separate_audio, still, transcribe",
                                 "steps[3].type unknown capability 'demucs-typo'; allowed: APPROVAL_CHECKPOINT, "
-                                        + "align_audio, caption_burn, clean_overlay, compose_dub, concat_video, "
+                                        + "align_audio, caption_burn, clean_overlay, compose_dub, "
+                                        + "compose_sales_dub, concat_video, "
                                         + "contact_sheet, derive, detect_shots, echo, extract_audio, fail, "
                                         + "fetch_video, flip, generate_keyframe, "
                                         + "generate_script, generate_speech, generate_storyboard, generate_video, "
                                         + "grade_match, ingest_image, ingest_video, inspect, lipsync_video, probe, "
-                                        + "qa.review, reframe, render_video, separate_audio, still"));
+                                        + "qa.review, reframe, render_video, separate_audio, still, transcribe"));
 
         verify(workflowRepository, never()).save(any());
         verify(workflowStepRepository, never()).saveAll(any());

@@ -121,6 +121,8 @@ class MediaJobsImplTest {
         "flowcortex.media.max-runtime.concat_video=15m",
         "flowcortex.media.max-runtime.caption_burn=15m",
         "flowcortex.media.max-runtime.clean_overlay=10m",
+        "flowcortex.media.max-runtime.transcribe=5m",
+        "flowcortex.media.max-runtime.compose_sales_dub=10m",
         "flowcortex.media.consumer-timeout=20m",
         "flowcortex.media.provider-max-runtime=2m",
         "flowcortex.media.provider-queue-timeout=5m",
@@ -160,6 +162,8 @@ class MediaJobsImplTest {
         "flowcortex.media.max-runtime.concat_video=5m",
         "flowcortex.media.max-runtime.caption_burn=5m",
         "flowcortex.media.max-runtime.clean_overlay=5m",
+        "flowcortex.media.max-runtime.transcribe=5m",
+        "flowcortex.media.max-runtime.compose_sales_dub=5m",
     };
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
@@ -1831,7 +1835,7 @@ class MediaJobsImplTest {
 
     @Test
     void aMissingVideoOpsMaxRuntimeKeyFailsStartupNamingTheKey() {
-        for (MediaCapability capability : EnumSet.range(MediaCapability.INSPECT, MediaCapability.CLEAN_OVERLAY)) {
+        for (MediaCapability capability : EnumSet.range(MediaCapability.INSPECT, MediaCapability.COMPOSE_SALES_DUB)) {
             String key = "flowcortex.media.max-runtime." + capability.value();
             withoutProperty(key).run(context -> {
                 assertThat(context).hasFailed();

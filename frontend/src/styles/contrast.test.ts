@@ -27,6 +27,7 @@ const memberTextPairs: [string, string][] = [
   ['accent', 'paper-3'],
   ['paper', 'ink'],
   ['ink-3', 'line'],
+  ['ink', 'green-soft'],
   ['ink-2', 'paper'],
   ['ink-2', 'paper-3'],
   ['ink-2', 'input-bg'],

@@ -54,6 +54,8 @@ class MediaJob(BaseModel):
             "concat_video",
             "caption_burn",
             "clean_overlay",
+            "transcribe",
+            "compose_sales_dub",
         ],
         Field(title="MediaCapability"),
     ]

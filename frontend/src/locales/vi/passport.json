@@ -1,0 +1,54 @@
+{
+  "title": "Hộ chiếu video",
+  "loading": "Đang tải hộ chiếu…",
+  "loadFailed": "Không tải được hộ chiếu. Video của bạn không bị ảnh hưởng.",
+  "tryAgain": "Thử lại",
+  "intro": "Tạo một link cho người xem biết câu nào giữ nguyên bản AI và câu nào bạn đã sửa. Không tốn credit.",
+  "create": "Tạo hộ chiếu",
+  "createFailed": "Không tạo được hộ chiếu. Video của bạn không bị ảnh hưởng.",
+  "changeFailed": "Không đổi được hộ chiếu. Hãy thử lại. Video của bạn không bị ảnh hưởng.",
+  "ready": "Hộ chiếu đã sẵn sàng.",
+  "existsOff": "Video này đã có hộ chiếu, và hộ chiếu đang tắt.",
+  "existsShown": "Video này đã có hộ chiếu. Người xem đọc được lời thoại.",
+  "existsHidden": "Video này đã có hộ chiếu. Lời thoại đang ẩn với người xem.",
+  "share": {
+    "noLink": "Chưa có link vì máy chủ này chưa đặt địa chỉ công khai.",
+    "copied": "Đã sao chép link.",
+    "copyFailed": "Không sao chép được link. Hãy chọn link ở trên rồi sao chép.",
+    "qr": "Mã QR mở hộ chiếu của video này",
+    "localLink": "Link này chỉ mở được trên máy này hoặc trong mạng này. Người khác không mở được.",
+    "copy": "Sao chép link",
+    "open": "Mở hộ chiếu",
+    "newTab": "trong tab mới"
+  },
+  "on": {
+    "shown": "<strong>Đang bật</strong> · Lời thoại: người xem đọc được",
+    "hidden": "<strong>Đang bật</strong> · Lời thoại: đang ẩn",
+    "hideLines": "Ẩn lời thoại",
+    "showLines": "Hiện lời thoại",
+    "saidHidden": "Đã ẩn lời thoại với người xem.",
+    "saidShown": "Người xem đã đọc được từng câu.",
+    "switchOff": "Tắt hộ chiếu"
+  },
+  "off": {
+    "text": "<strong>Đang tắt.</strong> Không ai mở được hộ chiếu. Khi bật lại, link và mã QR vẫn như cũ.",
+    "switchOn": "Bật lại",
+    "saidOn": "Hộ chiếu đã bật lại."
+  },
+  "createDialog": {
+    "title": "Tạo hộ chiếu?",
+    "text": "Ai có link đều xem được bao nhiêu câu giữ nguyên bản AI, bao nhiêu câu đã sửa, giọng đọc, thời lượng và lúc xuất video.",
+    "showLines": "Hiện thêm từng câu: tiếng Trung, bản AI viết và bản bạn đã duyệt",
+    "cancel": "Huỷ",
+    "confirm": "Tạo",
+    "busy": "Đang tạo…"
+  },
+  "offDialog": {
+    "title": "Tắt hộ chiếu này?",
+    "text": "Link và mã QR sẽ không mở được nữa. Người đã mở trang hoặc đã chụp màn hình vẫn giữ những gì họ thấy.",
+    "cancel": "Vẫn bật",
+    "confirm": "Tắt hộ chiếu",
+    "busy": "Đang tắt…",
+    "said": "Hộ chiếu đã tắt."
+  }
+}

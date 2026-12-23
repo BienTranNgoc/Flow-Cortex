@@ -6,6 +6,7 @@ import static java.util.stream.Collectors.toMap;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.flowcortex.workflow.EnglishBundle;
+import com.flowcortex.workflow.api.RunOptions;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -46,9 +47,37 @@ class RunRequestConstraintMessagesTest {
 
     @Test
     void anUnknownVoiceResolvesTheBundleKeyOfTheNestedPath() {
-        StartRunRequest request = new StartRunRequest(null, null, null, null, new RunOptionsRequest("robot"), null);
+        assertThat(englishErrors(startWith(new RunOptionsRequest("robot", null))))
+                .containsOnly(Map.entry("options.voice", "Voice must be female or male"));
+    }
 
-        assertThat(englishErrors(request)).containsOnly(Map.entry("options.voice", "Voice must be female or male"));
+    @Test
+    void salesFactsOutsideTheirLimitsAreNamedOneByOne() {
+        String price = "Enter a price from 1.000 to 1.000.000.000 VND.";
+
+        assertThat(englishErrors(startWith(sales("a".repeat(81), 999L, "b".repeat(81))))).containsOnly(
+                Map.entry("options.sales.product", "Keep the product name to 80 characters."),
+                Map.entry("options.sales.price", price),
+                Map.entry("options.sales.offer", "Keep the offer to 80 characters."));
+        assertThat(englishErrors(startWith(sales(null, 1_000_000_001L, null))))
+                .containsOnly(Map.entry("options.sales.price", price));
+        assertThat(englishErrors(startWith(sales("a".repeat(80), 1_000L, "b".repeat(80))))).isEmpty();
+        assertThat(englishErrors(startWith(sales(null, 1_000_000_000L, null)))).isEmpty();
+    }
+
+    @Test
+    void blankSalesFactsAreAPlainDubAndTypedOnesAreTrimmed() {
+        assertThat(sales(" ", null, "").toOptions()).isEqualTo(new RunOptions("female", null));
+        assertThat(sales(" Quạt mini ", 199_000L, " ").toOptions())
+                .isEqualTo(new RunOptions("female", new RunOptions.Sales("Quạt mini", 199_000L, null)));
+    }
+
+    private static RunOptionsRequest sales(String product, Long price, String offer) {
+        return new RunOptionsRequest("female", new RunOptionsRequest.SalesRequest(product, price, offer));
+    }
+
+    private static StartRunRequest startWith(RunOptionsRequest options) {
+        return new StartRunRequest(null, null, null, null, options, null);
     }
 
     @Test
