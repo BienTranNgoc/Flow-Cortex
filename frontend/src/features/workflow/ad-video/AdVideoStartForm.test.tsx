@@ -169,6 +169,88 @@ describe('AdVideoStartForm', () => {
     expect(calls.filter((call) => call.path === '/api/v1/ad-videos/runs')).toHaveLength(1);
   });
 
+  /** Grants up-1, up-2, … and answers the first `codes.length` input checks with one blocking issue each. */
+  function blockedChecks(...codes: string[]): Record<string, Handler> {
+    let grants = 0;
+    return {
+      'POST /api/v1/uploads': () => ({
+        status: 201,
+        body: { ...GRANT, uploadId: `up-${(grants += 1)}` },
+      }),
+      'POST /api/v1/ad-videos/input-checks': () => {
+        const code = codes.shift();
+        return {
+          status: 200,
+          body: code
+            ? { status: 'blocked', issues: [{ target: 'product_1', code }] }
+            : { status: 'skipped', issues: [] },
+        };
+      },
+    };
+  }
+
+  it('uploads an expired image again and starts exactly one run with the new upload', async () => {
+    const user = userEvent.setup();
+    const calls = renderForm(blockedChecks('expired_image'));
+    await fillRequired(user);
+    await user.click(screen.getByRole('button', { name: 'Create video' }));
+    await waitFor(() => expect(FakeXhr.instances).toHaveLength(1));
+    act(() => FakeXhr.instances[0]!.respond(200));
+    await waitFor(() => expect(FakeXhr.instances).toHaveLength(2));
+    act(() => FakeXhr.instances[1]!.respond(200));
+
+    await screen.findByText('Ad video run r1');
+    const runs = calls.filter((call) => call.path === '/api/v1/ad-videos/runs');
+    expect(runs).toHaveLength(1);
+    expect(runs[0]!.body).toMatchObject({ uploadIds: ['up-2'] });
+  });
+
+  it('shows the message and starts nothing when the new upload has expired too', async () => {
+    const user = userEvent.setup();
+    const calls = renderForm(blockedChecks('expired_image', 'expired_image'));
+    await fillRequired(user);
+    await user.click(screen.getByRole('button', { name: 'Create video' }));
+    await waitFor(() => expect(FakeXhr.instances).toHaveLength(1));
+    act(() => FakeXhr.instances[0]!.respond(200));
+    await waitFor(() => expect(FakeXhr.instances).toHaveLength(2));
+    act(() => FakeXhr.instances[1]!.respond(200));
+
+    expect(await screen.findByText('front.png has expired. Choose the image again.')).toBeInTheDocument();
+    expect(FakeXhr.instances).toHaveLength(2);
+    expect(calls.filter((call) => call.path === '/api/v1/ad-videos/runs')).toHaveLength(0);
+  });
+
+  it('stops the second upload of an expired image when the member edits the form meanwhile', async () => {
+    const user = userEvent.setup();
+    const calls = renderForm(blockedChecks('expired_image'));
+    await fillRequired(user);
+    await user.click(screen.getByRole('button', { name: 'Create video' }));
+    await waitFor(() => expect(FakeXhr.instances).toHaveLength(1));
+    act(() => FakeXhr.instances[0]!.respond(200));
+    await waitFor(() => expect(FakeXhr.instances).toHaveLength(2));
+    await user.type(screen.getByLabelText('Product name *'), ' 500ml');
+    act(() => FakeXhr.instances[1]!.respond(200));
+
+    await screen.findByRole('button', { name: 'Create video' });
+    expect(calls.filter((call) => call.path === '/api/v1/ad-videos/input-checks')).toHaveLength(1);
+    expect(calls.filter((call) => call.path === '/api/v1/ad-videos/runs')).toHaveLength(0);
+  });
+
+  it('names the accepted formats for an invalid image and does not upload it again by itself', async () => {
+    const user = userEvent.setup();
+    const calls = renderForm(blockedChecks('invalid_image'));
+    await fillRequired(user);
+    await user.click(screen.getByRole('button', { name: 'Create video' }));
+    await waitFor(() => expect(FakeXhr.instances).toHaveLength(1));
+    act(() => FakeXhr.instances[0]!.respond(200));
+
+    expect(
+      await screen.findByText('front.png is not a valid JPG, PNG or WebP image. Choose another image.'),
+    ).toBeInTheDocument();
+    expect(FakeXhr.instances).toHaveLength(1);
+    expect(calls.filter((call) => call.path === '/api/v1/ad-videos/runs')).toHaveLength(0);
+  });
+
   it('renders Step 1 minimalist video cards first, then product inputs on Step 2', async () => {
     const user = userEvent.setup();
     renderForm();

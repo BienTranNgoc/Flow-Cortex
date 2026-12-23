@@ -9,6 +9,8 @@ const Issue = z.object({
   target: z.enum(['product_1', 'product_2', 'product_3', 'mc', 'background', 'sceneNote']),
   code: z.enum([
     'invalid_image',
+    'expired_image',
+    'image_too_large',
     'duplicate_image',
     'product_mismatch',
     'product_unclear',
