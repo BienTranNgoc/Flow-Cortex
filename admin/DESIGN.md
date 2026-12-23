@@ -2,19 +2,23 @@
 version: alpha
 name: Flow-Cortex admin
 description: >-
-  Light and dark design system for the Flow-Cortex admin console. The colours
-  below are the default light scheme; the dark scheme overrides them in
-  `src/styles/tokens.css`, which wins on any conflict. Every colour name is the
-  token name without its `--admin-` prefix, except the unprefixed `line-*`,
-  `input-border` and `nodi-*` groups.
+  Light and dark design system for the Flow-Cortex admin console. Shared tokens
+  live in `packages/ui-kit/src/styles/tokens.css` (SSOT) and Tailwind v4 mappings
+  in `packages/ui-kit/src/styles/tailwind.css`; `src/styles/tokens.css` imports
+  the SSOT and defines pure `--admin-*` aliases with zero raw colour literals.
+  The colours below are the default light scheme; `:root[data-theme='dark']`
+  overrides them in the SSOT, which wins on any conflict. Every colour name is
+  the token name without its `--admin-` prefix, except the unprefixed `line-*`,
+  `input-border`, `tone-*` and `nodi-*` groups.
 colors:
   paper: '#f7f8fa'
   paper-2: '#ffffff'
   paper-3: '#eef1f5'
   btn-bg: '#ffffff'
-  btn-bg-hover: '#f1f4f9'
+  btn-bg-hover: '#eef1f5'
   input-bg: '#ffffff'
-  chrome-hover: '#f1f4f8'
+  chrome-hover: '#eef1f5'
+  chrome-active: '#cfeae6'
   chrome-border: '#e6e9ed'
   border-subtle: '#e6e9ed'
   card-surface: '#ffffff'
@@ -23,11 +27,12 @@ colors:
   ink-2: '#1c2530'
   ink-3: '#2b3641'
   ink-4: '#4a5762'
-  ink-5: '#76838f'
+  ink-5: '#596672'
   nav-ink: '#2b3641'
   primary: '#066058'
   primary-hover: '#054842'
   primary-foreground: '#ffffff'
+  primary-ink: '#066058'
   primary-soft: '#cfeae6'
   red: '#b8264b'
   red-soft: '#fde0e6'
@@ -43,8 +48,12 @@ colors:
   input-border: '#5a6b78'
   nodi-body: '#35e5e0'
   nodi-ink: '#061016'
+  nodi-cheek: '#5174ff'
+  nodi-blush: '#ff8fa3'
   nodi-eye: '#ffffff'
   nodi-port: '#0b6a80'
+  nodi-headset: '#ff7a59'
+  nodi-earcup: '#ffb46b'
 typography:
   sans:
     fontFamily: Google Sans Flex Variable
@@ -58,11 +67,13 @@ rounded:
 
 ## Overview
 
-The admin console has two themes. Light is the default (`:root` in `tokens.css`); dark applies when the root element carries `data-theme="dark"`, and its block overrides every colour token above under the same name. The dark scheme paints first (`public/theme-init.js` applies the stored choice before the bundle loads). One accent family, teal (`primary`), carries links, the current navigation entry and the call to action. The chrome is flat: no gradient, no frosted glass, no glow. `accent` is an alias of `primary` and `accent-soft` of `primary-soft`, not a second accent.
+The admin console consumes shared design tokens from `packages/ui-kit/src/styles/tokens.css` (SSOT) via `src/styles/tokens.css`, which declares pure `--admin-*` alias mappings with zero duplicated hex literals. Light is the default (`:root`), matching the member SPA; dark applies when the root element carries `data-theme="dark"`, overriding shared colour tokens under the same name. `public/theme-init.js` applies the stored choice before the bundle loads and falls back to Light when no preference is stored. One accent family, teal (`primary`), carries links, the current navigation entry and the call to action. The chrome is flat: no gradient, no frosted glass, no glow. `accent` is an alias of `primary` and `accent-soft` of `primary-soft`, not a second accent.
+
+Styling and UI primitives share the `@flow-cortex/ui-kit` foundation: Tailwind CSS v4 (`tailwindcss` + `@tailwindcss/vite`) bridged via `packages/ui-kit/src/styles/tailwind.css` (`tailwindcss/theme.css` + `tailwindcss/utilities.css` without Preflight, `@theme inline` token mappings, and bare-element resets wrapped in `@layer base` so utility classes override element defaults without breaking legacy CSS), `@base-ui/react` headless primitives, `class-variance-authority` (`cva`) + `clsx` + `tailwind-merge` (exposed as `cn()`), and `sonner` for toasts.
 
 ## Colors
 
-- Text: `ink` for body, `ink-3` for muted and secondary text. Both hold 4.5:1 on `paper`, `paper-2`, `paper-3`, `card-surface`, `chrome-hover` and `chrome-active`.
+- Text: `ink` for body, `ink-3` for secondary text, `ink-5` (`#596672` light / `#8a9cab` dark) for muted labels and pagination controls, and `primary-ink` (`#066058` light / `#5ef0e0` dark) for brand-tinted text. `ink`, `ink-3`, `ink-5`, and `primary-ink` hold at least 4.5:1 on their target surfaces (`paper`, `paper-2`, `paper-3`).
 - Surface: three-tier flat surfaces matching the member SPA — light uses `#f7f8fa` (`paper`), `#ffffff` (`paper-2` / `card-surface`), `#eef1f5` (`paper-3`); dark uses cold slate `#0e1419` (`paper`), `#161d24` (`paper-2` / `card-surface`), `#1d2630` (`paper-3`). `chrome-hover` is a hovered navigation entry, `chrome-active` (`primary-soft`) the current entry, `input-bg` a field.
 - Border: `border-subtle` / `chrome-border` (also `card-edge`, `#e6e9ed` light / `#25303c` dark) is the decorative hairline edge of the sidebar, topbar, tables and cards, with no contrast floor. `input-border` (`#5a6b78` light / `#687886` dark) is the field edge and holds 3:1 on `paper` and `paper-2`.
 - Status: each pill pairs a foreground with its soft background (`warning`, `green`, `red`); `info` and `muted` pills use `pill-info-bg` and `pill-muted-bg`, translucent fills over `card-surface-2`. Every pair holds 4.5:1.
@@ -87,7 +98,23 @@ The support inbox keeps its filter toolbar on one row from 1280px, wraps it belo
 
 ## Elevation
 
-Shadows come only from tokens: `--admin-shadow-sm`, `--admin-shadow`, `--admin-shadow-lg` and the focus ring `--admin-focus-ring` (`0 0 0 2px var(--admin-primary)`). Raw shadow values live only in `tokens.css`. No gradient, `backdrop-filter`, blur or glow anywhere.
+Shadows come only from tokens: `--admin-shadow-sm`, `--admin-shadow`, `--admin-shadow-lg` and the focus ring `--admin-focus-ring` (`0 0 0 2px var(--admin-primary)`). Raw shadow values live only in `packages/ui-kit/src/styles/tokens.css`. No gradient, `backdrop-filter`, blur or glow anywhere.
+
+## Z-Index Scale
+
+Shell and overlay layers reference the 9-level `--z-*` scale declared in `packages/ui-kit/src/styles/tokens.css` rather than numeric literals.
+
+| token           | value | layer                                                                                     |
+| --------------- | ----- | ----------------------------------------------------------------------------------------- |
+| `--z-sticky`    | `100` | sticky table headers and section bars                                                     |
+| `--z-header`    | `300` | `.cortex-admin-header` sticky topbar                                                      |
+| `--z-launcher`  | `400` | floating corner launchers                                                                 |
+| `--z-sidebar`   | `450` | `.cortex-admin-nav--collapsed` rail sidebar                                               |
+| `--z-drawer`    | `550` | slide-over drawers and trays                                                              |
+| `--z-modal`     | `600` | modal dialogs                                                                             |
+| `--z-popover`   | `700` | `.cortex-admin-user-menu__panel`, `.admin-bell__panel`, `.cortex-admin-nav__tip` tooltips |
+| `--z-toast`     | `800` | toast notifications and Sonner toaster                                                    |
+| `--z-skip-link` | `900` | keyboard skip-to-content links                                                            |
 
 ## Motion
 
@@ -103,9 +130,10 @@ Hover and press take `dur-quick` (120ms) on `ease-standard`; settling and the dr
 
 ## Do's and Don'ts
 
-- Do take every colour from a token; no literal colour outside `tokens.css`.
-- Do edit `tokens.css` first; it wins over this file on any conflict.
+- Do take every colour from a token; no literal colour outside `packages/ui-kit/src/styles/tokens.css` (`src/styles/tokens.css` holds `--admin-*` aliases only).
+- Do edit `packages/ui-kit/src/styles/tokens.css` first; it wins over this file on any conflict.
 - Do give every new colour token a value in both the light and the dark block.
-- Do add a row to `src/styles/contrast.test.ts` for every new text or border pair.
+- Do add a row to `packages/ui-kit/src/styles/contrast.test.ts` or `src/styles/contrast.test.ts` for every new text or border pair.
+- Do use `--z-*` tokens for shell and overlay stacking; never introduce raw numeric `z-index` values on overlays.
 - Don't paint a gradient, frosted backdrop or glow, and don't add a second accent hue.
 - Don't use opacity to dim text; disabled controls are the only exception.

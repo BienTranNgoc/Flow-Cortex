@@ -98,7 +98,7 @@
   position: absolute;
   top: calc(100% + 0.6rem);
   right: 0;
-  z-index: 110;
+  z-index: var(--z-popover);
   display: flex;
   flex-direction: column;
   width: 22rem;

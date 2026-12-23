@@ -1,8 +1,8 @@
 .network-status {
   position: fixed;
-  top: 0.75rem;
+  top: calc(var(--topbar-h) + 0.75rem);
   left: 50%;
-  z-index: 200;
+  z-index: var(--z-toast);
   display: flex;
   justify-content: center;
   width: max-content;

@@ -1,19 +1,24 @@
 import { readFileSync } from 'node:fs';
 
-// Vite rewrites a literal `new URL('./x.css', import.meta.url)`; a variable path stays a file URL.
-const tokensPath = './tokens.css';
-const css = readFileSync(new URL(tokensPath, import.meta.url), 'utf8');
+// Vite rewrites a literal `new URL('./x.css', import.meta.url)`; variable paths stay file URLs.
+const sharedTokensPath = '../../../packages/ui-kit/src/styles/tokens.css';
+const localTokensPath = './tokens.css';
+const sharedCss = readFileSync(new URL(sharedTokensPath, import.meta.url), 'utf8');
+const localCss = readFileSync(new URL(localTokensPath, import.meta.url), 'utf8');
 
-function block(opener: RegExp): string {
+function block(css: string, opener: RegExp): string {
   const start = opener.exec(css);
-  if (!start) throw new Error(`block ${opener} not found in tokens.css`);
+  if (!start) return '';
   return css.slice(start.index + start[0].length, css.indexOf('\n}', start.index));
 }
 
 const blocks = {
-  light: block(/(?:^|\n):root\s*\{/),
-  dark: block(/(?:^|\n):root\[data-theme='dark'\]\s*\{/),
+  light: `${block(sharedCss, /(?:^|\n):root\s*\{/)}\n${block(localCss, /(?:^|\n):root\s*\{/)}`,
+  dark: `${block(sharedCss, /(?:^|\n):root\[data-theme='dark'\]\s*\{/)}\n${block(localCss, /(?:^|\n):root\[data-theme='dark'\]\s*\{/)}`,
 };
+if (!blocks.light.trim()) throw new Error(':root block not found in tokens.css');
+if (!blocks.dark.trim()) throw new Error('dark block not found in tokens.css');
+
 type Scheme = keyof typeof blocks;
 
 function declared(scheme: Scheme, name: string): string | undefined {
@@ -22,11 +27,16 @@ function declared(scheme: Scheme, name: string): string | undefined {
   return find(blocks[scheme]) ?? (scheme === 'dark' ? find(blocks.light) : undefined);
 }
 
+function rawToken(scheme: Scheme, fullName: string): string {
+  const value = declared(scheme, fullName);
+  if (!value) throw new Error(`token --${fullName} not declared`);
+  const alias = /^var\(--([\w-]+)\)$/.exec(value)?.[1];
+  return alias ? rawToken(scheme, alias) : value;
+}
+
 function token(scheme: Scheme, name: string): string {
-  const value = declared(scheme, `admin-${name}`) ?? declared(scheme, name);
-  if (!value) throw new Error(`token --admin-${name} not declared`);
-  const alias = /^var\(--(?:admin-)?([\w-]+)\)$/.exec(value)?.[1];
-  return alias ? token(scheme, alias) : value;
+  const fullName = declared(scheme, `admin-${name}`) !== undefined ? `admin-${name}` : name;
+  return rawToken(scheme, fullName);
 }
 
 function relativeLuminance(hex: string): number {
@@ -71,10 +81,12 @@ const surfaces = ['paper', 'paper-2', 'paper-3', 'card-surface', 'chrome-hover',
 
 const textPairs: [string, string][] = [
   ...['ink', 'ink-3'].flatMap((text) => surfaces.map((s): [string, string] => [text, s])),
+  ...['paper', 'paper-2', 'paper-3'].map((s): [string, string] => ['ink-5', s]),
   ['primary', 'chrome-active'],
   ['primary-foreground', 'primary'],
   ['primary-foreground', 'primary-hover'],
   ['green', 'green-soft'],
+  ['blue', 'blue-soft'],
 ];
 
 // [text, translucent pill background, surface under it]: the info and muted pills.

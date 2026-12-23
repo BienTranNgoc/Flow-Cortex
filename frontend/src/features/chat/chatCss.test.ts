@@ -4,7 +4,11 @@ import { resolve } from 'node:path';
 // vitest runs from the app directory
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
 const chatCss = read('src/features/chat/chat.css');
-const declaring = chatCss + read('src/styles/tokens.css') + read('src/app/base.css');
+const declaring =
+  chatCss +
+  read('../packages/ui-kit/src/styles/tokens.css') +
+  read('src/styles/tokens.css') +
+  read('src/app/base.css');
 
 describe('chat.css', () => {
   it('only uses custom properties that something declares', () => {

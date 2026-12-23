@@ -1,17 +1,22 @@
 import { readFileSync } from 'node:fs';
 
-// Vite rewrites a literal `new URL('./x.css', import.meta.url)`; a variable path stays a file URL.
-const tokensPath = './tokens.css';
-const css = readFileSync(new URL(tokensPath, import.meta.url), 'utf8');
+// Vite rewrites a literal `new URL('./x.css', import.meta.url)`; variable paths stay file URLs.
+const sharedTokensPath = '../../../packages/ui-kit/src/styles/tokens.css';
+const localTokensPath = './tokens.css';
+const sharedCss = readFileSync(new URL(sharedTokensPath, import.meta.url), 'utf8');
+const localCss = readFileSync(new URL(localTokensPath, import.meta.url), 'utf8');
 
-function block(openerPattern: RegExp, label: string): string {
+function block(css: string, openerPattern: RegExp): string {
   const opener = openerPattern.exec(css);
-  if (!opener) throw new Error(`${label} block not found in tokens.css`);
+  if (!opener) return '';
   return css.slice(opener.index + opener[0].length, css.indexOf('\n}', opener.index));
 }
 
-const root = block(/(?:^|\n):root\s*\{/, ':root');
-const darkRoot = block(/(?:^|\n):root\[data-theme='dark'\]\s*\{/, 'dark');
+const root = `${block(sharedCss, /(?:^|\n):root\s*\{/)}\n${block(localCss, /(?:^|\n):root\s*\{/)}`;
+const darkRoot = `${block(sharedCss, /(?:^|\n):root\[data-theme='dark'\]\s*\{/)}\n${block(localCss, /(?:^|\n):root\[data-theme='dark'\]\s*\{/)}`;
+
+if (!root.trim()) throw new Error(':root block not found in tokens.css');
+if (!darkRoot.trim()) throw new Error('dark block not found in tokens.css');
 
 const schemes = ['light', 'dark'] as const;
 type Scheme = (typeof schemes)[number];
@@ -67,6 +72,8 @@ const textPairs: [string, string][] = [
   ...['paper', 'paper-2', 'paper-3', 'input-bg', 'chrome-hover', 'chrome-active'].map(
     (s): [string, string] => ['ink-3', s],
   ),
+  ...['paper', 'paper-2', 'paper-3'].map((s): [string, string] => ['ink-5', s]),
+  ...['paper', 'paper-2', 'paper-3'].map((s): [string, string] => ['primary-ink', s]),
   ...['paper', 'paper-3'].map((s): [string, string] => ['primary', s]),
   ['primary', 'chrome-active'],
   ...['paper', 'paper-2', 'paper-3', 'btn-bg'].map((s): [string, string] => ['red', s]),
@@ -155,11 +162,11 @@ describe.each(schemes)('token contrast, %s scheme', (scheme) => {
     );
   });
 
-  it('text --primary-foreground on every --auth-gradient-cta stop is at least 4.5:1', () => {
+  it('text --auth-on-ocean on every --auth-gradient-cta stop is at least 4.5:1', () => {
     const gradientStops = stops('auth-gradient-cta', scheme);
     expect(gradientStops.length).toBeGreaterThanOrEqual(2);
     for (const stop of gradientStops) {
-      expect(contrastRatio(token('primary-foreground', scheme), stop)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(token('auth-on-ocean', scheme), stop)).toBeGreaterThanOrEqual(4.5);
     }
   });
 
@@ -184,4 +191,20 @@ describe.each(schemes)('token contrast, %s scheme', (scheme) => {
       expect(contrastRatio(edge, token(background, scheme))).toBeGreaterThanOrEqual(3);
     },
   );
+});
+
+describe('auth token invariance', () => {
+  it('never overrides --auth-* tokens in dark mode', () => {
+    expect(darkRoot).not.toMatch(/--auth-/);
+    for (const name of [
+      'auth-gradient-cta',
+      'auth-glow',
+      'auth-progress-from',
+      'auth-progress-to',
+      'auth-progress-on',
+      'auth-card',
+    ]) {
+      expect(raw(name, 'dark')).toBe(raw(name, 'light'));
+    }
+  });
 });

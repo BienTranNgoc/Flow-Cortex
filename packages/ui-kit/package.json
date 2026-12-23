@@ -4,7 +4,11 @@
   "private": true,
   "type": "module",
   "description": "React building blocks shared by the member and admin SPAs.",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles/tokens.css": "./src/styles/tokens.css",
+    "./styles/tailwind.css": "./src/styles/tailwind.css"
+  },
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
@@ -14,7 +18,12 @@
     "react": "^18.3.1"
   },
   "dependencies": {
-    "react-markdown": "^10.1.0"
+    "@base-ui/react": "^1.3.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "react-markdown": "^10.1.0",
+    "sonner": "^2.0.8",
+    "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
     "@eslint/js": "^9.6.0",

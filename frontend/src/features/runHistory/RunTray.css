@@ -86,7 +86,7 @@
   position: fixed;
   inset-block-start: 56px;
   inset-inline: 0;
-  z-index: 200;
+  z-index: var(--z-drawer);
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
