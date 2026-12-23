@@ -3622,9 +3622,35 @@ export interface Mismatch {
   expectedVnd: number;
 }
 
+export type OrderPlanOutcome = (typeof OrderPlanOutcome)[keyof typeof OrderPlanOutcome];
+
+export const OrderPlanOutcome = {
+  waiting: 'waiting',
+  active: 'active',
+  held: 'held',
+} as const;
+
+export interface OrderPlan {
+  planId: string;
+  name: string;
+  nameEn: string;
+  outcome: OrderPlanOutcome;
+  /** @nullable */
+  endsAt: string | null;
+}
+
+export type TopupOrderResponseKind =
+  (typeof TopupOrderResponseKind)[keyof typeof TopupOrderResponseKind];
+
+export const TopupOrderResponseKind = {
+  plan_purchase: 'plan_purchase',
+  topup: 'topup',
+} as const;
+
 export interface TopupOrderResponse {
   id: string;
-  packageId: string;
+  /** @nullable */
+  packageId: string | null;
   description: string;
   amount: number;
   credits: number;
@@ -3642,6 +3668,9 @@ export interface TopupOrderResponse {
   hasNotice: boolean;
   /** @nullable */
   mismatch?: Mismatch;
+  kind: TopupOrderResponseKind;
+  /** @nullable */
+  plan: OrderPlan | null;
 }
 
 export type SimulateNoticeRequestKind =
@@ -3659,6 +3688,14 @@ export interface SimulateNoticeRequest {
   kind: SimulateNoticeRequestKind;
 }
 
+export type SimulatedNoticeResponseKind =
+  (typeof SimulatedNoticeResponseKind)[keyof typeof SimulatedNoticeResponseKind];
+
+export const SimulatedNoticeResponseKind = {
+  plan_purchase: 'plan_purchase',
+  topup: 'topup',
+} as const;
+
 export type SimulatedNoticeResponseOutcome =
   (typeof SimulatedNoticeResponseOutcome)[keyof typeof SimulatedNoticeResponseOutcome];
 
@@ -3673,7 +3710,8 @@ export const SimulatedNoticeResponseOutcome = {
 
 export interface SimulatedNoticeResponse {
   id: string;
-  packageId: string;
+  /** @nullable */
+  packageId: string | null;
   description: string;
   amount: number;
   credits: number;
@@ -3691,6 +3729,9 @@ export interface SimulatedNoticeResponse {
   hasNotice: boolean;
   /** @nullable */
   mismatch?: Mismatch;
+  kind: SimulatedNoticeResponseKind;
+  /** @nullable */
+  plan: OrderPlan | null;
   outcome: SimulatedNoticeResponseOutcome;
 }
 
@@ -3794,6 +3835,13 @@ export interface BillingProfileResponse {
   isDefault: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface OpenPlanOrderRequest {
+  /** @minLength 1 */
+  planId: string;
+  /** @nullable */
+  replaceOrderId?: string | null;
 }
 
 export interface TopupCheckoutRequest {
@@ -6667,6 +6715,8 @@ export interface TopupCreditResponse {
   credited?: boolean;
   amount?: number;
   balance?: number;
+  /** @nullable */
+  carriedOver?: number | null;
 }
 
 export type CreditLedgerItemType = (typeof CreditLedgerItemType)[keyof typeof CreditLedgerItemType];
@@ -6678,6 +6728,8 @@ export const CreditLedgerItemType = {
   ADJUSTMENT: 'ADJUSTMENT',
   PURCHASE: 'PURCHASE',
   REVERSAL: 'REVERSAL',
+  PLAN: 'PLAN',
+  EXPIRY: 'EXPIRY',
 } as const;
 
 export interface CreditLedgerItem {
@@ -6698,6 +6750,7 @@ export interface CreditLedgerPage {
 export interface BalanceResponse {
   balance?: number;
   granted?: number;
+  planBalance?: number;
 }
 
 export interface LegalIndexEntry {
@@ -7083,6 +7136,8 @@ export interface TransactionRow {
   /** @nullable */
   expiresAt: string | null;
   late: boolean;
+  /** @nullable */
+  planId: string | null;
 }
 
 export interface TransactionListResponse {
@@ -7185,6 +7240,8 @@ export interface TransactionDetailResponse {
   /** @nullable */
   expiresAt: string | null;
   late: boolean;
+  /** @nullable */
+  planId: string | null;
 }
 
 export interface LatestRefundRequestResponse {
@@ -7343,6 +7400,19 @@ export interface PlanItem {
 
 export interface PlanListResponse {
   data: PlanItem[];
+}
+
+export interface RunningPlan {
+  planId: string;
+  name: string;
+  nameEn: string;
+  startedAt: string;
+  endsAt: string;
+}
+
+export interface RunningPlanResponse {
+  /** @nullable */
+  plan: RunningPlan | null;
 }
 
 export type ChangeOfMindRightViewKind =
@@ -7767,6 +7837,8 @@ export const MemberCreditLedgerItemType = {
   ADJUSTMENT: 'ADJUSTMENT',
   PURCHASE: 'PURCHASE',
   REVERSAL: 'REVERSAL',
+  PLAN: 'PLAN',
+  EXPIRY: 'EXPIRY',
 } as const;
 
 export interface MemberCreditLedgerItem {
@@ -8080,6 +8152,7 @@ export const PaymentReviewViewReason = {
   paid_after_close: 'paid_after_close',
   partial_refund: 'partial_refund',
   refund_before_payment: 'refund_before_payment',
+  plan_not_applicable: 'plan_not_applicable',
 } as const;
 
 export type PaymentReviewViewStatus =
@@ -9366,6 +9439,8 @@ export const ListCreditLedgerType = {
   ADJUSTMENT: 'ADJUSTMENT',
   PURCHASE: 'PURCHASE',
   REVERSAL: 'REVERSAL',
+  PLAN: 'PLAN',
+  EXPIRY: 'EXPIRY',
 } as const;
 
 export type ListContentDocumentHistoryParams = {
@@ -9770,6 +9845,8 @@ export const ListMemberCreditLedgerType = {
   ADJUSTMENT: 'ADJUSTMENT',
   PURCHASE: 'PURCHASE',
   REVERSAL: 'REVERSAL',
+  PLAN: 'PLAN',
+  EXPIRY: 'EXPIRY',
 } as const;
 
 export type ListAdminSupportRequestsParams = {
@@ -22485,6 +22562,89 @@ export const createBillingProfile = async (
   });
 };
 
+export type openPlanOrderResponse200 = {
+  data: TopupOrderResponse;
+  status: 200;
+};
+
+export type openPlanOrderResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type openPlanOrderResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type openPlanOrderResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type openPlanOrderResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type openPlanOrderResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type openPlanOrderResponseSuccess = openPlanOrderResponse200 & {
+  headers: Headers;
+};
+export type openPlanOrderResponseError = (
+  | openPlanOrderResponse401
+  | openPlanOrderResponse403
+  | openPlanOrderResponse404
+  | openPlanOrderResponse409
+  | openPlanOrderResponse503
+) & {
+  headers: Headers;
+};
+
+export type openPlanOrderResponse = openPlanOrderResponseSuccess | openPlanOrderResponseError;
+
+export const getOpenPlanOrderUrl = () => {
+  return `/api/v1/billing/plan-orders`;
+};
+
+/**
+ * @summary Open an order for a month of a paid plan
+ */
+export const openPlanOrder = async (
+  openPlanOrderRequest: OpenPlanOrderRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<openPlanOrderResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<openPlanOrderResponse>(getOpenPlanOrderUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(openPlanOrderRequest),
+  });
+};
+
 export type recordPaymentJourneyEventResponse204 = {
   data: void;
   status: 204;
@@ -33540,6 +33700,48 @@ export const listBillingPlans = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<listBillingPlansResponse> => {
   return customFetch<listBillingPlansResponse>(getListBillingPlansUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getRunningPlanResponse200 = {
+  data: RunningPlanResponse;
+  status: 200;
+};
+
+export type getRunningPlanResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getRunningPlanResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type getRunningPlanResponseSuccess = getRunningPlanResponse200 & {
+  headers: Headers;
+};
+export type getRunningPlanResponseError = (
+  getRunningPlanResponse401 | getRunningPlanResponse503
+) & {
+  headers: Headers;
+};
+
+export type getRunningPlanResponse = getRunningPlanResponseSuccess | getRunningPlanResponseError;
+
+export const getGetRunningPlanUrl = () => {
+  return `/api/v1/billing/plan`;
+};
+
+/**
+ * @summary Read the member's running paid plan
+ */
+export const getRunningPlan = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getRunningPlanResponse> => {
+  return customFetch<getRunningPlanResponse>(getGetRunningPlanUrl(), {
     ...options,
     method: 'GET',
   });

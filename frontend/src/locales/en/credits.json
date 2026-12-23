@@ -40,7 +40,9 @@
       "REFUND": "Refund",
       "ADJUSTMENT": "Adjustment",
       "PURCHASE": "Top-up",
-      "REVERSAL": "Taken back after a refund"
+      "REVERSAL": "Taken back after a refund",
+      "PLAN": "Plan credits",
+      "EXPIRY": "Plan credits expired"
     },
     "openRun": "Open the run",
     "noRun": "Not part of a run",

@@ -175,7 +175,71 @@
       "grid": "Thẻ",
       "list": "Danh sách"
     },
-    "readGuide": "Đọc hướng dẫn"
+    "readGuide": "Đọc hướng dẫn",
+    "viewSwitch": {
+      "label": "Chuyển chế độ trang chủ",
+      "agents": "Trợ lý",
+      "tools": "Công cụ"
+    },
+    "heroNodes": {
+      "adVideo": "Video quảng cáo",
+      "scriptAi": "Kịch bản AI",
+      "dubVideo": "Lồng tiếng",
+      "cvScore": "Chấm điểm CV"
+    },
+    "toolsPanel": {
+      "tabsLabel": "Nhóm công cụ",
+      "tabs": {
+        "all": "Tất cả",
+        "create": "Sáng tạo",
+        "workspace": "Không gian làm việc"
+      },
+      "seeAll": "Xem tất cả quy trình",
+      "items": {
+        "workflows": {
+          "title": "Quy trình AI",
+          "desc": "Khởi chạy và xây dựng chuỗi bước tự động"
+        },
+        "cvCheck": {
+          "title": "Đánh giá CV",
+          "desc": "Chấm điểm ATS, tối ưu mục STAR và gợi ý việc làm"
+        },
+        "explore": {
+          "title": "Khám phá mẫu",
+          "desc": "Dùng ngay mẫu quy trình có sẵn từ thư viện"
+        },
+        "assets": {
+          "title": "Tài sản media",
+          "desc": "Quản lý video, ảnh và tệp đầu ra của bạn"
+        },
+        "entities": {
+          "title": "Hồ sơ thực thể",
+          "desc": "Lưu nhân vật, thương hiệu và tài sản dùng lại"
+        },
+        "drive": {
+          "title": "Drive",
+          "desc": "Tệp nguồn, đoạn văn bản và tư liệu dùng chung"
+        },
+        "schedules": {
+          "title": "Lịch chạy",
+          "desc": "Lên lịch chạy quy trình tự động định kỳ"
+        },
+        "integrations": {
+          "title": "Tích hợp",
+          "desc": "Kết nối tài khoản ngoài và kênh phân phối"
+        },
+        "docs": {
+          "title": "Tài liệu & API",
+          "desc": "Hướng dẫn nhanh và tham chiếu HTTP API"
+        }
+      }
+    },
+    "showcase": {
+      "title": "Bắt đầu ngay với FlowCortex",
+      "cta": "Mở ngay",
+      "badgeWorkflow": "Quy trình nổi bật",
+      "badgeTool": "Công cụ nổi bật"
+    }
   },
   "docs": {
     "navigation": "Các mục tài liệu",

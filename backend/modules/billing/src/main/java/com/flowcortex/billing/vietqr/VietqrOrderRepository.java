@@ -20,7 +20,7 @@ import org.springframework.stereotype.Repository;
 class VietqrOrderRepository {
 
     private static final String SELECT = """
-            SELECT id, item_ref, description, amount_vnd, credits, status, order_ref, request_ref, transfer_code,
+            SELECT id, kind, item_ref, description, amount_vnd, credits, status, order_ref, request_ref, transfer_code,
                 expires_at, provider_status_at, succeeded_at, provider_transaction_id
             FROM payment_transaction WHERE provider = 'vietqr' AND\s""";
 
@@ -114,7 +114,7 @@ class VietqrOrderRepository {
     }
 
     private static VietqrOrder order(ResultSet rs) throws SQLException {
-        return new VietqrOrder(rs.getObject("id", UUID.class), rs.getString("item_ref"),
+        return new VietqrOrder(rs.getObject("id", UUID.class), rs.getString("kind"), rs.getString("item_ref"),
                 rs.getString("description"), rs.getLong("amount_vnd"), rs.getLong("credits"),
                 rs.getString("status"), rs.getString("order_ref"), rs.getString("request_ref"),
                 rs.getString("transfer_code"),
