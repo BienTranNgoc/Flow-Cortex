@@ -759,7 +759,7 @@ erDiagram
     uuid run_id "NULL cho các debit không thuộc workflow run"
     uuid run_step_id "NULL cho các debit không thuộc workflow step"
     smallint attempt "DEFAULT 1, CHECK >= 1"
-    varchar kind "grant | debit | refund"
+    varchar kind "grant | debit | refund | topup"
     bigint amount "CHECK > 0"
     varchar source_kind "NULL cho workflow cũ; vd teammate_turn — partial INDEX với created_at"
     uuid source_id "nguồn phát sinh ngoài workflow (vd turn_id), no FK"
@@ -784,6 +784,93 @@ erDiagram
 ở trạng thái `reserved` trong một câu SQL CTE nguyên tử. Khi `settle`, phần dư `reserved_amount - actual` được hoàn
 về ví và chỉ ghi một dòng `debit` vào `credit_ledger` khi `actual > 0`. Khi `release`, toàn bộ `reserved_amount` được
 hoàn về ví và không ghi dòng sổ cái nào.
+
+## Nạp credit bằng VietQR mô phỏng (`V2026.12.23.050`)
+
+Sơ đồ chỉ liệt kê các cột liên quan đến đơn nạp; các bảng thanh toán còn nhiều cột khác. Ba bảng không có khóa ngoại
+tới module khác.
+
+```mermaid
+erDiagram
+  payment_transaction ||--o{ payment_webhook_event : "transaction_id (NULL khi không khớp đơn)"
+  payment_transaction ||--o| credit_ledger : "source_id khi kind = topup (no FK)"
+
+  payment_transaction {
+    uuid id PK
+    uuid user_id "no FK"
+    text kind "plan_purchase | topup"
+    text item_ref "topup:ID_goi cho đơn nạp"
+    bigint amount_vnd "CHECK > 0"
+    text provider "vietqr là mô phỏng"
+    text status
+    bigint credits "NULL; CHECK > 0; bắt buộc khi provider = vietqr"
+    text transfer_code UK "NULL; 8-19 chữ hoa và số; bắt buộc khi provider = vietqr"
+    timestamptz expires_at "NULL; bắt buộc khi provider = vietqr"
+    timestamptz provider_status_at
+    timestamptz succeeded_at
+  }
+  payment_webhook_event {
+    uuid id PK
+    text provider
+    text provider_request_id "mã giao dịch ngân hàng"
+    text disposition "accepted | rejected"
+    uuid transaction_id "index idx_payment_webhook_event_transaction khi NOT NULL"
+    bytea raw_payload
+  }
+  credit_ledger {
+    uuid id PK
+    uuid user_id
+    varchar kind "topup"
+    bigint amount
+    varchar source_kind "payment"
+    uuid source_id "payment_transaction.id"
+  }
+```
+
+- `uq_payment_transaction_vietqr_open` — chỉ mục duy nhất `(user_id) WHERE provider = 'vietqr' AND status = 'pending'`:
+  mỗi thành viên một đơn mở.
+- `uq_payment_transaction_transfer_code` — mã chuyển khoản không trùng.
+- `uq_credit_ledger_topup_source` — chỉ mục duy nhất `(source_id) WHERE kind = 'topup'`: một đơn chỉ được cộng credit
+  một lần.
+
+Migration cũng thêm ba gói vào `topup_package` và đặt `active = false` cho tám gói cũ. Phần đầu tệp migration ghi cách
+hoàn tác.
+
+## Giá khuyến mãi của gói tháng (`V2026.12.23.060`)
+
+Giá khuyến mãi gắn với một phiên bản giá, thuộc một đợt có thời điểm bắt đầu và kết thúc (tính cả hai đầu).
+
+```mermaid
+erDiagram
+  pricing_tier ||--o{ pricing_tier_version : "tier_id"
+  pricing_tier_version ||--o{ pricing_sale_price : "version_id"
+  price_campaign ||--o{ pricing_sale_price : "campaign_slug"
+
+  pricing_tier_version {
+    uuid id PK
+    text tier_id FK
+    text billing_cycle "monthly | yearly"
+    bigint price_vnd "giá niêm yết"
+    bigint included_credits_per_month
+    timestamptz retired_at "NULL = đang bán"
+  }
+  price_campaign {
+    text slug PK
+    text name
+    text name_en
+    timestamptz starts_at
+    timestamptz ends_at "sau starts_at"
+  }
+  pricing_sale_price {
+    uuid version_id PK, FK
+    text campaign_slug PK, FK
+    bigint price_vnd "lớn hơn 0"
+  }
+```
+
+Giá khuyến mãi không nhỏ hơn giá niêm yết thì bị bỏ qua khi đọc; hai đợt cùng chạy thì lấy giá thấp nhất, rồi theo
+`slug`. Migration cũng cho ngừng bốn giá tháng cũ (không xóa), thêm bốn giá mới, đổi nội dung bốn gói, đánh dấu gói
+Nâng cao là phổ biến và nạp đợt «Holiday Sale» (`hs2026`) cho ba gói trả phí.
 
 ## Teammate core (`V2026.12.12.200`)
 

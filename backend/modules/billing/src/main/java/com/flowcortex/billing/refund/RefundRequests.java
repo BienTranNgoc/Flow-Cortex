@@ -160,7 +160,7 @@ public class RefundRequests {
     private static Right judge(PaymentRow payment, RequestFlags flags, TurnStanding standing, Instant now) {
         return ChangeOfMind.judge(new Facts(payment.id(), payment.amountVnd(), payment.currency(), payment.kind(),
                 payment.status(), payment.paidAt(), payment.itemRef(), flags.rejected(), flags.approved(), standing,
-                now));
+                now, payment.provider()));
     }
 
     private static String storedReason(String reason) {

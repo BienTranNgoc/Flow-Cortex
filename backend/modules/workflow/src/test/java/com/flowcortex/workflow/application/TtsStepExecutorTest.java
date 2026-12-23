@@ -148,6 +148,20 @@ class TtsStepExecutorTest {
     }
 
     @Test
+    void aLineChangedInTheReviewToOneAndAHalfTimesItsLimitIsVoicedAsWritten() {
+        // 2 s at 13/s: a limit of 26 characters, and 39 is over the 1.2 x that rewords an unedited line.
+        String longEdit = "Mình đi chợ sớm mua rau cho cả nhà nhé!";
+        assertThat(DubSegments.length(longEdit)).isEqualTo(39);
+        String approved = ReviewedSegments.of(reviewed(segment(1, 0, 2000, "Đi chợ", null))).orElseThrow()
+                .approved(reviewed(segment(1, 0, 2000, longEdit, null)), dub().charsPerSecond());
+
+        executor().execute(context("tts", 7, approved, "female"));
+
+        verify(llm, never()).generateJson(anyString(), anyString(), anyString());
+        verify(llm).speak(SPEECH, longEdit, "Kore");
+    }
+
+    @Test
     void aShorteningAnswerThatIsMissingOrNotShorterKeepsTheMembersLine() {
         when(llm.generateJson(eq(TRANSLATE), anyString(), anyString())).thenReturn(
                 answered("[{\"index\":1,\"vi\":\"" + LONG_LINE + " nữa\"}]"));

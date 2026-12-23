@@ -574,6 +574,23 @@ This is for running/demoing the assembled stack. Day-to-day coding is still
 faster with the compose infrastructure + `./gradlew bootRun` + `npm run dev`
 (hot reload) as in §1 and §2.
 
+### Trying the simulated credit top-up
+
+A simulation: there is no bank and no money, and any member can mark their own order paid. It is off by default.
+
+1. In `.env` set `FLOWCORTEX_BILLING_VIETQR_SIMULATION_ENABLED=true`, and keep `SPRING_PROFILES_ACTIVE=dev`
+   (without `dev` the backend refuses to start) and `FLOWCORTEX_CREDITS_ENABLED=true` (the screens need credits;
+   compose defaults to on, a bare `bootRun` without `.env` does not).
+2. Rebuild and restart the app: `docker compose up -d --build backend frontend` (or restart `bootRun` with the same
+   variables and `npm run dev -w frontend`).
+3. `curl http://localhost:8080/api/v1/features` should show `"credits":true` and `"simulatedTopups":true`.
+4. Sign in to the member app as `member1`, open `/billing/topups` (or select the balance in the header), pick a
+   package, and on the payment screen use the test panel to send the exact amount. The screen reports completion once
+   the credits are in the wallet. **Do not transfer money to the code shown.**
+
+An order stays open for `FLOWCORTEX_BILLING_VIETQR_ORDER_LIFETIME` (default `PT15M`). What the other panel choices do
+is listed in [the feature page](docs/features/credit-topup/README.md).
+
 ## 4. Observability overlay (optional)
 
 `compose.observability.yaml` adds traces (Tempo), logs (Loki), metrics

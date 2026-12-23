@@ -44,6 +44,10 @@
     "schedules": {
       "label": "Lịch chạy",
       "help": "Thành viên có thể đặt quy trình dạng văn bản chạy theo lịch hằng ngày, hằng tuần hoặc hằng tháng."
+    },
+    "simulatedTopups": {
+      "label": "Nạp credit thử nghiệm",
+      "help": "Thành viên có thể mua credit bằng chuyển khoản VietQR thử nghiệm. Không có tiền thật."
     }
   }
 }

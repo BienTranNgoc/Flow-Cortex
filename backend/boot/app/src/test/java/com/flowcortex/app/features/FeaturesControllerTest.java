@@ -26,7 +26,8 @@ class FeaturesControllerTest {
                 new Reading("onboarding", null, false),
                 new Reading("chat", null, true),
                 new Reading("drive", null, false),
-                new Reading("schedules", null, true)));
+                new Reading("schedules", null, true),
+                new Reading("simulatedTopups", null, true)));
 
         FeaturesController.FeaturesResponse response = new FeaturesController(catalog).features();
 
@@ -43,6 +44,7 @@ class FeaturesControllerTest {
         assertThat(response.chat()).isTrue();
         assertThat(response.drive()).isFalse();
         assertThat(response.schedules()).isTrue();
+        assertThat(response.simulatedTopups()).isTrue();
     }
 
     @Test
