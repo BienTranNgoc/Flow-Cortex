@@ -117,6 +117,15 @@
   view-transition-name: auth-banner;
 }
 
+/* Here, not with the season's own styles: the colour shows before its chunk has loaded. */
+.auth-shell[data-look='christmas'] .auth-shell__stage {
+  background: var(--auth-noel-night);
+}
+
+.auth-shell[data-look='tet'] .auth-shell__stage {
+  background: var(--auth-tet-deep);
+}
+
 /* Words sit on the largest 16:9 box inside the window so a wide or short window never crops them;
    only the art behind them covers the whole window. */
 .auth-stage {

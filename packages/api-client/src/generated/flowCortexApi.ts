@@ -1449,6 +1449,49 @@ export interface AdminChatSettings {
   updatedAt?: string;
 }
 
+export interface AuthLookPeriodUpdate {
+  endsAt: string;
+  version: number;
+}
+
+export type AuthLookPeriodLook = (typeof AuthLookPeriodLook)[keyof typeof AuthLookPeriodLook];
+
+export const AuthLookPeriodLook = {
+  christmas: 'christmas',
+  tet: 'tet',
+} as const;
+
+export type AuthLookPeriodState = (typeof AuthLookPeriodState)[keyof typeof AuthLookPeriodState];
+
+export const AuthLookPeriodState = {
+  LIVE: 'LIVE',
+  UPCOMING: 'UPCOMING',
+  ENDED: 'ENDED',
+} as const;
+
+export interface AuthLookPeriod {
+  id: string;
+  look: AuthLookPeriodLook;
+  startsAt: string;
+  endsAt: string;
+  state: AuthLookPeriodState;
+  version: number;
+  /** @nullable */
+  updatedBy: string | null;
+  updatedAt: string;
+}
+
+export interface AdminAuthLook {
+  serverTime: string;
+  /** @nullable */
+  live: AuthLookPeriod | null;
+  /** @nullable */
+  next: AuthLookPeriod | null;
+  periods: AuthLookPeriod[];
+  /** @nullable */
+  loginUrl: string | null;
+}
+
 export interface ChangeTextPriceRequest {
   /** @minLength 1 */
   modelKey: string;
@@ -4564,6 +4607,30 @@ export interface PageViewAdminChatConversation {
   total: number;
 }
 
+/**
+ * @pattern christmas|tet
+ */
+export type AuthLookPeriodCreateLook =
+  (typeof AuthLookPeriodCreateLook)[keyof typeof AuthLookPeriodCreateLook];
+
+export const AuthLookPeriodCreateLook = {
+  christmas: 'christmas',
+  tet: 'tet',
+} as const;
+
+export interface AuthLookPeriodCreate {
+  /** @pattern christmas|tet */
+  look: AuthLookPeriodCreateLook;
+  /** @nullable */
+  startsAt?: string | null;
+  endsAt: string;
+  replaceLive?: boolean;
+}
+
+export interface AuthLookPeriodEnd {
+  version: number;
+}
+
 export interface ProbeResult {
   ok?: boolean;
   tested?: boolean;
@@ -7489,6 +7556,20 @@ export interface PreferencesView {
   privacy: PrivacySettings;
 }
 
+export type AuthLookLook = (typeof AuthLookLook)[keyof typeof AuthLookLook];
+
+export const AuthLookLook = {
+  default: 'default',
+  christmas: 'christmas',
+  tet: 'tet',
+} as const;
+
+export interface AuthLook {
+  look: AuthLookLook;
+  /** @nullable */
+  endsAt: string | null;
+}
+
 export interface AssetCountsResponse {
   all: number;
   video: number;
@@ -8228,6 +8309,36 @@ export interface AdminChatLogPage {
   nextAfter: number | null;
 }
 
+export type AuthLookValuesLook = (typeof AuthLookValuesLook)[keyof typeof AuthLookValuesLook];
+
+export const AuthLookValuesLook = {
+  christmas: 'christmas',
+  tet: 'tet',
+} as const;
+
+export interface AuthLookValues {
+  look: AuthLookValuesLook;
+  startsAt: string;
+  endsAt: string;
+}
+
+export interface AuthLookHistoryEntry {
+  /** @nullable */
+  previousValue: AuthLookValues | null;
+  /** @nullable */
+  newValue: AuthLookValues | null;
+  /** @nullable */
+  changedBy: string | null;
+  changedAt: string;
+}
+
+export interface PageViewAuthLookHistoryEntry {
+  items: AuthLookHistoryEntry[];
+  page: number;
+  size: number;
+  total: number;
+}
+
 export interface AuditLogItem {
   id?: string;
   occurredAt?: string;
@@ -8454,6 +8565,10 @@ export type DeleteWorkflowDataParams = {
    * The updatedAt the caller last saw; an entry changed since is kept and answers DATA_STORE_CONFLICT. Left out to delete whatever is there
    */
   expectedUpdatedAt?: string;
+};
+
+export type DeleteAuthLookPeriodParams = {
+  version: number;
 };
 
 export type GetAdminAiCatalogModelParams = {
@@ -10030,6 +10145,19 @@ export type ReadAdminChatConversationPageParams = {
    * @minimum 0
    */
   after: number;
+};
+
+export type ListAuthLookHistoryParams = {
+  /**
+   * @minimum 0
+   * @maximum 100000
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
 };
 
 export type ListAuditLogParams = {
@@ -13915,6 +14043,130 @@ export const updateAdminChatSettings = async (
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(adminChatSettingsUpdate),
+  });
+};
+
+export type updateAuthLookPeriodResponse200 = {
+  data: AdminAuthLook;
+  status: 200;
+};
+
+export type updateAuthLookPeriodResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type updateAuthLookPeriodResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type updateAuthLookPeriodResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type updateAuthLookPeriodResponseSuccess = updateAuthLookPeriodResponse200 & {
+  headers: Headers;
+};
+export type updateAuthLookPeriodResponseError = (
+  | updateAuthLookPeriodResponse404
+  | updateAuthLookPeriodResponse409
+  | updateAuthLookPeriodResponse422
+) & {
+  headers: Headers;
+};
+
+export type updateAuthLookPeriodResponse =
+  updateAuthLookPeriodResponseSuccess | updateAuthLookPeriodResponseError;
+
+export const getUpdateAuthLookPeriodUrl = (id: string) => {
+  return `/api/v1/admin/auth-look/periods/${id}`;
+};
+
+export const updateAuthLookPeriod = async (
+  id: string,
+  authLookPeriodUpdate: AuthLookPeriodUpdate,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<updateAuthLookPeriodResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<updateAuthLookPeriodResponse>(getUpdateAuthLookPeriodUrl(id), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(authLookPeriodUpdate),
+  });
+};
+
+export type deleteAuthLookPeriodResponse200 = {
+  data: AdminAuthLook;
+  status: 200;
+};
+
+export type deleteAuthLookPeriodResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type deleteAuthLookPeriodResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type deleteAuthLookPeriodResponseSuccess = deleteAuthLookPeriodResponse200 & {
+  headers: Headers;
+};
+export type deleteAuthLookPeriodResponseError = (
+  deleteAuthLookPeriodResponse404 | deleteAuthLookPeriodResponse409
+) & {
+  headers: Headers;
+};
+
+export type deleteAuthLookPeriodResponse =
+  deleteAuthLookPeriodResponseSuccess | deleteAuthLookPeriodResponseError;
+
+export const getDeleteAuthLookPeriodUrl = (id: string, params: DeleteAuthLookPeriodParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/auth-look/periods/${id}?${stringifiedParams}`
+    : `/api/v1/admin/auth-look/periods/${id}`;
+};
+
+export const deleteAuthLookPeriod = async (
+  id: string,
+  params: DeleteAuthLookPeriodParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteAuthLookPeriodResponse> => {
+  return customFetch<deleteAuthLookPeriodResponse>(getDeleteAuthLookPeriodUrl(id, params), {
+    ...options,
+    method: 'DELETE',
   });
 };
 
@@ -25580,6 +25832,131 @@ export const searchAdminChatConversations = async (
   });
 };
 
+export type createAuthLookPeriodResponse200 = {
+  data: AdminAuthLook;
+  status: 200;
+};
+
+export type createAuthLookPeriodResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type createAuthLookPeriodResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type createAuthLookPeriodResponseSuccess = createAuthLookPeriodResponse200 & {
+  headers: Headers;
+};
+export type createAuthLookPeriodResponseError = (
+  createAuthLookPeriodResponse409 | createAuthLookPeriodResponse422
+) & {
+  headers: Headers;
+};
+
+export type createAuthLookPeriodResponse =
+  createAuthLookPeriodResponseSuccess | createAuthLookPeriodResponseError;
+
+export const getCreateAuthLookPeriodUrl = () => {
+  return `/api/v1/admin/auth-look/periods`;
+};
+
+export const createAuthLookPeriod = async (
+  authLookPeriodCreate: AuthLookPeriodCreate,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createAuthLookPeriodResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<createAuthLookPeriodResponse>(getCreateAuthLookPeriodUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(authLookPeriodCreate),
+  });
+};
+
+export type endAuthLookPeriodResponse200 = {
+  data: AdminAuthLook;
+  status: 200;
+};
+
+export type endAuthLookPeriodResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type endAuthLookPeriodResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type endAuthLookPeriodResponseSuccess = endAuthLookPeriodResponse200 & {
+  headers: Headers;
+};
+export type endAuthLookPeriodResponseError = (
+  endAuthLookPeriodResponse404 | endAuthLookPeriodResponse409
+) & {
+  headers: Headers;
+};
+
+export type endAuthLookPeriodResponse =
+  endAuthLookPeriodResponseSuccess | endAuthLookPeriodResponseError;
+
+export const getEndAuthLookPeriodUrl = (id: string) => {
+  return `/api/v1/admin/auth-look/periods/${id}/end`;
+};
+
+export const endAuthLookPeriod = async (
+  id: string,
+  authLookPeriodEnd: AuthLookPeriodEnd,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<endAuthLookPeriodResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<endAuthLookPeriodResponse>(getEndAuthLookPeriodUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(authLookPeriodEnd),
+  });
+};
+
 export type testAdminAiProviderResponse200 = {
   data: ProbeResult;
   status: 200;
@@ -33638,6 +34015,29 @@ export const me = async (options?: Parameters<typeof customFetch>[1]): Promise<m
   });
 };
 
+export type getAuthLookResponse200 = {
+  data: AuthLook;
+  status: 200;
+};
+
+export type getAuthLookResponseSuccess = getAuthLookResponse200 & {
+  headers: Headers;
+};
+export type getAuthLookResponse = getAuthLookResponseSuccess;
+
+export const getGetAuthLookUrl = () => {
+  return `/api/v1/auth-look`;
+};
+
+export const getAuthLook = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAuthLookResponse> => {
+  return customFetch<getAuthLookResponse>(getGetAuthLookUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
 export type listAssetsResponse200 = {
   data: AssetPageResponse;
   status: 200;
@@ -35220,6 +35620,65 @@ export const readAdminChatConversationPage = async (
       method: 'GET',
     },
   );
+};
+
+export type getAdminAuthLookResponse200 = {
+  data: AdminAuthLook;
+  status: 200;
+};
+
+export type getAdminAuthLookResponseSuccess = getAdminAuthLookResponse200 & {
+  headers: Headers;
+};
+export type getAdminAuthLookResponse = getAdminAuthLookResponseSuccess;
+
+export const getGetAdminAuthLookUrl = () => {
+  return `/api/v1/admin/auth-look`;
+};
+
+export const getAdminAuthLook = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAdminAuthLookResponse> => {
+  return customFetch<getAdminAuthLookResponse>(getGetAdminAuthLookUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listAuthLookHistoryResponse200 = {
+  data: PageViewAuthLookHistoryEntry;
+  status: 200;
+};
+
+export type listAuthLookHistoryResponseSuccess = listAuthLookHistoryResponse200 & {
+  headers: Headers;
+};
+export type listAuthLookHistoryResponse = listAuthLookHistoryResponseSuccess;
+
+export const getListAuthLookHistoryUrl = (params?: ListAuthLookHistoryParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/auth-look/history?${stringifiedParams}`
+    : `/api/v1/admin/auth-look/history`;
+};
+
+export const listAuthLookHistory = async (
+  params?: ListAuthLookHistoryParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAuthLookHistoryResponse> => {
+  return customFetch<listAuthLookHistoryResponse>(getListAuthLookHistoryUrl(params), {
+    ...options,
+    method: 'GET',
+  });
 };
 
 export type listAuditLogResponse200 = {

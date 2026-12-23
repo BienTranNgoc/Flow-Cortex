@@ -1,0 +1,39 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+|Quản trị viên|
+start
+:Chọn Bật ngay hoặc Hẹn giờ,\nxem câu tóm tắt, bấm Lưu;
+|Admin|
+if (Giờ hợp lệ?) then (Không)
+  :Báo lỗi ở đúng ô, giữ dữ liệu;
+  stop
+else (Có)
+  :Gửi yêu cầu ghi;
+endif
+|Máy chủ|
+:Khóa lịch, đọc đồng hồ một lần;
+if (Trùng đợt hoặc bản đọc cũ?) then (Có)
+  |Admin|
+  :Nêu đợt kia hoặc giá trị mới,\nchưa lưu;
+  stop
+else (Không)
+  |Máy chủ|
+  :Lưu đợt và lịch sử\ntrong một giao dịch;
+endif
+|Khách|
+:Mở trang đăng nhập;
+|Ứng dụng thành viên|
+:Hiện biểu mẫu ngay,\nđọc giao diện đang chạy;
+|Máy chủ|
+:Chọn đợt có starts_at <= now < ends_at;
+|Ứng dụng thành viên|
+if (Trả lời hợp lệ trong 3 giây\nvà tải được hình?) then (Có)
+  :Áp dụng giao diện đang chạy;
+else (Không)
+  :Giữ giao diện đã nhớ còn hạn,\nnếu không thì Mặc định;
+endif
+|Khách|
+:Đăng nhập như thường;
+stop
+@enduml
