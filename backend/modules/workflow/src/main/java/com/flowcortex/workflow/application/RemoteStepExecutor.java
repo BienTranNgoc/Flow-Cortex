@@ -154,6 +154,8 @@ class RemoteStepExecutor implements StepExecutor {
         // outputInputs wires earlier outputs into the job inputs (jobInputs); no handler reads it,
         // and clean_overlay's strict parser refuses any unknown key.
         params.remove("outputInputs");
+        // runInput picked the step's stored input when the run was written; no handler reads it either.
+        params.remove(RunInputShape.RUN_INPUT_KEY);
         return params;
     }
 }
