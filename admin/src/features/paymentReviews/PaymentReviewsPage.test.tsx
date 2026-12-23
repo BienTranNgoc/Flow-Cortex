@@ -50,6 +50,12 @@ describe('PaymentReviewsPage', () => {
     ).toHaveAttribute('href', '/credits/u1');
   });
 
+  it('says when a paid plan could not be applied', async () => {
+    renderPage(page([{ ...REVIEW, reason: 'plan_not_applicable' }]));
+
+    expect(await screen.findByText('The plan could not be applied')).toBeInTheDocument();
+  });
+
   it('retries a failed read and says when nothing waits', async () => {
     let reply: FakeReply = { status: 500, body: {} };
     renderPage(() => reply);

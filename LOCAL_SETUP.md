@@ -501,9 +501,8 @@ chat and every other text feature fail. Do one of these before `up`:
   `FLOWCORTEX_DUB_TRANSLATE_MODELS`, `FLOWCORTEX_SUPPORT_ASSISTANT_MODEL`,
   `FLOWCORTEX_IMAGE_INSPECTION_MODELS`, `FLOWCORTEX_CV_CHECK_MODELS`,
   `FLOWCORTEX_CV_RANK_MODEL`, `FLOWCORTEX_QA_QUESTIONS_MODELS`,
-  `FLOWCORTEX_RUN_INSIGHT_MODELS` and `FLOWCORTEX_CHAT_MEMORY_MODELS` to Gemini ids. With
-  two ids in `FLOWCORTEX_CV_CHECK_MODELS`, also set `FLOWCORTEX_CV_CHECK_CALL_TIMEOUT=27s`,
-  or a slow answer outlasts the step's 2 minutes; or
+  `FLOWCORTEX_RUN_INSIGHT_MODELS` and `FLOWCORTEX_CHAT_MEMORY_MODELS` to Gemini ids, and
+  `FLOWCORTEX_CV_CHECK_SHORT_REPORT=false` for the full CV report; or
 - use Ollama: set `COMPOSE_PROFILES=local-llm` and
   `OLLAMA_BASE_URL=http://ollama:11434/v1`.
 

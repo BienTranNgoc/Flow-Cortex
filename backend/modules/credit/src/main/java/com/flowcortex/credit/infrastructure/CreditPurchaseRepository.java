@@ -49,7 +49,9 @@ public class CreditPurchaseRepository {
             return OptionalLong.empty();
         }
         if (taken > 0) {
-            jdbc.update("UPDATE credit_wallet SET balance = balance - :taken WHERE user_id = :userId", params);
+            // Bought credit is taken back, so it comes out of what is outside the plan part first.
+            jdbc.update("UPDATE credit_wallet SET balance = balance - :taken, "
+                    + "plan_balance = LEAST(plan_balance, balance - :taken) WHERE user_id = :userId", params);
             jdbc.update("INSERT INTO credit_ledger (id, user_id, kind, amount, source_kind, source_id, created_at) "
                     + "VALUES (:id, :userId, 'reversal', -:taken, 'payment', :paymentId, :now)", params);
         }
