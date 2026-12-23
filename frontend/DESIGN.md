@@ -227,7 +227,7 @@ Personality: corporate, calm and exact. One curve, `ease-standard`, and three du
 ### Help Center
 
 - Launcher: a 56px button fixed bottom-right (20px from the edges, safe-area aware), `paper-2` fill, `chrome-border` outline, fully rounded, `shadow`. It holds the headset mascot, painted only from the `nodi-*` tokens (`nodi-headset` and `nodi-earcup` belong to the launcher alone); from 640px up the label "Trợ giúp" shows beside it in `ink`. Its accessible name is "Trợ giúp" at every width, and it reports `aria-expanded`.
-- Clearance: while the widget is on, pages outside `.app-shell` gain `support-launcher-clearance` (88px) of bottom padding on `body`; inside `.app-shell` the clearance moves onto the footer, so the launcher never covers a footer control and the sticky sidebar stays pinned on bottom scroll.
+- Clearance: while the widget is on, pages outside `.app-shell` gain `support-launcher-clearance` (88px) of bottom padding on `body`; inside `.app-shell` the clearance moves onto the footer, so the launcher never covers a footer control and the sticky sidebar stays pinned on bottom scroll. The chat page has no footer: its pane keeps the clearance, except from 1440px with the rail, where the centred composer ends left of the launcher.
 - Panel: a `role="dialog"` labelled "Trung tâm trợ giúp", 400 × min(640px, 100svh − 96px), sitting above the launcher; `paper` body, `paper-2` header and tab bar with `border-subtle` dividers, `xl` radius, `shadow-lg`. It enters with `opacity` and an 8px rise over `dur-standard`. Below 640px it fills the screen with no radius and a 44px close button. Escape or the close button closes it and returns focus to the launcher.
 - Tabs: a `role="tablist"` with a roving tabindex; arrow keys, Home and End move and select. A guest sees Trang chủ and Trợ lý; a member also sees Hướng dẫn and Yêu cầu. Tabs are `control-h` pills in `ink-3`; the selected one takes `primary` on `primary-soft`.
 - Lists (Bắt đầu articles, suggested questions, guide groups, search results): full-width 44px rows in the button style, section titles in small uppercase `ink-3`.
@@ -297,6 +297,11 @@ Personality: corporate, calm and exact. One curve, `ease-standard`, and three du
 - Shortcuts dialog: a native modal in the same `wb-dialog` shell, a description list with each key combination in a `kbd` and its action beside it, rows separated by a `line` rule; focus starts on Close and returns to the opener.
 - Duplicate: a "Copy" text button beside Edit and Delete on each row, a "Duplicate step" button in the panel header and the `D` key; the copy is selected and announced in the polite status line.
 - Save status: one line in `ink` at the start of the step panel's action row, a polite live region that reads the saved, saving, unsaved, not-saved-fix-the-field or could-not-save state in words; a failed save adds a Retry button beside it and the typed text stays. State is never carried by colour alone.
+
+### Chat
+
+- The chat page fills the window under the topbar: the list and the thread scroll on their own, the page does not, and no footer follows. The app menu starts as the rail on every chat page; opening it there does not change the stored choice.
+- The composer is one box: its border and `focus-ring` belong to the box, never to the text area inside it. An icon in a button keeps a gap from its label.
 
 ### Home
 
