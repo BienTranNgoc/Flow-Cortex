@@ -28,6 +28,7 @@ import {
   Tag,
   UserGear,
   Users,
+  UsersThree,
   Waveform,
   type Icon,
 } from '@phosphor-icons/react';
@@ -87,6 +88,12 @@ export const NAV: NavGroup[] = [
         label: 'common.shell.nav.items.workflowReports',
         path: '/workflow-reports',
         icon: Flag,
+        key: 'moderation.report.view',
+      },
+      {
+        label: 'common.shell.nav.items.communityReports',
+        path: '/community-reports',
+        icon: UsersThree,
         key: 'moderation.report.view',
       },
       {

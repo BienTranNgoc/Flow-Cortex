@@ -9,12 +9,15 @@ import {
   likeCommunityPost,
   listCommunityPosts,
   listCommunityReplies,
+  reportCommunityPost,
+  reportCommunityReply,
   saveCommunityPost,
   unlikeCommunityPost,
   unsaveCommunityPost,
   unwrap,
   type CommunityPost,
   type CommunityPostPage,
+  type CommunityReportRequest,
 } from '@flow-cortex/api-client';
 import {
   useInfiniteQuery,
@@ -171,6 +174,16 @@ export function useSetSaved(id: string) {
     onSuccess: (_done, saved) => {
       patchPost(queryClient, id, (post) => ({ ...post, saved }));
       return queryClient.invalidateQueries({ queryKey: [...FEED_KEY, 'saved'] });
+    },
+  });
+}
+
+/** Reports the post, or the reply under it when one is named. Repeating a report is harmless on the server. */
+export function useReportContent(postId: string, replyId?: string) {
+  return useMutation({
+    mutationFn: async (body: CommunityReportRequest): Promise<void> => {
+      if (replyId) await unwrap(reportCommunityReply(postId, replyId, body, authHeaders()));
+      else await unwrap(reportCommunityPost(postId, body, authHeaders()));
     },
   });
 }

@@ -1,0 +1,58 @@
+{
+  "title": "Community reports",
+  "eyebrow": "Moderation",
+  "description": "Posts and replies that members reported. One row each, last reported first.",
+  "noun_one": "item",
+  "noun_other": "items",
+  "tableLabel": "Reported content table",
+  "filter": {
+    "label": "Status",
+    "open": "Waiting",
+    "handled": "Handled"
+  },
+  "refresh": "Refresh",
+  "retry": "Retry",
+  "loading": "Loading reports…",
+  "loadFailed": "Could not load the reports.",
+  "empty": {
+    "open": "No report is waiting",
+    "handled": "No report has been handled yet",
+    "hint": "Reported posts and replies show up here."
+  },
+  "columns": {
+    "content": "Content",
+    "reports": "Reports",
+    "state": "Shown",
+    "reported": "Last reported",
+    "actions": "Actions"
+  },
+  "kind": {
+    "post": "Post",
+    "reply": "Reply"
+  },
+  "by": {
+    "post": "the post by {{name}}",
+    "reply": "the reply by {{name}}"
+  },
+  "imageAlt": "Image {{n}} in the post by {{name}}",
+  "openReports": "Waiting: {{n}}",
+  "reasonCount": "{{reason}}: {{n}}",
+  "notes": "Notes from reporters",
+  "actions": {
+    "hide": "Hide",
+    "restore": "Restore",
+    "dismiss": "Dismiss"
+  },
+  "actionNamed": "{{action}} {{what}}",
+  "actionFailed": "Could not apply this action. Try again.",
+  "done": {
+    "hide": "The content is hidden. Its author is told.",
+    "restore": "The content is shown again.",
+    "dismiss": "The reports are dismissed. The content stays."
+  },
+  "confirm": {
+    "post": "Hide this post?",
+    "reply": "Hide this reply?",
+    "message": "No member can see this content any more, and its waiting reports are closed. The author gets one notification that names no reporter. You can restore it later."
+  }
+}

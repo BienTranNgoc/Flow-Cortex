@@ -132,6 +132,11 @@
     "deleteTitle": "Delete this reply?",
     "deleteMessage": "This cannot be undone."
   },
+  "report": {
+    "action": "Report",
+    "post": "Report the post by {{name}}",
+    "reply": "Report the reply by {{name}}"
+  },
   "settings": {
     "title": "Your public page",
     "hint": "Off until you turn it on. It shows your name, photo, bio, the month you joined and your published workflows. Your email and phone are never shown.",

@@ -132,6 +132,11 @@
     "deleteTitle": "Xóa trả lời này?",
     "deleteMessage": "Không thể hoàn tác."
   },
+  "report": {
+    "action": "Báo xấu",
+    "post": "Báo xấu bài viết của {{name}}",
+    "reply": "Báo xấu trả lời của {{name}}"
+  },
   "settings": {
     "title": "Trang công khai của bạn",
     "hint": "Trang tắt cho đến khi bạn bật. Trang hiện tên, ảnh, giới thiệu, tháng tham gia và các quy trình đã xuất bản. Email và số điện thoại không bao giờ hiện.",

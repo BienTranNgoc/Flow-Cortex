@@ -6279,6 +6279,45 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/community/posts/{postId}/report:
+    post:
+      tags:
+      - community-reports-controller
+      operationId: reportCommunityPost
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommunityReportRequest"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: own post
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: "unknown, or not shown to the caller"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "429":
+          description: hourly limit reached (Retry-After)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/community/posts/{postId}/replies:
     get:
       tags:
@@ -6338,6 +6377,51 @@ paths:
                 $ref: "#/components/schemas/CreatedCommunityReply"
         "422":
           description: COMMUNITY_PROFILE_REQUIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "429":
+          description: hourly limit reached (Retry-After)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/community/posts/{postId}/replies/{replyId}/report:
+    post:
+      tags:
+      - community-reports-controller
+      operationId: reportCommunityReply
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: replyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommunityReportRequest"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: own reply
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: "unknown, or not shown to the caller"
           content:
             application/problem+json:
               schema:
@@ -8937,6 +9021,69 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/community-reports/{kind}/{id}/restore:
+    post:
+      tags:
+      - admin-community-reports-controller
+      operationId: restoreCommunityContent
+      parameters:
+      - name: kind
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: post|reply
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+  /api/v1/admin/community-reports/{kind}/{id}/hide:
+    post:
+      tags:
+      - admin-community-reports-controller
+      operationId: hideCommunityContent
+      parameters:
+      - name: kind
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: post|reply
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+  /api/v1/admin/community-reports/{kind}/{id}/dismiss:
+    post:
+      tags:
+      - admin-community-reports-controller
+      operationId: dismissCommunityReports
+      parameters:
+      - name: kind
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: post|reply
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
   /api/v1/admin/chat/conversations/{id}/log:
     post:
       tags:
@@ -16073,6 +16220,44 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/community-reports:
+    get:
+      tags:
+      - admin-community-reports-controller
+      operationId: listCommunityReports
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 21474836
+          minimum: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          default: open
+          pattern: open|handled
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageViewCommunityReportRow"
   /api/v1/admin/chat/usage:
     get:
       tags:
@@ -21620,6 +21805,24 @@ components:
           format: uuid
       required:
       - body
+    CommunityReportRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          enum:
+          - spam
+          - harmful
+          - scam
+          - inappropriate
+          - other
+          pattern: spam|harmful|scam|inappropriate|other
+        details:
+          type: string
+          maxLength: 1000
+          minLength: 0
+      required:
+      - reason
     CommunityReplyText:
       type: object
       properties:
@@ -29400,6 +29603,87 @@ components:
       - sections
       - seoMeta
       - version
+    CommunityReportReason:
+      type: object
+      properties:
+        reason:
+          type: string
+        count:
+          type: integer
+          format: int64
+      required:
+      - count
+      - reason
+    CommunityReportRow:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - post
+          - reply
+        authorName:
+          type: string
+        authorUsername:
+          type: string
+        body:
+          type: string
+        images:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommunityPostImage"
+        hidden:
+          type: boolean
+        openReports:
+          type: integer
+          format: int64
+        reasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommunityReportReason"
+        notes:
+          type: array
+          items:
+            type: string
+        lastReportedAt:
+          type: string
+          format: date-time
+      required:
+      - authorName
+      - authorUsername
+      - body
+      - hidden
+      - id
+      - images
+      - kind
+      - lastReportedAt
+      - notes
+      - openReports
+      - reasons
+    PageViewCommunityReportRow:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommunityReportRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+      required:
+      - items
+      - page
+      - size
+      - total
     AdminChatUsage:
       type: object
       properties:

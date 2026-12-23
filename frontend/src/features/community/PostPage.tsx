@@ -10,6 +10,7 @@ import { failureMessage } from '../auth/useAuth';
 import { ConfirmDialog } from '../drive/shared/ConfirmDialog';
 import { PagedList } from './PagedList';
 import { Byline, PostCard } from './PostCard';
+import { ReportContentButton } from './ReportContentButton';
 import { refusalCode } from './useCommunity';
 import { useAddReply, useDeleteReply, usePost, useReplies } from './usePosts';
 import './community.css';
@@ -131,8 +132,8 @@ function Replies({ postId }: Readonly<{ postId: string }>) {
           <div className="community-post">
             <Byline author={reply.author} at={reply.createdAt} />
             <p className="community-post__body">{reply.body}</p>
-            {reply.own && (
-              <div className="community-post__actions">
+            <div className="community-post__actions">
+              {reply.own ? (
                 <button
                   type="button"
                   className="cortex-btn cortex-btn--ghost"
@@ -140,8 +141,14 @@ function Replies({ postId }: Readonly<{ postId: string }>) {
                 >
                   {t('community.reply.delete')}
                 </button>
-              </div>
-            )}
+              ) : (
+                <ReportContentButton
+                  postId={postId}
+                  replyId={reply.id}
+                  authorName={reply.author.name}
+                />
+              )}
+            </div>
           </div>
         )}
       />

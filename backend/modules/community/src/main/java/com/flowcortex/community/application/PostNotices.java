@@ -6,6 +6,7 @@ import com.flowcortex.community.infrastructure.MemberRepository;
 import com.flowcortex.community.infrastructure.PostRepository;
 import com.flowcortex.community.infrastructure.PostRepository.Post;
 import com.flowcortex.community.infrastructure.RelationRepository;
+import com.flowcortex.community.infrastructure.ReportRepository.Kind;
 import com.flowcortex.notification.api.GroupedNotification;
 import com.flowcortex.notification.api.NotificationRequested;
 import com.flowcortex.notification.api.NotificationTypes;
@@ -18,8 +19,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Tells an author about replies, one notification each, and likes, one per post and day that grows. Nothing is sent
- * for the author's own actions, nor when the author may not see who acted. Both run in the transaction that stored
- * the reply or like.
+ * for the author's own actions, nor when the author may not see who acted. It also tells an author that
+ * staff hid their content, naming nobody. Each notice belongs to the transaction that stored what it is about.
  */
 @Component
 class PostNotices {
@@ -45,13 +46,21 @@ class PostNotices {
         }
         members.nameShownTo(post.authorId(), replier).ifPresent(name -> events.publishEvent(
                 new NotificationRequested(replyId, post.authorId(), NotificationTypes.POST_REPLY,
-                        "notification.postReply.title", null, List.of(name), link(post))));
+                        "notification.postReply.title", null, List.of(name), link(post.id()))));
     }
 
     void liked(Post post, UUID liker) {
         if (!post.authorId().equals(liker)) {
             members.nameShownTo(post.authorId(), liker).ifPresent(name -> announceLike(post, liker, name));
         }
+    }
+
+    /** Has no choice of its own on purpose: only switching off every in-app notification silences it. */
+    void hidden(UUID authorId, Kind kind, UUID postId) {
+        boolean post = kind == Kind.POST;
+        events.publishEvent(new NotificationRequested(UUID.randomUUID(), authorId, "community_hidden",
+                post ? "notification.communityHidden.post.title" : "notification.communityHidden.reply.title",
+                "notification.communityHidden.body", List.of(), post ? null : link(postId)));
     }
 
     private void announceLike(Post post, UUID liker, String name) {
@@ -66,10 +75,10 @@ class PostNotices {
         events.publishEvent(new GroupedNotification(new NotificationRequested(id, post.authorId(),
                 NotificationTypes.POST_LIKE,
                 single ? "notification.postLike.one.title" : "notification.postLike.many.title", null,
-                single ? List.of(name) : List.of(name, likers - 1), link(post)), likers));
+                single ? List.of(name) : List.of(name, likers - 1), link(post.id())), likers));
     }
 
-    private static String link(Post post) {
-        return "/community/posts/" + post.id();
+    private static String link(UUID postId) {
+        return "/community/posts/" + postId;
     }
 }
