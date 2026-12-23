@@ -16,7 +16,8 @@
   --primary-foreground: var(--auth-on-ocean);
   --red: color-mix(in srgb, var(--red-strong) 55%, var(--auth-ink));
   --green: var(--auth-accent);
-  --green-bright: var(--auth-accent);
+  --status-success-fg: var(--auth-accent);
+  --status-success-bg: color-mix(in srgb, var(--auth-accent) 14%, var(--auth-card));
   --green-soft: color-mix(in srgb, var(--auth-accent) 14%, var(--auth-card));
 }
 

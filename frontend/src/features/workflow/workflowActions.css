@@ -28,6 +28,29 @@
   color: var(--primary);
 }
 
+.wf-bookmark__btn--labeled {
+  min-height: var(--control-h);
+  min-width: 0;
+  gap: 0.35rem;
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--chrome-border);
+  border-radius: var(--radius-md);
+  color: var(--ink-2);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.wf-bookmark__btn--labeled:hover {
+  border-color: var(--primary);
+  background: var(--chrome-hover);
+}
+
+.wf-bookmark__btn--labeled[aria-pressed='true'] {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
 .wf-bookmark__btn[aria-busy='true'] {
   cursor: progress;
 }
@@ -39,7 +62,7 @@
 
 .wf-bookmark__alert {
   max-width: 14rem;
-  color: var(--pill-error-fg);
+  color: var(--status-danger-fg);
   font-size: 0.78rem;
   line-height: 1.35;
   text-align: right;
@@ -78,7 +101,7 @@
 }
 
 .wf-fork__alert {
-  color: var(--pill-error-fg);
+  color: var(--status-danger-fg);
   font-size: 0.88rem;
 }
 

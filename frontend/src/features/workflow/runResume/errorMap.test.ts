@@ -38,11 +38,11 @@ const INCOMPLETE = [
 const FAILED = ['Something went wrong. Try again.', 'Đã xảy ra lỗi. Hãy thử lại.'] as const;
 const CREDITS = [
   'Not enough credits: you have 5, this run needs 10 (short 5).',
-  'Không đủ Credit: bạn có 5, lượt chạy này cần 10 (còn thiếu 5).',
+  'Không đủ Điểm: bạn có 5, lượt chạy này cần 10 (còn thiếu 5).',
 ] as const;
 const CREDITS_NO_AMOUNTS = [
   'Not enough credits for this step.',
-  'Không đủ credit cho bước này.',
+  'Không đủ điểm cho bước này.',
 ] as const;
 
 function row(

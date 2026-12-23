@@ -75,17 +75,19 @@ export function RunTray() {
 
   const close = () => setOpen(false);
 
+  const buttonLabel =
+    live > 0
+      ? t('runHistory.tray.buttonWithCount', { n: formatNumber(live, activeLocale()) })
+      : t('runHistory.tray.button');
+
   return (
     <div ref={rootRef} className="run-tray">
       <button
         ref={buttonRef}
         type="button"
         className="run-tray__button"
-        aria-label={
-          live > 0
-            ? t('runHistory.tray.buttonWithCount', { n: formatNumber(live, activeLocale()) })
-            : t('runHistory.tray.button')
-        }
+        aria-label={buttonLabel}
+        title={buttonLabel}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         onClick={() => setOpen((value) => !value)}

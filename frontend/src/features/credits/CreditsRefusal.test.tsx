@@ -36,7 +36,7 @@ describe('CreditsRefusal in Vietnamese', () => {
     );
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Không đủ Credit: bạn có 1.500, lượt chạy này cần 12.000 (còn thiếu 10.500).',
+      'Không đủ Điểm: bạn có 1.500, lượt chạy này cần 12.000 (còn thiếu 10.500).',
     );
     await userEvent.setup().click(screen.getByRole('button', { name: 'Vẫn chạy' }));
     expect(onRunAnyway).toHaveBeenCalledTimes(1);
