@@ -52,6 +52,10 @@ Giả lập thiếu credit ở clip đầu hoặc clip thứ hai. Kỳ vọng cl
 
 **UC-PV-01 · Web slice.** `Idempotency-Key` hợp lệ được cắt khoảng trắng và chuyển cho dịch vụ khởi chạy; không có header thì không có khóa; gửi lại cùng khóa nhận cùng lượt chạy; khóa rỗng hoặc dài hơn 80 ký tự bị từ chối `400` và không tạo lượt chạy. [Khóa hợp lệ](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/web/advideo/AdVideosControllerIdempotencyWebTest.java#L95) · [Quá dài](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/web/advideo/AdVideosControllerIdempotencyWebTest.java#L122) · [Gửi lại](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/web/advideo/AdVideosControllerIdempotencyWebTest.java#L142)
 
+### PV-UT-12
+
+**UC-PV-01 · Unit (worker).** Với H3, mọi ảnh của bước tạo clip đều được gửi: ảnh `firstFrameKey` hoặc ảnh đầu tiên là khung hình đầu, các ảnh còn lại là ảnh tham chiếu theo thứ tự đầu vào. Quá 9 ảnh tham chiếu, độ phân giải `768p` hoặc thời lượng vượt giới hạn của độ phân giải bị từ chối mà không gọi dịch vụ. Clip H3 cũ tạo từ nhiều ảnh không được dùng lại; dấu vân tay của yêu cầu một ảnh và của nhà cung cấp khác giữ nguyên. [Nhiều ảnh](../../../worker/tests/test_h3_adapter.py#L146) · [Khung hình đầu chỉ định](../../../worker/tests/test_h3_adapter.py#L166) · [Quá số ảnh](../../../worker/tests/test_h3_adapter.py#L199) · [Độ phân giải và thời lượng](../../../worker/tests/test_h3_adapter.py#L232) · [Từ job tới dịch vụ](../../../worker/tests/test_h3_adapter.py#L285) · [Không dùng lại clip cũ](../../../worker/tests/test_vendor_jobs.py#L97) · [Dấu vân tay giữ nguyên](../../../worker/tests/test_vendor_jobs.py#L113)
+
 ## Component test
 
 ### PV-CT-01

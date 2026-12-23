@@ -122,6 +122,12 @@ def fingerprint_document(
         if len(request.reference_images) > 1
         else None
     )
+    # Older h3 jobs listed every image here but were rendered from the first one only.
+    sends_extra_images = (
+        identity.provider == "h3"
+        and extra_images is not None
+        and not request.first_frame_image_bytes
+    )
     document: dict[str, Any] = {
         "vendor": identity.provider,
         "model": identity.model,
@@ -135,6 +141,7 @@ def fingerprint_document(
         "prompt": request.prompt,
         "imageSha256": hashlib.sha256(primary_image).hexdigest() if primary_image else None,
         "extraImageSha256s": extra_images,
+        "extraImagesSent": True if sends_extra_images else None,
         "firstFrameSha256": (
             hashlib.sha256(request.first_frame_image_bytes).hexdigest()
             if request.first_frame_image_bytes
