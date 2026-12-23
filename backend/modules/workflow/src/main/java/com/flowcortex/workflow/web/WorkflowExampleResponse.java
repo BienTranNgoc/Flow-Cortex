@@ -18,7 +18,7 @@ record WorkflowExampleResponse(
         String sampleInput,
         @Schema(requiredMode = RequiredMode.REQUIRED) List<String> stepTypes,
         @Schema(requiredMode = RequiredMode.REQUIRED) int stepCount,
-        Long estimatedCredits) {
+        @Schema(nullable = true) Long estimatedCredits) {
 
     static WorkflowExampleResponse from(WorkflowExamples.Example example, CreditAccounts credits) {
         return new WorkflowExampleResponse(example.id(), example.pattern(), example.title(),

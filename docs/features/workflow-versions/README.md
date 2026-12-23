@@ -6,7 +6,7 @@ Bảng điều khiển là thành phần `VersionsPanel` trong `frontend/src/fea
 
 ## UC-WF-VER-01 — Xem danh sách phiên bản
 
-- **Tác nhân** — Thành viên xem được workflow, trừ workflow Product Video.
+- **Tác nhân** — Thành viên xem được workflow, trừ workflow Ad Video.
 - **Luồng chính** — Mở bảng "Versions". Giao diện gửi `GET /versions?limit=50`, hiện phiên bản mới nhất trước với số, ghi chú, nhãn nguồn (`manual`, `publish`, `rollback`, `hotfix`), thời điểm phát hành và dấu phiên bản đang phát hành. Khi `nextBeforeVersion` khác `null`, nút "Load more" gửi `beforeVersion` bằng con trỏ đó và nối thêm hàng.
 - **Luồng thay thế** — Đang tải hiện khung chờ; lỗi 5xx hiện khối lỗi có "Retry"; `404` hiện khối lỗi không có "Retry" và liên kết về `/workflows`; danh sách rỗng hiện trạng thái rỗng.
 - **Kết quả** — Người không sở hữu chỉ thấy phiên bản đã phát hành.
