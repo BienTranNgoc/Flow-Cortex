@@ -731,6 +731,7 @@ flowcortex:
   ad-video:
     enabled: ${FLOWCORTEX_AD_VIDEO_ENABLED:false}
     parallel-clips-enabled: ${AD_VIDEO_PARALLEL_CLIPS_ENABLED:false}
+    mc-upload-enabled: ${FLOWCORTEX_AD_VIDEO_MC_UPLOAD_ENABLED:false}
   # Region block and daily run limit for clip steps; applies only while the provider is h3 (the worker's
   # own VIDEO_PROVIDER). A blank blocked-countries keeps the built-in list; a daily-runs of 0 turns the limit off;
   # without a geoip-db-path file no region is blocked.

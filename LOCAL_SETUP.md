@@ -554,7 +554,8 @@ and `FLOWCORTEX_MEDIA_MAX_RUNTIME_FETCH_VIDEO`.
 
 **Upgrading to clips made from the product photo.** Both clip steps now send the run's
 first product photo (`image_1`) to the video provider: Veo receives the bytes, Seedance
-and Wan a 10-minute presigned URL. The provider store user may now read
+and Wan a presigned URL that lives as long as the clip job may run (at most one hour). The
+provider store user may now read
 `runs/*/inputs/image_1` and no other run input, and writes only below a step attempt
 (`runs/*/steps/*/attempts/*`), so it cannot replace a run input it sends to a vendor.
 Re-run `minio-init` so the store applies that policy, or clip jobs fail reading the photo:

@@ -8404,6 +8404,7 @@ export interface TemplatesResponse {
   mcPresets?: McPreset[];
   backgroundPresets?: BackgroundPreset[];
   clipAvailability?: ClipAvailability;
+  mcUploadEnabled?: boolean;
 }
 
 export interface Metadata {

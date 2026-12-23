@@ -248,7 +248,9 @@ def _execute_clip(monkeypatch: pytest.MonkeyPatch, **payload: Any) -> ProviderOu
     storage.fetch_bytes.side_effect = lambda bucket, key, abort: (
         b"\xff\xd8\xff\xe0" + key.encode() + b"\0" * 16
     )
-    storage.presigned_get_url.side_effect = lambda bucket, key: f"https://media.example.com/{key}"
+    storage.presigned_get_url.side_effect = lambda bucket, key, **_: (
+        f"https://media.example.com/{key}"
+    )
     prefix = f"runs/{REVISION_ID}/steps/6/attempts/1/"
     job = ProviderJob.model_validate(
         {

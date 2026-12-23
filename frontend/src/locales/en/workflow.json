@@ -678,6 +678,8 @@
     "approvalManual": "Manual",
     "approvalAuto": "Auto-approve",
     "approvalAutoHint": "Automatically approves the script checkpoint so the video runs end to end without pausing.",
+    "approvalAutoHintMc": "The script is approved automatically. The run still stops at the opening picture for your approval.",
+    "approvalAutoMc": "Auto-approve script, review opening picture",
     "tabPreset": "Presets",
     "tabUpload": "Upload",
     "tabNote": "Describe",
