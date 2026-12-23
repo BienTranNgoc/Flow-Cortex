@@ -68,7 +68,7 @@
 
 @media (min-width: 900px) {
   .cv-check-workspace {
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
     gap: 1.5rem;
   }
 }
@@ -292,11 +292,13 @@
 }
 
 .cv-check-panel__head {
-  padding: 0.875rem 1.25rem;
+  min-height: 3.25rem;
+  padding: 0.625rem 1.125rem;
   border-bottom: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 0.75rem;
   background: transparent;
 }
 
@@ -448,7 +450,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.75rem 1.125rem;
+  min-height: 3.25rem;
+  padding: 0.625rem 1rem;
   background: var(--card-surface);
   border-bottom: 1px solid var(--border-subtle);
   font-size: 0.85rem;
@@ -457,10 +460,23 @@
 .cv-check-pdf-info-left {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.55rem;
   min-width: 0;
+  flex: 1;
   font-weight: 600;
   color: var(--ink);
+}
+
+.cv-check-pdf-badge {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--red-soft);
+  color: var(--red);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .cv-check-pdf-name {
@@ -469,8 +485,14 @@
   white-space: nowrap;
 }
 
-.cv-check-pdf-info-left svg {
-  color: var(--red);
+.cv-check-pdf-meta {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--ink-4);
+  background: var(--paper-3);
+  border-radius: var(--radius-full);
+  padding: 0.15rem 0.55rem;
+  white-space: nowrap;
   flex-shrink: 0;
 }
 
@@ -479,6 +501,228 @@
   color: var(--ink-3);
   font-weight: 400;
   flex-shrink: 0;
+}
+
+.cv-check-pdf-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex-shrink: 0;
+}
+
+.cv-check-pdf-icon-btn,
+.cv-check-pdf-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+  height: 2rem;
+  margin: 0;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-soft);
+  background: var(--card-surface);
+  color: var(--ink-2);
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background var(--dur-quick) ease, border-color var(--dur-quick) ease, color var(--dur-quick) ease;
+}
+
+.cv-check-pdf-icon-btn {
+  min-width: 2rem;
+  width: 2rem;
+  padding: 0;
+}
+
+.cv-check-pdf-action-btn {
+  min-width: auto;
+  padding: 0 0.65rem;
+  white-space: nowrap;
+}
+
+.cv-check-pdf-icon-btn:hover,
+.cv-check-pdf-action-btn:hover {
+  background: var(--chrome-hover);
+  border-color: var(--line-2);
+  color: var(--ink);
+}
+
+.cv-check-pdf-icon-btn--danger {
+  background: var(--red-soft);
+  color: var(--red);
+  border-color: color-mix(in srgb, var(--red) 30%, transparent);
+}
+
+.cv-check-pdf-icon-btn--danger:hover {
+  background: var(--red-soft);
+  border-color: var(--red);
+  color: var(--red-strong);
+}
+
+.cv-check-pdf-stage {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 560px;
+  max-height: 680px;
+  background: var(--paper-3);
+  overflow: hidden;
+}
+
+.cv-check-pdf-viewport {
+  flex: 1;
+  overflow: auto;
+  padding: 1.5rem 1.5rem 4.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.cv-check-pdf-pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+}
+
+.cv-check-pdf-sheet {
+  background: var(--paper-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  line-height: 0;
+  max-width: 100%;
+}
+
+.cv-check-pdf-canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.cv-check-pdf-state {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 2rem 1.25rem;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--ink-4);
+}
+
+.cv-check-pdf-state__text {
+  margin: 0;
+}
+
+.cv-check-pdf-pill {
+  position: absolute;
+  left: 50%;
+  bottom: 1rem;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: var(--radius-full);
+  background: var(--card-surface);
+  border: 1px solid var(--line-soft);
+  box-shadow: var(--shadow);
+  max-width: calc(100% - 1.5rem);
+  z-index: 2;
+}
+
+.cv-check-pdf-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: background var(--dur-quick) ease, color var(--dur-quick) ease;
+}
+
+.cv-check-pdf-pill-btn:hover:not(:disabled) {
+  background: var(--chrome-hover);
+  color: var(--ink);
+}
+
+.cv-check-pdf-pill-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.cv-check-pdf-pill-counter,
+.cv-check-pdf-pill-zoom {
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  padding: 0 0.2rem;
+}
+
+.cv-check-pdf-pill-counter {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.cv-check-pdf-pill-zoom {
+  font-weight: 500;
+  color: var(--ink-2);
+  min-width: 2.75rem;
+  text-align: center;
+}
+
+.cv-check-pdf-pill-divider {
+  width: 1px;
+  height: 1rem;
+  background: var(--line-soft);
+  flex-shrink: 0;
+}
+
+.cv-check-pdf-fit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-width: auto;
+  min-height: 1.75rem;
+  height: 1.75rem;
+  margin: 0;
+  padding: 0 0.6rem;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--dur-quick) ease, color var(--dur-quick) ease;
+}
+
+.cv-check-pdf-fit-btn:hover {
+  background: var(--chrome-hover);
+  color: var(--ink);
+}
+
+.cv-check-pdf-fit-btn.is-active {
+  background: var(--primary-soft);
+  color: var(--primary);
 }
 
 .cv-check-tool-btn--danger:hover {

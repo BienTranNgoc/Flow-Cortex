@@ -37,6 +37,17 @@
     "needCvHint": "Upload a PDF CV on the left to start the check.",
     "openPdfNewTab": "Open in a new tab"
   },
+  "preview": {
+    "pageCount": "{{count}} pages",
+    "prevPage": "Previous page",
+    "nextPage": "Next page",
+    "zoomOut": "Zoom out",
+    "zoomIn": "Zoom in",
+    "fitWidth": "Fit width",
+    "loading": "Loading PDF pages...",
+    "loadError": "Unable to render this PDF preview.",
+    "controlsAria": "PDF preview controls"
+  },
   "progress": {
     "readPdf": "Reading PDF",
     "checkAts": "Checking ATS",

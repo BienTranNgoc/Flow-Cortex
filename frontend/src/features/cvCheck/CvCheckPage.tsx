@@ -1,5 +1,4 @@
 import {
-  ArrowSquareOut,
   Briefcase,
   FilePdf,
   Sparkle,
@@ -7,11 +6,11 @@ import {
   UploadSimple,
 } from '@phosphor-icons/react';
 import type { TFunction } from 'i18next';
-import { type ChangeEvent, useEffect, useId, useState } from 'react';
+import { type ChangeEvent, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { PageHeading } from '../../app/PageHeading';
-import { formatFileSize } from './cvCheckFormat';
+import { CvPdfPreview } from './CvPdfPreview';
 import {
   clearCvCheckSession,
   getCvCheckSession,
@@ -87,6 +86,7 @@ export function CvCheckPage() {
   const navigate = useNavigate();
   const fileUploadId = useId();
   const jdInputId = useId();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const initialSession = getCvCheckSession();
   const [cvFile, setCvFile] = useState<File | null>(() => initialSession?.cvFile ?? null);
@@ -190,55 +190,22 @@ export function CvCheckPage() {
           aria-label={t('cvCheck.form.dropzoneAria', 'Khung tải lên file CV PDF')}
         >
           <input
+            ref={fileInputRef}
             id={fileUploadId}
             type="file"
             accept="application/pdf,.pdf"
-            style={{ display: 'none' }}
+            hidden
             onChange={handleFileUpload}
           />
           <div className="cv-check-panel__body">
             {cvFile && cvPdfUrl ? (
-              <div className="cv-check-pdf-preview-box">
-                <div className="cv-check-pdf-info-bar">
-                  <div className="cv-check-pdf-info-left">
-                    <FilePdf size={20} weight="fill" aria-hidden="true" />
-                    <span className="cv-check-pdf-name" title={cvFile.name}>
-                      {cvFile.name}
-                    </span>
-                    <span className="cv-check-pdf-size">({formatFileSize(cvFile.size)})</span>
-                  </div>
-                  <div className="cv-check-panel__tools">
-                    <a
-                      href={cvPdfUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="cv-check-tool-btn"
-                      title={t('cvCheck.actions.openPdfNewTab', 'Mở trong tab mới')}
-                      aria-label={t('cvCheck.actions.openPdfNewTab', 'Mở trong tab mới')}
-                    >
-                      <ArrowSquareOut size={14} aria-hidden="true" />
-                    </a>
-                    <label htmlFor={fileUploadId} className="cv-check-tool-btn">
-                      <UploadSimple size={14} aria-hidden="true" />
-                      {t('cvCheck.actions.changePdf', 'Đổi file')}
-                    </label>
-                    <button
-                      type="button"
-                      className="cv-check-tool-btn cv-check-tool-btn--danger"
-                      onClick={() => setPdfFile(null)}
-                      title={t('cvCheck.actions.removePdf', 'Xóa file PDF')}
-                      aria-label={t('cvCheck.actions.removePdf', 'Xóa file PDF')}
-                    >
-                      <Trash size={14} aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-                <iframe
-                  src={`${cvPdfUrl}#navpanes=0&toolbar=0&view=FitH`}
-                  title={t('cvCheck.form.pdfPreviewTitle', 'Xem trước CV PDF')}
-                  className="cv-check-pdf-frame"
-                />
-              </div>
+              <CvPdfPreview
+                file={cvFile}
+                pdfUrl={cvPdfUrl}
+                onChangePdf={() => fileInputRef.current?.click()}
+                onRemovePdf={() => setPdfFile(null)}
+                t={t}
+              />
             ) : (
               <button
                 type="button"
@@ -252,7 +219,7 @@ export function CvCheckPage() {
                   setIsDragOver(false);
                 }}
                 onDrop={handleDrop}
-                onClick={() => document.getElementById(fileUploadId)?.click()}
+                onClick={() => fileInputRef.current?.click()}
                 aria-label={t('cvCheck.form.dropzoneAria', 'Khung tải lên file CV PDF')}
               >
                 <span className="cv-check-pdf-dropzone__icon-wrap" aria-hidden="true">

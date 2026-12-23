@@ -28,7 +28,7 @@
     "uploadPdf": "Tải file PDF",
     "browsePdf": "Chọn file PDF",
     "useSamplePdf": "Dùng CV PDF mẫu",
-    "changePdf": "Đổi PDF khác",
+    "changePdf": "Đổi PDF",
     "removePdf": "Xóa file PDF",
     "analyze": "Đánh giá CV",
     "analyzeWithJd": "Đánh giá độ phù hợp CV & JD",
@@ -36,6 +36,17 @@
     "clearJd": "Xóa JD",
     "needCvHint": "Tải lên file CV PDF ở bên trái để bắt đầu đánh giá.",
     "openPdfNewTab": "Mở trong tab mới"
+  },
+  "preview": {
+    "pageCount": "{{count}} trang",
+    "prevPage": "Trang trước",
+    "nextPage": "Trang sau",
+    "zoomOut": "Thu nhỏ",
+    "zoomIn": "Phóng to",
+    "fitWidth": "Vừa khung",
+    "loading": "Đang tải trang PDF...",
+    "loadError": "Không thể hiển thị bản xem trước PDF này.",
+    "controlsAria": "Điều khiển xem PDF"
   },
   "progress": {
     "readPdf": "Đọc file PDF",
