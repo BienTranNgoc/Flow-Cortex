@@ -51,6 +51,43 @@ describe('SchedulePanel', () => {
     vi.unstubAllGlobals();
   });
 
+  it('asks for the answers of an input form, starting from the saved ones, and shows a refused one at its field', async () => {
+    const calls = stubApi(
+      routes({
+        [`GET ${SCHEDULE_URL}`]: {
+          status: 200,
+          body: schedule({ values: { topic: 'Tea' } }),
+        },
+        [`PUT ${SCHEDULE_URL}`]: {
+          status: 422,
+          body: {
+            status: 422,
+            code: 'INPUT_FORM_INVALID',
+            detail: 'Some answers are not valid.',
+            errors: { 'values.length': 'Enter a number.' },
+          },
+        },
+      }),
+    );
+    renderPanel({
+      inputFields: [
+        { key: 'topic', label: 'Topic', type: 'short_text', required: true },
+        { key: 'length', label: 'Length', type: 'number', required: false },
+      ],
+    });
+    const user = userEvent.setup();
+    expect(await screen.findByLabelText('Topic')).toHaveValue('Tea');
+    expect(screen.queryByLabelText('Input for each run (optional)')).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/^Length/), 'many');
+    await user.click(screen.getByRole('button', { name: 'Save schedule' }));
+
+    expect(await screen.findByText('Enter a number.')).toBeInTheDocument();
+    const sent = calls.find((call) => call.method === 'PUT')?.body;
+    expect(sent).toMatchObject({ values: { topic: 'Tea', length: 'many' } });
+    expect(sent).not.toHaveProperty('input');
+  });
+
   it('shows only for a text workflow with the flag on, never for another start input, Ad Video or the flag off', async () => {
     stubApi(routes());
     const text = renderPanel();

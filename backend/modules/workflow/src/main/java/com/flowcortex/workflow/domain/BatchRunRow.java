@@ -47,6 +47,10 @@ public class BatchRunRow {
     @Column(name = "run_id", updatable = false)
     private UUID runId;
 
+    /** The run of the failed row this one retries, or the run that row itself retried when it never started one. */
+    @Column(name = "retry_of_run_id", updatable = false)
+    private UUID retryOfRunId;
+
     /** {@code short}: Hibernate's schema validation rejects an {@code Integer} on a {@code smallint} column. */
     @Column(name = "start_failures", nullable = false, updatable = false)
     private short startFailures;
@@ -81,6 +85,22 @@ public class BatchRunRow {
         this.sourceRowIndex = sourceRowIndex;
         this.input = input;
         this.status = PENDING;
+    }
+
+    /** A new {@code pending} row that retries {@code failed}, a row of the parent batch. */
+    public static BatchRunRow retryOf(BatchRunRow failed, UUID id, UUID batchId, int rowIndex) {
+        BatchRunRow row = new BatchRunRow(id, batchId, rowIndex, failed.rowIndex, failed.input);
+        row.retryOfRunId = failed.lastRunId();
+        return row;
+    }
+
+    /** The latest run this row's input had, in this batch or in one it retries; {@code null} when it never had one. */
+    public UUID lastRunId() {
+        return runId == null ? retryOfRunId : runId;
+    }
+
+    public UUID getRetryOfRunId() {
+        return retryOfRunId;
     }
 
     public UUID getId() {

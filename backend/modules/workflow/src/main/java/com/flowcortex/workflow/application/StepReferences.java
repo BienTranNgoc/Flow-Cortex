@@ -14,7 +14,10 @@ import java.util.regex.Pattern;
 /**
  * The one grammar and analysis of a step's {@code input_ref}: {@code {step:HEAD}} or
  * {@code {step:HEAD.PATH}}, HEAD a step order (digits) or an exact step name, PATH dotted fields
- * with optional {@code [n]} indexes. Pure: no I/O, no persistence shape.
+ * with optional {@code [n]} indexes; or {@code {input:KEY}}, one answer of the workflow's input form, which has no
+ * path and reads no step. Whether the form has the key is {@link InputFormSteps}' to say.
+ * {@link DataStoreReferences} holds the third form a step may read, which names no step and is never a problem here.
+ * Pure: no I/O, no persistence shape.
  */
 public final class StepReferences {
 
@@ -23,13 +26,17 @@ public final class StepReferences {
 
     private static final Pattern REFERENCE =
             Pattern.compile("\\{step:([^.\\[\\]{}]+)((?:\\.\\w+(?:\\[\\d+])*)*)}");
+    private static final Pattern INPUT = Pattern.compile("\\{input:(" + InputForm.KEY_PATTERN + ")}");
     private static final Pattern SEGMENT = Pattern.compile("\\.(\\w+)((?:\\[\\d+])*)");
     private static final Pattern INDEX = Pattern.compile("\\[(\\d+)]");
     private static final Pattern DIGITS = Pattern.compile("\\d+");
 
     private StepReferences() {}
 
-    public sealed interface Head permits Order, Name {}
+    public sealed interface Head permits Order, Name, Input {}
+
+    /** The key of the input form's field whose answer the step reads. */
+    public record Input(String key) implements Head {}
 
     /** A positional head; {@code text} is the digits as written, kept for over-long values. */
     public record Order(int value, String text) implements Head {
@@ -64,6 +71,10 @@ public final class StepReferences {
         if (inputRef == null || inputRef.length() > MAX_LENGTH) {
             return Optional.empty();
         }
+        Matcher input = INPUT.matcher(inputRef);
+        if (input.matches()) {
+            return Optional.of(new Reference(new Input(input.group(1)), List.of()));
+        }
         Matcher matcher = REFERENCE.matcher(inputRef);
         if (!matcher.matches()) {
             return Optional.empty();
@@ -92,6 +103,12 @@ public final class StepReferences {
         return Optional.of(new Reference(new Name(head), path));
     }
 
+    /** The input form's field {@code inputRef} reads, empty when it reads none. */
+    static Optional<String> inputKey(String inputRef) {
+        return parse(inputRef).map(Reference::head).filter(Input.class::isInstance)
+                .map(head -> ((Input) head).key());
+    }
+
     /** One problem per step with a reference, the first kind of {@link Kind}'s declaration order. */
     static Map<UUID, Problem> analyze(List<Step> steps) {
         Map<Integer, Integer> orders = new HashMap<>();
@@ -115,13 +132,15 @@ public final class StepReferences {
     /** The order of the step {@code step} reads, empty when it has no reference or the reference is broken. */
     static OptionalInt resolve(Step step, List<Step> steps) {
         Map<UUID, Problem> problems = analyze(steps);
-        if (problems.containsKey(step.id()) || step.inputRef() == null || step.inputRef().isBlank()) {
+        if (problems.containsKey(step.id()) || step.inputRef() == null || step.inputRef().isBlank()
+                || DataStoreReferences.keyOf(step.inputRef()).isPresent()) {
             return OptionalInt.empty();
         }
         Reference reference = parse(step.inputRef()).orElseThrow();
         return switch (reference.head()) {
             case Order order -> OptionalInt.of(order.value());
             case Name name -> OptionalInt.of(uniqueOrder(name.value(), steps).orElseThrow());
+            case Input input -> OptionalInt.empty();
         };
     }
 
@@ -136,11 +155,11 @@ public final class StepReferences {
     }
 
     static String format(Head head, List<Segment> path) {
-        StringBuilder text = new StringBuilder("{step:");
-        text.append(
+        StringBuilder text = new StringBuilder("{").append(
                 switch (head) {
-                    case Order order -> order.text();
-                    case Name name -> name.value();
+                    case Order order -> "step:" + order.text();
+                    case Name name -> "step:" + name.value();
+                    case Input input -> "input:" + input.key();
                 });
         for (Segment segment : path) {
             switch (segment) {
@@ -153,7 +172,7 @@ public final class StepReferences {
 
     private static Problem problemOf(Step step, Map<Integer, Integer> orders, Map<String, List<Step>> byName) {
         String text = step.inputRef();
-        if (text == null || text.isBlank()) {
+        if (text == null || text.isBlank() || DataStoreReferences.keyOf(text).isPresent()) {
             return null;
         }
         Optional<Reference> parsed = parse(text);
@@ -176,6 +195,9 @@ public final class StepReferences {
                     return new Problem(Kind.AMBIGUOUS_NAME, name.value());
                 }
                 return named.get(0).order() >= step.order() ? new Problem(Kind.NOT_EARLIER, name.value()) : null;
+            }
+            case Input input -> {
+                return null;
             }
         }
     }

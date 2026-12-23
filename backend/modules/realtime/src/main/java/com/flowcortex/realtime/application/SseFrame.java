@@ -10,6 +10,11 @@ public record SseFrame(String id, String event, String data, String comment) {
         return new SseFrame(id, event, data, null);
     }
 
+    /** The first write of every stream: it sends the response headers, which otherwise wait for an event. */
+    static SseFrame open() {
+        return new SseFrame(null, null, null, "open");
+    }
+
     public static SseFrame ping() {
         return new SseFrame(null, null, null, "ping");
     }

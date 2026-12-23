@@ -1,5 +1,6 @@
 package com.flowcortex.connector.application.telegram;
 
+import com.flowcortex.connector.api.TelegramMedia;
 import java.util.Map;
 
 /**
@@ -48,4 +49,11 @@ public interface TelegramBotApi {
      *         cannot be reached
      */
     Reply send(String token, String method, Map<String, Object> body);
+
+    /**
+     * {@link #send} as {@code multipart/form-data}, with {@code file} as the part named {@code fileField}.
+     *
+     * @throws com.flowcortex.connector.api.ConnectorException as {@link #send}
+     */
+    Reply upload(String token, String method, Map<String, Object> fields, String fileField, TelegramMedia.Upload file);
 }

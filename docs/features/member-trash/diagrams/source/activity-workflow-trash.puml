@@ -1,0 +1,31 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+|Thành viên|
+start
+:Xóa quy trình của mình;
+|Hệ thống|
+:Ẩn quy trình, dừng đường dẫn chia sẻ,\ntạm dừng mọi lịch chạy;
+:Ghi vào Thùng rác của chủ sở hữu;
+|Thành viên|
+if (Muốn giữ lại?) then (Có)
+  :Nhấn Khôi phục;
+  |Hệ thống|
+  :Trả quy trình về trạng thái riêng tư,\nkhông khóa chia sẻ, lịch vẫn tạm dừng;
+else (Không)
+  |Thành viên|
+  :Nhấn Xóa vĩnh viễn hoặc để hết hạn;
+  |Hệ thống|
+  if (Còn lần chạy chưa xong?) then (Có)
+    :Từ chối, giữ mục trong Thùng rác;
+  else (Không)
+    :Xóa định nghĩa, phiên bản, lịch, đánh giá;
+    if (Đã từng chạy?) then (Có)
+      :Giữ dòng đã đánh dấu để\nlịch sử chạy còn tên;
+    else (Chưa)
+      :Xóa cả dòng quy trình;
+    endif
+  endif
+endif
+stop
+@enduml

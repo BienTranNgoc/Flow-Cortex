@@ -276,6 +276,44 @@ describe('openEventStream', () => {
     handle.close();
   });
 
+  it('keeps doubling the delay while streams are accepted and dropped after the opening comment', async () => {
+    const handle = open([]);
+    fetchStub.mockImplementation(async () => {
+      const stream = liveStream();
+      stream.push(': open\n\n');
+      stream.end();
+      return stream.response;
+    });
+    await settle();
+
+    for (const delay of [1000, 2000, 4000, 8000]) {
+      const before = fetchStub.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(delay - 1);
+      expect(fetchStub.mock.calls.length).toBe(before);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetchStub.mock.calls.length).toBe(before + 1);
+    }
+    handle.close();
+  });
+
+  it('starts the backoff over after a connection that lived for a heartbeat', async () => {
+    const stream = liveStream();
+    const handle = open([problem(503), problem(503), stream.response, problem(503)]);
+    await settle();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(15_000);
+    stream.push(': ping\n\n');
+    await settle();
+    stream.end();
+    await settle();
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(fetchStub).toHaveBeenCalledTimes(4);
+    handle.close();
+  });
+
   it('retries after a network error', async () => {
     const stream = liveStream();
     const handle = open([
@@ -437,11 +475,17 @@ describe('openEventStream', () => {
       handle.close();
     });
 
-    it('reports a 429 as rate-limited with no wait, without counting as down', async () => {
-      const handle = open([problem(429)]);
+    it('retries a 429 ever more slowly and without any signal, so no notice shows', async () => {
+      const handle = open([problem(429), problem(429), problem(429), problem(429)]);
       await settle();
 
-      expect(signals).toEqual([{ type: 'rate-limited', waitSeconds: null }]);
+      for (const [index, delay] of [1000, 2000, 4000].entries()) {
+        await vi.advanceTimersByTimeAsync(delay - 1);
+        expect(fetchStub).toHaveBeenCalledTimes(index + 1);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(fetchStub).toHaveBeenCalledTimes(index + 2);
+      }
+      expect(signals).toEqual([]);
       handle.close();
     });
 

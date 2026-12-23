@@ -105,6 +105,14 @@ class RateCardPricingIT extends AbstractPostgresBootTest {
     }
 
     @Test
+    void theSalesDubStepsArePricedPerRequest() {
+        assertThat(creditAccounts.estimate(List.of("transcribe"))).isEqualTo(50);
+        assertThat(creditAccounts.estimate(List.of("compose_sales_dub"))).isEqualTo(50);
+        assertThatCode(() -> creditAccounts.requirePriced(List.of("transcribe", "compose_sales_dub")))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
     void imageGenIsPricedPerModelAndImage() {
         Map<String, Long> perImage = new LinkedHashMap<>();
         perImage.put("nano-banana", 40L);

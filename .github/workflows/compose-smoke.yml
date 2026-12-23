@@ -39,6 +39,8 @@ jobs:
           done
           sed -i "s|^FLOWCORTEX_CONNECTORS_ENCRYPTION_KEYS_K1=.*|FLOWCORTEX_CONNECTORS_ENCRYPTION_KEYS_K1=$(openssl rand -base64 32)|" .env
           sed -i "s|^FLOWCORTEX_AUTH_TOTP_KEYS_K1=.*|FLOWCORTEX_AUTH_TOTP_KEYS_K1=$(openssl rand -base64 32)|" .env
+          # The probe asks no model for text: leave the 5 GB local model server out.
+          sed -i "s|^COMPOSE_PROFILES=.*|COMPOSE_PROFILES=|; s|^OLLAMA_BASE_URL=.*|OLLAMA_BASE_URL=|" .env
           if grep -nE '^[A-Z0-9_]+=change-me' .env; then
             echo "::error::.env still holds a change-me placeholder"
             exit 1
@@ -89,6 +91,17 @@ jobs:
         run: |
           origin="$(docker compose exec -T backend sh -c 'printf %s "$S3_PUBLIC_ENDPOINT"')"
           ADMIN_URL=http://localhost:5174 EXPECTED_MEDIA_ORIGIN="$origin" scripts/check-admin-csp.sh
+
+      - name: Library page opens directly
+        # The /assets page shares its name with the build's assets/ directory in nginx's root.
+        run: |
+          for path in /assets /assets/; do
+            answer="$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' "http://localhost:5173$path")"
+            if [[ "$answer" != "200 text/html"* ]]; then
+              echo "::error::$path answered '$answer', expected 200 text/html"
+              exit 1
+            fi
+          done
 
       - name: Readiness
         run: curl -fsS localhost:8080/readyz

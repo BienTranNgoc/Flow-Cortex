@@ -16,6 +16,7 @@ const SOURCE: WorkflowResponse = {
   bookmarked: false,
   owned: false,
   startInput: 'text',
+  inputFields: [],
   steps: [],
 };
 

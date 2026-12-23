@@ -54,7 +54,8 @@ Công việc cụm `workflow.schedule-tick` (`ScheduleTickJob`) chạy khi cờ 
 
 | Từ chối | Kết quả | Chuông |
 |---|---|---|
-| 503 (công tắc tắt) | Giữ lịch | Không |
+| Bước gửi kết quả qua kênh đang tắt hoặc chưa kết nối | Tạm dừng `deliveryNotReady` | Có |
+| 503 khác (công tắc tắt) | Giữ lịch | Không |
 | Không đủ credit | Giữ lịch | Có |
 | Workflow không còn thấy được | Tạm dừng `workflowUnavailable` | Có, không nêu tên workflow |
 | Workflow chưa hoàn chỉnh | Tạm dừng `workflowIncomplete` | Có |

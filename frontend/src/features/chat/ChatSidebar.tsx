@@ -1,5 +1,5 @@
 import type { ChatConversationListItem } from '@flow-cortex/api-client';
-import { Brain, ClockCounterClockwise, Folder, Plus } from '@phosphor-icons/react';
+import { Brain, ClockCounterClockwise, Folder, Plus, UserCircle } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
@@ -248,6 +248,10 @@ export function ChatSidebar({ activeId, open, onClose }: Readonly<ChatSidebarPro
           <Link to="/chat/memory" className="chat-link" onClick={onClose}>
             <Brain size={16} aria-hidden="true" />
             {t('chat.list.memory')}
+          </Link>
+          <Link to="/chat/profile" className="chat-link" onClick={onClose}>
+            <UserCircle size={16} aria-hidden="true" />
+            {t('chat.list.profile')}
           </Link>
         </div>
         <section aria-labelledby="chat-sidebar-folders" className="chat-section">

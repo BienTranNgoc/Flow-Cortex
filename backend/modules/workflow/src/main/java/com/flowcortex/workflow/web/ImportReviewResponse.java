@@ -21,7 +21,9 @@ record ImportReviewResponse(
         @Schema(requiredMode = RequiredMode.REQUIRED) boolean blocked,
         @Schema(requiredMode = RequiredMode.REQUIRED) boolean outbound,
         @Schema(requiredMode = RequiredMode.REQUIRED) List<ImportIssueResponse> issues,
-        @Schema(requiredMode = RequiredMode.REQUIRED) List<OutboundTargetResponse> outboundTargets) {
+        @Schema(requiredMode = RequiredMode.REQUIRED) List<OutboundTargetResponse> outboundTargets,
+        @Schema(requiredMode = RequiredMode.REQUIRED,
+                description = "Keys of the data store entries the import writes") List<String> dataStoreKeys) {
 
     /** {@code text} resolves an issue's message in the request's language. */
     static ImportReviewResponse from(ReviewView view,
@@ -31,6 +33,7 @@ record ImportReviewResponse(
                 view.issues().stream().map(issue -> new ImportIssueResponse(issue.code(), issue.severity(),
                         issue.stepOrder(), issue.field(), text.apply(issue.message()))).toList(),
                 view.outboundTargets().stream().map(target -> new OutboundTargetResponse(target.stepOrder(),
-                        target.type(), target.field(), target.value())).toList());
+                        target.type(), target.field(), target.value())).toList(),
+                view.dataStoreKeys());
     }
 }

@@ -43,7 +43,21 @@ export const HUMAN_STEP_TYPES: ReadonlySet<string> = new Set([CHECKPOINT, QA_REV
 const LABEL_KEYS: Record<string, string> = {
   probe: 'workflow.step.label.probe',
   extract_audio: 'workflow.step.label.extract_audio',
+  'fixed.text': 'workflow.step.label.fixed_text',
+  'text.validate': 'workflow.step.label.text_validate',
   load_template: 'workflow.step.label.load_template',
+  save_template: 'workflow.step.label.save_template',
+  'data_store.set': 'workflow.step.label.data_store_set',
+  'document.read': 'workflow.step.label.document_read',
+  'xlsx.export': 'workflow.step.label.xlsx_export',
+  'docx.export': 'workflow.step.label.docx_export',
+  'pdf.export': 'workflow.step.label.pdf_export',
+  'csv.export': 'workflow.step.label.csv_export',
+  'table.compute': 'workflow.step.label.table_compute',
+  'table.chart': 'workflow.step.label.table_chart',
+  'telegram.deliver': 'workflow.step.label.telegram_deliver',
+  'email.deliver': 'workflow.step.label.email_deliver',
+  'slack.deliver': 'workflow.step.label.slack_deliver',
   [CHECKPOINT]: 'workflow.step.label.review',
   [QA_REVIEW]: 'workflow.step.label.qaReview',
   generate_script: 'workflow.step.label.generate_script',
@@ -66,6 +80,11 @@ const LABEL_KEYS: Record<string, string> = {
   clean_overlay: 'workflow.step.label.clean_overlay',
   evaluate_cv: 'workflow.step.label.evaluate_cv',
   recommend_jobs: 'workflow.step.label.recommend_jobs',
+  transcribe: 'workflow.step.label.transcribe',
+  translate: 'workflow.step.label.translate',
+  separate_audio: 'workflow.step.label.separate_audio',
+  tts: 'workflow.step.label.tts',
+  compose_sales_dub: 'workflow.step.label.compose_sales_dub',
 };
 
 type StepIdentity = Pick<RunStepResponse, 'id' | 'stepOrder' | 'type'>;
@@ -140,6 +159,11 @@ export function needsYouStep(
   return steps.find(
     (step) => HUMAN_STEP_TYPES.has(step.type ?? '') && (step.status ?? 'pending') === 'pending',
   );
+}
+
+/** Whether a review was approved; a rejected one ends in error. */
+export function reviewApproved(steps: readonly RunStepResponse[]): boolean {
+  return steps.some((step) => step.type === CHECKPOINT && step.status === 'completed');
 }
 
 export function stepState(

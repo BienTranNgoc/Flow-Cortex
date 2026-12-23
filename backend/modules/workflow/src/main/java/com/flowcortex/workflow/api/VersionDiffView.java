@@ -6,10 +6,15 @@ import java.util.Map;
 
 /**
  * The difference between two sides. For a skeleton reader {@code before} and {@code after} of every step are null
- * and only the names of the changed fields remain.
+ * and only the names of the changed fields remain. {@code inputFormChanged} says the sides ask for different input.
  */
 public record VersionDiffView(DiffSide source, DiffSide target, boolean skeleton, NameChange name,
-        List<StepChange> steps) {
+        List<StepChange> steps, boolean inputFormChanged) {
+
+    public VersionDiffView(DiffSide source, DiffSide target, boolean skeleton, NameChange name,
+            List<StepChange> steps) {
+        this(source, target, skeleton, name, steps, false);
+    }
 
     /** Whether the workflow name differs, with both values. */
     public record NameChange(boolean changed, String before, String after) {

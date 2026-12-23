@@ -28,7 +28,7 @@ class TransactionHistoryReaderTest {
     private static final UUID TX = UUID.randomUUID();
 
     private final NamedParameterJdbcTemplate jdbc = mock(NamedParameterJdbcTemplate.class);
-    private final TransactionHistoryReader reader = new TransactionHistoryReader(jdbc);
+    private final TransactionHistoryReader reader = new TransactionHistoryReader(jdbc, java.time.Clock.systemUTC());
 
     private static ResultSet txRow(boolean withSucceededAt) throws Exception {
         ResultSet rs = mock(ResultSet.class);

@@ -1,0 +1,165 @@
+{
+  "page": {
+    "loading": "Loading the profile…",
+    "failed": "This profile could not be loaded.",
+    "missingTitle": "Profile not found",
+    "missing": "This profile does not exist or is not shown to you.",
+    "home": "Go to the home page",
+    "offTitle": "Your profile page is off",
+    "off": "Nobody else can see it. Turn it on in your profile settings.",
+    "settings": "Open profile settings",
+    "joined": "Joined {{month}}",
+    "followsYou": "Follows you",
+    "sections": "Profile sections",
+    "follow": "Follow",
+    "unfollow": "Unfollow",
+    "signIn": "Sign in",
+    "signInToFollow": "Sign in to follow"
+  },
+  "section": {
+    "workflows": {
+      "label": "Published workflows",
+      "counted_one": "{{shown}} published workflow",
+      "counted_other": "{{shown}} published workflows",
+      "empty": "No published workflows yet."
+    },
+    "followers": {
+      "label": "Followers",
+      "counted_one": "{{shown}} follower",
+      "counted_other": "{{shown}} followers",
+      "empty": "No followers to show."
+    },
+    "following": {
+      "label": "Following",
+      "counted_one": "{{shown}} following",
+      "counted_other": "{{shown}} following",
+      "empty": "Not following anyone you can see."
+    }
+  },
+  "list": {
+    "loading": "Loading…",
+    "failed": "The list could not be loaded.",
+    "more": "Load more",
+    "you": "You",
+    "following": "You follow them"
+  },
+  "block": {
+    "action": "Block",
+    "title": "Block {{name}}",
+    "message": "You stop following each other. While signed in, neither of you can see the other's profile, posts or replies. A profile open to visitors can still be read by anyone who is signed out. They are not told.",
+    "confirm": "Block",
+    "blocking": "Blocking…",
+    "doneTitle": "You blocked {{name}}",
+    "done": "You can unblock them here or later in your profile settings.",
+    "undo": "Unblock",
+    "unblock": "Unblock",
+    "unblockName": "Unblock {{name}}"
+  },
+  "feed": {
+    "title": "Community",
+    "lede": "Posts from members whose profile you can see.",
+    "pageFirst": "Turn on your public page to post, reply and like. Those show your name to others.",
+    "sorts": "Sort posts",
+    "sort": {
+      "newest": "Newest",
+      "following": "Following",
+      "popular": "Popular",
+      "saved": "Saved"
+    },
+    "empty": {
+      "newest": "No posts yet.",
+      "following": "Members you follow have not posted yet.",
+      "popular": "No posts in the last 30 days.",
+      "saved": "You have not saved any post."
+    }
+  },
+  "compose": {
+    "label": "Write a post",
+    "body": "What do you want to share?",
+    "images": "Choose images",
+    "imagesHint": "Up to {{count}} images, PNG, JPEG or WebP, {{max}} MB each. Text and images are visible to everyone who can see your profile.",
+    "imageAlt": "Chosen image {{n}}",
+    "removeImage": "Remove image {{n}}",
+    "imageType": "{{name}} is not a PNG, JPEG or WebP image.",
+    "imageSize": "{{name}} is empty or larger than {{max}} MB.",
+    "imageCount": "A post holds up to {{max}} images.",
+    "workflow": "Attach a published workflow",
+    "noWorkflow": "None",
+    "moreWorkflows": "Load more workflows",
+    "publish": "Post",
+    "publishing": "Posting…",
+    "published": "✓ Posted",
+    "failed": "Your post could not be published. Try again."
+  },
+  "post": {
+    "title": "Post",
+    "by": "Post by {{name}}",
+    "loading": "Loading the post…",
+    "failed": "This post could not be loaded.",
+    "missingTitle": "Post not found",
+    "missing": "This post does not exist or is not shown to you.",
+    "toFeed": "All posts",
+    "edited": "edited",
+    "imageAlt": "Image {{n}} posted by {{name}}",
+    "workflowGone": "This workflow is no longer available.",
+    "like": "Like",
+    "likes_one": "{{shown}} like",
+    "likes_other": "{{shown}} likes",
+    "replies_one": "{{shown}} reply",
+    "replies_other": "{{shown}} replies",
+    "save": "Save",
+    "share": "Copy link",
+    "copied": "Link copied",
+    "copyByHand": "Copy this link: {{url}}",
+    "edit": "Edit",
+    "editLabel": "Edit the text of your post",
+    "saveEdit": "Save changes",
+    "savingEdit": "Saving…",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "deleting": "Deleting…",
+    "deleteTitle": "Delete this post?",
+    "deleteMessage": "Its images, replies and likes are deleted with it. This cannot be undone."
+  },
+  "reply": {
+    "title": "Replies",
+    "empty": "No replies yet.",
+    "body": "Write a reply",
+    "send": "Reply",
+    "sending": "Sending…",
+    "sent": "✓ Reply sent",
+    "delete": "Delete reply",
+    "deleteTitle": "Delete this reply?",
+    "deleteMessage": "This cannot be undone."
+  },
+  "report": {
+    "action": "Report",
+    "post": "Report the post by {{name}}",
+    "reply": "Report the reply by {{name}}"
+  },
+  "settings": {
+    "title": "Your public page",
+    "hint": "Off until you turn it on. It shows your name, photo, bio, the month you joined and your published workflows. Your email and phone are never shown.",
+    "loadFailed": "Your page settings could not be loaded.",
+    "enabled": "Turn on my page",
+    "address": "Your page address is {{address}}",
+    "usernameFirst": "Choose a username above first. It is the address of your page.",
+    "visitors": "Let people read it without signing in",
+    "visitorsHint": "Works only while “Who can see your profile” is set to everyone.",
+    "bio": "Bio",
+    "bioHint": "Plain text, up to {{max}} characters.",
+    "save": "Save page settings",
+    "saving": "Saving…",
+    "saved": "✓ Page settings saved",
+    "view": "View my page",
+    "blockedTitle": "Members you blocked",
+    "blockedEmpty": "You have not blocked anyone."
+  },
+  "privacy": {
+    "hint": "These decide who sees each part of your page while it is on.",
+    "profile": "With “Followers”, only people who already follow you can open the page, and nobody new can find it.",
+    "activity": "Who can open your follower and following lists. They stay closed while your statistics are hidden.",
+    "message": "No effect yet: members cannot message each other.",
+    "stats": "The number of followers, members you follow and published workflows."
+  }
+}

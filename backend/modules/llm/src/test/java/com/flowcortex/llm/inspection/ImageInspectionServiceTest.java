@@ -58,4 +58,57 @@ class ImageInspectionServiceTest {
         assertThat(call.getValue().systemInstruction()).contains("visible evidence");
         assertThat(inspection.inspect(request).status()).isEqualTo(ImageInspection.Status.UNAVAILABLE);
     }
+
+    @Test
+    void handlesUnavailableStatesSceneNoteBatchSplittingAndParseEdgeCases() {
+        when(catalog.capabilityState(ImageInspection.CAPABILITY)).thenReturn(CapabilityState.ON);
+        when(slots.canServe("image-inspection")).thenReturn(false);
+        assertThat(inspection.inspect(request).status()).isEqualTo(ImageInspection.Status.UNAVAILABLE);
+
+        when(slots.canServe("image-inspection")).thenReturn(true);
+        var clearReq = new ImageInspection.Request(ImageInspection.Profile.AD_VIDEO, "P", "D", "   ",
+                List.of(new LlmImage("product_1", "image/jpeg", new byte[]{1})));
+        when(slots.generateJson(any())).thenReturn(new LlmJsonResult.Answered("""
+                {"findings":[]}
+                """, "fixture", 0, 0));
+        assertThat(inspection.inspect(clearReq).status()).isEqualTo(ImageInspection.Status.CLEAR);
+
+        var withNote = new ImageInspection.Request(ImageInspection.Profile.AD_VIDEO, "P", "D", "outdoor",
+                List.of(
+                        new LlmImage("product_1", "image/jpeg", new byte[12 * 1024 * 1024]),
+                        new LlmImage("background", "image/jpeg", new byte[10 * 1024 * 1024]),
+                        new LlmImage("mc", "image/jpeg", new byte[21 * 1024 * 1024])));
+        when(slots.generateJson(any())).thenReturn(
+                new LlmJsonResult.Answered("""
+                        {"findings":[
+                          {"target":"product_1","code":"PRODUCT_MISMATCH"},
+                          {"target":"sceneNote","code":"BACKGROUND_CONFLICT"}
+                        ]}
+                        """, "fixture", 0, 0),
+                new LlmJsonResult.Answered("""
+                        {"findings":[{"target":"background","code":"BACKGROUND_CONFLICT"}]}
+                        """, "fixture", 0, 0));
+        var noteResult = inspection.inspect(withNote);
+        assertThat(noteResult.status()).isEqualTo(ImageInspection.Status.UNAVAILABLE);
+        assertThat(noteResult.findings()).hasSize(3);
+
+        when(slots.generateJson(any())).thenReturn(
+                new LlmJsonResult.Failed(LlmJsonResult.Kind.UPSTREAM),
+                new LlmJsonResult.Answered("not-json", "fixture", 0, 0),
+                new LlmJsonResult.Answered("""
+                        {"findings":"not-an-array"}
+                        """, "fixture", 0, 0),
+                new LlmJsonResult.Answered("""
+                        {"findings":[{"target":"mc","code":"PRODUCT_UNCLEAR"}]}
+                        """, "fixture", 0, 0),
+                new LlmJsonResult.Answered("""
+                        {"findings":[{"target":"product_1","code":"MC_FACE_UNCLEAR"}]}
+                        """, "fixture", 0, 0),
+                new LlmJsonResult.Answered("""
+                        {"findings":[{"target":"product_1","code":"BACKGROUND_CONFLICT"}]}
+                        """, "fixture", 0, 0));
+        for (int i = 0; i < 6; i++) {
+            assertThat(inspection.inspect(clearReq).status()).isEqualTo(ImageInspection.Status.UNAVAILABLE);
+        }
+    }
 }

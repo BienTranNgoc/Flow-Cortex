@@ -35,6 +35,11 @@ public interface RunStepRepository extends JpaRepository<RunStep, UUID> {
     @Query("SELECT r FROM RunStep r WHERE r.runId = :runId AND r.parentStepId IS NULL ORDER BY r.stepOrder ASC")
     List<RunStep> findByRunIdOrderByStepOrderAsc(@Param("runId") UUID runId);
 
+    /** The last top-level step of each run. */
+    @Query("SELECT s FROM RunStep s WHERE s.runId IN :runIds AND s.parentStepId IS NULL AND s.stepOrder = "
+            + "(SELECT max(m.stepOrder) FROM RunStep m WHERE m.runId = s.runId AND m.parentStepId IS NULL)")
+    List<RunStep> findLastSteps(@Param("runIds") Collection<UUID> runIds);
+
     /** Every row of the run: top-level steps and the items of every attempt of every iterate step. */
     List<RunStep> findByRunId(UUID runId);
 

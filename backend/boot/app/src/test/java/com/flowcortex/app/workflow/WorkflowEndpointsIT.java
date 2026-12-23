@@ -264,6 +264,46 @@ class WorkflowEndpointsIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
+    void aRunKeepsItsSalesFactsAndNoneWhenAllAreBlank() {
+        UserView user = newUser("http-run-sales");
+        WorkflowView workflow = newWorkflow(user.id(), false, new NewWorkflowStep("only", "echo", null));
+        String token = loginAs(user);
+
+        RunResponseView selling = post("/api/v1/workflows/" + workflow.id() + "/runs", token,
+                Map.of("input", "hello", "options", Map.of("sales",
+                        Map.of("product", " Quạt mini ", "price", 199_000, "offer", " "))),
+                RunResponseView.class).getBody();
+        RunResponseView blank = post("/api/v1/workflows/" + workflow.id() + "/runs", token,
+                Map.of("input", "hello", "options", Map.of("voice", "male", "sales", Map.of("product", " "))),
+                RunResponseView.class).getBody();
+
+        assertThat(jdbcTemplate.queryForObject("SELECT options = '{\"voice\":\"female\",\"sales\":"
+                + "{\"product\":\"Quạt mini\",\"price\":199000}}'::jsonb FROM workflow_run WHERE id = ?",
+                Boolean.class, selling.id())).isTrue();
+        assertThat(jdbcTemplate.queryForObject("SELECT options = '{\"voice\":\"male\"}'::jsonb FROM workflow_run "
+                + "WHERE id = ?", Boolean.class, blank.id())).isTrue();
+    }
+
+    @Test
+    void salesFactsOutOfBoundsReturn400NamingTheFieldAndCreateNoRun() {
+        UserView user = newUser("http-bad-sales");
+        WorkflowView workflow = newWorkflow(user.id(), false, new NewWorkflowStep("only", "echo", null));
+        String token = loginAs(user);
+        Map<String, Map<String, Object>> refused = Map.of(
+                "options.sales.price", Map.of("price", 999),
+                "options.sales.product", Map.of("product", "a".repeat(81)));
+
+        refused.forEach((field, sales) -> {
+            ResponseEntity<String> response = post("/api/v1/workflows/" + workflow.id() + "/runs", token,
+                    Map.of("input", "hello", "options", Map.of("sales", sales)), String.class);
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat(response.getBody()).contains("\"errors\":{\"" + field + "\":");
+        });
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM workflow_run WHERE workflow_id = ?", Long.class,
+                workflow.id())).isZero();
+    }
+
+    @Test
     void aRunShowsTheFileNamePickupAndOutputNamesButNeverWhereTheObjectIsStored() {
         UserView user = newUser("http-step-outputs");
         WorkflowView workflow = newWorkflow(user.id(), false, new NewWorkflowStep("only", "probe", null));

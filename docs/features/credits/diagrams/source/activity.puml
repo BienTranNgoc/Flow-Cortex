@@ -1,0 +1,43 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+|Quản trị viên|
+start
+:Mở ví của thành viên,\nnhập thao tác, số credit và lý do;
+|Giao diện|
+if (Số credit từ 1 đến giới hạn\nvà có lý do?) then (Không)
+  :Báo lỗi dưới ô tương ứng;
+  stop
+endif
+:Hiện hộp thoại nêu số dư mới,\nyêu cầu mật khẩu;
+|Quản trị viên|
+:Nhập mật khẩu, xác nhận;
+|Hệ thống|
+if (Mật khẩu đúng?) then (Không)
+  :Từ chối, không gửi điều chỉnh;
+  stop
+endif
+:Cấp bằng chứng dùng một lần;
+if (Có quyền và thành viên\nthuộc phạm vi?) then (Không)
+  :Trả 403 hoặc 404;
+  stop
+endif
+if (Khóa lặp lại đã dùng?) then (Cùng nội dung)
+  :Trả lại kết quả lần đầu;
+  stop
+elseif (Khóa dùng cho nội dung khác?) then (Có)
+  :Trả 409;
+  stop
+else (Chưa)
+endif
+:Dùng bằng chứng;
+:Mở giao dịch: ghi credit_adjustment,\nđổi số dư, ghi sổ cái;
+if (Số dư mới nhỏ hơn 0?) then (Có)
+  :Hủy toàn bộ giao dịch, trả 422;
+  stop
+endif
+:Hoàn tất giao dịch,\nghi nhật ký quản trị;
+|Quản trị viên|
+:Thấy số dư mới và bút toán trong sổ;
+stop
+@enduml

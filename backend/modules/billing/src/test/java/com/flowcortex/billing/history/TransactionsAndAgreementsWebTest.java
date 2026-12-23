@@ -65,9 +65,10 @@ class TransactionsAndAgreementsWebTest {
 
     @Test
     void transactionsRoutesAndProblemHandlerWork() throws Exception {
-        Row row = new Row(TX, "plan_purchase", "Pro", 199_000L, "succeeded", NOW, NOW);
+        Row row = new Row(TX, "plan_purchase", "Pro", 199_000L, "succeeded", NOW, NOW, null, false, null, false);
         Detail detail = new Detail(TX, "plan_purchase", "Pro", 199_000L, "succeeded", NOW, NOW, ORDER_REF, "momo",
-                "qr", "qr", "123", "paid", List.of(new TimelineEvent(NOW, "paid", null)));
+                "qr", "qr", "123", "paid", 500L, "added", List.of(new TimelineEvent(NOW, "paid", null)), false, null,
+                false);
         when(txReader.page(eq(USER), any())).thenReturn(new Page(List.of(row), 1));
         when(txReader.findOwn(USER, TX)).thenReturn(Optional.of(detail), Optional.empty());
         when(txReader.findOwnByOrder(USER, ORDER_REF)).thenReturn(Optional.of(detail), Optional.empty());
@@ -85,6 +86,8 @@ class TransactionsAndAgreementsWebTest {
         mvc.perform(get("/api/v1/billing/transactions/" + TX).principal(USER::toString))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.orderRef").value(ORDER_REF))
+                .andExpect(jsonPath("$.credits").value(500))
+                .andExpect(jsonPath("$.creditStatus").value("added"))
                 .andExpect(jsonPath("$.timeline[0].kind").value("paid"));
 
         mvc.perform(get("/api/v1/billing/transactions/" + TX).principal(USER::toString))

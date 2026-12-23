@@ -7,6 +7,7 @@ import com.flowcortex.connector.application.ConnectorAccess.Granted;
 import com.flowcortex.connector.application.ConnectorDirectory.Entry;
 import com.flowcortex.connector.application.ConnectorListing.Item;
 import com.flowcortex.connector.application.google.GoogleProperties;
+import com.flowcortex.connector.application.slack.SlackProperties;
 import com.flowcortex.connector.application.telegram.TelegramProperties;
 import java.util.List;
 import java.util.Optional;
@@ -24,17 +25,19 @@ public class ConnectorOverviewService {
     private final ConnectorCredentials credentials;
     private final GoogleProperties google;
     private final TelegramProperties telegram;
+    private final SlackProperties slack;
 
     ConnectorOverviewService(ConnectorAccess access, ConnectorCredentials credentials, GoogleProperties google,
-            TelegramProperties telegram) {
+            TelegramProperties telegram, SlackProperties slack) {
         this.access = access;
         this.credentials = credentials;
         this.google = google;
         this.telegram = telegram;
+        this.slack = slack;
     }
 
     public List<Entry> directory() {
-        return ConnectorDirectory.entries(google.enabled(), telegram.enabled());
+        return ConnectorDirectory.entries(google.enabled(), telegram.enabled(), slack.enabled());
     }
 
     /**
@@ -54,7 +57,8 @@ public class ConnectorOverviewService {
      * so a provider with a switch of its own cannot be flipped past it.
      */
     public Item setUsage(UUID memberId, String provider, boolean enabled) {
-        boolean switchOn = ConnectorDirectory.switchOn(provider, google.enabled(), telegram.enabled());
+        boolean switchOn = ConnectorDirectory.switchOn(provider, google.enabled(), telegram.enabled(),
+                slack.enabled());
         access.requireMember(memberId, switchOn);
         if (!ConnectorCredentials.PROVIDER_PATTERN.matcher(provider).matches()) {
             throw ConnectorException.of(Reason.NOT_CONNECTED);

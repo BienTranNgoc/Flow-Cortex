@@ -11,11 +11,13 @@ import java.util.UUID;
 /** One newest-first page of reads through the share key; {@code total7d} counts the last seven days. */
 record AccessLogPageResponse(List<Entry> data, Meta meta) {
 
+    @Schema(name = "AccessLogEntry")
     record Entry(UUID id, Instant accessedAt, @Schema(nullable = true) UUID userId,
             @Schema(nullable = true) String name, @Schema(nullable = true) String network,
             @Schema(nullable = true) String userAgent) {
     }
 
+    @Schema(name = "AccessLogMeta")
     record Meta(boolean hasMore, @Schema(nullable = true) String nextCursor,
             @Schema(requiredMode = RequiredMode.REQUIRED) long total7d) {
     }

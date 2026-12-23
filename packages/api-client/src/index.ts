@@ -14,4 +14,5 @@ export { emitNetworkSignal, rateLimitWaitSeconds, subscribeNetworkSignals } from
 export type { NetworkSignal } from './networkSignals';
 export { ensureSession, signOut } from './session';
 export { useAuthToken, useSessionReady } from './useSession';
+export { accountIdOf } from './tokenAccount';
 export * from './tokenStore';

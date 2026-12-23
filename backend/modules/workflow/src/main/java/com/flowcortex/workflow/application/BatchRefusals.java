@@ -82,12 +82,14 @@ final class BatchRefusals {
     }
 
     /**
-     * A 422 that holds for every row of the batch, because every row runs the same workflow: it is incomplete, one
-     * of its capabilities is switched off, or a model-routed step has no model that resolves.
+     * A 422 that holds for every row of the batch, because every row runs the same workflow for the same member: it
+     * is incomplete, one of its capabilities is switched off, a model-routed step has no model that resolves, or a
+     * delivery step has nowhere to send to.
      */
     private static boolean isWorkflowWideRefusal(Throwable error) {
         return error instanceof UnprocessableEntityException refused
                 && (WorkflowReadinessGuard.CODE.equals(refused.getCode())
+                        || DeliveryReadinessGuard.CODE.equals(refused.getCode())
                         || CatalogRunStartGuard.CODE_SWITCHED_OFF.equals(refused.getCode())
                         || CatalogRunStartGuard.CODE_MODEL_UNRESOLVED.equals(refused.getCode()));
     }

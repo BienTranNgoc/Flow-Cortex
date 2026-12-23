@@ -88,6 +88,28 @@ describe('readiness checklist', () => {
     ).toBe(true);
   });
 
+  it('lists a warning beside Ready to run and opens the step it names', async () => {
+    stubBuilderApi({
+      steps: STEPS,
+      readiness: {
+        ready: true,
+        unavailableTypes: [],
+        faults: [],
+        warnings: [{ stepOrder: 2, stepId: 'b', message: 'reads “tone”, which does not exist' }],
+      },
+    });
+    const user = open();
+
+    expect(await screen.findByText('1 thing to check before you run')).toBeInTheDocument();
+    expect(screen.getAllByText('Ready to run').length).toBeGreaterThan(0);
+    const line = screen.getByText('Step 2 Greet: reads “tone”, which does not exist');
+    await user.click(
+      within(line.closest('li') as HTMLElement).getByRole('button', { name: 'Go to step' }),
+    );
+
+    expect(await screen.findByRole('heading', { name: /^Step 2/ })).toBeInTheDocument();
+  });
+
   it('offers Add step for a whole-workflow fault', async () => {
     stubBuilderApi({
       steps: [],

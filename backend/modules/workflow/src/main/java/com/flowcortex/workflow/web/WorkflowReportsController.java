@@ -12,6 +12,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -47,6 +48,16 @@ class WorkflowReportsController {
         UUID callerId = currentUserResolver.require(jwt);
         reports.report(callerId, id, request.reason(), request.details());
         return ResponseEntity.ok(new ReportWorkflowResponse(true));
+    }
+
+    @Operation(operationId = "getMyWorkflowReport")
+    @ApiResponse(responseCode = "200")
+    @ApiResponse(responseCode = "404", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+            schema = @Schema(implementation = ProblemDetail.class)))
+    @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<ReportWorkflowResponse> myReport(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        UUID callerId = currentUserResolver.require(jwt);
+        return ResponseEntity.ok(new ReportWorkflowResponse(reports.reportedBy(callerId, id)));
     }
 
     record ReportWorkflowResponse(@Schema(requiredMode = RequiredMode.REQUIRED) boolean reported) {

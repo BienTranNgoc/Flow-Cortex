@@ -2,6 +2,7 @@ package com.flowcortex.user.totp;
 
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.NotFoundException;
+import com.flowcortex.shared.web.QrSvg;
 import com.flowcortex.user.api.AuthSession;
 import com.flowcortex.user.api.StepUpProofs;
 import com.flowcortex.user.api.StepUpPurpose;
@@ -134,7 +135,7 @@ public class TotpService {
         }
         String uri = otpauthUri(user.getEmail(), secret);
         LOG.info("auth.totp op=setup outcome=started user={}", userId);
-        return new Setup(secret, uri, TotpQr.dataUrl(uri));
+        return new Setup(secret, uri, QrSvg.dataUrl(uri));
     }
 
     /**

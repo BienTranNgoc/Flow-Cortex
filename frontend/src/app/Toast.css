@@ -2,7 +2,7 @@
   position: fixed;
   top: 4.5rem;
   right: 1.25rem;
-  z-index: 60;
+  z-index: var(--z-toast);
   width: min(23.5rem, calc(100vw - 2rem));
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

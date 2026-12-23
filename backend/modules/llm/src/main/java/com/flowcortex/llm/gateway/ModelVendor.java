@@ -9,10 +9,10 @@ import java.util.Locale;
  */
 public enum ModelVendor {
 
-    GEMINI("gemini", true),
-    ARK("ark", false),
-    OLLAMA("ollama", false),
-    TTS("tts", true);
+    GEMINI("gemini", true, true),
+    ARK("ark", false, false),
+    OLLAMA("ollama", false, true),
+    TTS("tts", true, false);
 
     private static final String OLLAMA_PREFIX = "ollama/";
 
@@ -24,9 +24,12 @@ public enum ModelVendor {
 
     private final boolean speaks;
 
-    ModelVendor(String tag, boolean speaks) {
+    private final boolean streamsChat;
+
+    ModelVendor(String tag, boolean speaks, boolean streamsChat) {
         this.tag = tag;
         this.speaks = speaks;
+        this.streamsChat = streamsChat;
     }
 
     /** The lower-case vendor name that telemetry and the cooldown store carry. */
@@ -37,6 +40,11 @@ public enum ModelVendor {
     /** Whether the vendor can voice text: Gemini and the TTS service. */
     public boolean speaks() {
         return speaks;
+    }
+
+    /** Whether the module has a streaming chat client for the vendor. */
+    public boolean streamsChat() {
+        return streamsChat;
     }
 
     /**

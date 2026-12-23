@@ -12,6 +12,7 @@ import java.util.UUID;
  * @param kind {@code plan_purchase} or {@code topup}
  * @param itemRef the caller's reference to what was bought
  * @param amountVnd the payment amount in đồng
+ * @param credits the credits a top-up order buys; null for any other payment, and in events stored before it
  * @param evidenceRef what caused the move: a callback id, or {@code query:<request reference>}
  * @param changedAt when the move was applied
  */
@@ -21,6 +22,7 @@ public record PaymentStatusChangedEvent(
         String kind,
         String itemRef,
         long amountVnd,
+        Long credits,
         String fromStatus,
         String toStatus,
         String evidenceRef,

@@ -51,7 +51,7 @@
 
 .admin-bell__panel {
   position: absolute;
-  z-index: 30;
+  z-index: var(--z-popover);
   top: calc(100% + 0.55rem);
   right: 0;
   display: flex;

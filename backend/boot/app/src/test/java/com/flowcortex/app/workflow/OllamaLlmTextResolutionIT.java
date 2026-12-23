@@ -18,8 +18,8 @@ import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * The Ollama row enabled and its base URL set, next to a configured Gemini: a tier pin never lands on it (the row
- * has no tier) and an unpinned step still resolves to the configured default Gemini model.
+ * The Ollama rows enabled and their base URL set, next to a configured Gemini default: a standard pin and an
+ * unpinned step still resolve to Gemini, so an operator who chose Gemini keeps it.
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = {
         "flowcortex.credits.enabled=true",
@@ -57,12 +57,11 @@ class OllamaLlmTextResolutionIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
-    void aStandardTierPinNeverResolvesToTheOllamaModel() {
+    void aStandardTierPinStaysOnGeminiWhileItIsConfigured() {
         ModelResolution resolution = catalog.resolve(
                 new ModelResolveRequest("llm.text", null, "standard", DEFAULT_MODEL, true));
 
         assertThat(resolution).isInstanceOf(Resolved.class);
-        assertThat(((Resolved) resolution).modelKey()).isNotEqualTo(OllamaTextSeed.MODEL_KEY);
         assertThat(((Resolved) resolution).providerKey()).isEqualTo("gemini");
     }
 

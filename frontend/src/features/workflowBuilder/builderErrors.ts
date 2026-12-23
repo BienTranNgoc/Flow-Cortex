@@ -9,6 +9,7 @@ export type BuilderOperation =
   | 'loadWorkflow'
   | 'createWorkflow'
   | 'renameWorkflow'
+  | 'editForm'
   | 'deleteWorkflow'
   | 'addStep'
   | 'editStep'

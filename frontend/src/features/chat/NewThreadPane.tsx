@@ -2,6 +2,7 @@ import { NodiAvatar } from '@flow-cortex/ui-kit';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { chatProblem } from './chatProblem';
+import { NEW_THREAD } from './chatStorage';
 import { Composer } from './Composer';
 import { useOpening } from './memory/useChatMemory';
 import { openingKey } from './openingKey';
@@ -33,6 +34,7 @@ export function NewThreadPane({ chatEnabled }: Readonly<{ chatEnabled: boolean }
         <Composer
           focusOnMount
           isNewThread
+          draftId={NEW_THREAD}
           busy={false}
           sending={create.isPending}
           problem={problem}

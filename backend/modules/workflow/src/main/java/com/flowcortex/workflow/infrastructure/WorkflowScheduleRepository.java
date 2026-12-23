@@ -59,12 +59,12 @@ public interface WorkflowScheduleRepository extends JpaRepository<WorkflowSchedu
     @Query(value = """
             INSERT INTO workflow_schedule
                 (id, owner_id, workflow_id, frequency, day_of_week, day_of_month, local_time, time_zone,
-                 status, paused_at, next_run_at, input, acknowledge_cost, created_at, updated_at)
+                 status, paused_at, next_run_at, input, form_input, acknowledge_cost, created_at, updated_at)
             VALUES (:id, :ownerId, :workflowId, :frequency, CAST(:dayOfWeek AS smallint),
                     CAST(:dayOfMonth AS smallint), :localTime, :timeZone,
                     CASE WHEN :active THEN 'active' ELSE 'paused' END,
                     CASE WHEN :active THEN NULL ELSE CAST(:now AS timestamptz) END,
-                    CAST(:nextRunAt AS timestamptz), CAST(:input AS text), :acknowledgeCost,
+                    CAST(:nextRunAt AS timestamptz), CAST(:input AS text), :formInput, :acknowledgeCost,
                     CAST(:now AS timestamptz), CAST(:now AS timestamptz))
             ON CONFLICT (owner_id, workflow_id) DO UPDATE
                SET frequency = EXCLUDED.frequency,
@@ -78,6 +78,7 @@ public interface WorkflowScheduleRepository extends JpaRepository<WorkflowSchedu
                    next_run_at = EXCLUDED.next_run_at,
                    pause_reason = NULL,
                    input = EXCLUDED.input,
+                   form_input = EXCLUDED.form_input,
                    acknowledge_cost = EXCLUDED.acknowledge_cost,
                    updated_at = EXCLUDED.updated_at
             RETURNING *
@@ -87,8 +88,16 @@ public interface WorkflowScheduleRepository extends JpaRepository<WorkflowSchedu
             @Param("dayOfWeek") Short dayOfWeek, @Param("dayOfMonth") Short dayOfMonth,
             @Param("localTime") LocalTime localTime, @Param("timeZone") String timeZone,
             @Param("active") boolean active, @Param("nextRunAt") Instant nextRunAt,
-            @Param("input") String input, @Param("acknowledgeCost") boolean acknowledgeCost,
-            @Param("now") Instant now);
+            @Param("input") String input, @Param("formInput") boolean formInput,
+            @Param("acknowledgeCost") boolean acknowledgeCost, @Param("now") Instant now);
+
+    /** The same for a plain text input, or none. */
+    default WorkflowSchedule upsert(UUID id, UUID ownerId, UUID workflowId, String frequency, Short dayOfWeek,
+            Short dayOfMonth, LocalTime localTime, String timeZone, boolean active, Instant nextRunAt, String input,
+            boolean acknowledgeCost, Instant now) {
+        return upsert(id, ownerId, workflowId, frequency, dayOfWeek, dayOfMonth, localTime, timeZone, active,
+                nextRunAt, input, false, acknowledgeCost, now);
+    }
 
     /** {@code active -> paused}; {@code 0} when the owner has no active schedule for the workflow. */
     @Transactional

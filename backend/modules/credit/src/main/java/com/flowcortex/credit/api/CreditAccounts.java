@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -58,8 +59,14 @@ public interface CreditAccounts {
     /** The member's balance; {@code 0} when they have no wallet yet. */
     long balance(UUID userId);
 
-    /** Credits ever added to the member's wallet by a crediting kind; {@code 0} without any. */
+    /**
+     * Credits given to the member: the signup grant, admin adjustments and purchases, with what adjustments and
+     * reversed purchases took away subtracted.
+     */
     long granted(UUID userId);
+
+    /** The credits a payment added to this member's wallet; empty when it added none to it. */
+    Optional<Long> toppedUp(UUID userId, UUID paymentId);
 
     /**
      * Charges the step type's price for one attempt of the step, read in the caller's transaction, only
