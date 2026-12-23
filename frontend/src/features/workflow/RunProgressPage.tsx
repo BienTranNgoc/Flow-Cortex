@@ -10,7 +10,7 @@ import {
   type RefObject,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { BusyRegion } from '../../app/BusyRegion';
 import { PageHeading } from '../../app/PageHeading';
 import { Skeleton } from '../../app/Skeleton';
@@ -690,6 +690,11 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
         fileName={fileName}
       />
     );
+  }
+
+  // A check made on the CV Checker page is recorded with its one step under the run's own id.
+  if (steps.length === 1 && steps[0]?.type === 'evaluate_cv' && steps[0].id === run.id) {
+    return <Navigate to="/runs" replace />;
   }
 
   return (

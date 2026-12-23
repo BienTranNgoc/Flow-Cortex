@@ -6,7 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useMeQuery } from '../../features/auth/useAuth';
 import { formatCredits } from '../../features/credits/formatCredits';
-import { isDemoWorkflow, isLegacyCvCheckerWorkflow, metaFor } from '../../features/dashboard/workflowMeta';
+import { isBuiltinCvCheckWorkflow } from '../../features/dashboard/cvCheckCardFilter';
+import { isDemoWorkflow, metaFor } from '../../features/dashboard/workflowMeta';
 import { formatStart, runName } from '../../features/runHistory/runDisplay';
 import { useRunTrayQuery } from '../../features/runHistory/useRunHistory';
 import { isHiddenAdVideoWorkflow } from '../../features/workflow/ad-video/adVideoSchemas';
@@ -112,10 +113,14 @@ function toCardItem(
         })
       : t('dashboard.card.steps', { count: steps, n: formatNumber(steps, locale) });
 
+  const isBuiltinCv = isBuiltinCvCheckWorkflow(workflow);
+
   return {
     key: workflow.id ?? workflow.name ?? 'workflow',
-    to: workflow.id ? `/workflows/${workflow.id}` : '/workflows',
-    title: workflow.name ?? t('dashboard.card.untitled'),
+    to: isBuiltinCv ? '/check-cv' : workflow.id ? `/workflows/${workflow.id}` : '/workflows',
+    title: isBuiltinCv
+      ? t('cvCheck.card.title', 'CV Checker')
+      : (workflow.name ?? t('dashboard.card.untitled')),
     description: meta.description,
     categoryLabel: t(`dashboard.filter.${meta.category}`),
     metaLabel,
@@ -198,7 +203,7 @@ export function HomePage() {
     }
 
     const mapped = workflows
-      .filter((w) => !isLegacyCvCheckerWorkflow(w.name))
+      .filter((w) => !isBuiltinCvCheckWorkflow(w))
       .map((w) => toCardItem(w, t, locale));
     const prioritized = [...mapped].sort((a, b) => Number(b.featured) - Number(a.featured));
     return [cvCheckCard, ...prioritized].slice(0, MAX_HOME_CARDS);

@@ -2,7 +2,7 @@
 
 Quản trị viên chọn và xếp thứ tự các mô hình mà chat của thành viên hỏi. Mô hình đầu lỗi trước khi trả lời thì mô hình kế tiếp thay thế. Mỗi lượt chat để lại một dòng sử dụng: mô hình đã trả lời, token vào và ra, chi phí, kết cục.
 
-Chat chỉ chạy khi `FLOWCORTEX_CHAT_ENABLED` bật (mặc định tắt). Khi chưa chọn mô hình nào, chat dùng mô hình `flowcortex.chat.model` như trước.
+Chat chỉ chạy khi `FLOWCORTEX_CHAT_ENABLED` bật (mặc định tắt). Khi chưa chọn mô hình nào, chat dùng `flowcortex.chat.model`: một mô hình, hoặc nhiều mô hình cách nhau bằng dấu phẩy và được hỏi theo thứ tự.
 
 ## Ca sử dụng
 

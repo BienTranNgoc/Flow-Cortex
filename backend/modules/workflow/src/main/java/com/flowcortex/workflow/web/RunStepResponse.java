@@ -39,11 +39,11 @@ public record RunStepResponse(
         BigDecimal editDiffPct,
         @Schema(requiredMode = RequiredMode.REQUIRED, description = "The token an edit must send back")
         int editRevision,
-        @Schema(description = "What the step has cost so far, debits minus refunds over all its attempts (an iterate "
-                + "step's items included); null while credits are switched off")
+        @Schema(nullable = true, description = "What the step has cost so far, debits minus refunds over all its "
+                + "attempts (an iterate step's items included); null while credits are switched off")
         Long chargedCredits,
-        @Schema(description = "The step priced from the config the run stored for it, at the current prices; null "
-                + "while credits are switched off or when the step cannot be priced")
+        @Schema(nullable = true, description = "The step priced from the config the run stored for it, at the current "
+                + "prices; null while credits are switched off or when the step cannot be priced")
         Long estimatedCredits,
         @Schema(description = "Where the clip provider says this step waits; present only while the step is running "
                 + "and the provider reported it")

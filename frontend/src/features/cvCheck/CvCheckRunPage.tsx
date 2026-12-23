@@ -7,6 +7,7 @@ import {
   FilePdf,
   Plus,
 } from '@phosphor-icons/react';
+import { useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -87,6 +88,7 @@ function runHeaderMeta(status: CvRunTimeline['runStatus'], t: TFunction) {
 function CvRunPageContent({ session }: Readonly<{ session: CvCheckSession }>) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const activeLang: 'en' | 'vi' = (i18n.resolvedLanguage ?? i18n.language)
     ?.toLowerCase()
     .startsWith('en')
@@ -248,6 +250,7 @@ function CvRunPageContent({ session }: Readonly<{ session: CvCheckSession }>) {
       setReport(result);
       setReportLang(lang);
       setActiveTab('evaluation');
+      void queryClient.invalidateQueries({ queryKey: ['run-history'] });
       if (result.jobProfile?.primaryRole) {
         clearProgressTimers();
         setRunTimeline((prev) => advanceTimeline(prev, 'findJobs'));
@@ -260,6 +263,7 @@ function CvRunPageContent({ session }: Readonly<{ session: CvCheckSession }>) {
       clearProgressTimers();
       setElapsedSec(Math.max(0, Math.floor((Date.now() - startedAtMsRef.current) / 1000)));
       setRunTimeline((prev) => failTimeline(prev, 'scoreCv'));
+      void queryClient.invalidateQueries({ queryKey: ['run-history'] });
     }
   };
 

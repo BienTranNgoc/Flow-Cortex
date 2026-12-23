@@ -259,6 +259,37 @@ describe('RunProgressPage', () => {
     expect(screen.queryByText('Charged 0 / estimate 25 credits')).not.toBeInTheDocument();
   });
 
+  it('sends a check recorded by the CV Checker page back to the run history', async () => {
+    stubApi({
+      'GET /api/v1/runs/r1': {
+        status: 200,
+        body: run([step({ id: 'r1', type: 'evaluate_cv', status: 'completed' })], {
+          status: 'completed',
+        }),
+      },
+    });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/workflows/w1/runs/r1']}>
+          <Routes>
+            <Route path="/workflows/:workflowId/runs/:runId" element={<RunProgressPage />} />
+            <Route path="/runs" element={<p>history</p>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('history')).toBeInTheDocument();
+  });
+
+  it("shows a run of a member's own workflow that only evaluates a CV", async () => {
+    renderRun(
+      run([step({ type: 'evaluate_cv', status: 'completed' })], { status: 'completed' }),
+    );
+
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
+  });
+
   it('shows placeholders in a busy region, with the loading label, while the run loads', () => {
     stubApi({ 'GET /api/v1/runs/r1': () => new Promise<FakeReply>(() => {}) });
     const { container } = renderRoute(

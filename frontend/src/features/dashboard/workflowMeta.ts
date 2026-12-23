@@ -30,11 +30,6 @@ export function isDemoWorkflow(name?: string | null): boolean {
   return DEMO_WORKFLOW_PREFIXES.some((prefix) => name.startsWith(prefix));
 }
 
-/** Legacy CV Checker workflow superseded on the home launchpad by `/check-cv`. */
-export function isLegacyCvCheckerWorkflow(name?: string | null): boolean {
-  return Boolean(name?.startsWith('CV Checker'));
-}
-
 const ETA_BY_NAME: Array<[RegExp, number]> = [
   [/tiktok|douyin|short|repurpose/i, 90],
   [/echo/i, 30],
