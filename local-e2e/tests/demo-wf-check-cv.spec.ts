@@ -119,7 +119,7 @@ test.describe('Workflow Đánh Giá CV — Check CV (CV-01 → CV-08, 0 tốn AI
     expect(diag.pageErrors).toEqual([]);
   });
 
-  test('CV-07 [Giao diện Mobile 390x844 & Dark Mode]: kiểm tra /check-cv trên điện thoại không tràn ngang', async ({ page }) => {
+  test('CV-07 [Giao diện Mobile 390x844]: kiểm tra /check-cv trên điện thoại không tràn ngang', async ({ page }) => {
     const diag = attachDiagnostics(page);
     await loginMember(page);
     await page.setViewportSize({ width: 390, height: 844 });
@@ -130,7 +130,7 @@ test.describe('Workflow Đánh Giá CV — Check CV (CV-01 → CV-08, 0 tốn AI
     expect(diag.pageErrors).toEqual([]);
   });
 
-  test('CV-08 [Chuyển ngôn ngữ VI/EN & Không lỗi Console]: kiểm tra đa ngôn ngữ và 0 lỗi JS trên /check-cv', async ({ page }) => {
+  test('CV-08 [Không lỗi JavaScript]: mở /check-cv kiểm tra 0 lỗi JS', async ({ page }) => {
     const diag = attachDiagnostics(page);
     await loginMember(page);
     await page.goto(`${MEMBER_BASE_URL}/check-cv`, { waitUntil: 'domcontentloaded' });

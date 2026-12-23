@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -6,10 +5,6 @@ import { loginAdmin } from './e2e-helpers';
 
 const MEMBER_BASE_URL = process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173';
 const ADMIN_BASE_URL = process.env.PLAYWRIGHT_ADMIN_URL || 'http://localhost:5174';
-
-const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL || 'admin1@flowcortex.dev';
-const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD || 'AdminPass123!';
-const ADMIN_TOTP_SECRET = process.env.E2E_ADMIN_TOTP_SECRET || 'JBSWY3DPEHPK3PXP';
 
 const MEMBER_CANDIDATES = [
   {
@@ -19,34 +14,6 @@ const MEMBER_CANDIDATES = [
 ];
 
 const SCREENSHOT_DIR = path.resolve(__dirname, '../screenshots/business-flows');
-
-function generateTotp(base32Secret: string): string {
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-  const cleaned = base32Secret.toUpperCase().replace(/=+$/, '').replace(/\s+/g, '');
-  let bits = '';
-  for (const ch of cleaned) {
-    const val = alphabet.indexOf(ch);
-    if (val >= 0) bits += val.toString(2).padStart(5, '0');
-  }
-  const bytes: number[] = [];
-  for (let i = 0; i + 8 <= bits.length; i += 8) {
-    bytes.push(Number.parseInt(bits.slice(i, i + 8), 2));
-  }
-  const key = Buffer.from(bytes);
-  const counter = Math.floor(Date.now() / 1000 / 30);
-  const msg = Buffer.alloc(8);
-  msg.writeUInt32BE(Math.floor(counter / 0x100000000), 0);
-  msg.writeUInt32BE(counter >>> 0, 4);
-  const hmac = crypto.createHmac('sha1', key).update(msg).digest();
-  const offset = hmac[hmac.length - 1] & 0x0f;
-  const code =
-    (((hmac[offset] & 0x7f) << 24) |
-      ((hmac[offset + 1] & 0xff) << 16) |
-      ((hmac[offset + 2] & 0xff) << 8) |
-      (hmac[offset + 3] & 0xff)) %
-    1_000_000;
-  return String(code).padStart(6, '0');
-}
 
 async function loginMember(page: Page): Promise<void> {
   for (const cred of MEMBER_CANDIDATES) {

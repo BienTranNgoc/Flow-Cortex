@@ -91,13 +91,13 @@ test.describe('Workflow Tạo Video Quảng Cáo — Ad Video (ADV-01 → ADV-08
     await openAdVideoWizard(page);
     await enterSetupStep(page);
 
-    const fileInput = page.locator('input[type="file"]').first();
-    if ((await fileInput.count()) > 0) {
-      await fileInput.setInputFiles({ name: 'invalid.txt', mimeType: 'text/plain', buffer: Buffer.from('text') });
-      await page.waitForTimeout(250);
-      await fileInput.setInputFiles({ name: 'product.png', mimeType: 'image/png', buffer: TINY_PNG_BUFFER });
-      await page.waitForTimeout(350);
-    }
+    const fileInput = page.locator('#product-images');
+    const pickedNames = page.locator('.pv-image-tile-name');
+    await fileInput.setInputFiles({ name: 'invalid.txt', mimeType: 'text/plain', buffer: Buffer.from('text') });
+    await expect(page.locator('.app-toast--error')).toContainText('invalid.txt');
+    await expect(pickedNames).toHaveCount(0);
+    await fileInput.setInputFiles({ name: 'product.png', mimeType: 'image/png', buffer: TINY_PNG_BUFFER });
+    await expect(pickedNames).toHaveText(['product.png']);
     expect(diag.pageErrors).toEqual([]);
   });
 
@@ -129,30 +129,31 @@ test.describe('Workflow Tạo Video Quảng Cáo — Ad Video (ADV-01 → ADV-08
 
     await page.locator('#product-name').fill('Loa Bluetooth Mini');
     await page.locator('#product-description').fill('Thiết kế nhỏ gọn, bass trầm mạnh mẽ.');
-    const fileInput = page.locator('input[type="file"]').first();
-    if ((await fileInput.count()) > 0) {
-      await fileInput.setInputFiles({ name: 'product.png', mimeType: 'image/png', buffer: TINY_PNG_BUFFER });
-      await page.waitForTimeout(300);
-    }
+    await page.locator('#product-images').setInputFiles({ name: 'product.png', mimeType: 'image/png', buffer: TINY_PNG_BUFFER });
 
-    for (const status of [402, 503]) {
-      await page.unroute('**/api/v1/workflows/**/runs**').catch(() => {});
-      await page.route('**/api/v1/workflows/**/runs**', async (route) => {
-        if (route.request().method() === 'POST') {
-          await route.fulfill({
-            status,
-            contentType: 'application/problem+json',
-            body: JSON.stringify({ status, title: status === 402 ? 'Insufficient Credits' : 'Service Unavailable', detail: `mock-${status}` }),
-          });
-        } else {
-          await route.continue();
-        }
+    // Both calls are mocked: a real input check or run would call a paid AI provider.
+    await page.route('**/api/v1/ad-videos/input-checks', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'clear', issues: [] }) }),
+    );
+    const mockedStatuses: number[] = [];
+    let status = 402;
+    await page.route('**/api/v1/ad-videos/runs', async (route) => {
+      mockedStatuses.push(status);
+      await route.fulfill({
+        status,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({ status, title: status === 402 ? 'Insufficient Credits' : 'Service Unavailable', detail: `mock-${status}` }),
       });
-      const submitBtn = page.locator('button[type="submit"]').first();
+    });
+
+    const submitBtn = page.locator('button[type="submit"]').first();
+    for (status of [402, 503]) {
       await submitBtn.click();
-      await page.waitForTimeout(500);
+      await expect.poll(() => mockedStatuses.at(-1), { timeout: 15000 }).toBe(status);
+      await expect(page.locator('.pv-form [role="alert"]').first()).toBeVisible({ timeout: 6000 });
       await expect(submitBtn).toBeEnabled({ timeout: 5000 });
     }
+    expect(mockedStatuses).toEqual([402, 503]);
     expect(diag.pageErrors).toEqual([]);
   });
 

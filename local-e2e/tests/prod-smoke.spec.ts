@@ -1,10 +1,13 @@
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
-const PROD_BASE_URL = process.env.PROD_BASE_URL || 'https://app.flowcortex.me';
+const PROD_BASE_URL = process.env.PROD_BASE_URL || '';
 const PROD_EMAIL = process.env.PROD_EMAIL || 'member1@flowcortex.dev';
 const PROD_PASSWORD = process.env.PROD_PASSWORD || '';
 const SAMPLE_CV = path.resolve(__dirname, '../sample-cv.pdf');
+
+// `npm test` runs every spec, so production is reached only when its address is given.
+test.skip(!PROD_BASE_URL, 'Truyền PROD_BASE_URL="https://..." để chạy smoke test trên Production');
 
 async function loginProdMember(page: Page): Promise<void> {
   test.skip(!PROD_PASSWORD, 'Truyền $env:PROD_PASSWORD="..." để chạy các ca cần đăng nhập Production');
