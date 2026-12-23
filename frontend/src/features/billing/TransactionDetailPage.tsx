@@ -1,4 +1,10 @@
-import type { TransactionDetailResponse } from '@flow-cortex/api-client';
+import {
+  authHeaders,
+  getTopupCredit,
+  unwrap,
+  type TransactionDetailResponse,
+} from '@flow-cortex/api-client';
+import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
@@ -7,11 +13,13 @@ import { Skeleton } from '../../app/Skeleton';
 import { StatusBlock } from '../../app/StatusBlock';
 import { formatDateTime, formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
+import { paymentName } from './paymentName';
 import { RefundBlock } from './RefundBlock';
 import { StatusChip } from './StatusChip';
 import { TestPaymentNotice } from './TestPaymentNotice';
 import { TOPUPS_PATH } from './topups';
 import { resultPath } from './useCheckout';
+import { usePlans } from './usePlans';
 import { useTopupsAvailable } from './useTopups';
 import { useTransaction } from './useTransactions';
 import './billing.css';
@@ -43,9 +51,7 @@ export function TransactionDetailPage() {
           { label: t('billing.detail.title') },
         ]}
         title={t('billing.detail.title')}
-        actions={
-          lookup.data?.kind === 'found' && <Status transaction={lookup.data.transaction} />
-        }
+        actions={lookup.data?.kind === 'found' && <Status transaction={lookup.data.transaction} />}
       />
 
       <section aria-busy={lookup.isPending}>
@@ -90,6 +96,16 @@ function Credits({ of }: Readonly<{ of: TransactionDetailResponse }>) {
   );
 }
 
+/** The credits an upgrade moved over from the old plan; undefined while unknown. */
+function useCarriedOver(paymentId: string, enabled: boolean): number | undefined {
+  const query = useQuery({
+    queryKey: ['billing', 'topup-credit', paymentId],
+    queryFn: () => unwrap(getTopupCredit(paymentId, authHeaders())),
+    enabled,
+  });
+  return query.data?.carriedOver ?? undefined;
+}
+
 function Status({ transaction }: Readonly<{ transaction: TransactionDetailResponse }>) {
   const { t } = useTranslation();
   return (
@@ -108,18 +124,20 @@ function TransactionDetails({ transaction }: Readonly<{ transaction: Transaction
   const none = t('billing.none');
   const { credits, simulated } = transaction;
   const topups = useTopupsAvailable();
+  const { planId } = transaction;
+  const plans = usePlans(undefined, planId != null);
+  // A plan payment that no longer fits added nothing and waits for a person.
+  const held = planId != null && transaction.creditStatus === 'held';
+  const carried = useCarriedOver(
+    transaction.id,
+    planId != null && transaction.status === 'succeeded' && !held,
+  );
   const dateTime = (value: string) => (
     <time dateTime={value}>{formatDateTime(value, locale, EVENT_TIME_FORMAT)}</time>
   );
 
   const facts: readonly { key: string; label?: string; value: ReactNode }[] = [
-    {
-      key: 'description',
-      value:
-        locale === 'en' && simulated && credits != null
-          ? t('billing.topup.orderName', { credits: formatNumber(credits, locale) })
-          : transaction.description,
-    },
+    { key: 'description', value: paymentName(transaction, plans.data, t, locale) },
     { key: 'kind', value: t(`billing.kind.${transaction.kind}`) },
     {
       key: 'amount',
@@ -133,6 +151,16 @@ function TransactionDetails({ transaction }: Readonly<{ transaction: Transaction
               transaction.status === 'succeeded'
                 ? t('billing.topup.plus', { credits: formatNumber(credits, locale) })
                 : formatNumber(0, locale),
+          },
+        ]
+      : []),
+    ...(held ? [{ key: 'credits', value: t('billing.detail.creditStatus.held') }] : []),
+    ...(carried
+      ? [
+          {
+            key: 'carried',
+            label: t('billing.plans.confirm.carry'),
+            value: t('billing.topup.plus', { credits: formatNumber(carried, locale) }),
           },
         ]
       : []),
@@ -171,6 +199,7 @@ function TransactionDetails({ transaction }: Readonly<{ transaction: Transaction
               </div>
             ))}
           </dl>
+          {held && <p className="topup-note">{t('billing.plans.paid.held')}</p>}
           {topups && simulated && transaction.status === 'pending' && (
             <div className="topup-actions">
               <Link

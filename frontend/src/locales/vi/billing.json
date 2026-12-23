@@ -183,6 +183,10 @@
       "balance": "Số dư mới: {{balance}} Điểm",
       "view": "Xem giao dịch",
       "more": "Nạp thêm"
+    },
+    "need": {
+      "title": "Bạn cần một gói trả phí đang hoạt động",
+      "body": "Chỉ mua thêm được khi bạn đang dùng một gói trả phí. Điểm đã mua trước đó vẫn còn nguyên và vẫn tiêu bình thường."
     }
   },
   "plans": {
@@ -193,7 +197,6 @@
     "paymentOff": "Chưa mở thanh toán nên chưa xem được các gói tháng.",
     "heading": "Chọn gói dịch vụ phù hợp với nhu cầu của bạn",
     "subheading": "Trải nghiệm thư viện workflow tự động hóa đa dạng. Nâng cấp gói bất cứ lúc nào",
-    "soonNote": "Các gói trả phí sắp mở bán. Hiện bạn có thể nạp thêm điểm.",
     "popular": "Nổi bật nhất",
     "planName": "Gói {{name}}",
     "was": "Giá gốc {{amount}}",
@@ -202,11 +205,55 @@
     "perMonth": "{{credits}} Điểm/tháng",
     "cheaper": "Rẻ hơn mỗi điểm so với gói {{name}}",
     "current": "Đang sử dụng",
-    "soon": "Sắp mở bán",
+    "upgradeTo": "Nâng cấp {{name}}",
+    "choose": "Chọn gói này",
+    "chooseNamed": "Chọn gói này: {{name}}",
+    "orderName": "Gói {{name}} (1 tháng)",
+    "running": {
+      "title": "Gói hiện tại",
+      "ends": "Ngày hết kỳ",
+      "endsValue": "{{date}} (còn {{days}} ngày)",
+      "planLeft": "Điểm của gói còn lại",
+      "otherLeft": "Điểm đã mua và được tặng còn lại",
+      "loadError": "Không tải được gói hiện tại của bạn."
+    },
+    "lower": {
+      "title": "Gói nhỏ hơn áp dụng từ kỳ gia hạn",
+      "body": "Kỳ bạn đã trả tiền vẫn đang chạy nên chưa chuyển xuống gói nhỏ hơn được. Từ ngày {{date}} bạn chọn gói cho kỳ tiếp theo, kể cả gói nhỏ hơn. Chưa có gì bị tính tiền.",
+      "close": "Đóng"
+    },
+    "confirm": {
+      "title": "Xác nhận nâng cấp",
+      "toPlans": "Quay lại gói tháng",
+      "from": "Nâng cấp từ",
+      "to": "Gói mới",
+      "cost": "Chi phí Gói {{name}} (1 tháng)",
+      "period": "Kỳ mới",
+      "periodValue": "Hôm nay, {{from}} đến {{to}}",
+      "credits": "Điểm của gói mới",
+      "carry": "Điểm chuyển tiếp từ gói cũ",
+      "sum": "Điểm của gói sau khi nâng",
+      "fullPrice": "Bạn trả đủ giá gói mới. Phần còn lại của kỳ {{name}} không được trừ vào giá.",
+      "newPeriod": "Kỳ {{name}} kết thúc và kỳ mới một tháng bắt đầu khi đơn được thanh toán.",
+      "carryRule": "Điểm chưa dùng của gói cũ được chuyển tiếp, tối đa {{credits}} Điểm.",
+      "boughtStay": "Điểm đã mua thêm giữ nguyên.",
+      "pay": "Thanh toán {{amount}} ₫",
+      "back": "Quay lại"
+    },
+    "paid": {
+      "lede": "Gói {{name}}, 1 tháng: {{credits}} Điểm",
+      "processing": "Đã nhận tiền, đang xử lý.",
+      "active": "Gói {{name}} đã được kích hoạt.",
+      "until": "Kỳ này kéo dài đến {{date}}.",
+      "ended": "Kỳ này đã kết thúc ngày {{date}}.",
+      "carried": "Đã chuyển tiếp {{credits}} Điểm chưa dùng của gói cũ.",
+      "held": "Đã nhận tiền. Khoản này chờ kiểm tra, chưa đổi gói và chưa cộng Điểm.",
+      "view": "Xem gói của tôi"
+    },
     "trust": "Giá niêm yết đã bao gồm thuế VAT (10%), không phát sinh chi phí ẩn. Điểm của gói cước được cấp theo từng chu kỳ đăng ký. Nodi áp dụng hình thức thanh toán một lần cho mỗi gói dịch vụ và không tự động trừ tiền gia hạn.",
     "upgrade": "Nâng cấp",
     "upgradeSale": "Nâng cấp, {{campaign}} giảm đến {{percent}}%",
-    "upgradePlan": "Nâng cấp gói",
+    "upgradePlan": "Nâng cấp gói trả phí",
     "strip": "{{campaign}}: giảm đến {{percent}}% các gói tháng, đến hết {{date}}",
     "seePrices": "Xem bảng giá",
     "closeStrip": "Đóng thông báo ưu đãi"
