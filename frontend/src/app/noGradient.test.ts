@@ -130,7 +130,9 @@ describe('no-gradient guard', () => {
   });
 
   it('names no gradient, glow, aurora, glass, cta, violet or indigo token outside the auth group', () => {
-    const tokens = readFileSync(join(appRoot, 'src/styles/tokens.css'), 'utf8');
+    const tokens =
+      readFileSync(join(appRoot, 'src/styles/tokens.css'), 'utf8') +
+      readFileSync(resolve(appRoot, '../packages/ui-kit/src/styles/tokens.css'), 'utf8');
     const offenders = tokenNames(tokens).filter(
       (name) => !name.startsWith('auth-') && !TONE_TOKEN.test(name) && FORBIDDEN_TOKEN.test(name),
     );

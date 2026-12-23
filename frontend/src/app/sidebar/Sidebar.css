@@ -3,7 +3,7 @@
 .sidebar {
   position: sticky;
   top: 0;
-  z-index: 50;
+  z-index: var(--z-sidebar);
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
@@ -273,7 +273,7 @@
   position: absolute;
   left: calc(100% + var(--sp-2));
   top: 50%;
-  z-index: 60;
+  z-index: var(--z-popover);
   padding: 0.3rem 0.625rem;
   border-radius: var(--radius-sm);
   background: var(--ink);
