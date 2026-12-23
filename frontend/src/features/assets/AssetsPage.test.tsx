@@ -131,8 +131,8 @@ describe('AssetsPage tiles', () => {
     const video = assetItem(1, {
       kind: 'video',
       mimeType: 'video/mp4',
-      // The API sends null for a video although the generated type only allows undefined.
-      thumbnailUrl: null as unknown as undefined,
+      // The API sends null for a video although the generated type has no null.
+      thumbnailUrl: null as unknown as string,
     });
     stubAssetApi({ [`GET ${LIST}`]: ok(listBody([video])) });
     const { container } = show();
