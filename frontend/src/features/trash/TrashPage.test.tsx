@@ -75,6 +75,14 @@ describe('TrashPage', () => {
     expect(within(second!).getByText('1 day left')).toBeInTheDocument();
   });
 
+  it('says that uploads in the Trash still count towards storage', async () => {
+    open({ [`GET ${TRASH}`]: listOf([ASSET]) });
+
+    expect(
+      await screen.findByText(/files you uploaded to the library still count towards your storage/),
+    ).toBeInTheDocument();
+  });
+
   it('says whether the member or staff deleted an item', async () => {
     open({
       [`GET ${TRASH}`]: listOf([WORKFLOW, { ...ASSET, deletedBy: 'staff', deletedByName: null }]),

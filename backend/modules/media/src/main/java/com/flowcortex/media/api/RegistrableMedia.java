@@ -29,4 +29,12 @@ public interface RegistrableMedia {
      * @throws IllegalArgumentException when the key is not {@code runs/<uuid>/inputs/<binding key>} of the media bucket
      */
     void releaseRunInput(String bucket, String objectKey);
+
+    /**
+     * Marks a purged direct library upload pending, so the lifecycle rule expires it. Idempotent; a file that is
+     * already gone is not an error.
+     * @throws MediaStoreUnavailableException when the object store fails
+     * @throws IllegalArgumentException when the key is not {@code drive/<uuid>/<uuid>} of the media bucket
+     */
+    void releaseLibraryFile(String bucket, String objectKey);
 }

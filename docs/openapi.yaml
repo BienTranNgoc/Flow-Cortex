@@ -8080,6 +8080,141 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
       security: []
+  /api/v1/assets:
+    get:
+      tags:
+      - assets-controller
+      operationId: listAssets
+      parameters:
+      - name: kind
+        in: query
+        description: "Comma-separated kinds: video, image, audio, document"
+        schema:
+          type: string
+      - name: source
+        in: query
+        description: "Comma-separated sources: run, upload, library"
+        schema:
+          type: string
+      - name: group
+        in: query
+        description: "A group key: workflow:<id>, upload or day:<YYYY-MM-DD>"
+        schema:
+          type: string
+      - name: runId
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: q
+        in: query
+        description: "Search in titles and tags, at most 200 characters"
+        schema:
+          type: string
+      - name: tag
+        in: query
+        schema:
+          type: string
+      - name: favorite
+        in: query
+        schema:
+          type: boolean
+      - name: time
+        in: query
+        schema:
+          type: string
+          enum:
+          - all
+          - 7d
+          - 30d
+          - custom
+      - name: from
+        in: query
+        description: "First day, Asia/Ho_Chi_Minh; with time=custom"
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        description: "Last day, inclusive; with time=custom"
+        schema:
+          type: string
+          format: date
+      - name: sort
+        in: query
+        schema:
+          type: string
+          enum:
+          - newest
+          - oldest
+          - size_desc
+          - size_asc
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+          default: 48
+          maximum: 100
+          minimum: 1
+      - name: cursor
+        in: query
+        description: meta.nextCursor of the previous page
+        schema:
+          type: string
+      - name: mark
+        in: query
+        description: Snapshot instant of a walk
+        schema:
+          type: string
+          format: date-time
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetPageResponse"
+    post:
+      tags:
+      - asset-uploads-controller
+      operationId: createAsset
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssetCreateRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetItemResponse"
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetItemResponse"
+  /api/v1/assets/uploads:
+    post:
+      tags:
+      - asset-uploads-controller
+      operationId: requestAssetUpload
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssetUploadRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetUploadResponse"
   /api/v1/assets/bulk:
     post:
       tags:
@@ -15247,100 +15382,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MeResponse"
-  /api/v1/assets:
-    get:
-      tags:
-      - assets-controller
-      operationId: listAssets
-      parameters:
-      - name: kind
-        in: query
-        description: "Comma-separated kinds: video, image, audio"
-        schema:
-          type: string
-      - name: source
-        in: query
-        description: "Comma-separated sources: run, upload"
-        schema:
-          type: string
-      - name: group
-        in: query
-        description: "A group key: workflow:<id>, upload or day:<YYYY-MM-DD>"
-        schema:
-          type: string
-      - name: runId
-        in: query
-        schema:
-          type: string
-          format: uuid
-      - name: q
-        in: query
-        description: "Search in titles and tags, at most 200 characters"
-        schema:
-          type: string
-      - name: tag
-        in: query
-        schema:
-          type: string
-      - name: favorite
-        in: query
-        schema:
-          type: boolean
-      - name: time
-        in: query
-        schema:
-          type: string
-          enum:
-          - all
-          - 7d
-          - 30d
-          - custom
-      - name: from
-        in: query
-        description: "First day, Asia/Ho_Chi_Minh; with time=custom"
-        schema:
-          type: string
-          format: date
-      - name: to
-        in: query
-        description: "Last day, inclusive; with time=custom"
-        schema:
-          type: string
-          format: date
-      - name: sort
-        in: query
-        schema:
-          type: string
-          enum:
-          - newest
-          - oldest
-          - size_desc
-          - size_asc
-      - name: pageSize
-        in: query
-        schema:
-          type: integer
-          default: 48
-          maximum: 100
-          minimum: 1
-      - name: cursor
-        in: query
-        description: meta.nextCursor of the previous page
-        schema:
-          type: string
-      - name: mark
-        in: query
-        description: Snapshot instant of a walk
-        schema:
-          type: string
-          format: date-time
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AssetPageResponse"
   /api/v1/assets/{id}/view-url:
     get:
       tags:
@@ -15462,12 +15503,12 @@ paths:
           minimum: 1
       - name: kind
         in: query
-        description: "Comma-separated kinds: video, image, audio"
+        description: "Comma-separated kinds: video, image, audio, document"
         schema:
           type: string
       - name: source
         in: query
-        description: "Comma-separated sources: run, upload"
+        description: "Comma-separated sources: run, upload, library"
         schema:
           type: string
       - name: runId
@@ -23280,6 +23321,117 @@ components:
           type: string
       required:
       - status
+    AssetCreateRequest:
+      type: object
+      properties:
+        uploadId:
+          type: string
+          format: uuid
+        fileName:
+          type: string
+          maxLength: 255
+          minLength: 0
+      required:
+      - fileName
+      - uploadId
+    AssetItemResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - video
+          - image
+          - audio
+          - document
+        title:
+          type: string
+        source:
+          type: string
+          enum:
+          - run
+          - upload
+          - library
+        mimeType:
+          type: string
+        bytes:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+        runId:
+          type: string
+          format: uuid
+        workflowId:
+          type: string
+          format: uuid
+        workflowName:
+          type: string
+        favorite:
+          type: boolean
+        tags:
+          type: array
+          items:
+            type: string
+        missing:
+          type: boolean
+        thumbnailUrl:
+          type: string
+      required:
+      - bytes
+      - createdAt
+      - favorite
+      - id
+      - kind
+      - mimeType
+      - missing
+      - source
+      - tags
+      - title
+    AssetUploadRequest:
+      type: object
+      properties:
+        fileName:
+          type: string
+          maxLength: 255
+          minLength: 0
+        size:
+          type: integer
+          format: int64
+      required:
+      - fileName
+      - size
+    AssetUploadResponse:
+      type: object
+      properties:
+        uploadId:
+          type: string
+          format: uuid
+        url:
+          type: string
+        method:
+          type: string
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+        expiresAt:
+          type: string
+          format: date-time
+        maxBytes:
+          type: integer
+          format: int64
+      required:
+      - expiresAt
+      - headers
+      - maxBytes
+      - method
+      - uploadId
+      - url
     AssetBulkBody:
       type: object
       properties:
@@ -24838,63 +24990,6 @@ components:
             \ folded key"
           items:
             type: string
-    AssetItemResponse:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        kind:
-          type: string
-          enum:
-          - video
-          - image
-          - audio
-        title:
-          type: string
-        source:
-          type: string
-          enum:
-          - run
-          - upload
-        mimeType:
-          type: string
-        bytes:
-          type: integer
-          format: int64
-        createdAt:
-          type: string
-          format: date-time
-        runId:
-          type: string
-          format: uuid
-        workflowId:
-          type: string
-          format: uuid
-        workflowName:
-          type: string
-        favorite:
-          type: boolean
-        tags:
-          type: array
-          items:
-            type: string
-        missing:
-          type: boolean
-        thumbnailUrl:
-          type: string
-      required:
-      - bytes
-      - createdAt
-      - favorite
-      - id
-      - kind
-      - mimeType
-      - missing
-      - runId
-      - source
-      - tags
-      - title
     AdminTrendTagUpdateRequest:
       type: object
       properties:
@@ -29381,12 +29476,16 @@ components:
         audio:
           type: integer
           format: int64
+        document:
+          type: integer
+          format: int64
         favorite:
           type: integer
           format: int64
       required:
       - all
       - audio
+      - document
       - favorite
       - image
       - video
@@ -29430,6 +29529,18 @@ components:
       required:
       - expiresAt
       - url
+    AssetUploadUsageResponse:
+      type: object
+      properties:
+        usedBytes:
+          type: integer
+          format: int64
+        maxBytes:
+          type: integer
+          format: int64
+      required:
+      - maxBytes
+      - usedBytes
     AssetUsageByKindResponse:
       type: object
       properties:
@@ -29439,8 +29550,11 @@ components:
           $ref: "#/components/schemas/AssetUsageEntryResponse"
         audio:
           $ref: "#/components/schemas/AssetUsageEntryResponse"
+        document:
+          $ref: "#/components/schemas/AssetUsageEntryResponse"
       required:
       - audio
+      - document
       - image
       - video
     AssetUsageEntryResponse:
@@ -29462,9 +29576,12 @@ components:
           $ref: "#/components/schemas/AssetUsageEntryResponse"
         byKind:
           $ref: "#/components/schemas/AssetUsageByKindResponse"
+        uploads:
+          $ref: "#/components/schemas/AssetUploadUsageResponse"
       required:
       - byKind
       - total
+      - uploads
     AssetTagListResponse:
       type: object
       properties:

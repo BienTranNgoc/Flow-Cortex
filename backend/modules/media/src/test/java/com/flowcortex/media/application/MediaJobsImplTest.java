@@ -2328,6 +2328,47 @@ class MediaJobsImplTest {
     }
 
     @Test
+    void anUploadRegisteredByAnotherCallMeanwhileIsReadBack() {
+        runner.run(context -> {
+            MediaAssetRepository repository = context.getBean(MediaAssetRepository.class);
+            UUID ownerId = UUID.randomUUID();
+            UUID uploadId = UUID.randomUUID();
+            when(context.getBean(S3MediaStore.class).head(anyString(), anyString()))
+                    .thenReturn(Optional.of(new S3MediaStore.StoredObject(16L, "image/png")));
+            MediaAsset winner = new MediaAsset(uploadId, ownerId, SPACE_ID, "image", "flowcortex-uploads",
+                    ownerId + "/" + uploadId, "image/png", 16L, null, Instant.now());
+            when(repository.findById(uploadId)).thenReturn(Optional.empty(), Optional.of(winner));
+
+            context.getBean(MediaJobs.class)
+                    .resolveImageUploads(UploadPurpose.RUN_INPUT, ownerId, List.of(uploadId));
+
+            verify(repository).insertIfAbsent(eq(uploadId), eq(ownerId), any(), eq("image"), eq("flowcortex-uploads"),
+                    eq(ownerId + "/" + uploadId), eq("image/png"), eq(16L), any(), any());
+            verify(repository).save(winner);
+        });
+    }
+
+    @Test
+    void anUploadAnotherOwnerRegisteredMeanwhileIsHiddenAsMissing() {
+        runner.run(context -> {
+            MediaAssetRepository repository = context.getBean(MediaAssetRepository.class);
+            UUID uploadId = UUID.randomUUID();
+            UUID other = UUID.randomUUID();
+            when(context.getBean(S3MediaStore.class).head(anyString(), anyString()))
+                    .thenReturn(Optional.of(new S3MediaStore.StoredObject(16L, "image/png")));
+            when(repository.findById(uploadId)).thenReturn(Optional.empty(), Optional.of(new MediaAsset(uploadId, other,
+                    SPACE_ID, "image", "flowcortex-uploads", other + "/" + uploadId, "image/png", 16L, null,
+                    Instant.now())));
+
+            assertThatThrownBy(() -> context.getBean(MediaJobs.class)
+                    .resolveImageUploads(UploadPurpose.RUN_INPUT, UUID.randomUUID(), List.of(uploadId)))
+                    .isInstanceOfSatisfying(UploadRejectedException.class,
+                            e -> assertThat(english(e.detail())).isEqualTo("Upload the file again"));
+            verify(repository, never()).save(any());
+        });
+    }
+
+    @Test
     void aStoredObjectOverTheMaximumOrOfAnotherTypeIsRefusedNamingTheLimit() {
         runner.run(context -> {
             S3MediaStore store = context.getBean(S3MediaStore.class);
@@ -2375,6 +2416,163 @@ class MediaJobsImplTest {
         runner.run(context -> assertThat(context.getBean(MediaProperties.class).toString())
                 .doesNotContain("backend-secret-value")
                 .doesNotContain("backend-key"));
+    }
+
+    private static final String DOCX_TYPE =
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+    private static byte[] zipOf(String... names) {
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        try (java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(bytes)) {
+            for (String name : names) {
+                out.putNextEntry(new java.util.zip.ZipEntry(name));
+                out.closeEntry();
+            }
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        return bytes.toByteArray();
+    }
+
+    private static void givenLibraryUpload(S3MediaStore store, String uploadKey, long size, String type) {
+        when(store.head("flowcortex-uploads", uploadKey))
+                .thenReturn(Optional.of(new S3MediaStore.StoredObject(size, type)));
+    }
+
+    @Test
+    void aLibraryImageIsHardenedWrittenPendingAndContentChecked() {
+        runner.run(context -> {
+            S3MediaStore store = context.getBean(S3MediaStore.class);
+            UUID ownerId = UUID.randomUUID();
+            UUID uploadId = UUID.randomUUID();
+            UUID assetId = UUID.randomUUID();
+            String uploadKey = "library-asset/" + ownerId + "/" + uploadId;
+            byte[] original = pngWithText(40, 30, "GPS 10.77,106.69");
+            givenLibraryUpload(store, uploadKey, original.length, "image/png");
+            givenUploadBytes(context, uploadKey, original);
+            String key = "drive/" + SPACE_ID + "/" + assetId;
+            when(store.readPrefix("flowcortex-media", key, 16)).thenReturn(Optional.of(PNG_PREFIX));
+
+            StoredDriveFile kept = context.getBean(MediaJobs.class)
+                    .keepLibraryFile(ownerId, uploadId, SPACE_ID, assetId);
+
+            assertThat(kept).isEqualTo(new StoredDriveFile("flowcortex-media", key, assetId + ".png", "image/png",
+                    png(40, 30).length, "image"));
+            verify(store).put("flowcortex-media", key, "image/png", png(40, 30), "drive-pending");
+            verify(store, never()).retag(anyString(), anyString(), anyString());
+        });
+    }
+
+    @Test
+    void aLibraryVideoAndAudioAreCopiedPendingAndSignatureCheckedEvenWithTheContentCheckOff() {
+        runner.withPropertyValues("flowcortex.media.upload.content-check.enabled=false").run(context -> {
+            S3MediaStore store = context.getBean(S3MediaStore.class);
+            UUID ownerId = UUID.randomUUID();
+            for (String type : List.of("video/mp4", "audio/mpeg")) {
+                UUID uploadId = UUID.randomUUID();
+                UUID assetId = UUID.randomUUID();
+                String uploadKey = "library-asset/" + ownerId + "/" + uploadId;
+                String key = "drive/" + SPACE_ID + "/" + assetId;
+                givenLibraryUpload(store, uploadKey, 4096L, type);
+                byte[] prefix = type.startsWith("video") ? MP4_PREFIX : new byte[] {'I', 'D', '3', 0};
+                when(store.readPrefix("flowcortex-media", key, 16)).thenReturn(Optional.of(prefix));
+
+                StoredDriveFile kept = context.getBean(MediaJobs.class)
+                        .keepLibraryFile(ownerId, uploadId, SPACE_ID, assetId);
+
+                assertThat(kept.mimeType()).isEqualTo(type);
+                assertThat(kept.objectKey()).isEqualTo(key);
+                verify(store).copy("flowcortex-uploads", uploadKey, "flowcortex-media", key, "drive-pending");
+
+                UUID refusedId = UUID.randomUUID();
+                String refusedKey = "drive/" + SPACE_ID + "/" + refusedId;
+                when(store.readPrefix("flowcortex-media", refusedKey, 16)).thenReturn(Optional.of(PNG_PREFIX));
+                assertThatThrownBy(() -> context.getBean(MediaJobs.class)
+                        .keepLibraryFile(ownerId, uploadId, SPACE_ID, refusedId))
+                        .isInstanceOfSatisfying(UploadRejectedException.class,
+                                e -> assertThat(e.field()).isEqualTo("uploadId"));
+                verify(store, never()).retag(anyString(), anyString(), anyString());
+            }
+        });
+    }
+
+    @Test
+    void aLibraryDocumentIsKeptWhenItsArchiveMatchesItsName() {
+        runner.run(context -> {
+            S3MediaStore store = context.getBean(S3MediaStore.class);
+            UUID ownerId = UUID.randomUUID();
+            UUID uploadId = UUID.randomUUID();
+            UUID assetId = UUID.randomUUID();
+            String uploadKey = "library-asset/" + ownerId + "/" + uploadId;
+            String key = "drive/" + SPACE_ID + "/" + assetId;
+            byte[] docx = zipOf("[Content_Types].xml", "word/document.xml");
+            givenLibraryUpload(store, uploadKey, docx.length, DOCX_TYPE);
+            when(store.read(eq("flowcortex-media"), eq(key), anyInt())).thenReturn(docx);
+
+            StoredDriveFile kept = context.getBean(MediaJobs.class)
+                    .keepLibraryFile(ownerId, uploadId, SPACE_ID, assetId);
+
+            assertThat(kept).isEqualTo(new StoredDriveFile("flowcortex-media", key, assetId + ".docx", DOCX_TYPE,
+                    docx.length, "document"));
+            verify(store).copy("flowcortex-uploads", uploadKey, "flowcortex-media", key, "drive-pending");
+        });
+    }
+
+    @Test
+    void aLibraryDocumentOfAnotherTypeIsRefusedAndStaysPending() {
+        runner.run(context -> {
+            S3MediaStore store = context.getBean(S3MediaStore.class);
+            UUID ownerId = UUID.randomUUID();
+            UUID uploadId = UUID.randomUUID();
+            String uploadKey = "library-asset/" + ownerId + "/" + uploadId;
+            byte[] zip = zipOf("notes.txt");
+            givenLibraryUpload(store, uploadKey, zip.length, DOCX_TYPE);
+            when(store.read(eq("flowcortex-media"), anyString(), anyInt())).thenReturn(zip);
+
+            assertThatThrownBy(() -> context.getBean(MediaJobs.class)
+                    .keepLibraryFile(ownerId, uploadId, SPACE_ID, UUID.randomUUID()))
+                    .isInstanceOfSatisfying(UploadRejectedException.class, e -> {
+                        assertThat(e.field()).isEqualTo("uploadId");
+                        assertThat(e.detail().code()).isEqualTo("upload.documentMismatch");
+                        assertThat(e.detail().args()).containsExactly("DOCX");
+                    });
+            verify(store, never()).retag(anyString(), anyString(), anyString());
+        });
+    }
+
+    @Test
+    void aLibraryUploadThatIsMissingOrAnotherMembersIsRefusedBeforeAnyCopy() {
+        runner.run(context -> {
+            S3MediaStore store = context.getBean(S3MediaStore.class);
+
+            assertThatThrownBy(() -> context.getBean(MediaJobs.class)
+                    .keepLibraryFile(UUID.randomUUID(), UUID.randomUUID(), SPACE_ID, UUID.randomUUID()))
+                    .isInstanceOfSatisfying(UploadRejectedException.class, e -> {
+                        assertThat(e.field()).isEqualTo("uploadId");
+                        assertThat(e.detail().code()).isEqualTo("upload.again");
+                    });
+            verify(store, never()).copy(anyString(), anyString(), anyString(), anyString(), anyString());
+        });
+    }
+
+    @Test
+    void aLibraryFileIsReportedUnavailableWhenTheStoreFailsOrMediaIsOff() {
+        runner.run(context -> {
+            S3MediaStore store = context.getBean(S3MediaStore.class);
+            UUID ownerId = UUID.randomUUID();
+            UUID uploadId = UUID.randomUUID();
+            givenLibraryUpload(store, "library-asset/" + ownerId + "/" + uploadId, 16L, "video/mp4");
+            doThrow(ApiCallTimeoutException.create(1000L)).when(store)
+                    .copy(anyString(), anyString(), anyString(), anyString(), anyString());
+
+            assertThatThrownBy(() -> context.getBean(MediaJobs.class)
+                    .keepLibraryFile(ownerId, uploadId, SPACE_ID, UUID.randomUUID()))
+                    .isInstanceOf(MediaStoreUnavailableException.class);
+        });
+        runner.withPropertyValues("flowcortex.media.enabled=false").run(context -> assertThatThrownBy(() ->
+                context.getBean(MediaJobs.class)
+                        .keepLibraryFile(UUID.randomUUID(), UUID.randomUUID(), SPACE_ID, UUID.randomUUID()))
+                .isInstanceOf(MediaStoreUnavailableException.class));
     }
 
     @Configuration(proxyBeanMethods = false)

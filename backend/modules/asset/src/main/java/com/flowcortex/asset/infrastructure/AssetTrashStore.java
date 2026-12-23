@@ -15,7 +15,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class AssetTrashStore {
 
-    /** A trashed asset as the purge needs it; {@code source} is {@code run} or {@code upload}. */
+    /** A trashed asset as the purge needs it; {@code runId} is null when {@code source} is {@code library}. */
     public record TrashedAsset(UUID id, UUID spaceId, String source, UUID runId, String bucket, String objectKey) {
     }
 
