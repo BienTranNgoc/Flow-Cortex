@@ -38,7 +38,7 @@ class PaymentReviewsAdminController {
     record PaymentReviewView(
             @Schema(requiredMode = RequiredMode.REQUIRED) UUID id,
             @Schema(requiredMode = RequiredMode.REQUIRED, allowableValues = {"paid_after_close", "partial_refund",
-                "refund_before_payment"}) String reason,
+                "refund_before_payment", "plan_not_applicable"}) String reason,
             @Schema(requiredMode = RequiredMode.REQUIRED) UUID transactionId,
             @Schema(requiredMode = RequiredMode.REQUIRED) UUID userId,
             @Schema(requiredMode = RequiredMode.REQUIRED) String orderRef,

@@ -2,6 +2,29 @@ import type { PlanItem, PlanSale } from '@flow-cortex/api-client';
 import type { FakeReply } from './fakeApi';
 
 export const PLANS = 'GET /api/v1/billing/plans';
+export const RUNNING = 'GET /api/v1/billing/plan';
+
+const RUNNING_NAMES = {
+  basic: ['Cơ bản', 'Starter'],
+  advanced: ['Nâng cao', 'Advanced'],
+  professional: ['Chuyên nghiệp', 'Professional'],
+} as const;
+
+/** The member's running plan; no argument is a member on Free. */
+export const runningPlan = (planId?: keyof typeof RUNNING_NAMES): FakeReply => ({
+  status: 200,
+  body: {
+    plan: planId
+      ? {
+          planId,
+          name: RUNNING_NAMES[planId][0],
+          nameEn: RUNNING_NAMES[planId][1],
+          startedAt: '2026-12-23T03:00:00Z',
+          endsAt: '2027-01-23T03:00:00Z',
+        }
+      : null,
+  },
+});
 
 export const HOLIDAY_SALE = {
   slug: 'hs2026',
@@ -33,7 +56,9 @@ function plan(
     taglineEn: `Tagline ${id}`,
     marketingFeatures: { vi: [`Quyền lợi ${id}`], en: [`Feature ${id}`] },
     isPopular: id === 'advanced',
-    cycles: [{ billingCycle: 'monthly', priceVnd, includedCreditsPerMonth: credits, sale: running }],
+    cycles: [
+      { billingCycle: 'monthly', priceVnd, includedCreditsPerMonth: credits, sale: running },
+    ],
   };
 }
 
@@ -49,4 +74,7 @@ export function planList(onSale = true, campaign: Partial<PlanSale['campaign']> 
   ];
 }
 
-export const plans = (data: PlanItem[] = planList()): FakeReply => ({ status: 200, body: { data } });
+export const plans = (data: PlanItem[] = planList()): FakeReply => ({
+  status: 200,
+  body: { data },
+});

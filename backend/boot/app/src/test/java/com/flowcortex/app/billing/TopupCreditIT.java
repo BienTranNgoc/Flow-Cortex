@@ -79,6 +79,7 @@ class TopupCreditIT extends AbstractTopupIT {
         JsonNode status = status(member, id);
         assertThat(status.get("credited").asBoolean()).isTrue();
         assertThat(status.get("amount").asLong()).isEqualTo(50_000);
+        assertThat(status.get("carriedOver").isNull()).isTrue();
         assertThat(status.get("balance").asLong()).isEqualTo(50_040);
     }
 
@@ -95,6 +96,26 @@ class TopupCreditIT extends AbstractTopupIT {
 
         assertThat(balance(member)).isEqualTo(10_000);
         assertThat(credits(member).get("granted").asLong()).isEqualTo(grantedBefore + 10_000);
+    }
+
+    @Test
+    void aPaidPlanShowsInTheArrivalAnswerTheBalanceAndTheLedger() {
+        Member member = freeMember();
+        settle(member);
+        long before = credits(member).get("balance").asLong();
+        String id = openPlan(member, "basic").get("id").asString();
+
+        pay(id);
+        await(() -> status(member, id).get("credited").asBoolean());
+
+        JsonNode arrival = status(member, id);
+        assertThat(arrival.get("amount").asLong()).isEqualTo(140_000);
+        assertThat(arrival.get("carriedOver").asLong()).isZero();
+        assertThat(arrival.get("balance").asLong()).isEqualTo(before + 140_000);
+        assertThat(credits(member).get("planBalance").asLong()).isEqualTo(140_000);
+        JsonNode entries = json(get("/api/v1/credits/ledger?type=PLAN", member.token(), String.class)).get("items");
+        assertThat(entries).hasSize(1);
+        assertThat(entries.get(0).get("amount").asLong()).isEqualTo(140_000);
     }
 
     @Test
