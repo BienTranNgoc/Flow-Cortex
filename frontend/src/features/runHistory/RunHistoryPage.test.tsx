@@ -430,4 +430,17 @@ describe('RunHistoryPage', () => {
     expect(screen.getByRole('link', { name: /Launch cut/i })).toHaveAttribute('href', `/runs/${COMPLETED.id}`);
     expect(screen.getByRole('button', { name: 'Actions for Launch cut' })).toBeInTheDocument();
   });
+
+  it('keeps the detail link of a run of a copied CV Checker workflow', async () => {
+    const copyRun = {
+      ...COMPLETED,
+      id: 'copy-1',
+      title: undefined,
+      workflowName: 'CV Checker (Evaluate & Recommend Jobs)',
+    };
+    stubHistory([copyRun]);
+    renderPage();
+
+    expect(await screen.findByRole('link', { name: /^Open run/ })).toHaveAttribute('href', '/runs/copy-1');
+  });
 });

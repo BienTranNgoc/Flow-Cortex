@@ -431,7 +431,10 @@ export function RunHistoryPage() {
               <tbody>
                 {page.items.map((run) => {
                   const name = runName(run);
-                  const isCvRun = isBuiltinCvWorkflowName(run.workflowName);
+                  // shortcut: a CV check is told by the title it is recorded with, which a run of a
+                  // copied workflow lacks until it is renamed; exact once the row carries a kind.
+                  const isCvRun =
+                    isBuiltinCvWorkflowName(run.workflowName) && Boolean(run.title?.trim());
                   return (
                     <tr key={run.id} className="run-row" role="row">
                       <td className="run-row__favorite">

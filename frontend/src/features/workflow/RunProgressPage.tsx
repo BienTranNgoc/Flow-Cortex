@@ -685,7 +685,8 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
     );
   }
 
-  if (steps.length > 0 && steps.every((s) => s.type === 'evaluate_cv')) {
+  // A check made on the CV Checker page is recorded with its one step under the run's own id.
+  if (steps.length === 1 && steps[0]?.type === 'evaluate_cv' && steps[0].id === run.id) {
     return <Navigate to="/runs" replace />;
   }
 
