@@ -8,6 +8,7 @@ import wave
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
+from unittest.mock import MagicMock
 from uuid import UUID
 
 import pytest
@@ -15,7 +16,15 @@ import pytest
 from flowcortex_worker.errors import PermanentError, TransientError
 from flowcortex_worker.provider import vieneu_adapter
 from flowcortex_worker.provider.__main__ import _build_speech_adapter
-from flowcortex_worker.provider.adapter import SpeechArtifact, SpeechRequest
+from flowcortex_worker.provider.adapter import (
+    CapabilityProviderAdapter,
+    FixtureProviderAdapter,
+    SpeechArtifact,
+    SpeechRequest,
+)
+from flowcortex_worker.provider.capabilities import ExecutionContext, ProviderOutcome, execute
+from flowcortex_worker.provider.contracts.provider_job import ProviderJob
+from flowcortex_worker.provider.contracts.provider_speech_result import ProviderSpeechData
 from flowcortex_worker.provider.speech_wav import validate_wav
 from flowcortex_worker.runtime import ProcessRunner
 
@@ -98,6 +107,81 @@ def _adapter(stub: Stub, **overrides: Any) -> vieneu_adapter.VieneuSpeechAdapter
 def _speak(adapter: vieneu_adapter.VieneuSpeechAdapter, **fields: Any) -> SpeechArtifact:
     script = fields.pop("script", "Giảm 30% hôm nay")
     return adapter.generate_speech(SpeechRequest(script, REVISION_ID, **fields), ProcessRunner())
+
+
+def _execute(
+    adapter: vieneu_adapter.VieneuSpeechAdapter,
+    payload: dict[str, Any],
+    stored: dict[str, bytes] | None = None,
+) -> ProviderOutcome:
+    """Runs a generate_speech job as the worker does; `stored` holds earlier output files."""
+    prefix = f"runs/{REVISION_ID}/steps/3/attempts/1/"
+    objects = {f"{prefix}{name}": body for name, body in (stored or {}).items()}
+    storage = MagicMock()
+    storage.head_object.side_effect = lambda _bucket, key: {} if key in objects else None
+    storage.fetch_bytes.side_effect = lambda _bucket, key, _abort: objects[key]
+    job = ProviderJob.model_validate(
+        {
+            "schemaVersion": "1",
+            "jobId": str(REVISION_ID),
+            "runId": str(REVISION_ID),
+            "correlationId": str(REVISION_ID),
+            "stepOrder": 3,
+            "capability": "generate_speech",
+            "params": {
+                "profile": "vi_voice_v1",
+                "payload": {
+                    "script": "Giảm 30% hôm nay",
+                    "sourceRevisionId": str(REVISION_ID),
+                    **payload,
+                },
+            },
+            "outputPrefix": prefix,
+            "attempt": 1,
+            "maxRuntimeSeconds": 60,
+            "issuedAt": "2026-10-10T00:00:00Z",
+        }
+    )
+    fixture = FixtureProviderAdapter()
+    return execute(
+        job,
+        CapabilityProviderAdapter(fixture, adapter, fixture),
+        ExecutionContext(
+            storage=storage, bucket="media", output_prefix=prefix, abort=ProcessRunner()
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    ("payload", "expected"),
+    [
+        ({}, "Trúc Ly"),
+        ({"voiceGender": "male"}, "Hải Đăng"),
+        ({"voice": "Mai Anh", "voiceGender": "male"}, "Mai Anh"),
+    ],
+)
+def test_speech_job_result_matches_the_contract_and_is_reused(
+    stub: Stub, payload: dict[str, Any], expected: str
+) -> None:
+    stub.replies = [(200, _wav(2_000))]
+    outcome = _execute(_adapter(stub), payload)
+    data = ProviderSpeechData.model_validate(outcome.data)
+    assert (data.provider, data.voice, data.speed) == ("vieneu", expected, "+0%")
+    assert [r["voice"] for r in stub.requests] == [expected]
+
+    # A redelivered job on a fresh worker process takes the stored files and does not synthesize.
+    stored = {file.name: file.body for file in outcome.files}
+    reused = _execute(_adapter(stub), payload, stored)
+    assert reused.data == outcome.data
+    assert all(file.stored for file in reused.files)
+    assert len(stub.requests) == 1
+
+
+def test_speech_job_voice_list_failure_is_transient(stub: Stub) -> None:
+    stub.voices_reply = (503, b"{}")
+    with pytest.raises(TransientError, match="voice list"):
+        _execute(_adapter(stub), {"voiceGender": "male"})
+    assert stub.requests == []
 
 
 def test_single_script_returns_valid_wav_and_vieneu_identity(stub: Stub) -> None:

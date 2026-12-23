@@ -349,7 +349,10 @@ export function runMeta(run: RunResponse): RunMeta {
       !Number.isNaN(started) && !Number.isNaN(finished) && finished >= started
         ? Math.floor((finished - started) / 1000)
         : null,
-    credits: run.chargedCredits !== undefined && run.chargedCredits > 0 ? run.chargedCredits : null,
+    credits:
+      run.chargedCredits !== undefined && run.chargedCredits !== null && run.chargedCredits > 0
+        ? run.chargedCredits
+        : null,
   };
 }
 

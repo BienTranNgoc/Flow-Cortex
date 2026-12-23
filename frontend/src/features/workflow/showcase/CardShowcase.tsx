@@ -1,13 +1,13 @@
 import type { ShowcaseResponse } from '@flow-cortex/api-client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { looksLikeJson } from '../runCanvasModel';
 import './showcase.css';
 
 interface CardCoverProps {
   readonly showcase: ShowcaseResponse | undefined;
-  /** The illustration shown when the owner chose nothing. */
-  readonly fallback: string | undefined;
+  /** The illustration shown when the owner chose nothing or the chosen image does not load. */
+  readonly fallback: ReactNode;
   readonly className: string;
   readonly imageClassName: string;
 }
@@ -23,17 +23,21 @@ export function CardCover({
   const chosen = showcase?.coverUrl ?? sampleImage;
   const [broken, setBroken] = useState(false);
   useEffect(() => setBroken(false), [chosen]);
-  const src = chosen && !broken ? chosen : fallback;
-  if (!src) return null;
+  const src = broken ? undefined : chosen;
+  if (!src && !fallback) return null;
   return (
     <div className={className} aria-hidden="true">
-      <img
-        src={src}
-        alt=""
-        className={imageClassName}
-        loading="lazy"
-        onError={src === chosen ? () => setBroken(true) : undefined}
-      />
+      {src ? (
+        <img
+          src={src}
+          alt=""
+          className={imageClassName}
+          loading="lazy"
+          onError={() => setBroken(true)}
+        />
+      ) : (
+        fallback
+      )}
     </div>
   );
 }

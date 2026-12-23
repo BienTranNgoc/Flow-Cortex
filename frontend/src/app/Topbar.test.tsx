@@ -166,7 +166,7 @@ describe('Topbar credits', () => {
 
       renderTopbar();
 
-      expect(await screen.findByText('1.000 Credit')).toBeInTheDocument();
+      expect(await screen.findByText('1.000 Điểm')).toBeInTheDocument();
     });
 
     it('truncates large balances while keeping the exact amount in aria-label and title', async () => {
@@ -180,9 +180,9 @@ describe('Topbar credits', () => {
 
       renderTopbar();
 
-      expect(await screen.findByText('9,99 tỷ Credit')).toBeInTheDocument();
-      const badge = screen.getByRole('link', { name: /^9\.999\.979\.754 Credit/ });
-      expect(badge).toHaveAttribute('title', 'Đã dùng 20.246 / 10.000.000.000 Credit');
+      expect(await screen.findByText('9,99 tỷ Điểm')).toBeInTheDocument();
+      const badge = screen.getByRole('link', { name: /^9\.999\.979\.754 Điểm/ });
+      expect(badge).toHaveAttribute('title', 'Đã dùng 20.246 / 10.000.000.000 Điểm');
     });
   });
 

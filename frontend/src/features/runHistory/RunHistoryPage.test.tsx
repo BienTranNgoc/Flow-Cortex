@@ -412,4 +412,35 @@ describe('RunHistoryPage', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
   });
+
+  it('renders CV Checker runs without detail link, keeps actions menu, and normalizes workflow name', async () => {
+    const cvRun = {
+      ...COMPLETED,
+      id: 'cv-1',
+      title: 'CV_Nguyen_An.pdf',
+      workflowName: 'CV Checker (Evaluate & Recommend Jobs)',
+    };
+    stubHistory([cvRun, COMPLETED]);
+    renderPage();
+
+    expect(await screen.findByText('CV_Nguyen_An.pdf')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /CV_Nguyen_An\.pdf/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Actions for CV_Nguyen_An.pdf' })).toBeInTheDocument();
+    expect(screen.getByText('CV Checker')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Launch cut/i })).toHaveAttribute('href', `/runs/${COMPLETED.id}`);
+    expect(screen.getByRole('button', { name: 'Actions for Launch cut' })).toBeInTheDocument();
+  });
+
+  it('keeps the detail link of a run of a copied CV Checker workflow', async () => {
+    const copyRun = {
+      ...COMPLETED,
+      id: 'copy-1',
+      title: undefined,
+      workflowName: 'CV Checker (Evaluate & Recommend Jobs)',
+    };
+    stubHistory([copyRun]);
+    renderPage();
+
+    expect(await screen.findByRole('link', { name: /^Open run/ })).toHaveAttribute('href', '/runs/copy-1');
+  });
 });

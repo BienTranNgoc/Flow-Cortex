@@ -102,6 +102,15 @@ function backoffDelay(failures: number): number {
   return Math.random() * ceiling;
 }
 
+/** Parses an HTTP `Retry-After` header (integer seconds) into positive whole seconds, or null. */
+function parseRetryAfterSeconds(header: string | null): number | null {
+  if (!header) return null;
+  const trimmed = header.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const seconds = Number.parseInt(trimmed, 10);
+  return seconds > 0 ? Math.min(seconds, 300) : null;
+}
+
 /** Only a malformed (400), forbidden (403) or unknown (404) topic will not change on retry. */
 function isFinalRefusal(status: number): boolean {
   return status === 400 || status === 403 || status === 404;
@@ -193,8 +202,13 @@ export function openEventStream(options: EventStreamOptions): EventStream {
   }
 
   /** One connection attempt: connect, then pump until the body ends. */
-  async function connectOnce(state: { refreshedOn401: boolean; failures: number }): Promise<Outcome> {
+  async function connectOnce(state: {
+    refreshedOn401: boolean;
+    failures: number;
+    retryAfterMs: number | null;
+  }): Promise<Outcome> {
     controller = new AbortController();
+    state.retryAfterMs = null;
     try {
       const headers = withLocale({ Accept: 'text/event-stream' });
       const token = getToken();
@@ -221,6 +235,8 @@ export function openEventStream(options: EventStreamOptions): EventStream {
       if (response.status === 429) {
         // The member's other tabs hold the streams, or a closed one still counts: nothing to tell them.
         markUp();
+        const waitSeconds = parseRetryAfterSeconds(response.headers.get('Retry-After'));
+        state.retryAfterMs = waitSeconds !== null ? waitSeconds * 1000 : null;
       } else if (response.ok && response.body) {
         state.refreshedOn401 = false;
         markUp();
@@ -249,14 +265,22 @@ export function openEventStream(options: EventStreamOptions): EventStream {
   }
 
   async function run(): Promise<void> {
-    const state = { refreshedOn401: false, failures: 0 };
+    const state = {
+      refreshedOn401: false,
+      failures: 0,
+      retryAfterMs: null as number | null,
+    };
     while (!closed) {
       const outcome = await connectOnce(state);
       if (outcome === 'stop') {
         return;
       }
       if (outcome === 'retry') {
-        await sleep(backoffDelay(state.failures));
+        const delayMs =
+          state.retryAfterMs !== null
+            ? Math.max(backoffDelay(state.failures), state.retryAfterMs)
+            : backoffDelay(state.failures);
+        await sleep(delayMs);
         state.failures += 1;
       }
     }

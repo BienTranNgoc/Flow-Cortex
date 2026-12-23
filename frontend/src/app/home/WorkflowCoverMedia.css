@@ -1,0 +1,124 @@
+.wf-cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+}
+
+.wf-cover-img--contain {
+  object-fit: contain;
+  padding: 0.375rem;
+  background: var(--paper-2);
+}
+
+:root[data-theme='dark'] .wf-cover-img {
+  filter: brightness(0.86) contrast(1.04);
+}
+
+:root[data-theme='dark'] .wf-cover-img--contain {
+  background: var(--paper-3);
+}
+
+.wf-cover-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.wf-cover-svg__panel {
+  fill: var(--paper-2);
+  stroke: var(--chrome-border);
+  stroke-width: 1.5;
+}
+
+.wf-cover-svg__screen {
+  fill: var(--primary-soft);
+  stroke: color-mix(in srgb, var(--primary) 30%, transparent);
+  stroke-width: 1.25;
+}
+
+.wf-cover-svg__accent {
+  fill: var(--primary);
+}
+
+.wf-cover-svg__bar-strong {
+  fill: var(--ink-3);
+  opacity: 0.35;
+}
+
+.wf-cover-svg__bar {
+  fill: var(--line);
+  opacity: 0.55;
+}
+
+.wf-cover-svg__chip {
+  fill: var(--paper-3);
+  stroke: var(--chrome-border);
+  stroke-width: 1;
+}
+
+.wf-cover-svg__edge {
+  stroke: var(--green);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.wf-cover-svg__edge--dashed {
+  stroke: var(--edge);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+  stroke-linecap: round;
+}
+
+.wf-cover-svg__node {
+  fill: var(--paper-2);
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+
+.wf-cover-svg__node--ok {
+  stroke: var(--green);
+}
+
+.wf-cover-svg__node--fail {
+  stroke: var(--red);
+  fill: var(--red-soft);
+}
+
+.wf-cover-svg__node--pending {
+  stroke: var(--line);
+}
+
+.wf-cover-svg__dot--ok {
+  fill: var(--green);
+}
+
+.wf-cover-svg__dot--fail {
+  fill: var(--red);
+}
+
+.wf-cover-svg__dot--pending {
+  fill: var(--ink-4);
+}
+
+.wf-cover-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: var(--primary);
+}
+
+.wf-cover-fallback__tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--chrome-border);
+  background: var(--paper-2);
+  box-shadow: var(--shadow-sm);
+}
