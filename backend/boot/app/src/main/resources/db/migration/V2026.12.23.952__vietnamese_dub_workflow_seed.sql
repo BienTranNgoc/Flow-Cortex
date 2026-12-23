@@ -6,7 +6,11 @@
 -- earlier step, a file that step records, and an input key that is not a stored one (`media`). Step 7 voices the
 -- lines the member approved at step 5, not step 6's output. Step 6 names its stem, because step 8 needs that file.
 --
--- Rollback (valid only while no run, bookmark or review points at the workflow):
+-- A database that ran the earlier branch of this feature already holds these ids with older steps: they are
+-- updated to the steps below. No row is deleted, and past runs keep their own copy of the step definition.
+--
+-- Rollback (valid only while no run, bookmark or review points at the workflow; it removes the workflow and
+-- does not bring back older steps that this script updated):
 --   BEGIN;
 --   DELETE FROM workflow_step WHERE workflow_id = '6b0d5d2a-3c8e-4f1a-9d7b-1e4c5a9f2001';
 --   DELETE FROM workflow WHERE id = '6b0d5d2a-3c8e-4f1a-9d7b-1e4c5a9f2001';
@@ -23,7 +27,12 @@ VALUES (
     'published',
     clock_timestamp(),
     clock_timestamp()
-) ON CONFLICT (id) DO NOTHING;
+) ON CONFLICT (id) DO UPDATE SET
+    name = EXCLUDED.name,
+    is_shared = EXCLUDED.is_shared,
+    visibility = EXCLUDED.visibility,
+    status = EXCLUDED.status,
+    updated_at = EXCLUDED.updated_at;
 
 INSERT INTO workflow_step (id, workflow_id, step_order, name, type, config, input_ref)
 VALUES
@@ -52,4 +61,9 @@ VALUES
          || '{"stepOrder":7,"outputName":"voice.wav","inputKey":"voice","optional":true},'
          || '{"stepOrder":7,"outputName":"voice-manifest.json","inputKey":"manifest"}]}')::jsonb,
      NULL)
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET
+    step_order = EXCLUDED.step_order,
+    name = EXCLUDED.name,
+    type = EXCLUDED.type,
+    config = EXCLUDED.config,
+    input_ref = EXCLUDED.input_ref;
