@@ -119,7 +119,7 @@ describe('RunProgressPage — a dub run', () => {
     vi.mocked(openInCurrentTab).mockClear();
   });
 
-  it('shows the dubbed video first: a player and "Download video" above the step list', async () => {
+  it('shows the dubbed video first: a player and "Download video" above the folded details', async () => {
     const user = userEvent.setup();
     const { calls } = renderRun(dubRun(), { [`GET ${DUBBED_URL}`]: { status: 200, body: LINK } });
 
@@ -128,6 +128,14 @@ describe('RunProgressPage — a dub run', () => {
     expect(block.querySelector('video')).not.toHaveAttribute('autoplay');
     const main = screen.getByRole('main');
     expect(main.querySelectorAll('video')).toHaveLength(1);
+    const details = within(main).getByRole('button', { name: 'Run details' });
+    expect(details).toHaveAttribute('aria-expanded', 'false');
+    expect(main.querySelector('.pipeline-item')).toBeNull();
+    expect(within(main).queryByText('File: clip.mp4')).not.toBeInTheDocument();
+    expect(within(main).queryByRole('button', { name: 'Retry run' })).not.toBeInTheDocument();
+    await user.click(details);
+    expect(within(main).getByText('File: clip.mp4')).toBeInTheDocument();
+    expect(within(main).getByRole('button', { name: 'Retry run' })).toBeInTheDocument();
     const firstStep = main.querySelector('.pipeline-item');
     expect(
       block.compareDocumentPosition(firstStep!) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -154,10 +162,8 @@ describe('RunProgressPage — a dub run', () => {
     await waitFor(() => expect(calls.filter((call) => call.path === DUBBED_URL)).toHaveLength(2));
     expect(within(block).queryByRole('alert')).not.toBeInTheDocument();
 
-    await waitFor(() => {
-      fireEvent.error(block.querySelector('video')!);
-      expect(within(block).getByRole('alert')).toHaveTextContent('Could not play the video.');
-    });
+    fireEvent.error(block.querySelector('video')!);
+    expect(await within(block).findByRole('alert')).toHaveTextContent('Could not play the video.');
     expect(within(block).getByRole('button', { name: 'Download video' })).toBeInTheDocument();
   });
 
@@ -184,7 +190,7 @@ describe('RunProgressPage — a dub run', () => {
     expect(calls.some((call) => call.path.endsWith('/passport'))).toBe(false);
   });
 
-  it('asks what to remember under the steps, without taking the focus', async () => {
+  it('asks what to remember under the run details, without taking the focus', async () => {
     renderRun(dubRun(), {
       [`GET ${DUBBED_URL}`]: { status: 200, body: LINK },
       [`GET ${WORDING_PATH}`]: {
@@ -197,8 +203,8 @@ describe('RunProgressPage — a dub run', () => {
     });
 
     const card = await screen.findByRole('region', { name: 'Wording from your edits' });
-    const lastStep = [...screen.getByRole('main').querySelectorAll('.pipeline-item')].at(-1)!;
-    expect(lastStep.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const details = screen.getByRole('button', { name: 'Run details' });
+    expect(details.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.body).toHaveFocus();
   });
 
@@ -294,6 +300,40 @@ describe('RunProgressPage — a dub run', () => {
 
     expect((await screen.findByRole('alert')).textContent).toBe('You cancelled this video.');
     expect(screen.getByRole('link', { name: 'Dub another video' })).toBeInTheDocument();
+  });
+
+  it('moves focus to the heading when completion folds the step that had it', async () => {
+    const user = userEvent.setup();
+    let body: RunResponse = { ...dubRun(), status: 'running' };
+    const { queryClient } = renderRun(body, {
+      'GET /api/v1/runs/r1': () => ({ status: 200, body }),
+      [`GET ${DUBBED_URL}`]: { status: 200, body: LINK },
+    });
+    await user.click(await screen.findByRole('button', { name: /Extract source audio/ }));
+
+    body = dubRun();
+    await queryClient.invalidateQueries();
+    const heading = await screen.findByRole('heading', { name: 'Run completed' });
+    await waitFor(() => expect(heading).toHaveFocus());
+  });
+
+  it('leaves focus on the step when a run that is not a dub completes, then lists its origin last', async () => {
+    const user = userEvent.setup();
+    let body: RunResponse = { ...otherRun(), status: 'running' };
+    const { queryClient } = renderRun(body, {
+      'GET /api/v1/runs/r1': () => ({ status: 200, body }),
+    });
+    await user.click(await screen.findByRole('button', { name: /Extract source audio/ }));
+
+    body = otherRun();
+    await queryClient.invalidateQueries();
+    await screen.findByRole('heading', { name: 'Run completed' });
+    const step = screen.getByRole('button', { name: /Extract source audio/ });
+    expect(step).toHaveFocus();
+    const follows = (element: HTMLElement) =>
+      step.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(follows(screen.getByRole('button', { name: 'Retry run' }))).toBeTruthy();
+    expect(follows(screen.getByText('File: clip.mp4'))).toBeTruthy();
   });
 
   it('keeps the way back and no dub link on a completed dub run', async () => {
