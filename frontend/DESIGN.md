@@ -56,6 +56,8 @@ colors:
   tone-rose-text: '#b8264b'
   tone-rose-bg: '#fde0e6'
   red: '#b8264b'
+  red-foreground: '#ffffff'
+  red-hover: '#8f1c3b'
   red-soft: '#fde0e6'
   red-strong: '#d12d57'
   red-light: '#b8264b'
@@ -119,8 +121,8 @@ Styling and UI primitives share the `@flow-cortex/ui-kit` foundation: Tailwind C
 - Status: each state pairs a foreground with its `-soft` background (`primary`, `warning`, `green`, `red`, `accent`); pending uses `ink-3` on `line`. Running is `primary` on `primary-soft`; `warning` means "Needs you" and nothing else.
 - Links use `primary`; the header navigation uses `nav-ink` on `paper-2`.
 - Translucent fills are `color-mix(in srgb, var(--token) N%, transparent)` over an opaque token (`primary`, `ink`, `red-strong`, `green-bright`), never an `rgba()` literal.
-- Shadows: `shadow-sm`, `shadow` and `shadow-lg` are ink-tinted (black in dark), `focus-ring` is a 2px `primary` ring, and `shadow-ring-soft` is a 3px `primary-soft` halo for the avatar trigger hover state. A stylesheet takes every `box-shadow` from these tokens; raw shadow values live only in `tokens.css`.
-- Primary button: `primary` fill with `primary-foreground` text, `primary-hover` on hover and press; disabled is flat `paper-3` with `ink-4`; success is `green-soft` with `green` text.
+- Shadows: `shadow-sm`, `shadow` and `shadow-lg` are ink-tinted (black in dark), `scrim` (`color-mix(in srgb, var(--shadow-color) 50%, transparent)`) is the flat modal/drawer backdrop with zero blur, `focus-ring` is a 2px `primary` ring, and `shadow-ring-soft` is a 3px `primary-soft` halo for the avatar trigger hover state. A stylesheet takes every `box-shadow` from these tokens; raw shadow values live only in `tokens.css`.
+- Primary & danger buttons: primary uses `primary` fill with `primary-foreground` text and `primary-hover` on hover and press; danger uses `red` fill with `red-foreground` (`#ffffff` light / `#2a0a10` dark) text and `red-hover` (`#8f1c3b` light / `#ffbcbc` dark) on hover and press; disabled is flat `paper-3` with `ink-4`; success is `green-soft` with `green` text.
 - Workflow categories each pair a `tone-*-text` with its `tone-*-bg`.
 
 ### Auth palette
@@ -159,7 +161,7 @@ The auth card is frosted, but its gradient never drops below 90% `auth-card` any
 
 One family, `--font-sans`: Google Sans Flex Variable, self-hosted from `@fontsource-variable/google-sans-flex` (latin, latin-ext and vietnamese subsets) and imported once in `main.tsx`, falling back to Inter, then the system sans-serif. Every screen, signed-in and auth, uses it; controls inherit it.
 
-The signed-in scale is driven by `--fs-xs` (12px), `--fs-sm` (14px), `--fs-md` / `--text-body` (15px, the `body` size), `--text-card-title` (16px, weight 600), `--fs-lg` / `--text-section` (18px, weight 600), `--fs-xl` (24px) and `--fs-2xl` (28px). Page titles are 24–28px/700 with `-0.02em` tracking; section heads take `-0.01em` tracking. Counts, credits, durations and step numbers use `font-variant-numeric: tabular-nums`.
+The signed-in scale is driven by `--fs-xs` (12px), `--fs-sm` (14px), `--fs-md` / `--text-body` (15px, the `body` size), `--text-card-title` (16px, weight 600), `--fs-lg` / `--text-section` (18px, weight 600), `--fs-xl` (24px) and `--fs-2xl` (28px). Form inputs use `--fs-input` (`--fs-md` on desktop, scaling to `--fs-base` / 16px on `(any-pointer: coarse)` or below 1024px to prevent iOS Safari auto-zoom). Page titles are 24–28px/700 with `-0.02em` tracking; section heads take `-0.01em` tracking. Counts, credits, durations and step numbers use `font-variant-numeric: tabular-nums`.
 
 ## States
 
@@ -167,7 +169,7 @@ Every signed-in page shows the same three states for its primary data, built fro
 
 ## Layout
 
-Pages stay free of horizontal scroll at 375, 768 and 1280px. Vertical and horizontal rhythm follows the `--sp-1..7` scale (4, 8, 12, 16, 24, 32, 48px). Controls (inputs, the search field, buttons, icon buttons and topbar pills) are `control-h` tall: 36px on desktop, and `hit-min` (44px) on `(any-pointer: coarse)` or below 1024px. Sidebar entries stay `hit-min` everywhere, collapsing cleanly into centered 44×44px buttons in the 72px rail without vertical shift. Adjacent controls keep at least 8px apart.
+Pages stay free of horizontal scroll at 375, 768 and 1280px. Vertical and horizontal rhythm follows the `--sp-1..7` scale (4, 8, 12, 16, 24, 32, 48px). Controls (inputs, the search field, buttons, icon buttons and topbar pills) are `control-h` tall (36px on desktop; compact buttons use `control-h-sm` at 32px), and both scale to `hit-min` (44px) alongside `--fs-input` (`--fs-base`, 16px) on `(any-pointer: coarse)` or below 1024px. Sidebar entries stay `hit-min` everywhere, collapsing cleanly into centered 44×44px buttons in the 72px rail without vertical shift. Adjacent controls keep at least 8px apart.
 
 ## Z-Index Scale
 
@@ -209,6 +211,25 @@ Personality: corporate, calm and exact. One curve, `ease-standard`, and three du
 - Card: `paper-2` fill, `card-edge` edge, `shadow-sm`.
 - Icons & Nodi mascot: UI icons use Phosphor (`@phosphor-icons/react/dist/csr/*`, one regular weight family; `ThemeToggle` keeps its own sun and moon glyphs as the one exception). Nodi appears across four consistent artwork surfaces — `NodiMark` (sidebar/header brand mark), `NodiAvatar` (idle/thinking/happy/error states for chat and empty states), `NodiPeek` (5 auth poses) and `HeadsetMascot` (Help Center launcher) — sharing the rounded cyan/teal dome, wavy tail, node antenna and `nodi-*` tokens.
 - Run result summary (Runs page row): up to three `run-thumb-size` (28px) squares, `sm` radius, `card-edge` edge on `paper-3` (the placeholder while an image loads), beside the run name from 768px and under it below, then "N files" in `ink-3`; "Saving files…" replaces both while registration is pending. The thumbnails and the text are not interactive, so they have no hover, focus or active state. Nothing shows while the summary loads or after it fails.
+
+### Shared primitives (`@flow-cortex/ui-kit`)
+
+All 12 flat-chrome, token-driven primitives are exported from `@flow-cortex/ui-kit` with zero router, i18n, or icon-pack dependencies (all user-facing copy and custom icons are passed via props):
+
+- `Button` (`buttonVariants`): `@base-ui/react/button` wrapper with `primary | secondary | ghost | danger` variants, `sm | md | lg | icon` sizes (`--control-h-sm` / `--control-h` / `--hit-min`), width-preserving `loading` (`aria-busy="true"`, focus retained, click blocked), flat disabled fill, and polymorphic `render` prop.
+- `Input` / `Textarea`: linked `label`, `hint`, and `error` (`aria-invalid="true"`, `role="alert"`, `aria-describedby`, `red-strong` border), optional `prefixIcon` / `suffixSlot`, `tabular-nums` character counter, and `--fs-input`.
+- `Select` / `Combobox`: `@base-ui/react/select` and `@base-ui/react/combobox` wrappers (single, searchable, and multi-select with chips), portaled popup at `--z-popover`, full keyboard navigation, and caller-supplied `emptyLabel`.
+- `Dialog` / `Drawer`: `@base-ui/react/dialog` overlays over flat `bg-scrim` (zero blur) at `--z-modal` (`sm` 440px / `md` 560px / `lg` 720px) and `--z-drawer` (`sm` 420px / `md` 560px / `lg` 680px), sticky header/footer framing a `min-h-0 overflow-y-auto` body, `busy` dismiss guard, and focus restoration.
+- `Tabs`: `@base-ui/react/tabs` (`Tabs`, `TabsRoot`, `TabsList`, `TabsTab`, `TabsPanel`) with `underline | pill | segmented` variants, roving tabindex keyboard navigation, and wrapping `tablist`.
+- `DataTable`: semantic `<table>` with sticky `--z-sticky` `thead`, `dense` mode, `mono` (`tabular-nums`), `clip`, responsive `hideBelow`, pinned right column, integrated `SkeletonTableRow` / `EmptyState` / `ErrorState`, and `<768px` stacked labelled cards.
+- `Badge` / `StatusPill` (`badgeVariants`): `neutral | primary | ok | warn | err | info` tones pairing semantic foregrounds with `-soft` surfaces and optional dot/icon alongside visible text.
+- `Toast`: `Toaster` and typed `toast.info` / `ok` / `warn` / `err` / `dismiss` helpers backed by `sonner`, capped at `visibleToasts={3}` at `--z-toast` with tokenized surfaces.
+- `EmptyState` / `ErrorState`: neutral `paper-2` empty view (optional illustration + at most one action) versus `red-soft` / `red` `role="alert"` error view with optional retry button.
+- `Skeleton`: `Skeleton`, `SkeletonLine`, `SkeletonCard`, `SkeletonTableRow`, and `SkeletonControl` wrapping `role="status"` + `aria-busy="true"` with `motion-reduce:animate-none`.
+- `PageHeader`: optional labelled breadcrumb `<nav>`, single `h1`, `max-w-[60ch]` description, status chip strip, and wrapping action cluster.
+- `SplitPane`: 2 or 3 independently scrollable (`min-h-0 min-w-0`) panes with drag + keyboard `role="separator"`, collapsible side panes, and `<1024px` tabs/stacked fallback.
+
+Legacy `ConfirmDialog` remains exported from `@flow-cortex/ui-kit` until UI-2..UI-8 migration completes.
 
 ### Password re-check and API tokens
 

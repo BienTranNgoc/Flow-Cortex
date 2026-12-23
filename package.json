@@ -12,6 +12,9 @@
     "admin",
     "packages/*"
   ],
+  "overrides": {
+    "nwsapi": "2.2.24"
+  },
   "scripts": {
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
