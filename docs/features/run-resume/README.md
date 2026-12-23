@@ -5,7 +5,7 @@ Thành viên chữa một lượt chạy lỗi mà không phải bắt đầu l�
 ## UC-RUN-RES-01 — Thử lại, đặt lại và thực thi một bước lỗi
 
 - **Tác nhân** — Chủ của lượt chạy.
-- **Điều kiện trước** — Bước ở trạng thái `error` và `failure.retryable` là `true` (Thử lại cần thêm `failure.recovery` là `retry`); hoặc bước đang `pending` ngay sau bước đã hoàn tất của một lượt chạy lỗi (Thực thi). Bước người duyệt và lượt chạy Product Video không có các nút này.
+- **Điều kiện trước** — Bước ở trạng thái `error` và `failure.retryable` là `true` (Thử lại cần thêm `failure.recovery` là `retry`); hoặc bước đang `pending` ngay sau bước đã hoàn tất của một lượt chạy lỗi (Thực thi). Bước người duyệt và lượt chạy Ad Video không có các nút này.
 - **Luồng chính** — Thử lại đưa bước về hàng đợi như một lần thử mới. Đặt lại đưa bước về `pending` và lượt chạy vẫn lỗi; sau đó bước đó có đúng một nút Thực thi. Câu trả lời của máy chủ thay thế lượt chạy trong bộ nhớ đệm `['runs', id]` và số dư tín dụng được đọc lại. Trong lúc chờ, cả ba nút bị khóa (`aria-busy`) và không gửi yêu cầu thứ hai.
 - **Luồng thay thế** — Mỗi từ chối có thông báo riêng theo `code` (hàng S5-1 đến S5-19 của bảng lỗi): bước không còn lỗi hoặc lượt chạy đã đổi trạng thái thì đọc lại lượt chạy; bước không thể thử lại thì ẩn Thử lại và giữ Đặt lại; hết lượt thử thì ẩn cả hai; tệp đầu vào đã hết hạn thì mời bắt đầu lượt chạy mới; lượt chạy hoặc workflow đã mất thì hiện khối lỗi.
 - **Kết quả** — Bước thử lại mang `attempt` tăng một; bước đặt lại ở `pending`.
@@ -20,7 +20,7 @@ Máy chủ gọi `RunStartGuards.checkDefs` cho đúng một bước, sau các t
 
 ## UC-RUN-RES-03 — Thử lại cả lượt chạy từ một bước
 
-Nút "Retry run" cạnh nút dừng của trang lượt chạy, chỉ hiện với lượt chạy đã kết thúc và không phải Product Video. Danh sách "From step" chỉ gồm các bước mà mọi bước trước đã hoàn tất. Thành công thì mở lượt chạy mới tại `/workflows/{id}/runs/{newId}`; `WORKFLOW_RETRY_FROM_INVALID` hiện ngay dưới danh sách chọn.
+Nút "Retry run" cạnh nút dừng của trang lượt chạy, chỉ hiện với lượt chạy đã kết thúc và không phải Ad Video. Danh sách "From step" chỉ gồm các bước mà mọi bước trước đã hoàn tất. Thành công thì mở lượt chạy mới tại `/workflows/{id}/runs/{newId}`; `WORKFLOW_RETRY_FROM_INVALID` hiện ngay dưới danh sách chọn.
 
 ## Mã máy đọc được của các từ chối
 

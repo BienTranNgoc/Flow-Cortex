@@ -17722,7 +17722,9 @@ components:
           items:
             $ref: "#/components/schemas/WorkflowStepResponse"
         estimatedCredits:
-          type: integer
+          type:
+          - integer
+          - "null"
           format: int64
         available:
           type: boolean
@@ -20075,7 +20077,9 @@ components:
           items:
             $ref: "#/components/schemas/RunStepResponse"
         chargedCredits:
-          type: integer
+          type:
+          - integer
+          - "null"
           format: int64
         feedback:
           $ref: "#/components/schemas/RunFeedbackResponse"
@@ -20252,13 +20256,17 @@ components:
           format: int32
           description: The token an edit must send back
         chargedCredits:
-          type: integer
+          type:
+          - integer
+          - "null"
           format: int64
           description: "What the step has cost so far, debits minus refunds over all\
             \ its attempts (an iterate step's items included); null while credits\
             \ are switched off"
         estimatedCredits:
-          type: integer
+          type:
+          - integer
+          - "null"
           format: int64
           description: "The step priced from the config the run stored for it, at\
             \ the current prices; null while credits are switched off or when the\
@@ -25685,7 +25693,9 @@ components:
           type: integer
           format: int32
         estimatedCredits:
-          type: integer
+          type:
+          - integer
+          - "null"
           format: int64
       required:
       - description
@@ -31227,7 +31237,9 @@ components:
           type: integer
           format: int32
         estimatedCredits:
-          type: integer
+          type:
+          - integer
+          - "null"
           format: int64
         maxProductImages:
           type: integer
