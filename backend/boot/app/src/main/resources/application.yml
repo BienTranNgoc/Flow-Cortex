@@ -818,8 +818,9 @@ flowcortex:
       duration: 60s
       store-timeout: 250ms
     # How the member chat walks its models. An admin picks and orders them in the console (Model catalog, Chat
-    # models); while none is picked the chat asks default-model alone. Each model gets `attempts` tries with
-    # retry-waits between them, and the next model is asked only while nothing of the answer has streamed.
+    # models); while none is picked the chat walks default-model, one id or a comma list. Each model gets
+    # `attempts` tries with retry-waits between them, and the next model is asked only while nothing of the
+    # answer has streamed.
     # flowcortex.chat.turn-timeout bounds the whole turn.
     chat:
       default-model: ${flowcortex.chat.model}

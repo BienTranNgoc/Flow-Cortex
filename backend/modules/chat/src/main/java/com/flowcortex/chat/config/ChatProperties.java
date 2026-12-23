@@ -6,8 +6,6 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.time.Duration;
-import java.util.Arrays;
-import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
@@ -34,27 +32,12 @@ public record ChatProperties(
     static final int MAX_OUTPUT_TOKENS = 32768;
 
     public ChatProperties {
-        if (parseModels(model).isEmpty()) {
+        if (model != null && model.replace(",", "").isBlank()) {
             throw new IllegalArgumentException("flowcortex.chat.model must list at least one model");
         }
         if (thinkingBudget >= maxOutputTokens) {
             throw new IllegalArgumentException("flowcortex.chat.thinking-budget must be below max-output-tokens");
         }
-    }
-
-    public List<String> models() {
-        return parseModels(model);
-    }
-
-    private static List<String> parseModels(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return List.of();
-        }
-        return Arrays.stream(raw.split(","))
-                .map(String::trim)
-                .filter(entry -> !entry.isEmpty())
-                .distinct()
-                .toList();
     }
 
     /** Messages per day for one member and over everyone, and messages per minute for one member. */
