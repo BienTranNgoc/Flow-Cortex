@@ -452,6 +452,15 @@ class MediaContractSchemaTest {
     }
 
     @Test
+    void videoResultFromTheH3ProviderConformsToTheSchemaAndBeanValidation() {
+        ProviderVideoData result = new ProviderVideoData("vertical_ad_clip_v1", 5, "h3", "minimax-h3", "9:16",
+                "480p", REVISION_ID, IDEMPOTENCY_KEY, "task-1", "mp4");
+
+        assertThat(providerVideoSchema.validate(MAPPER.valueToTree(result))).isEmpty();
+        assertThat(VALIDATOR.validate(result)).isEmpty();
+    }
+
+    @Test
     void providerTimeoutErrorCodeConformsToTheResultSchema() {
         MediaResult failed = new MediaResult("1", JOB_ID, RUN_ID, 1, 0, MediaResult.Status.ERROR, null, null,
                 new MediaError(MediaError.Code.PROVIDER_TIMEOUT, "vendor too slow", true), AT, "worker-1");

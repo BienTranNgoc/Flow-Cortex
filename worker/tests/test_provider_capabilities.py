@@ -33,6 +33,7 @@ from flowcortex_worker.provider.contracts.provider_script_result import Provider
 from flowcortex_worker.provider.contracts.provider_speech_result import ProviderSpeechData
 from flowcortex_worker.provider.contracts.provider_storyboard_result import ProviderStoryboardData
 from flowcortex_worker.provider.contracts.provider_video_result import ProviderVideoData
+from flowcortex_worker.provider.h3_adapter import H3Adapter, H3Config
 from flowcortex_worker.provider.vendor_jobs import (
     VendorJobEnded,
     VendorJobTimeout,
@@ -651,6 +652,20 @@ def test_an_attachable_candidate_is_waited_on_instead_of_submitting() -> None:
     assert outcome.data["providerTaskId"] == "cgt-1"
     assert outcome.data["fingerprint"] == video_fingerprint(adapter)
     assert outcome.data["requestKey"] == REQUEST_KEY
+
+
+@pytest.mark.usefixtures("skip_ffmpeg")
+def test_a_clip_from_the_h3_provider_matches_the_result_contract() -> None:
+    class H3IdentityAdapter(LedgerVideoAdapter):
+        def video_identity(self) -> VideoIdentity:
+            return H3Adapter(H3Config("sk-test", "https://h3.example.com/api/v3")).video_identity()
+
+    events: list[str] = []
+    context, _ = video_context(events)
+
+    outcome = execute(video_job(None), H3IdentityAdapter(events), context)
+
+    assert ProviderVideoData.model_validate(outcome.data).provider == "h3"
 
 
 @pytest.mark.usefixtures("skip_ffmpeg")
