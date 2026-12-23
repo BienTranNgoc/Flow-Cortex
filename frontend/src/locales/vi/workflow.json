@@ -965,8 +965,12 @@
       "placeholder": "Tìm theo tên…"
     },
     "filters": {
-      "legend": "Lọc theo loại bước",
-      "chip": "{{label}} ({{count}})"
+      "legend": "Lọc theo việc cần làm",
+      "all": "Tất cả",
+      "video": "Video",
+      "audio": "Âm thanh",
+      "documents": "Hồ sơ & tài liệu",
+      "text": "Văn bản"
     },
     "sort": {
       "label": "Sắp xếp",
