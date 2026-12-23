@@ -355,10 +355,10 @@
   justify-content: center;
   text-align: center;
   min-height: 440px;
-  border: 1.5px dashed var(--border-strong);
+  border: 1.5px dashed var(--line);
   border-radius: var(--radius-md);
   padding: 2.25rem 1.5rem;
-  background: var(--paper-1);
+  background: var(--paper);
   cursor: pointer;
   transition: border-color var(--dur-quick) ease, background var(--dur-quick) ease;
   gap: 0.75rem;
@@ -495,7 +495,7 @@
   flex: 1;
   border: 0;
   border-radius: 0;
-  background: var(--paper-1);
+  background: var(--paper);
 }
 
 .cv-check-textarea {
@@ -1866,7 +1866,7 @@
   padding: 0.625rem 1rem;
   margin-bottom: 0.75rem;
   border-radius: var(--radius-md);
-  background: var(--paper-1);
+  background: var(--paper);
   border: 1px solid var(--border-subtle);
   color: var(--ink-2);
   font-size: 0.85rem;
@@ -1896,7 +1896,7 @@
   gap: 0.5rem 1rem;
   padding: 0.75rem 1rem;
   border-bottom: 1px solid var(--border-subtle);
-  background: var(--paper-1);
+  background: var(--paper);
 }
 
 .cv-check-stage-inspector__title {
@@ -1945,7 +1945,7 @@
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  background: var(--paper-1);
+  background: var(--paper);
   min-width: 6.5rem;
 }
 
@@ -2033,7 +2033,7 @@
   padding: 0.875rem 1rem;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  background: var(--paper-1);
+  background: var(--paper);
   color: var(--ink);
   font: inherit;
   text-align: left;

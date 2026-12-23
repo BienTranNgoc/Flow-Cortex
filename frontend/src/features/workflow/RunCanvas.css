@@ -92,7 +92,7 @@
   min-height: 0;
   border: 2px solid var(--card-surface);
   border-radius: var(--radius-full);
-  background: var(--border-strong);
+  background: var(--edge);
   opacity: 1;
 }
 
@@ -169,7 +169,7 @@ button.run-canvas__input--button:focus-visible {
 
 .run-canvas__edge-line {
   fill: none;
-  stroke: var(--border-strong);
+  stroke: var(--edge);
   stroke-width: 2;
 }
 
@@ -190,7 +190,7 @@ button.run-canvas__input--button:focus-visible {
 
 .run-canvas__edge-port {
   fill: var(--card-surface);
-  stroke: var(--border-strong);
+  stroke: var(--edge);
   stroke-width: 2;
 }
 

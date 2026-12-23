@@ -180,5 +180,6 @@
     "deleting": "Đang xóa…",
     "deleteFailed": "Chưa xóa được kết nối. Hãy thử lại.",
     "deleted": "Đã xóa {{key}}."
-  }
+  },
+  "turnedOffHint": "Liên hệ quản trị viên để kích hoạt kết nối này."
 }

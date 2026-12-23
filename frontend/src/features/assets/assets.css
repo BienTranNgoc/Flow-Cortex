@@ -549,7 +549,7 @@
   width: 1.375rem;
   height: 1.375rem;
   margin: 0;
-  border: 1.5px solid var(--border-strong);
+  border: 1.5px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--card-surface);
   box-shadow: var(--shadow-sm);

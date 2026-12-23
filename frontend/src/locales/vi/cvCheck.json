@@ -33,7 +33,9 @@
     "analyze": "Đánh giá CV",
     "analyzeWithJd": "Đánh giá độ phù hợp CV & JD",
     "analyzing": "Đang phân tích CV...",
-    "clearJd": "Xóa JD"
+    "clearJd": "Xóa JD",
+    "needCvHint": "Tải lên file CV PDF ở bên trái để bắt đầu đánh giá.",
+    "openPdfNewTab": "Mở trong tab mới"
   },
   "progress": {
     "readPdf": "Đọc file PDF",
@@ -45,7 +47,66 @@
     "canvasRegion": "Tiến trình phân tích CV",
     "canvasTitle": "Tiến trình thực thi",
     "expandCanvas": "Mở rộng đồ thị",
-    "collapseCanvas": "Thu gọn"
+    "collapseCanvas": "Thu gọn",
+    "live": {
+      "completed": "Hoàn tất phân tích — Bấm vào từng bước để xem chi tiết kết quả xử lý",
+      "failed": "Quá trình phân tích bị gián đoạn",
+      "readPdf": "Nodi đang đọc và bóc tách nội dung từ file PDF...",
+      "checkAts": "Nodi đang kiểm tra bố cục và mức độ thân thiện ATS...",
+      "scoreCv": "Nodi đang đánh giá năng lực, thành tích STAR và chấm điểm...",
+      "findJobs": "Nodi đang tìm cơ hội việc làm & bộ câu hỏi phỏng vấn...",
+      "preparing": "Đang chuẩn bị phân tích hồ sơ..."
+    },
+    "hints": {
+      "readPdf": "Trích xuất & phân tích văn bản",
+      "checkAts": "Phân tích cấu trúc CV",
+      "scoreCvJd": "Đánh giá năng lực & đối chiếu JD",
+      "scoreCv": "Đánh giá năng lực & Điểm số",
+      "findJobs": "Matching việc làm & Đề xuất"
+    },
+    "done": {
+      "readPdfSize": "Hoàn tất · {{size}}",
+      "readPdf": "Hoàn tất · Đã đọc nội dung",
+      "checkAtsCount": "Hoàn tất · {{passed}}/{{total}} đạt",
+      "checkAts": "Hoàn tất · Hợp lệ",
+      "scoreCv": "Hoàn tất · {{score}}/100",
+      "generic": "Hoàn tất",
+      "findJobsCount": "Hoàn tất · {{count}} việc"
+    },
+    "verdict": {
+      "good": "Khá tốt",
+      "fair": "Trung bình khá",
+      "improve": "Cần cải thiện"
+    },
+    "badge": {
+      "running": "Đang chạy · Bước {{n}}/4",
+      "completed": "Hoàn tất 4/4 bước",
+      "failed": "Gặp sự cố"
+    },
+    "totalTime": "Tổng thời gian: {{s}} giây",
+    "startedAt": "Chạy lúc {{time}}",
+    "inspectorTitle": "Kết quả: Bước {{n}} — {{label}}",
+    "copiedJson": "Đã sao chép",
+    "copyJson": "Copy kết quả JSON",
+    "viewDetail": "Xem chi tiết",
+    "stageStateLabel": "Trạng thái bước",
+    "status": {
+      "completed": "Đã xong",
+      "running": "Đang chạy",
+      "pending": "Chờ xử lý"
+    },
+    "stageTaskLabel": "Nội dung xử lý",
+    "readPdfFile": "Tệp hồ sơ",
+    "readPdfSize": "Dung lượng",
+    "readPdfMode": "Chế độ",
+    "atsScore": "Chuẩn ATS",
+    "atsChecksCount": "Tiêu chí kiểm tra",
+    "overallScore": "Điểm tổng thể",
+    "scoreWithVerdict": "{{score}}/100 ({{verdict}})",
+    "expScore": "Kinh nghiệm",
+    "skillsScore": "Kỹ năng",
+    "targetRole": "Vị trí phù hợp",
+    "jobsCount": "Việc làm gợi ý"
   },
   "run": {
     "runningTitle": "Đang phân tích CV...",
@@ -77,7 +138,12 @@
     "jdHint": "Dán JD mục tiêu để đánh giá mức độ phù hợp cụ thể, hoặc để trống để chấm điểm CV độc lập.",
     "jdPlaceholder": "Dán bản mô tả công việc (JD) mục tiêu vào đây (yêu cầu kỹ thuật, trách nhiệm công việc, kinh nghiệm)...",
     "maxChars": "Tối đa 20.000 ký tự",
-    "maxCharsJd": "{{count}} / 10.000 ký tự"
+    "maxCharsJd": "{{count}} / 10.000 ký tự",
+    "highlights": {
+      "ats": "Điểm chuẩn ATS",
+      "skills": "Kỹ năng cốt lõi",
+      "star": "Tối ưu STAR"
+    }
   },
   "jdFit": {
     "modeBadge": "Đối chiếu theo JD mục tiêu",
