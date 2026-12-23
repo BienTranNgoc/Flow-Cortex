@@ -173,13 +173,13 @@ describe('CvCheckRunPage', () => {
 
     expect(await screen.findByText('87')).toBeInTheDocument();
     expect(screen.getByText('Strong Spring Boot experience')).toBeInTheDocument();
-    expect(screen.getByTitle(/Xem trước CV PDF đối chiếu|CV PDF reference preview/i)).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: /Ẩn CV PDF|Hide PDF CV/i }));
     expect(screen.queryByTitle(/Xem trước CV PDF đối chiếu|CV PDF reference preview/i)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Hiện CV PDF đối chiếu|Show PDF CV/i }));
     expect(screen.getByTitle(/Xem trước CV PDF đối chiếu|CV PDF reference preview/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Ẩn CV PDF|Hide PDF CV/i }));
+    expect(screen.queryByTitle(/Xem trước CV PDF đối chiếu|CV PDF reference preview/i)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /STAR|câu mô tả/i }));
     expect(await screen.findByText('Work Experience')).toBeInTheDocument();
@@ -268,12 +268,12 @@ describe('CvCheckRunPage', () => {
     const user = userEvent.setup();
 
     expect(await screen.findByText('84')).toBeInTheDocument();
-    const toggleBtn = screen.getByRole('button', { name: /Ẩn CV PDF|Hide PDF CV/i });
-    expect(toggleBtn).toHaveAttribute('aria-pressed', 'true');
+    const toggleBtn = screen.getByRole('button', { name: /Hiện CV PDF đối chiếu|Show PDF CV/i });
+    expect(toggleBtn).toHaveAttribute('aria-pressed', 'false');
     await user.click(toggleBtn);
-    expect(screen.getByRole('button', { name: /Hiện CV PDF đối chiếu|Show PDF CV/i })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: /Ẩn CV PDF|Hide PDF CV/i })).toHaveAttribute(
       'aria-pressed',
-      'false',
+      'true',
     );
 
     await act(async () => {
@@ -313,12 +313,12 @@ describe('CvCheckRunPage', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(/tạm thời không khả dụng|temporarily unavailable/i);
     expect(alert).not.toHaveTextContent('502');
-    expect(screen.getByTitle(/Xem trước CV PDF đối chiếu|CV PDF reference preview/i)).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: /Ẩn CV PDF|Hide PDF CV/i }));
     expect(screen.queryByTitle(/Xem trước CV PDF đối chiếu|CV PDF reference preview/i)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Hiện CV PDF đối chiếu|Show PDF CV/i }));
     expect(screen.getByTitle(/Xem trước CV PDF đối chiếu|CV PDF reference preview/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Ẩn CV PDF|Hide PDF CV/i }));
+    expect(screen.queryByTitle(/Xem trước CV PDF đối chiếu|CV PDF reference preview/i)).not.toBeInTheDocument();
   });
 });

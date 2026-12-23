@@ -101,7 +101,7 @@ function CvRunPageContent({ session }: Readonly<{ session: CvCheckSession }>) {
   const [activeTab, setActiveTab] = useState<ActiveTab>('evaluation');
   const [runTimeline, setRunTimeline] = useState<CvRunTimeline>(() => startTimeline());
   const [elapsedSec, setElapsedSec] = useState(0);
-  const [showPdfPreview, setShowPdfPreview] = useState(true);
+  const [showPdfPreview, setShowPdfPreview] = useState(false);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [translateError, setTranslateError] = useState<string | null>(null);
 

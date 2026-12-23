@@ -1908,8 +1908,17 @@
   height: 580px;
 }
 
+.cv-check-run-pdf-pane .cv-check-pdf-stage {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+}
+
 .cv-check-run-pdf-pane--standalone {
-  height: clamp(440px, calc(100dvh - 220px), 660px);
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  height: clamp(500px, 68dvh, 720px);
 }
 
 @media (min-width: 1100px) {
@@ -1922,8 +1931,8 @@
 
   .cv-check-run-pdf-pane--standalone {
     position: static;
-    height: clamp(440px, calc(100dvh - 220px), 660px);
-    min-height: 440px;
+    height: clamp(500px, 68dvh, 720px);
+    min-height: 500px;
   }
 }
 
