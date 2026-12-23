@@ -43,7 +43,7 @@ flowchart TD
 
 ## Chọn mô hình
 
-Trang **Danh mục mô hình**, tab **Mô hình chat**. Chỉ mô hình vừa trả lời theo luồng vừa gọi được công cụ mới chọn được: hiện là `gemini-3.5-flash-lite` và `gemini-3.8-flash`. Tối đa 5 mô hình, không lặp; danh sách rỗng là quay về mặc định. Mỗi lần lưu ghi audit `chat_chain.update`. Lượt chat bắt đầu sau khi lưu dùng danh sách mới.
+Trang **Danh mục mô hình**, tab **Mô hình chat**. Chỉ mô hình vừa trả lời theo luồng vừa gọi được công cụ mới chọn được: hiện là `gemini-3.5-flash-lite`, `gemini-3.8-flash` và `ollama/qwen3.5:4b`. Tối đa 5 mô hình, không lặp; danh sách rỗng là quay về mặc định. Mỗi lần lưu ghi audit `chat_chain.update`. Lượt chat bắt đầu sau khi lưu dùng danh sách mới.
 
 API: `GET` và `PUT /api/v1/admin/ai/chat-chain`.
 
@@ -73,7 +73,8 @@ API: `GET /api/v1/admin/chat/usage`, `/usage/members`, `/usage/export?by=day|mod
 
 ## Giới hạn
 
-- Mô hình mặc định `gemini-3.5-flash` chưa có mô tả và giá, nên lượt chạy bằng mô hình này có token nhưng không có chi phí, và không xếp được vào danh sách. Google đã đánh dấu mô hình này ngừng khuyến nghị và chuyển yêu cầu sang `gemini-3.6-flash`; đổi mô hình mặc định là quyết định riêng.
+- Mô hình mặc định `ollama/qwen3.5:4b` chạy trên máy chủ của bạn, chi phí 0 credit. Cửa sổ ngữ cảnh là 16384 token (`OLLAMA_CONTEXT_LENGTH`), trong đó câu trả lời dùng tối đa 4096. Khi 20 tin nhắn gần nhất có thể vượt phần còn lại, các tin cũ nhất được bỏ bớt cho vừa, và lịch sử gửi đi luôn bắt đầu bằng một tin của thành viên. Lượt chat chỉ thất bại (`rejected`, được hoàn lượt) khi riêng tin nhắn cuối, cùng chỉ dẫn, công cụ và kết quả công cụ của lượt đó, đã không vừa.
+- Nếu đặt `FLOWCORTEX_CHAT_MODEL=gemini-3.5-flash`: mô hình này chưa có mô tả và giá, nên lượt chạy có token nhưng không có chi phí, và không xếp được vào danh sách.
 
 ## Ca kiểm thử
 

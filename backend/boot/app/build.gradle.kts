@@ -94,6 +94,19 @@ tasks.withType<Test> {
     systemProperty("spring.test.context.cache.maxSize", "8")
     // A real env var, as a deployed environment would set it; clearly a test fixture.
     environment("JWT_SECRET", "test-only-jwt-signing-secret-not-a-real-credential-32b")
+    // The shipped text models run on a local Ollama no test has. The suite stubs Gemini, so it keeps Gemini
+    // chains; the Ollama tests name their models themselves, and ShippedGeminiSlotsTest checks the defaults.
+    environment("FLOWCORTEX_CHAT_MODEL", "gemini-3.5-flash")
+    environment("FLOWCORTEX_LLM_TEXT_DEFAULT_MODEL", "gemini-3.8-flash")
+    environment("FLOWCORTEX_EMBEDDING_MODEL", "gemini-embedding-001")
+    environment("FLOWCORTEX_DUB_TRANSLATE_MODELS", "gemini-3.5-flash-lite,gemini-3.8-flash")
+    environment("FLOWCORTEX_SUPPORT_ASSISTANT_MODEL", "gemini-3.5-flash-lite,gemini-3.8-flash")
+    environment("FLOWCORTEX_IMAGE_INSPECTION_MODELS", "gemini-3.5-flash-lite")
+    environment("FLOWCORTEX_CV_CHECK_MODELS", "gemini-3.5-flash-lite,gemini-3.8-flash")
+    environment("FLOWCORTEX_CV_RANK_MODEL", "gemini-3.5-flash-lite")
+    environment("FLOWCORTEX_QA_QUESTIONS_MODELS", "gemini-3.5-flash-lite")
+    environment("FLOWCORTEX_RUN_INSIGHT_MODELS", "gemini-3.5-flash-lite")
+    environment("FLOWCORTEX_CHAT_MEMORY_MODELS", "gemini-3.8-flash,gemini-3.5-flash-lite")
     // Absolute path to the committed OpenAPI snapshot; the repo root is backend/'s parent.
     systemProperty(
         "flowcortex.openapi.docsFile",

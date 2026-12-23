@@ -49,7 +49,8 @@ class ChatChainServiceTest {
         assertThat(view.updatedAt()).isNull();
         assertThat(view.candidates()).containsExactly(
                 new ChatCandidate(LITE, "gemini", AdapterStatus.PROVIDER_NOT_REGISTERED, false),
-                new ChatCandidate(FLASH, "gemini", AdapterStatus.PROVIDER_NOT_REGISTERED, true));
+                new ChatCandidate(FLASH, "gemini", AdapterStatus.PROVIDER_NOT_REGISTERED, true),
+                new ChatCandidate("ollama/qwen3.5:4b", "ollama", AdapterStatus.PROVIDER_NOT_REGISTERED, true));
     }
 
     @Test

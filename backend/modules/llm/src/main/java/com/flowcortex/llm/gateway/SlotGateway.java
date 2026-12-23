@@ -229,8 +229,8 @@ public final class SlotGateway implements LlmSlots {
     }
 
     /**
-     * Whether the model's vendor reads the call: speech only a speaking vendor, images only Gemini, JSON never the TTS
-     * service, a video only Ark, other input all.
+     * Whether the model's vendor reads the call: speech only a speaking vendor, images only Gemini and Ollama
+     * (whose operator picks a model with vision), JSON never the TTS service, a video only Ark, other input all.
      */
     private static boolean reads(String model, Mode mode, boolean hasVideo, boolean hasImages) {
         ModelVendor vendor = ModelVendor.of(model);
@@ -238,7 +238,7 @@ public final class SlotGateway implements LlmSlots {
             return vendor.speaks();
         }
         if (hasImages) {
-            return vendor == ModelVendor.GEMINI;
+            return vendor == ModelVendor.GEMINI || vendor == ModelVendor.OLLAMA;
         }
         return vendor != ModelVendor.TTS && (!hasVideo || vendor == ModelVendor.ARK);
     }

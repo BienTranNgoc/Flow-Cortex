@@ -84,9 +84,18 @@ class OllamaLlmClientTest {
         assertThat(body.path("messages").path(0).path("content").asString()).isEqualTo(PROMPT);
         assertThat(body.path("temperature").asDouble()).isEqualTo(0.4);
         assertThat(body.path("max_completion_tokens").asInt()).isEqualTo(300);
+        assertThat(body.path("reasoning_effort").asString()).isEqualTo("none");
         assertThat(body.has("response_format")).isFalse();
         assertThat(sent.get().getHeaders().containsHeader("Authorization")).isFalse();
         assertThat(sent.get().getURI().toString()).isEqualTo(URL);
+    }
+
+    @Test
+    void aPromptThatMayNotFitTheWindowIsRejectedWithoutARequest() {
+        LlmTextRequest request = new LlmTextRequest(MODEL, null, "1".repeat(16_384), 0.4, 300);
+
+        assertThat(client(BASE).generateText(request)).isEqualTo(new LlmTextResult.Failed(Kind.REJECTED));
+        assertThat(sent.get()).isNull();
     }
 
     @Test
@@ -116,6 +125,7 @@ class OllamaLlmClientTest {
         JsonNode body = sentBody();
         assertThat(body.path("messages").path(0).path("role").asString()).isEqualTo("system");
         assertThat(body.path("messages").path(1).path("role").asString()).isEqualTo("user");
+        assertThat(body.path("reasoning_effort").asString()).isEqualTo("none");
         assertThat(body.path("response_format").path("type").asString()).isEqualTo("json_schema");
         assertThat(body.path("response_format").path("json_schema").path("schema").path("type").asString())
                 .isEqualTo("object");
