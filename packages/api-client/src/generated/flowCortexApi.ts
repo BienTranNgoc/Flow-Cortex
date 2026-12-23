@@ -6252,6 +6252,14 @@ export interface DefaultBillingProfileResponse {
   profile: BillingProfileResponse;
 }
 
+export interface PlanCampaign {
+  slug: string;
+  name: string;
+  nameEn: string;
+  startsAt: string;
+  endsAt: string;
+}
+
 export type PlanCycleBillingCycle =
   (typeof PlanCycleBillingCycle)[keyof typeof PlanCycleBillingCycle];
 
@@ -6260,10 +6268,18 @@ export const PlanCycleBillingCycle = {
   yearly: 'yearly',
 } as const;
 
+export interface PlanSale {
+  priceVnd: number;
+  percent: number;
+  campaign: PlanCampaign;
+}
+
 export interface PlanCycle {
   billingCycle: PlanCycleBillingCycle;
   priceVnd: number;
   includedCreditsPerMonth: number;
+  /** @nullable */
+  sale: PlanSale | null;
 }
 
 export interface PlanMarketingFeatures {

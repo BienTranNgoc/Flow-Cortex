@@ -7,11 +7,13 @@ import { useFeaturesQuery } from '../../app/useFeatures';
 import { formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { BillingHubHeader } from './BillingHubHeader';
+import { TickIcon, TierIcon } from './ShopIcons';
 import { TopupOpenDialog } from './TopupOpenDialog';
 import { bestValueId, safeReturnPath } from './topups';
 import { useOpenTopup } from './useOpenTopup';
 import { useTopupPackages, useTopupsAvailable } from './useTopups';
 import './billing.css';
+import './shop.css';
 import './topups.css';
 
 /** The credit packages; choosing one opens an order. */
@@ -38,7 +40,7 @@ export function TopupPage() {
       <BillingHubHeader />
 
       {(packages.isPending || features.isPending) && (
-        <div className="topup-grid" role="status" aria-label={t('billing.topup.loading')}>
+        <div className="shop-grid shop-grid--packs" role="status" aria-label={t('billing.topup.loading')}>
           <Skeleton shape="card" count={3} />
         </div>
       )}
@@ -57,7 +59,7 @@ export function TopupPage() {
       )}
       {packages.isSuccess && !features.isPending && rows.length > 0 && (
         <>
-          <div className="topup-head">
+          <div className="shop-head">
             <h2>{t('billing.topup.heading')}</h2>
             <p>{t('billing.topup.subheading')}</p>
           </div>
@@ -74,7 +76,7 @@ export function TopupPage() {
               {opener.failure.detail ?? t('billing.topup.openError')}
             </p>
           )}
-          <ul className="topup-grid">
+          <ul className="shop-grid shop-grid--packs">
             {rows.map((pack, index) => (
               <PackageCard
                 key={pack.id}
@@ -87,7 +89,7 @@ export function TopupPage() {
               />
             ))}
           </ul>
-          <p className="topup-trust">{t('billing.topup.trust')}</p>
+          <p className="shop-trust">{t('billing.topup.trust')}</p>
         </>
       )}
       <TopupOpenDialog opener={opener} />
@@ -118,37 +120,22 @@ function PackageCard({
   const description = copy(pack.description, pack.descriptionEn);
 
   return (
-    <li className="topup-card" data-best={best || undefined}>
-      {best && <span className="topup-card__badge">{t('billing.topup.best')}</span>}
-      <span className="topup-card__icon" aria-hidden="true">
-        <svg width="22" height="22" viewBox="0 0 22 22">
-          {Array.from({ length: steps }, (_, bar) => (
-            <rect
-              key={bar}
-              x={2 + bar * (18 / steps)}
-              y={15 - bar * (12 / steps)}
-              width={18 / steps - 2}
-              height={5 + bar * (12 / steps)}
-              rx="1.5"
-              fill="currentColor"
-              opacity={bar < step ? 1 : 0.25}
-            />
-          ))}
-        </svg>
+    <li className="shop-card" data-best={best || undefined}>
+      {best && <span className="shop-card__badge">{t('billing.topup.best')}</span>}
+      <span className="shop-card__icon" aria-hidden="true">
+        <TierIcon step={step} steps={steps} />
       </span>
-      <h3 className="topup-card__name">{name}</h3>
+      <h3 className="shop-card__name">{name}</h3>
       <div>
-        <p className="topup-card__price">
+        <p className="shop-card__price">
           {t('billing.amount', { amount: formatNumber(pack.priceVnd, locale) })}
         </p>
-        <p className="topup-card__unit">{t('billing.topup.vat')}</p>
+        <p className="shop-card__unit">{t('billing.topup.vat')}</p>
       </div>
-      <p className="topup-card__eyebrow">{eyebrow}</p>
-      <p className="topup-card__text">{description}</p>
-      <p className="topup-card__credits">
-        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-          <path d="M2 7.5 5.5 11 12 3.5" fill="none" stroke="currentColor" strokeWidth="2" />
-        </svg>
+      <p className="shop-card__eyebrow">{eyebrow}</p>
+      <p className="shop-card__text">{description}</p>
+      <p className="shop-card__check">
+        <TickIcon />
         <span>
           {t('billing.topup.creditLine', { credits: formatNumber(pack.credits, locale) })}
         </span>

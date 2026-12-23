@@ -3,6 +3,7 @@ import { SidebarSimple, X } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { UpgradeLink } from '../../features/billing/UpgradeLink';
 import { SidebarNav } from './SidebarNav';
 import type { SidebarMode } from './sidebarMode';
 import './Sidebar.css';
@@ -102,6 +103,7 @@ function Drawer({ open, onOpenChange }: Readonly<DrawerProps>) {
             <X size={20} aria-hidden="true" />
           </button>
         </div>
+        <UpgradeLink onNavigate={onNavigate} />
         <SidebarNav rail={false} onNavigate={onNavigate} />
       </div>
     </dialog>

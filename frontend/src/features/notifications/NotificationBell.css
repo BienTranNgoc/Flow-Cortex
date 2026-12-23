@@ -200,12 +200,17 @@
 
 /* Beside the other topbar actions a right-anchored panel would run off the left edge, so it spans the viewport. */
 @media (max-width: 640px) {
+  /* The unpositioned wrapper lets the panel hang from the sticky header, below its border. */
+  .notification-bell {
+    position: static;
+  }
+
   .notification-bell__panel {
-    position: fixed;
-    top: calc(56px + 0.5rem);
+    top: calc(100% + 1px + 0.5rem);
     right: 1rem;
     left: 1rem;
     width: auto;
+    max-height: min(32rem, calc(100svh - 10rem));
   }
 }
 
