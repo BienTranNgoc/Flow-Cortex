@@ -76,7 +76,7 @@
   "compose": {
     "label": "Write a post",
     "body": "What do you want to share?",
-    "images": "Images",
+    "images": "Choose images",
     "imagesHint": "Up to {{count}} images, PNG, JPEG or WebP, {{max}} MB each. Text and images are visible to everyone who can see your profile.",
     "imageAlt": "Chosen image {{n}}",
     "removeImage": "Remove image {{n}}",

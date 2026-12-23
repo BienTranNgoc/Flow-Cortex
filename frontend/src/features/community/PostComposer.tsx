@@ -26,8 +26,18 @@ export function PostComposer({ username }: Readonly<{ username: string }>) {
   const [workflowId, setWorkflowId] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const chooseButton = useRef<HTMLButtonElement>(null);
+  const focusChoose = useRef(false);
   const previews = useRef<string[]>([]);
   const id = useId();
+
+  // After the render, because a full post has the button disabled until the removed image is gone.
+  useEffect(() => {
+    if (focusChoose.current) {
+      focusChoose.current = false;
+      chooseButton.current?.focus();
+    }
+  }, [images]);
 
   useEffect(() => {
     const made = previews.current;
@@ -91,20 +101,27 @@ export function PostComposer({ username }: Readonly<{ username: string }>) {
         />
       </div>
       <div className="field">
-        <label htmlFor={`${id}-images`}>{t('community.compose.images')}</label>
         <input
           ref={fileInput}
-          id={`${id}-images`}
           type="file"
           multiple
           accept="image/jpeg,image/png,image/webp"
-          aria-describedby={`${id}-images-hint`}
-          disabled={create.isPending || images.length === MAX_IMAGES}
+          hidden
           onChange={(event) => {
             pick([...(event.target.files ?? [])]);
             event.target.value = '';
           }}
         />
+        <button
+          ref={chooseButton}
+          type="button"
+          className="cortex-btn cortex-btn--secondary community-compose__choose"
+          aria-describedby={`${id}-images-hint`}
+          disabled={create.isPending || images.length === MAX_IMAGES}
+          onClick={() => fileInput.current?.click()}
+        >
+          {t('community.compose.images')}
+        </button>
         <p id={`${id}-images-hint`} className="community-list__meta">
           {t('community.compose.imagesHint', { count: MAX_IMAGES, max: MAX_IMAGE_MB })}
         </p>
@@ -122,7 +139,7 @@ export function PostComposer({ username }: Readonly<{ username: string }>) {
                 onClick={() => {
                   setImages(images.filter((other) => other !== image));
                   setProblem(null);
-                  fileInput.current?.focus();
+                  focusChoose.current = true;
                 }}
               >
                 <X size={16} aria-hidden="true" />

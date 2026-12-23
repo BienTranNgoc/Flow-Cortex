@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import { parseReport } from './stepOutputFields';
 
 const CHANNELS = ['telegram', 'email', 'slack'] as const;
@@ -24,4 +25,11 @@ export function parseDelivery(text: string | undefined): Delivery | null {
     repeat: report.repeat === true,
     file: typeof report.file === 'string' ? report.file : null,
   };
+}
+
+/** One sentence: where the message went, or that an earlier try had sent it. */
+export function deliverySentence(delivery: Delivery, t: TFunction): string {
+  return delivery.alreadySent
+    ? t('workflow.delivery.alreadySent')
+    : t(`workflow.delivery.sent.${delivery.channel}`);
 }

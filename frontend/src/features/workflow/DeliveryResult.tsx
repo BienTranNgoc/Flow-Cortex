@@ -1,16 +1,12 @@
 import { useTranslation } from 'react-i18next';
-import type { Delivery } from './deliveryModel';
+import { deliverySentence, type Delivery } from './deliveryModel';
 
 /** Where the message went, and anything the member should know about it. */
 export function DeliveryResult({ delivery }: Readonly<{ delivery: Delivery }>) {
   const { t } = useTranslation();
   return (
     <div className="result-delivery">
-      <p>
-        {delivery.alreadySent
-          ? t('workflow.delivery.alreadySent')
-          : t(`workflow.delivery.sent.${delivery.channel}`)}
-      </p>
+      <p>{deliverySentence(delivery, t)}</p>
       {delivery.file && (
         <p>
           {t('workflow.delivery.file', {
