@@ -97,6 +97,7 @@ const textPairs: [string, string][] = [
   ['tone-violet-text', 'tone-violet-bg'],
   ['tone-amber-text', 'tone-amber-bg'],
   ['green-bright', 'tone-green-bg'],
+  ['green', 'tone-green-bg'],
   ['tone-rose-text', 'tone-rose-bg'],
   ['auth-progress-on', 'auth-progress-from'],
   ['auth-progress-on', 'auth-progress-to'],

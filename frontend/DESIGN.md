@@ -303,6 +303,10 @@ Personality: corporate, calm and exact. One curve, `ease-standard`, and three du
 - Forms and dialogs: grouped `paper-2` sections with `card-edge` edges, `input-bg` fields on `input-border` (`red-strong` when invalid), and kind-locked editing after creation. Native modal `<dialog>` (`paper-3`, `line` edge, `md` radius, `shadow`) handles Asset Picker, Trash (showing linked run counts on `warning-soft`), Restore, Kind Switch and Unsaved Changes; focus starts on the safe action, Escape cancels unless busy, and controls hold `control-h` (`hit-min` below 1024px or on coarse pointers).
 - States: loading uses `BusyRegion` and `Skeleton`; failures use `StatusBlock` with Retry; first-visit empty leads to `/entities/new` with no placeholder cards, and filtered empty announces via `aria-live="polite"` with one-click Clear filters.
 
+## Design guard
+
+`src/app/designGuard.test.ts` fails when a stylesheet reads a token that is declared nowhere, and when a file's count of hand-written values differs from `src/app/designGuard.baseline.json`. It counts font sizes, spacing and radii written without a token, and media query widths other than 480, 768, 1024 and 1440px (a maximum may sit 1px or .02px below). Counts only go down: a higher one needs a token instead, a lower one needs the record updated from the repository root with `UPDATE_DESIGN_GUARD=1 npm test -w flow-cortex-frontend -- designGuard`. The command refuses to raise a count; when a file is renamed, rename its line in the record by hand.
+
 ## Do's and Don'ts
 
 - Do take every colour from a token; no literal colour outside `tokens.css`.

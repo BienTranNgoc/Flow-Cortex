@@ -101,6 +101,10 @@ Hover and press take `dur-quick` (120ms) on `ease-standard`; settling and the dr
 - Card: `card-surface` fill, `card-edge` edge, `--admin-shadow-sm`.
 - Icons: Phosphor, for every interface and navigation icon. The one exception is the ui-kit `ThemeToggle`, which keeps its inline SVG; brand and provider marks keep their own artwork.
 
+## Design guard
+
+`src/app/designGuard.test.ts` fails when a stylesheet reads a token that is declared nowhere, and when a file's count of hand-written values differs from `src/app/designGuard.baseline.json`. It counts font sizes, spacing and radii written without a token, and media query widths other than 480, 768, 1024 and 1440px (a maximum may sit 1px or .02px below). Counts only go down: a higher one needs a token instead, a lower one needs the record updated from the repository root with `UPDATE_DESIGN_GUARD=1 npm test -w flow-cortex-admin -- designGuard`. The command refuses to raise a count; when a file is renamed, rename its line in the record by hand.
+
 ## Do's and Don'ts
 
 - Do take every colour from a token; no literal colour outside `tokens.css`.
