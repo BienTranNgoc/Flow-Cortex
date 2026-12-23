@@ -18,7 +18,17 @@ const JOB_TYPES: Readonly<Record<ExploreJob, readonly string[]>> = {
     'clean_overlay',
   ],
   audio: ['tts', 'generate_speech', 'transcribe', 'separate_audio', 'align_audio'],
-  documents: ['evaluate_cv', 'recommend_jobs', 'document.read', 'docx.export', 'pdf.export'],
+  documents: [
+    'evaluate_cv',
+    'recommend_jobs',
+    'document.read',
+    'docx.export',
+    'pdf.export',
+    'xlsx.export',
+    'csv.export',
+    'table.compute',
+    'table.chart',
+  ],
   text: ['llm.text', 'fixed.text', 'text.validate'],
 };
 
