@@ -1,0 +1,187 @@
+name: ui-capture
+
+# Captures every member and admin screen twice, with the UI of a base commit and with the UI of
+# the checked-out commit, over one backend and one set of sample data (local-e2e/capture/), and
+# uploads both sets as artifacts. Started by hand; a pull request runs it only when it changes the
+# capture itself. Not part of ci-gate.
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Branch to compare with (its merge base with the selected ref is captured)
+        type: string
+        default: development
+  pull_request:
+    paths:
+      - .github/workflows/ui-capture.yml
+      - local-e2e/capture/**
+      - scripts/generate-env.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-capture-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    # Read by `docker compose` over the .env values, so every page that can be switched on is on.
+    env:
+      SPRING_PROFILES_ACTIVE: dev
+      FLOWCORTEX_SUPPORT_ENABLED: "true"
+      FLOWCORTEX_CHAT_ENABLED: "true"
+      FLOWCORTEX_CHAT_MEMORY_ENABLED: "true"
+      FLOWCORTEX_TRASH_ENABLED: "true"
+      FLOWCORTEX_WORKFLOW_SCHEDULES_ENABLED: "true"
+      FLOWCORTEX_AD_VIDEO_ENABLED: "true"
+      FLOWCORTEX_CREDITS_ENABLED: "true"
+      FLOWCORTEX_BILLING_VIETQR_SIMULATION_ENABLED: "true"
+      FLOWCORTEX_PHONE_VERIFICATION_ENABLED: "false"
+      FLOWCORTEX_AUTH_EMAIL_CONFIRMATION_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Check out the base commit
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          BASE_BRANCH: ${{ inputs.base }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            base="$PR_BASE"
+          elif git rev-parse --verify --quiet "refs/remotes/origin/$BASE_BRANCH^{commit}" >/dev/null; then
+            base="$(git merge-base "refs/remotes/origin/$BASE_BRANCH" HEAD)"
+          else
+            echo "::error::the base input names no branch of this repository"
+            exit 1
+          fi
+          if [ "$base" = "$(git rev-parse HEAD)" ]; then
+            echo "::warning::the base commit is the checked-out commit: both sets will look the same"
+          fi
+          git worktree add --detach "$RUNNER_TEMP/base" "$base"
+          echo "Before: $base, after: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+
+      # Bake reads the compose file, so each checkout needs its own .env.
+      - name: Generate .env
+        run: |
+          scripts/generate-env.sh
+          cd "$RUNNER_TEMP/base"
+          "$GITHUB_WORKSPACE/scripts/generate-env.sh"
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build images
+        uses: docker/bake-action@018cb6412ab401ebaa809aa5f85966b74628600f # v7.4.0
+        with:
+          source: .
+          files: docker-compose.yml
+          targets: egress-proxy,backend,frontend,admin
+          load: true
+          set: |
+            backend.cache-from=type=gha,scope=backend
+            frontend.cache-from=type=gha,scope=frontend
+            admin.cache-from=type=gha,scope=admin
+
+      - name: Build the base UI images
+        uses: docker/bake-action@018cb6412ab401ebaa809aa5f85966b74628600f # v7.4.0
+        with:
+          source: ${{ runner.temp }}/base
+          files: docker-compose.yml
+          targets: frontend,admin
+          load: true
+          set: |
+            frontend.tags=flow-cortex-frontend:base
+            frontend.cache-from=type=gha,scope=frontend
+            admin.tags=flow-cortex-admin:base
+            admin.cache-from=type=gha,scope=admin
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: local-e2e/package-lock.json
+
+      - name: Install Playwright
+        working-directory: local-e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Start the stack
+        # Compose adds what these depend on: Postgres, RabbitMQ, the store with its init and the
+        # egress proxy. No worker runs, so nothing that needs a media job or a model finishes.
+        run: |
+          docker compose up -d --no-build --wait --wait-timeout 300 backend api-publish frontend admin
+          curl -fsS --retry 10 --retry-delay 2 --retry-all-errors localhost:8080/readyz
+
+      - name: Seed sample data
+        id: seed
+        run: node local-e2e/capture/seed.mjs "$RUNNER_TEMP/ui-capture"
+
+      - name: Capture after
+        run: |
+          node local-e2e/capture/capture.mjs "$RUNNER_TEMP/ui-capture/after" \
+            "$RUNNER_TEMP/ui-capture/extra-routes.json"
+
+      # The before set is still wanted when a route of the after set failed.
+      - name: Switch to the base UI
+        id: switch
+        if: ${{ !cancelled() && steps.seed.outcome == 'success' }}
+        run: |
+          docker tag flow-cortex-frontend:base flow-cortex-frontend:local
+          docker tag flow-cortex-admin:base flow-cortex-admin:local
+          docker compose up -d --no-build --no-deps --force-recreate --wait --wait-timeout 120 frontend admin
+
+      - name: Capture before
+        if: ${{ !cancelled() && steps.switch.outcome == 'success' }}
+        run: |
+          node local-e2e/capture/capture.mjs "$RUNNER_TEMP/ui-capture/before" \
+            "$RUNNER_TEMP/ui-capture/extra-routes.json"
+
+      - name: Summarise
+        if: ${{ !cancelled() && steps.seed.outcome == 'success' }}
+        run: |
+          node local-e2e/capture/summary.mjs "$RUNNER_TEMP/ui-capture/before" \
+            "$RUNNER_TEMP/ui-capture/after" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload before
+        if: ${{ !cancelled() && steps.seed.outcome == 'success' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ui-capture-before
+          path: ${{ runner.temp }}/ui-capture/before/
+          retention-days: 14
+
+      - name: Upload after
+        if: ${{ !cancelled() && steps.seed.outcome == 'success' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ui-capture-after
+          path: ${{ runner.temp }}/ui-capture/after/
+          retention-days: 14
+
+      - name: Collect diagnostics
+        if: failure()
+        run: |
+          mkdir -p diagnostics
+          docker compose ps -a > diagnostics/ps.txt
+          docker compose logs --no-color --timestamps > diagnostics/logs.txt
+
+      - name: Upload diagnostics
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ui-capture-diagnostics
+          path: diagnostics/
+          retention-days: 3
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
