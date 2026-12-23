@@ -85,6 +85,8 @@ import { TrashFeatureGate } from './features/trash/TrashFeatureGate';
 import { TrashPage } from './features/trash/TrashPage';
 import { CvCheckPage } from './features/cvCheck/CvCheckPage';
 import { CvCheckRunPage } from './features/cvCheck/CvCheckRunPage';
+import { PassportPage } from './features/passport/PassportPage';
+import { WordingMemoryPage } from './features/wording/WordingMemoryPage';
 import { RunProgressPage } from './features/workflow/RunProgressPage';
 import { WorkflowDetailPage } from './features/workflow/WorkflowDetailPage';
 import { WorkflowsListPage } from './features/workflow/WorkflowsListPage';
@@ -128,6 +130,12 @@ function SupportWidgetWhenOn() {
       </Suspense>
     </ErrorBoundary>
   ) : null;
+}
+
+// The public passport page asks for nothing but the passport, so the widget and its requests stay out.
+function SupportWidgetOutsidePassport() {
+  const { pathname } = useLocation();
+  return pathname.startsWith('/p/') ? null : <SupportWidgetWhenOn />;
 }
 
 // A failed chunk renders nothing: the route element sits outside ContainedOutlet's ErrorBoundary.
@@ -218,6 +226,8 @@ export function App() {
             <Route path=":doc/history" element={<LegalHistoryPage />} />
             <Route path=":doc/history/:id" element={<LegalVersionPage />} />
           </Route>
+          {/* Public: a passport's QR code opens it for anyone. */}
+          <Route path="/p/:code" element={<PassportPage />} />
           <Route
             element={
               <VisitorFrame>
@@ -284,6 +294,7 @@ export function App() {
                 path="entities/:entityId/edit"
                 element={<EntityFormPage key="edit" mode="edit" />}
               />
+              <Route path="wording-memory" element={<WordingMemoryPage />} />
               <Route
                 path="trash"
                 element={
@@ -343,7 +354,7 @@ export function App() {
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-        <SupportWidgetWhenOn />
+        <SupportWidgetOutsidePassport />
       </BrowserRouter>
     </QueryClientProvider>
   );

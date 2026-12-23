@@ -114,7 +114,8 @@ final class StepFailureTaxonomy {
         add(rows, Category.VALIDATION, Source.SYSTEM, "duration_exceeded", "no_audio_stream", "speech_too_long",
                 "audio_alignment_out_of_range", "load_template_invalid_input", "load_template_missing_input",
                 "no_beats_detected", "drive_folder_missing", "drive_not_a_folder",
-                "too_many_segments_dropped", "EMPTY_PROMPT", "text_validation_failed", "save_template_invalid",
+                "too_many_segments_dropped", "no_speech_detected", "EMPTY_PROMPT", "text_validation_failed",
+                "save_template_invalid",
                 "data_store_set_invalid",
                 "document_encrypted", "document_old_format", "document_unreadable", "document_no_text", "export_empty",
                 "export_too_large", "delivery_no_text", "delivery_file_too_large",
@@ -155,7 +156,8 @@ final class StepFailureTaxonomy {
         add(rows, Category.PROCESSING, Source.SYSTEM, "audio_extraction_failed", "audio_alignment_failed",
                 "workflow_call_child_failed", "workflow_call_child_cancelled", "separation_failed",
                 "diarization_failed", "beat_detection_failed", "iterate_item_failed", "sibling_failed",
-                "run_cancelled", "compose_failed", "audio_mix_failed", "video_concat_failed");
+                "run_cancelled", "compose_failed", "audio_mix_failed", "video_concat_failed",
+                "voice_alignment_failed");
         add(rows, Category.INTERNAL, Source.SYSTEM, "store_unavailable", "unsupported_step_type");
         return Collections.unmodifiableMap(rows);
     }

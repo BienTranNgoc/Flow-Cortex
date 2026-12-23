@@ -27,6 +27,7 @@ import { MediaStartForm } from './MediaStartForm';
 import { Pipeline } from './Pipeline';
 import { AdVideoStartForm } from './ad-video/AdVideoStartForm';
 import { AD_VIDEO_MC_WORKFLOW_ID } from './ad-video/adVideoSchemas';
+import { isDubWorkflow } from './dubWorkflow';
 import { stepKey } from './stepDisplay';
 import { startProblem, type IncompleteStep, type IncompleteWorkflow } from './startProblem';
 import {
@@ -218,6 +219,7 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
     );
   } else if (!isAdVideo && workflow && !capabilitiesQuery.isPending) {
     const startInput = workflow.startInput;
+    const dub = isDubWorkflow(workflow.steps);
     const inputFields = workflow.inputFields ?? [];
     if (inputFields.length > 0) {
       startForm = (
@@ -236,6 +238,8 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
           disabled={startDisabled}
           onIncomplete={setIncomplete}
           mode={startInput === 'upload' ? 'media' : startInput}
+          dub={dub}
+          unavailable={dub && !workflow.available}
         />
       );
     } else {

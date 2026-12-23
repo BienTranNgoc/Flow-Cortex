@@ -1,0 +1,67 @@
+{
+  "problem": {
+    "length": "Use a Chinese phrase of 2 to 12 characters and wording of up to 40 characters.",
+    "notAllowed": "This looks like a price, number or name. Those change between videos, so they can't be saved.",
+    "full": "Your memory is full (200). Delete one to add another.",
+    "conflict": "Another wording is already remembered for this phrase.",
+    "failed": "Couldn't save. Nothing was remembered.",
+    "undoFailed": "Couldn't undo. Your choice still stands."
+  },
+  "said": {
+    "remembered": "Remembered. Used in videos you start from now on.",
+    "replaced": "Replaced. Used in videos you start from now on.",
+    "declined": "Okay, we won't suggest this again.",
+    "undone": "Undone. Nothing changed in your memory.",
+    "deleted": "Deleted."
+  },
+  "action": {
+    "remember": "Remember",
+    "replace": "Replace",
+    "decline": "Don't remember",
+    "keep": "Keep current",
+    "undo": "Undo",
+    "saving": "Saving…",
+    "tryAgain": "Try again",
+    "openMemory": "Open Wording memory",
+    "addYourself": "Add it yourself"
+  },
+  "card": {
+    "region": "Wording from your edits",
+    "title": "Remember for your next videos?",
+    "current": "Now remembered:",
+    "looking": "Looking for wording to remember…",
+    "failed": "Couldn't suggest wording this time. Your video is not affected.",
+    "none": "No reusable wording found in your edits.",
+    "note": "Only this short phrase is saved. Only you can see it."
+  },
+  "review": {
+    "used": "From your memory:",
+    "unused": "Not used here:",
+    "countOne": "1 line uses your wording.",
+    "countOther": "{{count}} lines use your wording.",
+    "newTab": "in a new tab"
+  },
+  "page": {
+    "title": "Wording memory",
+    "lede": "Used when the same Chinese phrase appears in your next videos. Only you can see this list.",
+    "loading": "Loading your wording…",
+    "loadFailed": "Couldn't load your wording.",
+    "add": "Add wording",
+    "zh": "Chinese phrase",
+    "vi": "Your wording",
+    "hint": "Don't save prices, product names or offers.",
+    "save": "Save",
+    "cancel": "Cancel",
+    "saved": "Saved",
+    "delete": "Delete",
+    "deleteFailed": "Couldn't delete this wording. Try again.",
+    "remembered": "Remembered wording",
+    "empty": "Nothing remembered yet. Edit a line, approve the video, and choose Remember.",
+    "declined": "Not suggested again"
+  },
+  "deleteDialog": {
+    "title": "Delete this wording?",
+    "text": "Videos you already made won't change.",
+    "busy": "Deleting…"
+  }
+}

@@ -28,6 +28,8 @@ ErrorCode = Literal[
     "audio_mix_failed",
     "video_concat_failed",
     "too_many_segments_dropped",
+    "no_speech_detected",
+    "voice_alignment_failed",
 ]
 
 

@@ -25,6 +25,10 @@ import enSchedules from '../locales/en/schedules.json';
 import enBatches from '../locales/en/batches.json';
 import enRunResume from '../locales/en/runResume.json';
 import enWorkflowActions from '../locales/en/workflowActions.json';
+import enDub from '../locales/en/dub.json';
+import enPassport from '../locales/en/passport.json';
+import enWording from '../locales/en/wording.json';
+import enAudience from '../locales/en/audience.json';
 import enSharing from '../locales/en/sharing.json';
 import enReviews from '../locales/en/reviews.json';
 import enTrash from '../locales/en/trash.json';
@@ -56,6 +60,10 @@ import viSchedules from '../locales/vi/schedules.json';
 import viBatches from '../locales/vi/batches.json';
 import viRunResume from '../locales/vi/runResume.json';
 import viWorkflowActions from '../locales/vi/workflowActions.json';
+import viDub from '../locales/vi/dub.json';
+import viPassport from '../locales/vi/passport.json';
+import viWording from '../locales/vi/wording.json';
+import viAudience from '../locales/vi/audience.json';
 import viSharing from '../locales/vi/sharing.json';
 import viReviews from '../locales/vi/reviews.json';
 import viTrash from '../locales/vi/trash.json';
@@ -91,6 +99,10 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
     workflowActions: viWorkflowActions,
     assets: viAssets,
     entities: viEntities,
+    dub: viDub,
+    passport: viPassport,
+    wording: viWording,
+    audience: viAudience,
     sharing: viSharing,
     reviews: viReviews,
     community: viCommunity,
@@ -124,6 +136,10 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
     workflowActions: enWorkflowActions,
     assets: enAssets,
     entities: enEntities,
+    dub: enDub,
+    passport: enPassport,
+    wording: enWording,
+    audience: enAudience,
     sharing: enSharing,
     reviews: enReviews,
     community: enCommunity,

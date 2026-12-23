@@ -276,7 +276,7 @@ class WorkflowsController {
             @Valid @RequestBody StartRunRequest request) {
         UUID currentUserId = currentUserResolver.require(jwt);
         admitWithKey(currentUserId, id, key, http);
-        RunOptions options = request.options() == null ? null : new RunOptions(request.options().voice());
+        RunOptions options = request.options() == null ? null : request.options().toOptions();
         boolean acknowledgeCost = Boolean.TRUE.equals(request.acknowledgeCost());
         RunView started = request.values() == null
                 ? workflowRunService.startRun(currentUserId, id, request.input(), request.uploadId(),

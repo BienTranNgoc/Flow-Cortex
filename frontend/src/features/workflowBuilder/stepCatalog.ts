@@ -62,6 +62,8 @@ export const STEP_CATALOG: readonly StepCatalogEntry[] = [
   entry('separate_audio', 'media', true),
   entry('render_video', 'media', true),
   entry('compose_dub', 'media', true),
+  entry('transcribe', 'media', true),
+  entry('compose_sales_dub', 'media', true),
   entry('inspect', 'media', true),
   entry('contact_sheet', 'media', true),
   entry('detect_shots', 'media', true),
