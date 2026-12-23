@@ -19,6 +19,7 @@ import com.flowcortex.llm.api.LlmChatRequest;
 import io.micrometer.context.ContextSnapshotFactory;
 import jakarta.annotation.PreDestroy;
 import java.time.Clock;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -123,14 +124,16 @@ public class TurnRunner {
                 telemetry.turn("gone", "before_start", 0, 0, started);
                 return;
             }
-            LlmChatRequest request = ChatPromptBuilder.request(properties.model(),
+            List<String> models = properties.models();
+            LlmChatRequest request = ChatPromptBuilder.request(models.getFirst(),
                     store.window(job.conversationId(), job.userSeq(), ChatPromptBuilder.WINDOW), job.language(),
                     memberBlock(job), profiles.declarations(SURFACE), properties.maxOutputTokens(),
                     properties.thinkingBudget());
             ToolContext context = new ToolContext(job.ownerId(), job.conversationId(), Attachments.fromPayload(
                     jsonMapper, store.payloadAt(job.conversationId(), job.userSeq())));
             int maxRounds = Math.min(profiles.profile(SURFACE).maxRounds(), properties.maxToolRounds());
-            ToolRounds.Result result = ToolRounds.run(llm, request, tools, decider, SURFACE, context, listener,
+            LlmChatClient turnClient = models.size() > 1 ? new FallbackChatClient(llm, models) : llm;
+            ToolRounds.Result result = ToolRounds.run(turnClient, request, tools, decider, SURFACE, context, listener,
                     maxRounds, listener::startNewRound);
             if (result.limitReached()) {
                 LOG.warn("chat.turn outcome=tool_rounds_exhausted rounds={}", maxRounds);

@@ -38,11 +38,6 @@ class ModelDescriptorCoverageTest {
     private static final Pattern SLOT_MODELS = Pattern.compile("^" + Pattern.quote(SLOTS) + "\\.([^.]+)\\.models$");
     private static final Set<String> SPEECH_SLOTS = Set.of("dub-speech");
 
-    // gemini-3.5-flash has no value sheet that states its thinking values and temperature, and the chat
-    // default is not this change's to move; the exemption is checked below so it cannot outlive that default.
-    private static final String EXEMPT_PROPERTY = CHAT_MODEL;
-    private static final String EXEMPT_ID = "gemini-3.5-flash";
-
     private static Map<String, String> shipped;
 
     @BeforeAll
@@ -104,12 +99,7 @@ class ModelDescriptorCoverageTest {
         if (!config.containsKey(CHAT_MODEL)) {
             problems.add(CHAT_MODEL + ": the property is absent");
         } else {
-            String chat = environment.getProperty(CHAT_MODEL, "");
-            if (!EXEMPT_ID.equals(chat.trim())) {
-                problems.add("exemption (" + EXEMPT_PROPERTY + ", " + EXEMPT_ID + ") no longer matches the configured "
-                        + chat.trim() + ": remove the exemption");
-                idsByProperty.put(CHAT_MODEL, List.of(chat));
-            }
+            idsByProperty.put(CHAT_MODEL, List.of(environment.getProperty(CHAT_MODEL, "")));
         }
 
         problems.addAll(DescriptorCoverage.missing(idsByProperty, new SeededModelDescriptors(), PROVIDER));
@@ -117,16 +107,17 @@ class ModelDescriptorCoverageTest {
     }
 
     @Test
-    void theShippedDefaultsAreCoveredWithTheChatModelAsTheOneExemption() {
+    void theShippedDefaultsAreCovered() {
         assertThat(problems(shipped)).isEmpty();
     }
 
     @Test
-    void aStaleExemptionFailsNamingIt() {
-        List<String> problems = problems(shippedWith(CHAT_MODEL, "gemini-3.8-flash"));
+    void aChatModelFallbackChainIsCheckedElementByElement() {
+        assertThat(problems(shippedWith(CHAT_MODEL, "gemini-3.5-flash-lite,gemini-3.8-flash"))).isEmpty();
 
+        List<String> problems = problems(shippedWith(CHAT_MODEL, "gemini-3.5-flash-lite,gemini-9-flash"));
         assertThat(problems).hasSize(1);
-        assertThat(problems.get(0)).contains(EXEMPT_PROPERTY).contains(EXEMPT_ID).contains("remove the exemption");
+        assertThat(problems.get(0)).contains(CHAT_MODEL).contains("gemini-9-flash");
     }
 
     @Test
