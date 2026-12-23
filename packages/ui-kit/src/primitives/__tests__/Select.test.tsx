@@ -106,7 +106,8 @@ describe('Combobox', () => {
     // Without an input type the change is taken for autofill, which does not open the list.
     fireEvent.input(input, { target: { value: 'zzzzz' }, inputType: 'insertText' });
 
-    expect(screen.getByText('No providers matched')).toBeInTheDocument();
+    // Base UI ends the first text of a live region with an invisible character.
+    expect(screen.getByRole('status')).toHaveTextContent(/^No providers matched/);
     expect(screen.queryByRole('option')).toBeNull();
 
     fireEvent.input(input, { target: { value: 'OpenAI' }, inputType: 'insertText' });
