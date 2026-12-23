@@ -9,6 +9,7 @@ import { Skeleton } from '../../app/Skeleton';
 import { useFeatures } from '../../app/useFeatures';
 import { formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
+import { CommunitySettings } from '../community/CommunitySettings';
 import { BillingBanner } from '../credits/BillingBanner';
 import { useBalance } from '../credits/useBalance';
 import { AccountDeletionZone } from './AccountDeletionZone';
@@ -99,7 +100,7 @@ export function ProfilePage() {
   const meQuery = useMeQuery();
   const ownProfile = useOwnProfileQuery();
   const totpStatus = useTotpStatusQuery();
-  const { phoneVerification, personalAccessTokens } = useFeatures();
+  const { phoneVerification, personalAccessTokens, community } = useFeatures();
   const credits = useBalance();
   const images = useProfileImagesQuery();
   const avatar = useImageFailure(images.data?.avatar?.url);
@@ -326,6 +327,13 @@ export function ProfilePage() {
           )}
 
           <hr className="profile-card__divider" />
+
+          {community && (
+            <>
+              <CommunitySettings username={ownProfile.data?.username} />
+              <hr className="profile-card__divider" />
+            </>
+          )}
 
           <PrivacySection />
 

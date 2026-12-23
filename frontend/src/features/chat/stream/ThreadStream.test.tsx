@@ -303,4 +303,116 @@ describe('ThreadPane stream', () => {
     await screen.findByText(/Video clip 1: Stopped/);
     await waitFor(() => expect(hub.topics).toEqual(['chat:c1']));
   });
+
+  describe('finished runs', () => {
+    const FAILED_STEP = {
+      id: 's1',
+      stepOrder: 1,
+      type: 'generate_script',
+      mode: 'remote',
+      status: 'error',
+      errorCode: 'provider_busy',
+      outputs: [],
+      failure: { category: 'unavailable', source: 'provider', retryable: true, recovery: 'retry' },
+    };
+    const runMessage = (seq: number, runId: string) => ({
+      id: `run-${seq}`,
+      seq,
+      role: 'assistant',
+      kind: 'run',
+      body: '',
+      payload: { runId },
+      status: 'done',
+      createdAt: '2026-12-23T01:00:00Z',
+    });
+    const json = (body: unknown) => () => new Response(JSON.stringify(body), { status: 200 });
+
+    /** A thread with one failed and one running run, both known to the run history. */
+    function stubRuns() {
+      const loads: Record<string, number> = { failed: 0, live: 0 };
+      const steps: Record<string, object> = {
+        failed: { id: 'failed', workflowId: 'w1', status: 'error', steps: [FAILED_STEP] },
+        live: {
+          id: 'live',
+          workflowId: 'w1',
+          status: 'running',
+          steps: [{ ...FAILED_STEP, status: 'running', pickedUpAt: '2026-12-23T01:00:00Z' }],
+        },
+      };
+      const load = (id: string) => () => {
+        loads[id] = (loads[id] ?? 0) + 1;
+        return json(steps[id])();
+      };
+      const listed = [
+        { id: 'failed', status: 'error' },
+        { id: 'live', status: 'running' },
+      ];
+      const hub = stubHub([USER, runMessage(2, 'failed'), runMessage(3, 'live')], 200, {
+        'GET /api/v1/runs': json({ items: listed, page: 0, size: 100, total: 2 }),
+        'GET /api/v1/capabilities': json({}),
+        'GET /api/v1/runs/failed': load('failed'),
+        'GET /api/v1/runs/live': load('live'),
+        'POST /api/v1/runs/failed/steps/s1/retry': () => {
+          steps.failed = { ...steps.live, id: 'failed' };
+          return json(steps.failed)();
+        },
+      });
+      return { hub, loads };
+    }
+
+    it('load their steps only when the card is opened, while a live run loads at once', async () => {
+      const { hub, loads } = stubRuns();
+      renderThread();
+
+      expect(await screen.findByText(/: Running/)).toBeInTheDocument();
+      expect(screen.getByText('Failed')).toBeInTheDocument();
+      await waitFor(() => expect(hub.topics).toEqual(['chat:c1', 'run:live']));
+      expect(loads.failed).toBe(0);
+
+      const toggle = screen.getByRole('button', { name: 'Show steps' });
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await userEvent.click(toggle);
+
+      expect(await screen.findByText(/: Error/)).toBeInTheDocument();
+      expect(loads.failed).toBe(1);
+      expect(screen.getByRole('button', { name: 'Hide steps' })).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('are followed live again after a retry in the card, also with its steps hidden', async () => {
+      const { hub } = stubRuns();
+      renderThread();
+      await userEvent.click(await screen.findByRole('button', { name: 'Show steps' }));
+      await userEvent.click(await screen.findByRole('button', { name: /^Retry this step/ }));
+      await userEvent.click(screen.getByRole('button', { name: 'Run step again' }));
+
+      await waitFor(() => expect(hub.topics).toEqual(['chat:c1', 'run:failed', 'run:live']));
+      await userEvent.click(screen.getByRole('button', { name: 'Hide steps' }));
+      const before = vi.mocked(fetch).mock.calls.filter(([url]) => url === '/api/v1/runs/failed').length;
+      await act(async () => {
+        hub.push('run.updated', { runId: 'failed' });
+      });
+
+      await waitFor(() =>
+        expect(
+          vi.mocked(fetch).mock.calls.filter(([url]) => url === '/api/v1/runs/failed').length,
+        ).toBeGreaterThan(before),
+      );
+    });
+
+    it('offer nothing once an edit replaced their card', async () => {
+      const { hub } = stubRuns();
+      renderThread();
+      await userEvent.click(await screen.findByRole('button', { name: 'Show steps' }));
+      await userEvent.click(await screen.findByRole('button', { name: /^Retry this step/ }));
+
+      hub.setMessages([{ ...USER, id: 'u2', seq: 4, body: 'Something else' }]);
+      await act(async () => {
+        hub.push('chat.updated', { messageId: 'u2' });
+      });
+
+      expect(await screen.findByText('Something else')).toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: 'Run' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Run step again' })).not.toBeInTheDocument();
+    });
+  });
 });

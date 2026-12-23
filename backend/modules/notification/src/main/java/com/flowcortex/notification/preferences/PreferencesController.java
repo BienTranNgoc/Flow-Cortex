@@ -26,7 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * {@code /api/v1/notifications/preferences}: the caller's own choices. The PATCH body is checked against
- * an allow-list of three boolean fields and either applies completely or writes nothing.
+ * an allow-list of six boolean fields and either applies completely or writes nothing.
  */
 @RestController
 @RequestMapping("/api/v1/notifications/preferences")
@@ -52,7 +52,7 @@ class PreferencesController {
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(
                     mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = PatchBody.class))))
     @ApiResponse(responseCode = "200")
-    @ApiResponse(responseCode = "400", description = "empty body, or a field that is not one of the three booleans",
+    @ApiResponse(responseCode = "400", description = "empty body, or a field that is not one of the six booleans",
             content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                     schema = @Schema(implementation = ProblemDetail.class)))
     @PatchMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
@@ -85,14 +85,17 @@ class PreferencesController {
     }
 
     private static PreferencesView view(Preferences preferences) {
-        return new PreferencesView(preferences.inApp(), preferences.careEmail(), preferences.marketingEmail());
+        return new PreferencesView(preferences.inApp(), preferences.careEmail(), preferences.marketingEmail(),
+                preferences.newFollower(), preferences.postReply(), preferences.postLike());
     }
 
     @Schema(name = "NotificationPreferencesView")
-    record PreferencesView(boolean inApp, boolean careEmail, boolean marketingEmail) {
+    record PreferencesView(boolean inApp, boolean careEmail, boolean marketingEmail, boolean newFollower,
+            boolean postReply, boolean postLike) {
     }
 
     /** Documents the PATCH body for the contract; the handler reads a map and never binds this type. */
-    record PatchBody(Boolean inApp, Boolean careEmail, Boolean marketingEmail) {
+    record PatchBody(Boolean inApp, Boolean careEmail, Boolean marketingEmail, Boolean newFollower, Boolean postReply,
+            Boolean postLike) {
     }
 }

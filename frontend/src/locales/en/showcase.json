@@ -1,0 +1,44 @@
+{
+  "title": "Example of the result",
+  "ownerTitle": "Cover and sample result",
+  "loading": "Loading the cover and sample",
+  "loadError": "Could not load the cover and sample.",
+  "coverAlt": "Cover image",
+  "sampleTitle": "Sample result",
+  "fileNamed": "Sample file {{name}}",
+  "ownerHint": "Everyone who can open this workflow sees these. A sample shows only what you previewed and confirmed.",
+  "sampleHint": "To add a sample, open a completed run of this workflow and choose \"Use as sample result\".",
+  "chooseCover": "Choose cover image",
+  "changeCover": "Change cover image",
+  "removeCover": "Remove cover",
+  "unpin": "Remove sample result",
+  "coverSaved": "Cover saved.",
+  "coverRemoved": "Cover removed.",
+  "unpinned": "Sample result removed.",
+  "saveFailed": "Could not save this change. Try again.",
+  "card": {
+    "text": "Sample result: {{text}}",
+    "available": "Sample result available"
+  },
+  "picker": {
+    "title": "Choose a cover image",
+    "search": "Search your images",
+    "loading": "Loading your images",
+    "failed": "Could not load your images.",
+    "empty": "You have no images in your library yet.",
+    "noMatch": "No image matches your search.",
+    "openLibrary": "Open the library",
+    "more": "Show more",
+    "cancel": "Cancel"
+  },
+  "run": {
+    "pin": "Use as sample result",
+    "pinning": "Saving",
+    "pinned": "This result is the sample of the workflow.",
+    "confirmTitle": "Show this result as the sample?",
+    "previewLoading": "Loading the preview",
+    "previewFailed": "Could not load the preview.",
+    "confirm": "Anyone who can open this workflow will see exactly what is shown here, so check it for private information.",
+    "confirmReplace": "This replaces the current sample. Anyone who can open this workflow will see exactly what is shown here, so check it for private information."
+  }
+}

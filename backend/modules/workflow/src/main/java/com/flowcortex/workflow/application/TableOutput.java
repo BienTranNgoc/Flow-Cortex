@@ -23,7 +23,8 @@ final class TableOutput {
     static final int SAMPLE_ROWS = 60;
     static final int SAMPLE_COLUMNS = 20;
     static final int SAMPLE_CELL_CHARACTERS = 300;
-    static final int SAMPLE_CHARACTERS = 20_000;
+    /** Fits the local model's window even when every character is a digit, which can take a token of its own. */
+    static final int SAMPLE_CHARACTERS = 9_000;
 
     private static final ObjectMapper JSON = new ObjectMapper()
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
@@ -84,7 +85,7 @@ final class TableOutput {
         return rows.size();
     }
 
-    /** Up to 60 rows of up to 20 columns, cells cut to 300 characters, rows added while the cells stay within 20,000. */
+    /** Up to 60 rows of up to 20 columns, cells cut to 300 characters, rows added while the cells stay within 9,000. */
     Sample promptSample() {
         List<String> sampleColumns = columns.subList(0, Math.min(columns.size(), SAMPLE_COLUMNS));
         List<List<String>> sampleRows = new ArrayList<>();

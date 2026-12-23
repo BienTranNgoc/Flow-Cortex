@@ -8,11 +8,13 @@
   "run": {
     "retry": "Retry run",
     "retrying": "Retrying",
+    "sendAgain": "Send it again",
     "fromStep": "From step",
     "fromStepDefault": "The first step that did not complete",
     "fromStepOption": "Step {{order}}: {{name}}"
   },
   "errors": {
+    "repeat": "An earlier run already sent a message, or may have. Confirm to send it again.",
     "credits": "Not enough credits for this step.",
     "incomplete": "This step cannot run yet. Fix the workflow first.",
     "runGone": "This run does not exist.",

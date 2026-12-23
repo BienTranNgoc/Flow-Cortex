@@ -1,0 +1,58 @@
+{
+  "title": "Báo cáo cộng đồng",
+  "eyebrow": "Kiểm duyệt",
+  "description": "Bài viết và trả lời bị thành viên báo xấu. Mỗi nội dung là một dòng, mới bị báo xấu nhất ở trên.",
+  "noun_one": "nội dung",
+  "noun_other": "nội dung",
+  "tableLabel": "Bảng nội dung bị báo xấu",
+  "filter": {
+    "label": "Trạng thái",
+    "open": "Chờ xử lý",
+    "handled": "Đã xử lý"
+  },
+  "refresh": "Tải lại",
+  "retry": "Thử lại",
+  "loading": "Đang tải báo cáo…",
+  "loadFailed": "Không tải được danh sách báo cáo.",
+  "empty": {
+    "open": "Không có báo cáo nào chờ xử lý",
+    "handled": "Chưa có báo cáo nào được xử lý",
+    "hint": "Bài viết và trả lời bị báo xấu sẽ hiện ở đây."
+  },
+  "columns": {
+    "content": "Nội dung",
+    "reports": "Báo cáo",
+    "state": "Hiển thị",
+    "reported": "Báo xấu lần cuối",
+    "actions": "Thao tác"
+  },
+  "kind": {
+    "post": "Bài viết",
+    "reply": "Trả lời"
+  },
+  "by": {
+    "post": "bài viết của {{name}}",
+    "reply": "trả lời của {{name}}"
+  },
+  "imageAlt": "Ảnh {{n}} trong bài viết của {{name}}",
+  "openReports": "Đang chờ: {{n}}",
+  "reasonCount": "{{reason}}: {{n}}",
+  "notes": "Ghi chú của người báo",
+  "actions": {
+    "hide": "Ẩn",
+    "restore": "Khôi phục",
+    "dismiss": "Bỏ qua"
+  },
+  "actionNamed": "{{action}} {{what}}",
+  "actionFailed": "Không thực hiện được thao tác này. Hãy thử lại.",
+  "done": {
+    "hide": "Đã ẩn nội dung. Tác giả được thông báo.",
+    "restore": "Nội dung đã hiển thị trở lại.",
+    "dismiss": "Đã bỏ qua báo cáo. Nội dung giữ nguyên."
+  },
+  "confirm": {
+    "post": "Ẩn bài viết này?",
+    "reply": "Ẩn trả lời này?",
+    "message": "Không thành viên nào còn thấy nội dung này và các báo cáo đang chờ được đóng lại. Tác giả nhận một thông báo, không kèm người báo. Bạn có thể khôi phục sau."
+  }
+}

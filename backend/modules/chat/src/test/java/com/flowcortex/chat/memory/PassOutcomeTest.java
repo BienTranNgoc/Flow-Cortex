@@ -10,13 +10,15 @@ import com.flowcortex.llm.api.LlmJsonResult.Answered;
 import com.flowcortex.llm.api.LlmJsonResult.Blocked;
 import com.flowcortex.llm.api.LlmJsonResult.Failed;
 import com.flowcortex.llm.api.LlmJsonResult.Kind;
+import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class PassOutcomeTest {
 
-    private static final PassBatch SENDS = new PassBatch(List.of(new Sent(7, "user", "a")), 8, false);
-    private static final PassBatch SENDS_CUT = new PassBatch(List.of(new Sent(7, "user", "a")), 8, true);
+    private static final Sent MESSAGE = new Sent(7, "user", "a", Instant.EPOCH);
+    private static final PassBatch SENDS = new PassBatch(List.of(MESSAGE), 8, false);
+    private static final PassBatch SENDS_CUT = new PassBatch(List.of(MESSAGE), 8, true);
     private static final PassBatch SKIPS_ONLY = new PassBatch(List.of(), 10, false);
     private static final LlmJsonResult ANSWERED = new Answered("{}", "m", 1, 1);
     private static final Parsed PARSED = new Parsed(false, List.of());

@@ -42,7 +42,7 @@ describe('PlansPage', () => {
     const note = screen.getByText(/Paid plans open soon/);
     expect(within(note).getByRole('link', { name: 'Top up credits' })).toHaveAttribute(
       'href',
-      '/billing/topups',
+      '/billing/topup',
     );
   });
 

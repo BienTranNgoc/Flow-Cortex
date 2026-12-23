@@ -3,6 +3,7 @@ package com.flowcortex.workflow.web;
 import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.workflow.api.RunOptions;
 import com.flowcortex.workflow.api.RunStepCredits;
+import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.api.WorkflowCostEstimator;
 import com.flowcortex.workflow.api.WorkflowRunService;
 import com.flowcortex.workflow.api.WorkflowService;
@@ -242,6 +243,26 @@ class WorkflowsController {
                         currentUserId));
     }
 
+    /** Replaces the workflow's input form; the owner only. */
+    @ApiResponse(responseCode = "400", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+            schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "403", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+            schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "404", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+            schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "422", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+            schema = @Schema(implementation = ProblemDetail.class)))
+    @Operation(operationId = "setWorkflowInputForm")
+    @ResponseStatus(HttpStatus.OK)
+    @PutMapping(value = "/{id}/input-form", consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<WorkflowResponse> setInputForm(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+            @Valid @RequestBody SetInputFormRequest request) {
+        UUID currentUserId = currentUserResolver.require(jwt);
+        return ResponseEntity.ok(WorkflowResponse.from(workflowService.setInputForm(currentUserId, id,
+                request.fields().stream().map(InputFieldBody::toField).toList()), costs, currentUserId));
+    }
+
     // @ResponseStatus documents 200 for springdoc/orval explicitly, rather than relying on
     // springdoc's undecorated default (runtime status is already 200 via ResponseEntity.ok).
     @ApiResponse(responseCode = "410", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
@@ -256,10 +277,12 @@ class WorkflowsController {
         UUID currentUserId = currentUserResolver.require(jwt);
         admitWithKey(currentUserId, id, key, http);
         RunOptions options = request.options() == null ? null : new RunOptions(request.options().voice());
-        RunResponse body = RunResponse.from(workflowRunService.startRun(currentUserId, id, request.input(),
-                request.uploadId(), request.uploadIds(), request.originalName(), options,
-                Boolean.TRUE.equals(request.acknowledgeCost())), creditAccounts, stepCredits);
-        return ResponseEntity.ok(body);
+        boolean acknowledgeCost = Boolean.TRUE.equals(request.acknowledgeCost());
+        RunView started = request.values() == null
+                ? workflowRunService.startRun(currentUserId, id, request.input(), request.uploadId(),
+                        request.uploadIds(), request.originalName(), options, acknowledgeCost)
+                : workflowRunService.startRun(currentUserId, id, request.values(), options, acknowledgeCost, null);
+        return ResponseEntity.ok(RunResponse.from(started, creditAccounts, stepCredits));
     }
 
     private void admitWithKey(UUID callerId, UUID workflowId, String key, HttpServletRequest http) {

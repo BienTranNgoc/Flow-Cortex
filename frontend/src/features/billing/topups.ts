@@ -1,3 +1,6 @@
+/** Where every link to top up leads, whichever way to pay is on. */
+export const TOPUP_ENTRY_PATH = '/billing/topup';
+/** The VietQR orders: one order lives below this address. */
 export const TOPUPS_PATH = '/billing/topups';
 
 // One leading "/", not "//" or "/\"; control characters are refused because URL parsing drops them.

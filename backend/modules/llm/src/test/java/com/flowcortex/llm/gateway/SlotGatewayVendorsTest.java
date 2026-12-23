@@ -22,6 +22,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import com.flowcortex.llm.api.LlmImage;
 import com.flowcortex.llm.api.LlmJsonResult;
 import com.flowcortex.llm.api.LlmJsonResult.Kind;
 import com.flowcortex.llm.api.LlmSlotRequest;
@@ -30,6 +31,7 @@ import com.flowcortex.llm.api.LlmVideo;
 import com.flowcortex.llm.gateway.GatewayFixture.StubServer;
 import java.io.IOException;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
@@ -76,6 +78,32 @@ class SlotGatewayVendorsTest {
         assertThat(result).isEqualTo(new LlmJsonResult.Answered("[\"ok\"]", "qwen2.5:3b", 0, 0));
         fx.ollama.verify();
         fx.gemini.verify();
+    }
+
+    @Test
+    void anImageCallReachesAnOllamaModelWithItsImages() {
+        fx.expectOllama().andExpect(jsonPath("$.messages[0].content[1].text").value("product_1"))
+                .andExpect(jsonPath("$.messages[0].content[2].image_url.url").value("data:image/jpeg;base64,AQID"))
+                .andRespond(withSuccess(ollamaAnswer("[]"), MediaType.APPLICATION_JSON));
+        LlmSlotRequest request = new LlmSlotRequest("s", null, "check these", SCHEMA, null, null, null,
+                List.of(new LlmImage("product_1", "image/jpeg", new byte[]{1, 2, 3})));
+
+        LlmJsonResult result = withOllama("", "", OLLAMA_BASE, QWEN).generateJson(request);
+
+        assertThat(result).isInstanceOf(LlmJsonResult.Answered.class);
+        fx.ollama.verify();
+    }
+
+    @Test
+    void anImageCallLeavesArkModelsOut(CapturedOutput output) {
+        LlmSlotRequest request = new LlmSlotRequest("s", null, "check these", SCHEMA, null, null, null,
+                List.of(new LlmImage("product_1", "image/jpeg", new byte[]{1, 2, 3})));
+
+        LlmJsonResult result = stubbed("", ARK_KEY, SEED).generateJson(request);
+
+        assertThat(result).isEqualTo(new LlmJsonResult.Failed(Kind.REJECTED));
+        assertThat(output.getAll()).contains("outcome=input_unsupported");
+        fx.ark.verify();
     }
 
     @Test

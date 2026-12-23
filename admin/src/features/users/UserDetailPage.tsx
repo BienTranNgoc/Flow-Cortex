@@ -133,9 +133,14 @@ export function UserDetailPage() {
         title={name || email || t('users.detail.userFallback')}
         description={email}
         actions={
-          user.state ? (
-            <StatusPill tone={stateTone(user.state)} label={stateLabel(t, user.state)} />
-          ) : undefined
+          <>
+            <Link className="cortex-admin-link" to={`/credits/${parsedId.data}`}>
+              {t('users.detail.openCredits')}
+            </Link>
+            {user.state && (
+              <StatusPill tone={stateTone(user.state)} label={stateLabel(t, user.state)} />
+            )}
+          </>
         }
       />
 

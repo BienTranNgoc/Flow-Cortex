@@ -13,9 +13,9 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
- * Refuses a run of another member's workflow that holds a step reading a member connector (a connector call or a
- * drive read): the run would act on the author's chosen request or folder with the starter's connected credentials.
- * A workflow row that no longer exists is left to the start flow.
+ * Refuses a run of another member's workflow that holds a step reading a member connector (a connector call, a drive
+ * read or a delivery): the run would act on the author's chosen request, folder or message with the starter's
+ * connected accounts. A workflow row that no longer exists is left to the start flow.
  */
 @Component
 @Order(0)
@@ -61,9 +61,13 @@ class ConnectorStepOwnerGuard implements RunStartGuard {
         return person.equals(workflowOwner);
     }
 
-    /** Whether a step of this type acts with the credential of a connector its owner connected. */
+    /**
+     * Whether a step of this type acts through an account of the one running it: with the credential of a connector
+     * they connected, or by sending to a chat, channel or address of theirs.
+     */
     static boolean readsMemberConnector(String stepType) {
-        return ConnectorCallStepExecutor.TYPE.equals(stepType) || DriveReadStepExecutor.TYPE.equals(stepType);
+        return ConnectorCallStepExecutor.TYPE.equals(stepType) || DriveReadStepExecutor.TYPE.equals(stepType)
+                || DeliveryStepExecutor.delivers(stepType);
     }
 
     private static boolean callsConnector(StepDef step) {

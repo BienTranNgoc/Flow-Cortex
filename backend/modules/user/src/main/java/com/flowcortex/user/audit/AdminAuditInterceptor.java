@@ -51,7 +51,7 @@ class AdminAuditInterceptor implements HandlerInterceptor, WebMvcConfigurer {
             return true;
         }
         AdminAudit annotation = method.getMethodAnnotation(AdminAudit.class);
-        UUID actor = annotation == null ? null : actorId();
+        UUID actor = annotation == null || annotation.recordedByHandler() ? null : actorId();
         if (actor != null) {
             request.setAttribute(PendingAudit.ATTRIBUTE, new PendingAudit(
                     annotation, actor, actorReader.read(actor), request.getRemoteAddr(), cut(request.getHeader("User-Agent")),

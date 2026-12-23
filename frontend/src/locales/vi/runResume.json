@@ -8,11 +8,13 @@
   "run": {
     "retry": "Chạy lại lượt này",
     "retrying": "Đang chạy lại",
+    "sendAgain": "Gửi lại",
     "fromStep": "Từ bước",
     "fromStepDefault": "Bước đầu tiên chưa hoàn tất",
     "fromStepOption": "Bước {{order}}: {{name}}"
   },
   "errors": {
+    "repeat": "Một lượt chạy trước đã gửi, hoặc có thể đã gửi, tin nhắn. Hãy xác nhận để gửi lại.",
     "credits": "Không đủ credit cho bước này.",
     "incomplete": "Bước này chưa thể chạy. Hãy hoàn thiện quy trình trước.",
     "runGone": "Lượt chạy này không tồn tại.",

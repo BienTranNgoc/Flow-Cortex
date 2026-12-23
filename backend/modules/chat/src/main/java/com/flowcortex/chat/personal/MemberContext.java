@@ -19,10 +19,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * What the chat knows about the member when it answers: stored onboarding answers, the stage and, while remembering
- * is on, the newest remembered facts. Each part is read on its own and a part that cannot be read is left out, so
- * the turn runs as it would without it. A line is logged per failed part with the exception type only: nothing
- * member-derived reaches a log.
+ * What the chat knows about the member when it answers: stored onboarding answers, the stage, the member's own
+ * instructions and, while remembering is on for everyone and for the member, the newest remembered facts. Each
+ * part is read on its own and a part that cannot be read is left out, so the turn runs as it would without it. A
+ * line is logged per failed part with the exception type only: nothing member-derived reaches a log.
  */
 @Component("chatMemberContext")
 public class MemberContext {
@@ -32,15 +32,18 @@ public class MemberContext {
     private final JdbcTemplate jdbcTemplate;
     private final OnboardingProfiles onboarding;
     private final CompletedRuns runHistory;
+    private final InstructionStore instructions;
     private final MemoryFactStore facts;
     private final ChatMemorySwitch memorySwitch;
     private final ChatMemoryProperties memoryProperties;
 
     MemberContext(JdbcTemplate jdbcTemplate, OnboardingProfiles onboarding, CompletedRuns runHistory,
-            MemoryFactStore facts, ChatMemorySwitch memorySwitch, ChatMemoryProperties memoryProperties) {
+            InstructionStore instructions, MemoryFactStore facts, ChatMemorySwitch memorySwitch,
+            ChatMemoryProperties memoryProperties) {
         this.jdbcTemplate = jdbcTemplate;
         this.onboarding = onboarding;
         this.runHistory = runHistory;
+        this.instructions = instructions;
         this.facts = facts;
         this.memorySwitch = memorySwitch;
         this.memoryProperties = memoryProperties;
@@ -53,8 +56,10 @@ public class MemberContext {
     public String block(UUID ownerId, UUID conversationId) {
         Read<Optional<OnboardingProfile>> profile = read("onboarding", () -> onboarding.find(ownerId));
         Stage stage = conversationStage(ownerId, conversationId, profile);
+        Read<Optional<String>> wishes = read("instructions", () -> instructions.find(ownerId));
         List<Fact> remembered = remembered(ownerId);
-        return MemberBlock.render(profile.readable() ? profile.value().orElse(null) : null, stage, remembered);
+        return MemberBlock.render(profile.readable() ? profile.value().orElse(null) : null, stage,
+                wishes.readable() ? wishes.value().orElse("") : "", remembered);
     }
 
     /** The member's stage now, for the greeting of a conversation that does not exist yet; never settles anything. */
@@ -102,7 +107,8 @@ public class MemberContext {
         if (!memorySwitch.enabled()) {
             return List.of();
         }
-        Read<List<Fact>> found = read("memory", () -> facts.newest(ownerId, memoryProperties.factsPerTurn()));
+        Read<List<Fact>> found = read("memory", () -> facts.optedOut(ownerId) ? List.of()
+                : facts.newest(ownerId, memoryProperties.factsPerTurn()));
         return found.readable() ? found.value() : List.of();
     }
 

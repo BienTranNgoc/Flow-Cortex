@@ -1,6 +1,8 @@
 import {
   BookOpen,
   Books,
+  ChartBar,
+  ChatCenteredText,
   ChatsCircle,
   ChatText,
   ClipboardText,
@@ -26,6 +28,7 @@ import {
   Tag,
   UserGear,
   Users,
+  UsersThree,
   Waveform,
   type Icon,
 } from '@phosphor-icons/react';
@@ -88,6 +91,12 @@ export const NAV: NavGroup[] = [
         key: 'moderation.report.view',
       },
       {
+        label: 'common.shell.nav.items.communityReports',
+        path: '/community-reports',
+        icon: UsersThree,
+        key: 'moderation.report.view',
+      },
+      {
         label: 'common.shell.nav.items.approvals',
         path: '/approvals',
         icon: ListChecks,
@@ -104,8 +113,7 @@ export const NAV: NavGroup[] = [
         label: 'common.shell.nav.items.credits',
         path: '/credits',
         icon: Coins,
-        disabled: true,
-        tag: COMING_SOON,
+        key: 'user.account.view',
       },
       {
         label: 'common.shell.nav.items.providers',
@@ -124,6 +132,12 @@ export const NAV: NavGroup[] = [
         path: '/payment-settings',
         icon: CreditCard,
         key: 'payment.setting.view',
+      },
+      {
+        label: 'common.shell.nav.items.paymentReviews',
+        path: '/payment-reviews',
+        icon: ListChecks,
+        key: 'payment.review.view',
       },
     ],
   },
@@ -277,6 +291,18 @@ export const NAV: NavGroup[] = [
         path: '/chat/settings',
         icon: ChatsCircle,
         key: 'platform.setting.view',
+      },
+      {
+        label: 'common.shell.nav.items.chatUsage',
+        path: '/chat/usage',
+        icon: ChartBar,
+        key: 'ai.model.view',
+      },
+      {
+        label: 'common.shell.nav.items.chatConversations',
+        path: '/chat/conversations',
+        icon: ChatCenteredText,
+        key: 'chat.conversation.view',
       },
     ],
   },

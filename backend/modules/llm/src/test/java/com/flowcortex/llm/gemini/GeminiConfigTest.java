@@ -10,6 +10,7 @@ import com.flowcortex.llm.descriptor.SeededModelDescriptors;
 import com.flowcortex.llm.ark.ArkConfig;
 import com.flowcortex.llm.ark.ArkFiles;
 import com.flowcortex.llm.ark.ArkModelPort;
+import com.flowcortex.llm.catalog.SlotChainStore;
 import com.flowcortex.llm.cooldown.CooldownGate;
 import com.flowcortex.llm.ollama.OllamaConfig;
 import com.flowcortex.llm.ollama.OllamaModelPort;
@@ -34,6 +35,8 @@ class GeminiConfigTest {
             .withBean(CooldownGate.class, () -> mock(CooldownGate.class))
             .withBean(ArkFiles.class, () -> mock(ArkFiles.class))
             .withBean(ModelDescriptors.class, SeededModelDescriptors::new)
+            .withBean(SlotChainStore.class, () -> mock(SlotChainStore.class))
+            .withPropertyValues("flowcortex.llm.chat.default-model=gemini-3.5-flash", "flowcortex.llm.chat.attempts=1")
             .withUserConfiguration(GeminiConfig.class, ArkConfig.class, OllamaConfig.class, TtsConfig.class);
 
     @Test

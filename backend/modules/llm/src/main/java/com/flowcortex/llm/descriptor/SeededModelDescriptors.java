@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component;
  * leaves unstated is not filled in. Pages per model: {@code https://ai.google.dev/gemini-api/docs/models/<id>}
  * plus {@code /docs/deprecations} and {@code /docs/thinking}; the thinking and sampling cells also cite
  * {@code /docs/whats-new-gemini-3.6} (3.5 Flash-Lite) and {@code /docs/whats-new-gemini-3.8} (3.8 Flash).
- * The Ollama model is the exception: its limits are operator-side values, not vendor-published ones.
+ * The Ollama models are the exception: their limits are operator-side values, not vendor-published ones.
  * The set is checked on construction, so an invalid edit stops the application from starting.
  */
 @Component
@@ -32,7 +32,7 @@ public class SeededModelDescriptors implements ModelDescriptors {
     private final List<ModelDescriptor> descriptors;
 
     public SeededModelDescriptors() {
-        List<ModelDescriptor> seeded = List.of(flashLite35(), flash38(), qwen25Local()).stream()
+        List<ModelDescriptor> seeded = List.of(flashLite35(), flash38(), qwen25Local(), qwen35Local()).stream()
                 .sorted(Comparator.comparing(ModelDescriptor::id))
                 .toList();
         List<String> violations = DescriptorRules.violations(seeded);
@@ -70,6 +70,17 @@ public class SeededModelDescriptors implements ModelDescriptors {
                 "ollama/qwen2.5:3b", "ollama", "qwen2.5", List.of(Modality.TEXT), new Limits(32_768, 8_192), false,
                 StructuredOutput.RESPONSE_SCHEMA, new Thinking(Knob.NONE, List.of(), null),
                 true, Status.STABLE, null, null, null);
+    }
+
+    /**
+     * The shipped default for every text call. Its context is the one the compose file gives the server
+     * ({@code OLLAMA_CONTEXT_LENGTH}), and every request turns its thinking off, so it has no thinking knob.
+     */
+    private static ModelDescriptor qwen35Local() {
+        return new ModelDescriptor(
+                "ollama/qwen3.5:4b", "ollama", "qwen3.5", List.of(Modality.TEXT, Modality.IMAGE),
+                new Limits(16_384, 8_192), true, StructuredOutput.RESPONSE_SCHEMA,
+                new Thinking(Knob.NONE, List.of(), null), true, Status.STABLE, null, null, null);
     }
 
     /** Thinking {@code level}; {@code minimal} is rejected by the vendor, so it is not an admissible value. */

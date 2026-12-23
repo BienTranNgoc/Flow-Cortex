@@ -38,10 +38,12 @@
     "workflows": "Workflows",
     "cvCheck": "Check CV",
     "chat": "Chat",
+    "community": "Community",
     "runs": "Runs",
     "assets": "Assets",
     "entities": "Entities",
     "drive": "Drive",
+    "trash": "Trash",
     "integrations": "Integrations",
     "docs": "Docs",
     "docsGroup": "Docs sections",
@@ -78,9 +80,14 @@
   },
   "state": {
     "retry": "Retry",
+    "loading": "Loading…",
     "empty": "There are no workflows yet.",
     "noMatch": "No workflow matches your search.",
     "clearFilters": "Clear filters"
+  },
+  "dialog": {
+    "loadFailed": "This dialog could not be loaded.",
+    "close": "Close"
   },
   "networkStatus": {
     "offline": "You are offline. Changes will not load until you reconnect.",

@@ -3,11 +3,13 @@ import {
   createAdminAiCatalogModel,
   deleteAdminAiCatalogModel,
   getAdminAiCapability,
+  getAdminAiChatChain,
   listAdminAiCapabilities,
   listAdminAiCatalogModels,
   listAdminAiModelDescriptors,
   replaceAdminAiCapability,
   replaceAdminAiCatalogModel,
+  replaceAdminAiChatChain,
   switchAdminAiCatalogCapability,
   unwrap,
   type CatalogCapabilityRequest,
@@ -20,6 +22,7 @@ export const CATALOG_MODELS_PAGE_SIZE = 50;
 
 const CAPABILITIES_KEY = ['admin', 'ai', 'capabilities'] as const;
 const DESCRIPTORS_KEY = ['admin', 'ai', 'model-descriptors'] as const;
+const CHAT_CHAIN_KEY = ['admin', 'ai', 'chat-chain'] as const;
 
 type SuccessData<T> = Extract<T, { status: 200 | 201 | 204 }> extends { data: infer D } ? D : never;
 
@@ -68,6 +71,22 @@ export function useModelDescriptors(enabled = true) {
     queryFn: () => unwrapSuccess(listAdminAiModelDescriptors(authHeaders())),
     enabled,
     staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useChatChain() {
+  return useQuery({
+    queryKey: CHAT_CHAIN_KEY,
+    queryFn: () => unwrapSuccess(getAdminAiChatChain(authHeaders())),
+  });
+}
+
+export function useReplaceChatChainMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (models: string[]) =>
+      unwrapSuccess(replaceAdminAiChatChain({ models }, authHeaders())),
+    onSuccess: (chain) => queryClient.setQueryData(CHAT_CHAIN_KEY, chain),
   });
 }
 

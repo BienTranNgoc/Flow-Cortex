@@ -1,5 +1,6 @@
 package com.flowcortex.billing.webhook;
 
+import com.flowcortex.billing.ledger.LedgerDecision;
 import com.flowcortex.billing.payment.PaymentProviderEvent;
 import com.flowcortex.billing.provider.CallbackVerification;
 import com.flowcortex.billing.provider.PaymentOrderLookup;
@@ -24,7 +25,7 @@ import tools.jackson.databind.JsonNode;
  * 204 otherwise.
  */
 @Component
-class PaymentWebhookIngest {
+public class PaymentWebhookIngest {
 
     static final String PROVIDER = "momo";
 
@@ -52,45 +53,53 @@ class PaymentWebhookIngest {
     }
 
     HttpStatus handle(byte[] body, String remoteAddress, Instant receivedAt) {
+        return handle(PROVIDER, body, remoteAddress, receivedAt);
+    }
+
+    /** One callback of the provider with this key; {@code remoteAddress} is kept with the row. */
+    public HttpStatus handle(String provider, byte[] body, String remoteAddress, Instant receivedAt) {
         long started = System.nanoTime();
-        Outcome outcome = decide(body, remoteAddress, receivedAt);
-        telemetry.handled(PROVIDER, outcome.disposition, outcome.reason, Duration.ofNanos(System.nanoTime() - started));
+        Outcome outcome = decide(provider, body, remoteAddress, receivedAt);
+        telemetry.handled(provider, outcome.disposition, outcome.reason, Duration.ofNanos(System.nanoTime() - started));
         return outcome.status;
     }
 
     private record Outcome(HttpStatus status, String disposition, String reason) {
     }
 
-    private Outcome decide(byte[] body, String remoteAddress, Instant receivedAt) {
-        Optional<PaymentProvider> provider = providers.find(PROVIDER);
-        if (provider.isEmpty()) {
+    private Outcome decide(String provider, byte[] body, String remoteAddress, Instant receivedAt) {
+        Optional<PaymentProvider> adapter = providers.find(provider);
+        if (adapter.isEmpty()) {
             return new Outcome(HttpStatus.NOT_FOUND, WebhookTelemetry.DISABLED, "provider_disabled");
         }
-        CallbackVerification verification = provider.get().verifyCallback(body);
+        CallbackVerification verification = adapter.get().verifyCallback(body);
         return switch (verification) {
-            case CallbackVerification.Rejected rejected -> refuse(rejected, body, remoteAddress, receivedAt);
-            case CallbackVerification.Verified verified -> crossCheckAndStore(verified, body, remoteAddress, receivedAt);
+            case CallbackVerification.Rejected rejected ->
+                    refuse(provider, rejected, body, remoteAddress, receivedAt);
+            case CallbackVerification.Verified verified ->
+                    crossCheckAndStore(provider, verified, body, remoteAddress, receivedAt);
         };
     }
 
-    private Outcome refuse(CallbackVerification.Rejected rejected, byte[] body, String remoteAddress, Instant receivedAt) {
+    private Outcome refuse(String provider, CallbackVerification.Rejected rejected, byte[] body, String remoteAddress,
+            Instant receivedAt) {
         String reason = rejected.reason();
         if (SIGNATURE_MISMATCH.equals(reason)) {
-            telemetry.signatureMismatch(PROVIDER);
+            telemetry.signatureMismatch(provider);
         }
         boolean verified = REFERENCE_NOT_OURS.equals(reason) || EVENT_OUT_OF_BOUNDS.equals(reason);
-        Optional<UUID> row = recordRejected(rejected.requestId(), reason, body, remoteAddress, receivedAt);
+        Optional<UUID> row = recordRejected(provider, rejected.requestId(), reason, body, remoteAddress, receivedAt);
         if (EVENT_OUT_OF_BOUNDS.equals(reason)) {
-            telemetry.outOfBounds(PROVIDER, row.map(UUID::toString).orElse("unwritten"));
+            telemetry.outOfBounds(provider, row.map(UUID::toString).orElse("unwritten"));
         }
         if (REFERENCE_NOT_OURS.equals(reason)) {
-            telemetry.referenceNotOurs(PROVIDER, row.map(UUID::toString).orElse("unwritten"));
+            telemetry.referenceNotOurs(provider, row.map(UUID::toString).orElse("unwritten"));
         }
         return new Outcome(verified ? HttpStatus.NO_CONTENT : HttpStatus.UNAUTHORIZED, WebhookTelemetry.REJECTED, reason);
     }
 
-    private Outcome crossCheckAndStore(CallbackVerification.Verified verified, byte[] body, String remoteAddress,
-            Instant receivedAt) {
+    private Outcome crossCheckAndStore(String provider, CallbackVerification.Verified verified, byte[] body,
+            String remoteAddress, Instant receivedAt) {
         PaymentProviderEvent event = verified.event();
         String requestId = verified.requestId() != null ? verified.requestId() : "unidentified:" + UUID.randomUUID();
 
@@ -100,23 +109,23 @@ class PaymentWebhookIngest {
             if (orders == null) {
                 throw new IllegalStateException("no order lookup is available");
             }
-            order = orders.find(PROVIDER, event.reference().operationRef());
+            order = orders.find(provider, event.reference().operationRef());
         } catch (RuntimeException e) {
-            recordRejected(requestId, "cross_check_unavailable", body, remoteAddress, receivedAt);
+            recordRejected(provider, requestId, "cross_check_unavailable", body, remoteAddress, receivedAt);
             return new Outcome(HttpStatus.SERVICE_UNAVAILABLE, WebhookTelemetry.REJECTED, "cross_check_unavailable");
         }
         String mismatch = mismatch(order, verified.payload(), event);
         if (mismatch != null) {
-            recordRejected(requestId, mismatch, body, remoteAddress, receivedAt);
+            recordRejected(provider, requestId, mismatch, body, remoteAddress, receivedAt);
             return new Outcome(HttpStatus.NO_CONTENT, WebhookTelemetry.REJECTED, mismatch);
         }
         try {
-            return switch (repository.insertAccepted(PROVIDER, requestId, event, body, remoteAddress, receivedAt)) {
+            return switch (repository.insertAccepted(provider, requestId, event, body, remoteAddress, receivedAt)) {
                 case ACCEPTED -> new Outcome(HttpStatus.NO_CONTENT, WebhookTelemetry.ACCEPTED, null);
                 case DUPLICATE -> new Outcome(HttpStatus.NO_CONTENT, WebhookTelemetry.DUPLICATE, null);
             };
         } catch (RuntimeException e) {
-            telemetry.writeFailed(PROVIDER, e);
+            telemetry.writeFailed(provider, e);
             return new Outcome(HttpStatus.SERVICE_UNAVAILABLE, WebhookTelemetry.REJECTED, "write_failed");
         }
     }
@@ -130,20 +139,26 @@ class PaymentWebhookIngest {
         if (partner == null || !partner.isString() || !partner.asString().equals(order.get().merchantCode())) {
             return "merchant_mismatch";
         }
-        if (event.amount() == null || event.amount() != order.get().amountVnd()) {
+        if (event.amount() == null
+                || event.amount() != order.get().amountVnd() && !refundsPart(event, order.get().amountVnd())) {
             return "amount_mismatch";
         }
         return null;
     }
 
+    /** A refund may give back less than was paid; the ledger keeps it for a person and moves nothing. */
+    private static boolean refundsPart(PaymentProviderEvent event, long paidVnd) {
+        return event.amount() > 0 && event.amount() < paidVnd && LedgerDecision.statesRefund(event);
+    }
+
     /** A failed evidence write is logged and never changes the answer. */
-    private Optional<UUID> recordRejected(String requestId, String reason, byte[] body, String remoteAddress,
-            Instant receivedAt) {
+    private Optional<UUID> recordRejected(String provider, String requestId, String reason, byte[] body,
+            String remoteAddress, Instant receivedAt) {
         String id = requestId != null ? requestId : "unidentified:" + UUID.randomUUID();
         try {
-            return Optional.of(repository.insertRejected(PROVIDER, id, reason, body, remoteAddress, receivedAt));
+            return Optional.of(repository.insertRejected(provider, id, reason, body, remoteAddress, receivedAt));
         } catch (RuntimeException e) {
-            telemetry.rejectedRowFailed(PROVIDER, reason);
+            telemetry.rejectedRowFailed(provider, reason);
             return Optional.empty();
         }
     }

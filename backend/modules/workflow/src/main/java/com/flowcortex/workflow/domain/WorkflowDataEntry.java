@@ -37,6 +37,10 @@ public class WorkflowDataEntry {
     @Column(name = "size_bytes", nullable = false)
     private int sizeBytes;
 
+    /** The owner's consent that a run started by another member reads this entry. */
+    @Column(name = "readable_by_runners", nullable = false)
+    private boolean readableByRunners;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -67,6 +71,14 @@ public class WorkflowDataEntry {
         }
         this.sizeBytes = sizeBytes;
         this.updatedAt = now;
+    }
+
+    public void markReadableByRunners(boolean readable) {
+        this.readableByRunners = readable;
+    }
+
+    public boolean isReadableByRunners() {
+        return readableByRunners;
     }
 
     public UUID getId() {

@@ -14,6 +14,8 @@ interface ExportCsvButtonProps {
   /** Key of the lower-case noun with `_one`/`_other` forms, used to say how many rows the file holds. */
   nounKey: string;
   disabled?: boolean;
+  /** Key of the sentence for a cut-off file, for a list that is not ordered newest first. */
+  cappedKey?: string;
 }
 
 type Outcome =
@@ -26,8 +28,13 @@ function failureKey(error: unknown): string {
   return 'common.shell.export.failed';
 }
 
-/** Downloads the export and says whether the file holds every matching row or only the newest ones. */
-export function ExportCsvButton({ url, nounKey, disabled = false }: Readonly<ExportCsvButtonProps>) {
+/** Downloads the export and says whether the file holds every matching row or only the first ones. */
+export function ExportCsvButton({
+  url,
+  nounKey,
+  disabled = false,
+  cappedKey = 'common.shell.export.capped',
+}: Readonly<ExportCsvButtonProps>) {
   const { t } = useTranslation();
   const [working, setWorking] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | undefined>();
@@ -52,7 +59,7 @@ export function ExportCsvButton({ url, nounKey, disabled = false }: Readonly<Exp
   } else if (outcome?.kind === 'done') {
     message =
       outcome.total !== undefined && outcome.total > EXPORT_ROW_CAP
-        ? t('common.shell.export.capped', {
+        ? t(cappedKey, {
             shown: formatNumber(EXPORT_ROW_CAP, locale),
             total: formatNumber(outcome.total, locale),
             noun: t(nounKey, { count: outcome.total }),

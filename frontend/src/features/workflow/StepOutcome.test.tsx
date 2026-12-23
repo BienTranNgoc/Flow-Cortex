@@ -161,7 +161,97 @@ describe('the iterate view', () => {
   });
 });
 
+describe('a chart', () => {
+  const chart = (type: string, values: string[]) =>
+    JSON.stringify({
+      chart: { type, title: 'Doanh thu', label: 'Khu', values },
+      rows: [
+        { Khu: 'A', Tổng: 30, SL: 1 },
+        { Khu: 'B', Tổng: 10, SL: null },
+      ],
+    });
+
+  it('is a named picture whose numbers open as a table', async () => {
+    const user = userEvent.setup();
+    const { container } = show(chart('bar', ['Tổng', 'SL']), { type: 'table.chart' });
+
+    expect(screen.getByRole('img', { name: 'Chart: Doanh thu' })).toBeInTheDocument();
+    expect(container.querySelectorAll('rect > title')).toHaveLength(3);
+    await user.click(screen.getByText('Show the numbers as a table'));
+    expect(bodyRows()).toEqual([
+      ['A', '30', '1'],
+      ['B', '10', ''],
+    ]);
+  });
+
+  it('breaks a line at a blank cell instead of drawing it as zero', () => {
+    const { container } = show(chart('line', ['Tổng', 'SL']), { type: 'table.chart' });
+
+    expect(container.querySelectorAll('circle')).toHaveLength(3);
+    expect(container.querySelectorAll('g > .result-chart__line')[1]).toHaveAttribute(
+      'd',
+      expect.not.stringContaining('L'),
+    );
+  });
+
+  it('names each slice of a pie with its value and share', () => {
+    show(chart('pie', ['Tổng']), { type: 'table.chart' });
+
+    expect(screen.getByText(/A: 30 \(75%\)/)).toBeInTheDocument();
+    expect(screen.getByText(/B: 10 \(25%\)/)).toBeInTheDocument();
+  });
+
+  it('is read as a report when another step wrote the same text', () => {
+    show(chart('bar', ['Tổng']));
+
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+});
+
+describe('a delivery', () => {
+  it('says where the message went and what the member should know', () => {
+    show(
+      '{"channel":"telegram","sent":true,"file":"a&b.pdf","shortened":true,"mayRepeat":true}',
+      { type: 'telegram.deliver' },
+    );
+
+    expect(screen.getByText('Sent to your Telegram chat.')).toBeInTheDocument();
+    expect(screen.getByText('Attached file: a&b.pdf')).toBeInTheDocument();
+    expect(screen.getByText(/it was shortened/)).toBeInTheDocument();
+    expect(screen.getByText(/may have arrived twice/)).toBeInTheDocument();
+  });
+
+  it('says a message the member asked to repeat was sent again', () => {
+    show('{"channel":"slack","sent":true,"repeat":true}', { type: 'slack.deliver' });
+
+    expect(screen.getByText('Sent to your Slack channel.')).toBeInTheDocument();
+    expect(screen.getByText(/An earlier run already sent this message/)).toBeInTheDocument();
+  });
+
+  it('says nothing was sent again after an earlier try was delivered', () => {
+    show('{"channel":"email","sent":false,"alreadySent":true}', { type: 'email.deliver' });
+
+    expect(screen.getByText(/nothing was sent again/)).toBeInTheDocument();
+    expect(screen.queryByText(/Sent to your confirmed/)).toBeNull();
+  });
+});
+
 describe('results with no text', () => {
+  it.each(['echo', 'table.chart', 'slack.deliver'])(
+    'says a %s step whose text is null finished without a result',
+    (type) => {
+      render(<StepOutcome step={step({ type })} text={null} />);
+
+      expect(screen.getByText('This step finished without a result.')).toBeInTheDocument();
+    },
+  );
+
+  it('says a table step that kept no row finished without a result', () => {
+    show('[]', { type: 'table.compute' });
+
+    expect(screen.getByText('This step finished without a result.')).toBeInTheDocument();
+  });
+
   it('says a step finished without a result when it holds nothing', () => {
     show(undefined);
 
