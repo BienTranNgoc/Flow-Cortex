@@ -6,7 +6,7 @@ import { useModalDialog } from '../../lib/useModalDialog';
 import { useCapabilitiesQuery } from '../workflow/useCapabilities';
 import type { Refusal } from './builderErrors';
 import { RefusalLine } from './RefusalLine';
-import { paletteEntries, stepTypeLabel, type StepGroup } from './stepCatalog';
+import { needsMedia, paletteEntries, stepTypeLabel, type StepGroup } from './stepCatalog';
 import { useStepTypes } from './useStepTypes';
 import './WorkflowBuilderPage.css';
 
@@ -46,7 +46,7 @@ export function StepPalette({
   const dialogRef = useModalDialog(open, searchRef);
   const titleId = useId();
 
-  // Media off refuses every run of a remote step at start, so those types are not offered at all.
+  // Media off refuses every run of a step that needs it at start, so those types are not offered at all.
   // An unknown answer (error) offers everything: the server still refuses at start.
   const mediaOff = capabilities.data?.mediaEnabled === false;
   const needle = search.trim().toLowerCase();
@@ -55,7 +55,7 @@ export function StepPalette({
   const visible = useMemo(
     () =>
       paletteEntries(serverTypes).filter((entry) => {
-        if (mediaOff && entry.remote) return false;
+        if (mediaOff && needsMedia(entry)) return false;
         if (!needle) return true;
         return (
           entry.type.toLowerCase().includes(needle) ||

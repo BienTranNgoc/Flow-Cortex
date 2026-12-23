@@ -81,6 +81,23 @@ class ScheduleRefusalsTest {
     }
 
     @Test
+    void aDeliveryStepThatIsSwitchedOffOrNotConnectedPausesWithAReason() {
+        List<Throwable> refusals = List.of(
+                new UnprocessableEntityException(new LocalizedMessage("workflow.deliveryNotReady.slack", 1),
+                        DeliveryReadinessGuard.CODE),
+                new LocalizedStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                        new LocalizedMessage("workflow.deliveryDisabled")));
+
+        for (Throwable refusal : refusals) {
+            Outcome outcome = ScheduleRefusals.classify(refusal);
+
+            assertThat(outcome.action()).as(refusal.toString()).isEqualTo(Action.PAUSE);
+            assertThat(outcome.reason().wire()).isEqualTo("deliveryNotReady");
+            assertThat(outcome.bell()).isTrue();
+        }
+    }
+
+    @Test
     void uploadRejectedPausesAsTextInputOnly() {
         Outcome outcome = ScheduleRefusals.classify(new UploadRejectedException("file", MESSAGE));
 
@@ -153,7 +170,7 @@ class ScheduleRefusalsTest {
     @Test
     void everyPauseReasonIsInTheMigrationCheckList() {
         List<String> allowed = List.of("workflowUnavailable", "workflowIncomplete", "textInputOnly",
-                "connectorNotOwned", "ruleInvalid");
+                "connectorNotOwned", "deliveryNotReady", "ruleInvalid");
 
         assertThat(Arrays.stream(PauseReason.values()).map(PauseReason::wire)).containsExactlyElementsOf(allowed);
     }

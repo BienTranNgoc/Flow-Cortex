@@ -105,6 +105,47 @@
       "source" : true,
       "remoteSourcesOnly" : false
     },
+    "compose_sales_dub" : {
+      "inputs" : [ {
+        "key" : "media",
+        "numbered" : false,
+        "min" : 0,
+        "max" : 1,
+        "required" : false,
+        "kinds" : [ "video" ],
+        "runUpload" : true
+      }, {
+        "key" : "music",
+        "numbered" : false,
+        "min" : 1,
+        "max" : 1,
+        "required" : true,
+        "kinds" : [ "audio" ],
+        "runUpload" : false
+      }, {
+        "key" : "manifest",
+        "numbered" : false,
+        "min" : 1,
+        "max" : 1,
+        "required" : true,
+        "kinds" : [ "json" ],
+        "runUpload" : false
+      }, {
+        "key" : "voice",
+        "numbered" : false,
+        "min" : 0,
+        "max" : 1,
+        "required" : false,
+        "kinds" : [ "audio" ],
+        "runUpload" : false
+      } ],
+      "outputs" : [ {
+        "name" : "dubbed.mp4",
+        "kind" : "video"
+      } ],
+      "source" : true,
+      "remoteSourcesOnly" : false
+    },
     "concat_video" : {
       "inputs" : [ {
         "key" : "clip",
@@ -153,6 +194,18 @@
       "source" : true,
       "remoteSourcesOnly" : true
     },
+    "csv.export" : {
+      "inputs" : null,
+      "outputs" : null,
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
+    "data_store.set" : {
+      "inputs" : null,
+      "outputs" : null,
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
     "derive" : {
       "inputs" : [ {
         "key" : "video",
@@ -184,6 +237,18 @@
       "source" : true,
       "remoteSourcesOnly" : true
     },
+    "document.read" : {
+      "inputs" : null,
+      "outputs" : null,
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
+    "docx.export" : {
+      "inputs" : null,
+      "outputs" : null,
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
     "drive.read" : {
       "inputs" : null,
       "outputs" : null,
@@ -193,6 +258,12 @@
     "echo" : {
       "inputs" : [ ],
       "outputs" : [ ],
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
+    "email.deliver" : {
+      "inputs" : null,
+      "outputs" : null,
       "source" : false,
       "remoteSourcesOnly" : false
     },
@@ -235,6 +306,12 @@
         "kind" : "video"
       } ],
       "source" : true,
+      "remoteSourcesOnly" : false
+    },
+    "fixed.text" : {
+      "inputs" : null,
+      "outputs" : null,
+      "source" : false,
       "remoteSourcesOnly" : false
     },
     "flip" : {
@@ -414,6 +491,12 @@
       "source" : false,
       "remoteSourcesOnly" : false
     },
+    "pdf.export" : {
+      "inputs" : null,
+      "outputs" : null,
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
     "probe" : {
       "inputs" : [ {
         "key" : "media",
@@ -512,6 +595,12 @@
       "source" : true,
       "remoteSourcesOnly" : false
     },
+    "save_template" : {
+      "inputs" : null,
+      "outputs" : null,
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
     "separate_audio" : {
       "inputs" : [ {
         "key" : "audio",
@@ -532,6 +621,12 @@
       "source" : true,
       "remoteSourcesOnly" : false
     },
+    "slack.deliver" : {
+      "inputs" : null,
+      "outputs" : null,
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
     "still" : {
       "inputs" : [ {
         "key" : "image",
@@ -548,6 +643,52 @@
       } ],
       "source" : true,
       "remoteSourcesOnly" : true
+    },
+    "table.chart" : {
+      "inputs" : null,
+      "outputs" : null,
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
+    "table.compute" : {
+      "inputs" : null,
+      "outputs" : null,
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
+    "telegram.deliver" : {
+      "inputs" : null,
+      "outputs" : null,
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
+    "text.validate" : {
+      "inputs" : null,
+      "outputs" : null,
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
+    "transcribe" : {
+      "inputs" : [ {
+        "key" : "media",
+        "numbered" : false,
+        "min" : 0,
+        "max" : 1,
+        "required" : false,
+        "kinds" : [ "video" ],
+        "runUpload" : true
+      }, {
+        "key" : "audio",
+        "numbered" : false,
+        "min" : 1,
+        "max" : 1,
+        "required" : true,
+        "kinds" : [ "audio" ],
+        "runUpload" : false
+      } ],
+      "outputs" : [ ],
+      "source" : true,
+      "remoteSourcesOnly" : false
     },
     "translate" : {
       "inputs" : [ ],
@@ -568,6 +709,12 @@
       "remoteSourcesOnly" : false
     },
     "workflow.call" : {
+      "inputs" : null,
+      "outputs" : null,
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
+    "xlsx.export" : {
       "inputs" : null,
       "outputs" : null,
       "source" : false,

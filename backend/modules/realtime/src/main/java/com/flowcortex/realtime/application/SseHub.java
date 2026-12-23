@@ -107,14 +107,16 @@ public class SseHub implements ApplicationListener<ContextClosedEvent> {
                 }
                 Stream stream = new Stream(userId, topics, Map.copyOf(rechecks), sink, slot.get());
                 sink.onClose(() -> stream.close(false));
+                // Registered with its expiry before anything is written: a first write that fails must find both to undo.
+                streams.add(stream);
+                long untilExpiry = Math.max(0, Duration.between(clock.instant(), expiresAt).toMillis());
+                stream.expiry = scheduler.schedule(() -> stream.close(true), untilExpiry, TimeUnit.MILLISECONDS);
+                stream.scheduleDrain();
                 Replay replay = buffer.replay(lastEventId, topics);
                 if (replay.kind() == ReplayBuffer.Kind.RESYNC) {
                     stream.enqueue(SseFrame.resync());
                 }
                 replay.events().forEach(event -> stream.enqueue(frame(event)));
-                streams.add(stream);
-                long untilExpiry = Math.max(0, Duration.between(clock.instant(), expiresAt).toMillis());
-                stream.expiry = scheduler.schedule(() -> stream.close(true), untilExpiry, TimeUnit.MILLISECONDS);
                 return Admission.OPENED;
             }
         }
@@ -257,6 +259,8 @@ public class SseHub implements ApplicationListener<ContextClosedEvent> {
         private final AtomicBoolean draining = new AtomicBoolean();
         private final AtomicBoolean ended = new AtomicBoolean();
         volatile ScheduledFuture<?> expiry;
+        // Touched only by the one thread that holds draining.
+        private boolean opened;
 
         Stream(UUID userId, Set<String> topics, Map<String, TopicAuthorizer> rechecks, StreamSink sink, Slot slot) {
             this.userId = userId;
@@ -290,11 +294,23 @@ public class SseHub implements ApplicationListener<ContextClosedEvent> {
             }
         }
 
+        /** The opening comment first, outside the pending bound, then the queued frames; null when there are none. */
+        private SseFrame next() {
+            if (!opened) {
+                opened = true;
+                return SseFrame.open();
+            }
+            SseFrame frame = pending.poll();
+            if (frame != null) {
+                pendingCount.decrementAndGet();
+            }
+            return frame;
+        }
+
         private void drain() {
             try {
                 SseFrame frame;
-                while (!ended.get() && (frame = pending.poll()) != null) {
-                    pendingCount.decrementAndGet();
+                while (!ended.get() && (frame = next()) != null) {
                     try {
                         sink.send(frame);
                     } catch (IOException | RuntimeException e) {

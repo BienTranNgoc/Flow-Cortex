@@ -380,7 +380,7 @@ class RunAdvancer {
     private boolean reviewOrFail(WorkflowRun run, RunStep step, Map<Integer, String> outputsByOrder) {
         String content;
         try {
-            content = inputResolver.resolve(step.getStepOrder(), step.getInputRef(), run.getInput(), outputsByOrder);
+            content = inputResolver.resolveFor(run, step.getStepOrder(), step.getInputRef(), outputsByOrder);
         } catch (StepFailedException | IllegalStateException e) {
             try (StepLogContext ignored = StepLogContext.step(run.getId(), step.getId(), false, step.getAttempt(),
                     null)) {
@@ -729,7 +729,7 @@ class RunAdvancer {
      */
     private String resolveReference(int order, RunStep step, WorkflowRun run, Map<Integer, String> outputsByOrder) {
         try {
-            return inputResolver.resolve(order, step.getInputRef(), run.getInput(), outputsByOrder);
+            return inputResolver.resolveFor(run, order, step.getInputRef(), outputsByOrder);
         } catch (IllegalStateException e) {
             throw new StepFailedException("input_unresolved", e.getMessage(), e);
         }

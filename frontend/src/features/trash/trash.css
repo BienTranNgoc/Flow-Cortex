@@ -1,0 +1,53 @@
+.trash-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.trash-toolbar select,
+.trash-item__actions button {
+  min-height: var(--target-min);
+}
+
+.trash-refusal {
+  font-weight: 600;
+}
+
+.trash-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trash-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.trash-item__text {
+  display: grid;
+  flex: 1 1 16rem;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.trash-item__name {
+  overflow-wrap: anywhere;
+}
+
+.trash-item__meta,
+.trash-item__days {
+  color: var(--ink-3);
+}
+
+.trash-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

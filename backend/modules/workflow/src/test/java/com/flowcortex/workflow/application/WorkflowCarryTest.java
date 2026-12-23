@@ -122,12 +122,16 @@ class WorkflowCarryTest {
     }
 
     private static WorkflowDataEntry row(String key, String dataType, String value) {
-        return new WorkflowDataEntry(UUID.randomUUID(), SOURCE, key, dataType, value, value.length(), Instant.now());
+        WorkflowDataEntry row = new WorkflowDataEntry(UUID.randomUUID(), SOURCE, key, dataType, value, value.length(),
+                Instant.now());
+        row.markReadableByRunners(true);
+        return row;
     }
 
     @Test
     void everyPersistentDataEntryFieldExceptItsOwnBookkeepingIsCarried() {
-        Set<String> bookkeeping = Set.of("id", "workflowId", "sizeBytes", "createdAt", "updatedAt");
+        Set<String> bookkeeping = Set.of("id", "workflowId", "sizeBytes", "readableByRunners", "createdAt",
+                "updatedAt");
         Set<String> persistent = Arrays.stream(WorkflowDataEntry.class.getDeclaredFields())
                 .filter(field -> !Modifier.isStatic(field.getModifiers()))
                 .filter(field -> field.isAnnotationPresent(Column.class))
@@ -165,11 +169,13 @@ class WorkflowCarryTest {
     }
 
     @Test
-    void onlyTemplateRowsAreSharedWithAMemberWhoCopies() {
-        WorkflowDataEntry template = row("promo", "template", "{}");
-        WorkflowDataEntry json = row("notes", "json", "{\"secret\":1}");
+    void onlyMarkedRowsAreHandedOnWhateverTheirType() {
+        WorkflowDataEntry shared = row("notes", "json", "{}");
+        WorkflowDataEntry own = row("promo", "template", "{\"secret\":1}");
+        own.markReadableByRunners(false);
 
-        assertThat(WorkflowCarry.sharedWithRunners(List.of(json, template))).containsExactly(template);
+        assertThat(WorkflowCarry.seedsOf(List.of(own, shared))).extracting(WorkflowDataStore.Seed::key)
+                .containsExactly("notes");
     }
 
     @Test

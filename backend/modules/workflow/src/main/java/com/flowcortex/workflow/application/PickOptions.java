@@ -11,7 +11,8 @@ import java.util.Optional;
 /**
  * Recognises reviewed content that is a list of options to pick from: a JSON array of two or more
  * objects, or an object with exactly one key holding such an array. Pure: nothing is stored, the
- * list is a function of the content.
+ * list is a function of the content. Objects that all carry a numeric {@code startMs} and {@code
+ * endMs} are the lines of one video, reviewed together, and never options.
  *
  * <p>Builds its own plain {@link ObjectMapper} as {@link InputResolver} does; trailing text after
  * the JSON value makes the content plain text, not a list.
@@ -49,7 +50,15 @@ final class PickOptions {
             }
             options.add(element);
         }
+        if (options.stream().allMatch(PickOptions::isTimed)) {
+            return Optional.empty();
+        }
         return Optional.of(List.copyOf(options));
+    }
+
+    /** Checks the types only: a list with one bad time range is still lines, and offering it would lose the others. */
+    private static boolean isTimed(JsonNode element) {
+        return element.path("startMs").isNumber() && element.path("endMs").isNumber();
     }
 
     /** The chosen option as compact JSON text; an index outside the list is a caller error. */

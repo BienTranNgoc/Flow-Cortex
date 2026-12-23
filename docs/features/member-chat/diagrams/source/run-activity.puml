@@ -1,0 +1,42 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+|Thành viên|
+start
+:Mở cuộc trò chuyện có thẻ lượt chạy;
+|Trình duyệt|
+if (Lượt chạy đã kết thúc?) then (Có)
+  :Hiện trạng thái;
+  |Thành viên|
+  :Bấm "Xem các bước";
+  |Trình duyệt|
+  :Tải các bước;
+else (Không)
+  :Hiện từng bước và cập nhật trực tiếp;
+endif
+if (Có bước lỗi chạy lại được?) then (Có)
+  |Thành viên|
+  :Bấm "Chạy lại bước này";
+  |Trình duyệt|
+  repeat
+    :Hiện giá ước tính;
+    |Thành viên|
+    :Xác nhận;
+    |Trình duyệt|
+    :Đọc lại giá;
+  repeat while (Giá đã đổi?) is (Có) not (Không)
+  |Máy chủ|
+  if (Đủ Credit hoặc\nthành viên chọn "Vẫn chạy"?) then (Có)
+    :Chạy lại bước, mở lại lượt chạy;
+    |Trình duyệt|
+    :Tiếp tục cập nhật trực tiếp;
+  else (Không)
+    |Máy chủ|
+    :Từ chối, không chạy gì;
+  endif
+else (Không)
+  |Trình duyệt|
+  :Hiện kết quả hoặc lý do lỗi\nvà liên kết tới trang lượt chạy;
+endif
+stop
+@enduml

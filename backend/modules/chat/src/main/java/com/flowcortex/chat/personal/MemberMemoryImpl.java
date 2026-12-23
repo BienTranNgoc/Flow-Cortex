@@ -52,7 +52,8 @@ class MemberMemoryImpl implements MemberMemory {
         if (!memorySwitch.enabled()) {
             return List.of();
         }
-        Read<List<Fact>> found = read("memory", () -> factStore.newest(ownerId, memoryProperties.factsPerTurn()));
+        Read<List<Fact>> found = read("memory", () -> factStore.optedOut(ownerId) ? List.of()
+                : factStore.newest(ownerId, memoryProperties.factsPerTurn()));
         return found.readable() ? found.value() : List.of();
     }
 

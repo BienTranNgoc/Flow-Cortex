@@ -152,7 +152,9 @@ class RuntimeFeatureSwitchesIT extends AbstractPostgresBootTest {
         List<AdminFeature> items = response.getBody().items();
         assertThat(items).extracting(AdminFeature::name).containsExactly("emailConfirmation", "phoneVerification",
                 "uploadContentCheck", "runCancellation", "credits", "passwordReset", "supportWidget",
-                "supportAssistant", "personalAccessTokens", "onboarding", "chat", "drive", "schedules");
+                "supportAssistant", "personalAccessTokens", "onboarding", "chat", "drive", "schedules", "community",
+                "checkout", "testPayments", "trash", "telegramDelivery", "emailDelivery", "slackDelivery",
+                "simulatedTopups");
         assertThat(items).filteredOn(item -> item.settingKey() != null)
                 .extracting(AdminFeature::name, AdminFeature::settingKey, AdminFeature::value)
                 .containsExactly(

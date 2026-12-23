@@ -160,6 +160,8 @@ class StepFailureTaxonomyTest {
         assertCategory("unavailable", "media_disabled", "dub_disabled", "provider_busy");
         assertCategory("processing", "audio_extraction_failed", "audio_alignment_failed");
         assertCategory("internal", "store_unavailable", "unsupported_step_type");
+        assertCategory("validation", "no_speech_detected");
+        assertCategory("processing", "voice_alignment_failed");
     }
 
     @Test

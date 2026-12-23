@@ -117,6 +117,19 @@ class MoneyDerivationTest {
     }
 
     @Test
+    void theSimulatedVietqrTableReadsPaidExpiredAndPendingWithoutMoneyMeaning() {
+        assertThat(derived(MoneyDerivation.derive("vietqr", "paid", 50_000L, RECORDED)).money())
+                .contains(MoneyStatus.SUCCEEDED);
+        assertThat(MoneyDerivation.derive("vietqr", "paid", 45_000L, RECORDED))
+                .isEqualTo(new MoneyDerivation.Refused("amount_mismatch"));
+        assertThat(derived(MoneyDerivation.derive("vietqr", "expired", null, RECORDED)).money())
+                .contains(MoneyStatus.EXPIRED);
+        assertThat(derived(MoneyDerivation.derive("vietqr", "pending", null, RECORDED)).money()).isEmpty();
+        assertThat(MoneyDerivation.derive("vietqr", "0", 50_000L, RECORDED))
+                .isEqualTo(new MoneyDerivation.Refused("unmapped_code"));
+    }
+
+    @Test
     void theMomoTableHoldsExactlyTheThirtyFiveCodesGroupedByMeaning() {
         Map<String, ProviderCodeTables.CodeRule> table = MomoResultCodes.table();
 

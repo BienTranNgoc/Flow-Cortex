@@ -43,6 +43,13 @@ public class WorkflowReportService {
         this.clock = clock;
     }
 
+    /** Whether the caller already reported this workflow; 404 when they cannot see it. */
+    @Transactional(readOnly = true)
+    public boolean reportedBy(UUID callerId, UUID workflowId) {
+        requireVisible(callerId, workflowId);
+        return reports.existsByWorkflowIdAndReporterId(workflowId, callerId);
+    }
+
     /**
      * Stores the report unless the caller already reported this workflow, in which case nothing is written and the
      * answer is the same. Refusals, first to answer: 422 for the text, 404 when the caller cannot see the workflow, 403
@@ -51,8 +58,7 @@ public class WorkflowReportService {
     @Transactional
     public void report(UUID callerId, UUID workflowId, String reason, String details) {
         NormalizedReport normalized = ModerationRules.checkReport(reason, details);
-        Workflow workflow = workflows.findVisibleTo(workflowId, callerId)
-                .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.notFound", workflowId)));
+        Workflow workflow = requireVisible(callerId, workflowId);
         if (workflow.getOwnerId().equals(callerId)) {
             throw new LocalizedStatusException(HttpStatus.FORBIDDEN, new LocalizedMessage("workflow.report.own"));
         }
@@ -68,5 +74,10 @@ public class WorkflowReportService {
                     new LocalizedMessage("workflow.report.tooMany"));
         }
         reports.insertIfAbsent(UUID.randomUUID(), workflowId, callerId, normalized.reason(), normalized.details(), now);
+    }
+
+    private Workflow requireVisible(UUID callerId, UUID workflowId) {
+        return workflows.findVisibleTo(workflowId, callerId)
+                .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.notFound", workflowId)));
     }
 }

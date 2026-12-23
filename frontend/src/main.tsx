@@ -1,4 +1,5 @@
 import '@fontsource-variable/google-sans-flex';
+import '@flow-cortex/ui-kit/styles/tailwind.css';
 import { setLocaleProvider } from '@flow-cortex/api-client';
 import { configureClientErrorReporting, ErrorBoundary } from '@flow-cortex/ui-kit';
 import { StrictMode, type ReactNode } from 'react';

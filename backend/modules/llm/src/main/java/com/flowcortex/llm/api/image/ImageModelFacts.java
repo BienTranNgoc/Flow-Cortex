@@ -1,5 +1,6 @@
 package com.flowcortex.llm.api.image;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -64,14 +65,35 @@ public record ImageModelFacts(String modelKey, Optional<Choice> aspectRatio, int
                             Optional.empty())),
                     Optional.of(new Choice(List.of("AUTO", "ON", "OFF"), Optional.empty())), 1, true, true));
 
-    /** Every model this table covers, by model key. */
-    public static Map<String, ImageModelFacts> all() {
-        return TABLE;
+    /**
+     * Models of a provider we run ourselves, outside Xood's contract: not in {@code TABLE}, so the fixture check
+     * on the six Xood keys stays exact. {@code flux-schnell} takes a prompt, five aspect ratios, a count of 1 to
+     * 4 and a seed; it takes no reference image.
+     */
+    private static final Map<String, ImageModelFacts> LOCAL_TABLE = Map.of(
+            "flux-schnell", new ImageModelFacts("flux-schnell",
+                    choice("1:1", "1:1", "16:9", "9:16", "4:3", "3:4"),
+                    4, 1, Optional.empty(), true, Optional.empty(), Optional.empty(), 0, false, false));
+
+    private static final Map<String, ImageModelFacts> MERGED = mergedTables();
+
+    private static Map<String, ImageModelFacts> mergedTables() {
+        Map<String, ImageModelFacts> merged = new LinkedHashMap<>(TABLE);
+        merged.putAll(LOCAL_TABLE);
+        return Map.copyOf(merged);
     }
 
-    /** The eight model keys a caller may name, sorted: every contract key but the bare {@code ideogram}, plus its tiers. */
+    /** Every model this class covers, by model key: the six Xood contract keys and the local ones. */
+    public static Map<String, ImageModelFacts> all() {
+        return MERGED;
+    }
+
+    /**
+     * The nine model keys a caller may name, sorted: every contract key but the bare {@code ideogram}, its tiers,
+     * and the local keys.
+     */
     public static SortedSet<String> modelKeys() {
-        SortedSet<String> keys = new TreeSet<>(TABLE.keySet());
+        SortedSet<String> keys = new TreeSet<>(MERGED.keySet());
         keys.remove(IDEOGRAM_CONTRACT);
         keys.addAll(IDEOGRAM_TIERS);
         return keys;
@@ -86,7 +108,7 @@ public record ImageModelFacts(String modelKey, Optional<Choice> aspectRatio, int
         if (modelKey == null || IDEOGRAM_CONTRACT.equals(modelKey)) {
             return Optional.empty();
         }
-        return Optional.ofNullable(TABLE.get(IDEOGRAM_TIERS.contains(modelKey) ? IDEOGRAM_CONTRACT : modelKey));
+        return Optional.ofNullable(MERGED.get(IDEOGRAM_TIERS.contains(modelKey) ? IDEOGRAM_CONTRACT : modelKey));
     }
 
     /** {@code defaultValue} comes first so the long value list can trail. */

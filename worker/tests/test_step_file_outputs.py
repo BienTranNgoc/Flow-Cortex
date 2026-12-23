@@ -19,6 +19,7 @@ from flowcortex_worker.handlers import (
     align_audio,
     caption_burn,
     compose_dub,
+    compose_sales_dub,
     concat_video,
     contact_sheet,
     derive,
@@ -66,6 +67,7 @@ def _declared(step_type: str) -> set[str]:
         ("concat_video", {concat_video.OUTPUT_NAME}),
         ("clean_overlay", {overlay_protocol.CLEAN_FILE}),
         ("compose_dub", {compose_dub.OUTPUT_NAME}),
+        ("compose_sales_dub", {compose_sales_dub.OUTPUT_NAME}),
     ],
     ids=lambda value: value if isinstance(value, str) else "names",
 )
@@ -85,7 +87,7 @@ def test_separate_audio_writes_only_declared_stems_for_each_stems_value(stems: s
         assert written == _declared("separate_audio")
 
 
-@pytest.mark.parametrize("step_type", ["inspect", "detect_shots"])
+@pytest.mark.parametrize("step_type", ["inspect", "detect_shots", "transcribe"])
 def test_an_analysis_handler_records_no_file(step_type: str) -> None:
     assert _declared(step_type) == set()
 

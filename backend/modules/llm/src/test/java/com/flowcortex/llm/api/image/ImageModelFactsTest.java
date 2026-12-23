@@ -33,6 +33,9 @@ class ImageModelFactsTest {
     private static final Set<String> SIX_KEYS = Set.of("nano-banana", "nano-banana-pro", "nano-banana-2",
             "nano-banana-2-lite", "imagen-4", "ideogram");
 
+    /** Models served by a provider we run, not part of Xood's contract fixture. */
+    private static final Set<String> LOCAL_KEYS = Set.of("flux-schnell");
+
     private static JsonNode fixture() throws IOException {
         try (InputStream in = ImageModelFactsTest.class.getResourceAsStream("/image-param-contracts.xood.json")) {
             return JsonMapper.builder().build().readTree(in);
@@ -55,7 +58,37 @@ class ImageModelFactsTest {
         fixture().propertyNames().forEach(fixtureKeys::add);
 
         assertThat(fixtureKeys).isEqualTo(new TreeSet<>(SIX_KEYS));
-        assertThat(ImageModelFacts.all().keySet()).isEqualTo(SIX_KEYS);
+        Set<String> xoodKeys = new TreeSet<>(ImageModelFacts.all().keySet());
+        xoodKeys.removeAll(LOCAL_KEYS);
+        assertThat(xoodKeys).isEqualTo(SIX_KEYS);
+    }
+
+    @Test
+    void theSelfHostedFluxModelHasItsOwnLocalFactsOutsideTheXoodContract() {
+        ImageModelFacts flux = ImageModelFacts.forModel("flux-schnell").orElseThrow();
+
+        assertThat(ImageModelFacts.all()).containsEntry("flux-schnell", flux);
+        assertThat(flux.modelKey()).isEqualTo("flux-schnell");
+        assertThat(flux.aspectRatio().orElseThrow().values()).containsExactly("1:1", "16:9", "9:16", "4:3", "3:4");
+        assertThat(flux.aspectRatio().orElseThrow().defaultValue()).contains("1:1");
+        assertThat(flux.maxCount()).isEqualTo(4);
+        assertThat(flux.defaultCount()).isEqualTo(1);
+        assertThat(flux.seed()).isTrue();
+        assertThat(flux.outputFormat()).isEmpty();
+        assertThat(flux.style()).isEmpty();
+        assertThat(flux.magicPrompt()).isEmpty();
+        assertThat(flux.negativePrompt()).isFalse();
+        assertThat(flux.imageWeight()).isFalse();
+        assertThat(flux.maxReferenceImages()).isZero();
+    }
+
+    @Test
+    void aReferenceImageOnTheFluxModelIsRefused() {
+        ImageModelFacts flux = ImageModelFacts.forModel("flux-schnell").orElseThrow();
+        ImageRequest request = new ImageRequest("a red cup", null, null, null,
+                List.of(new ImageRequest.ReferenceImage(new byte[] {1}, "image/png")), null, null, null, null, null);
+
+        assertThat(ImageRequestCheck.check(flux, request)).contains("referenceImages");
     }
 
     @Test
@@ -152,8 +185,8 @@ class ImageModelFactsTest {
     }
 
     @Test
-    void theModelKeysAreTheEightRunnableKeysAndEveryOneHasFacts() {
-        assertThat(ImageModelFacts.modelKeys()).containsExactly("ideogram-v3-default",
+    void theModelKeysAreTheNineRunnableKeysAndEveryOneHasFacts() {
+        assertThat(ImageModelFacts.modelKeys()).containsExactly("flux-schnell", "ideogram-v3-default",
                 "ideogram-v3-quality", "ideogram-v3-turbo", "imagen-4", "nano-banana", "nano-banana-2", "nano-banana-2-lite",
                 "nano-banana-pro");
         ImageModelFacts.modelKeys().forEach(key -> assertThat(ImageModelFacts.forModel(key)).as(key).isPresent());

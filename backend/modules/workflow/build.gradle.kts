@@ -12,7 +12,9 @@ dependencies {
     implementation(project(":modules:connector"))
     implementation(project(":modules:settings"))
     implementation(project(":modules:notification"))
+    implementation(project(":modules:mail"))
     implementation(project(":modules:cvcheck"))
+    implementation(project(":modules:trash"))
     implementation(project(":shared:web"))
     implementation(project(":shared:security"))
     implementation(project(":shared:ratelimit"))
@@ -35,6 +37,11 @@ dependencies {
     implementation("io.micrometer:micrometer-tracing")
     // Reads the IP-to-country database (DB-IP Lite or GeoLite2 Country) the clip region guard resolves addresses with.
     implementation("com.maxmind.geoip2:geoip2:5.3.0")
+    // Reads and writes XLSX and DOCX, and writes PDF, for the document and export steps.
+    implementation("org.apache.poi:poi-ooxml:5.5.1")
+    implementation("org.apache.pdfbox:pdfbox:${providers.gradleProperty("pdfboxVersion").get()}")
+    // Runs a member's own pattern in text.validate in linear time; java.util.regex backtracks.
+    implementation("com.google.re2j:re2j:1.9")
     // @Schema marks always-present response fields required in the OpenAPI snapshot; :boot:app
     // brings springdoc (and these annotations) at runtime, so compile-only here.
     compileOnly("org.springdoc:springdoc-openapi-starter-common:${providers.gradleProperty("springdocVersion").get()}")

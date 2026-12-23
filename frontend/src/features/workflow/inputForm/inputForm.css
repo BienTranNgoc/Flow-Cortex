@@ -1,0 +1,26 @@
+.input-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.input-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
+  background: var(--input-bg);
+  color: var(--input-text);
+  font: inherit;
+  resize: vertical;
+}
+
+.input-form [aria-invalid='true'] {
+  border-color: var(--red);
+}
+
+.input-form__optional {
+  font-weight: 400;
+  color: var(--ink-3);
+}

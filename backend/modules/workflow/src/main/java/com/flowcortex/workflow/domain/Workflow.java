@@ -8,6 +8,8 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.annotations.ColumnDefault;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /**
  * A workflow definition. {@link WorkflowVisibility} is the sharing dimension: a public definition
@@ -69,6 +71,11 @@ public class Workflow {
 
     @Column(name = "generate_insight", nullable = false)
     private boolean generateInsight;
+
+    /** The JSON list of input fields a run is started with; {@code null} when the workflow has no input form. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "input_form")
+    private String inputForm;
 
     /** Written only by the atomic increment in the repository, never through the entity. */
     @Column(name = "fork_count", nullable = false, insertable = false, updatable = false)
@@ -164,6 +171,16 @@ public class Workflow {
     public void setGenerateInsight(boolean generateInsight) {
         this.generateInsight = generateInsight;
         touch();
+    }
+
+    /** Replaces the input form; {@code null} removes it. */
+    public void setInputForm(String inputForm) {
+        this.inputForm = inputForm;
+        touch();
+    }
+
+    public String getInputForm() {
+        return inputForm;
     }
 
     public void changeStatus(WorkflowStatus status) {

@@ -39,6 +39,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.assertj.core.api.ThrowingConsumer;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
@@ -62,7 +64,7 @@ class ReviewTaskServiceImplTest {
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final RunUpdates runUpdates = mock(RunUpdates.class);
     private final ReviewTaskServiceImpl service = new ReviewTaskServiceImpl(reviewTaskRepository, runStepRepository,
-            workflowRunRepository, scriptRevisionRepository, events, runUpdates, MESSAGES,
+            workflowRunRepository, scriptRevisionRepository, events, runUpdates, MESSAGES, DubFixtures.dub(),
             Clock.fixed(NOW, ZoneOffset.UTC));
 
     private final UUID ownerId = UUID.randomUUID();
@@ -409,6 +411,86 @@ class ReviewTaskServiceImplTest {
         assertThat(task.getStatus()).isEqualTo(ReviewTaskStatus.PENDING);
         verify(reviewTaskRepository, never()).save(any());
         verify(events, never()).publishEvent(any(ReviewTaskApprovedEvent.class));
+    }
+
+    /** Lines of 2 s each, waiting in the shape the translate step writes. */
+    private ReviewTask dubTask(int lines) {
+        return new ReviewTask(UUID.randomUUID(), run.getId(), UUID.randomUUID(), "APPROVAL_CHECKPOINT",
+                dubLines(lines, 0, null), NOW, NOW.plus(Duration.ofDays(7)), null);
+    }
+
+    /** {@code lines} dub lines, line {@code changed} saying "Đã sửa"; {@code edited} is written unless {@code null}. */
+    private static String dubLines(int lines, int changed, Boolean edited) {
+        return IntStream.rangeClosed(1, lines)
+                .mapToObj(i -> "{\"index\":" + i + ",\"startMs\":" + i * 2000 + ",\"endMs\":" + (i + 1) * 2000
+                        + ",\"zh\":\"中文\",\"vi\":\"" + (i == changed ? "Đã sửa" : "Câu " + i) + "\""
+                        + (edited == null ? "" : ",\"edited\":" + (edited && i == changed)) + "}")
+                .collect(Collectors.joining(",", "{\"segments\":[", "]}"));
+    }
+
+    @Test
+    void approvingADubbingReviewWithOneEditPublishesEveryLineMarkedByTheServer() {
+        ReviewTask dub = dubTask(12);
+        givenOwned(dub);
+
+        ReviewTaskView view = approve(dub.getId(), ownerId, dubLines(12, 2, null), null, null);
+
+        String approved = dubLines(12, 2, true);
+        assertThat(view.pickOptions()).isNull();
+        assertThat(view.reviewedPayload()).isEqualTo(approved);
+        verify(events).publishEvent(new ReviewTaskApprovedEvent(dub.getId(), run.getId(), approved, null));
+    }
+
+    @Test
+    void approvingADubbingReviewWithoutEditsPublishesEveryLineUnchanged() {
+        ReviewTask dub = dubTask(12);
+        givenOwned(dub);
+
+        approve(dub.getId(), ownerId, null, null, null);
+
+        verify(events).publishEvent(new ReviewTaskApprovedEvent(dub.getId(), run.getId(), dubLines(12, 0, null), null));
+    }
+
+    @Test
+    void aRefusedDubbingReviewStaysPendingAndPublishesNothing() {
+        ReviewTask dub = dubTask(12);
+        givenOwned(dub);
+
+        assertThatThrownBy(() -> approve(dub.getId(), ownerId, dubLines(11, 2, null), null, null))
+                .isInstanceOfSatisfying(UnprocessableEntityException.class,
+                        e -> assertThat(e.getErrors()).containsOnlyKeys("segments"));
+        String tooLong = dubLines(12, 2, null).replace("Đã sửa", "a".repeat(53));
+        assertThatThrownBy(() -> approve(dub.getId(), ownerId, tooLong, null, null))
+                .isInstanceOfSatisfying(UnprocessableEntityException.class,
+                        e -> assertThat(e.getErrors()).containsOnlyKeys("segments[1].vi"));
+
+        assertThat(dub.getStatus()).isEqualTo(ReviewTaskStatus.PENDING);
+        verify(reviewTaskRepository, never()).save(any());
+        verify(events, never()).publishEvent(any(ReviewTaskApprovedEvent.class));
+    }
+
+    @Test
+    void aPickOnADubbingReviewIs422AndLeavesItPending() {
+        ReviewTask dub = dubTask(12);
+        givenOwned(dub);
+
+        assertThatThrownBy(() -> service.approveTask(dub.getId(), ownerId, null, null, null, 0, null, EN))
+                .satisfies(refusedPickedOption());
+
+        assertThat(dub.getStatus()).isEqualTo(ReviewTaskStatus.PENDING);
+        verify(events, never()).publishEvent(any(ReviewTaskApprovedEvent.class));
+    }
+
+    @Test
+    void anUnreadableDubbingReviewIsApprovedAsPlainContent() {
+        String broken = dubLines(3, 0, null).replaceFirst("\"zh\":\"中文\",", "");
+        ReviewTask dub = new ReviewTask(UUID.randomUUID(), run.getId(), UUID.randomUUID(), "APPROVAL_CHECKPOINT",
+                broken, NOW, NOW.plus(Duration.ofDays(7)), null);
+        givenOwned(dub);
+
+        approve(dub.getId(), ownerId, "fixed by hand", null, null);
+
+        verify(events).publishEvent(new ReviewTaskApprovedEvent(dub.getId(), run.getId(), "fixed by hand", null));
     }
 
     @Test

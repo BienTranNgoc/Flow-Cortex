@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next';
 import i18n, { activeLocale, type Locale } from '../../lib/i18n';
 import { formatCredits } from '../credits/formatCredits';
 import { clipDailyLimitText, clipRegionText } from './clipGuard';
+import type { SalesField } from './startRunSchema';
 
 export interface IncompleteStep {
   order: number;
@@ -27,6 +28,7 @@ export interface NotEnoughCredits {
 /** What a start form shows for a failed upload request or run start. */
 export type StartProblem =
   | { kind: 'field'; message: string }
+  | { kind: 'sales'; message: string; errors: Partial<Record<SalesField, string>> }
   | IncompleteWorkflow
   | NotEnoughCredits
   | { kind: 'alert'; message: string };
@@ -70,6 +72,16 @@ const readFileField: Reader = (problem) => {
   return message ? { kind: 'field', message } : null;
 };
 
+const readSalesFields: Reader = (problem) => {
+  const errors: Partial<Record<SalesField, string>> = {};
+  for (const field of ['product', 'price', 'offer'] as const) {
+    const message = problem.errors?.[`options.sales.${field}`];
+    if (message) errors[field] = message;
+  }
+  const message = Object.values(errors)[0];
+  return message ? { kind: 'sales', message, errors } : null;
+};
+
 function amount(problem: ProblemDetail, name: 'balance' | 'required' | 'shortfall') {
   const value: unknown = name in problem ? (problem as Record<string, unknown>)[name] : undefined;
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -110,13 +122,20 @@ const readClipDailyLimit: Reader = (problem, status, t) => {
   return message === null ? null : { kind: 'alert', message };
 };
 
+const readDubDisabled: Reader = (problem, status, t) =>
+  status === 503 && problemCode(problem) === 'dub_disabled'
+    ? { kind: 'alert', message: t('dub.start.switchedOff') }
+    : null;
+
 /** Checked in order; the first reader that recognises the refusal decides what is shown. */
 const READERS: readonly Reader[] = [
   readIncomplete,
   readNotEnoughCredits,
   readClipRegionBlocked,
   readClipDailyLimit,
+  readDubDisabled,
   readFileField,
+  readSalesFields,
 ];
 
 /**

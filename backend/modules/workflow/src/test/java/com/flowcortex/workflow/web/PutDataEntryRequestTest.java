@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.flowcortex.shared.web.LocalizedStatusException;
+import com.flowcortex.workflow.application.WorkflowDataStore.Seen;
 import java.math.BigDecimal;
+import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
@@ -38,10 +40,34 @@ class PutDataEntryRequestTest {
     }
 
     @Test
+    void theValueMayComeAsJsonTextWithAllItsDigits() {
+        assertThat(PutDataEntryRequest.parse("{\"valueText\":\"[12345678901234567890.10]\"}").change().value()
+                .toString()).isEqualTo("[12345678901234567890.10]");
+    }
+
+    @Test
+    void theStampIsUncheckedWhenLeftOutAndNoEntryWhenNull() {
+        assertThat(PutDataEntryRequest.parse("{\"value\":1}").expectedUpdatedAt()).isEqualTo(Seen.UNCHECKED);
+        assertThat(PutDataEntryRequest.parse("{\"value\":1,\"expectedUpdatedAt\":null}").expectedUpdatedAt())
+                .isEqualTo(Seen.at(null));
+        assertThat(PutDataEntryRequest.parse("{\"value\":1,\"expectedUpdatedAt\":\"2026-12-23T01:02:03.000004Z\"}")
+                .expectedUpdatedAt()).isEqualTo(Seen.at(Instant.parse("2026-12-23T01:02:03.000004Z")));
+    }
+
+    @Test
+    void theMarkIsKeptWhenLeftOut() {
+        assertThat(PutDataEntryRequest.parse("{\"value\":1}").change().readableByRunners()).isNull();
+        assertThat(PutDataEntryRequest.parse("{\"value\":1,\"readableByRunners\":false}").change()
+                .readableByRunners()).isFalse();
+    }
+
+    @Test
     void anythingButAnObjectWithAValueAndATextTypeIsABadRequest() {
         for (String body : new String[] {null, "", "  ", "null", "[]", "42", "\"v\"", "{}", "{\"dataType\":\"json\"}",
                 "{\"value\":1,\"dataType\":5}", "{\"value\":1,\"dataType\":{}}", "{\"value\":", "{\"value\":1} x",
-                "{\"value\":1e99999999999}"}) {
+                "{\"value\":1e99999999999}", "{\"value\":1,\"valueText\":\"1\"}", "{\"valueText\":null}",
+                "{\"valueText\":\"\"}", "{\"valueText\":\"{\"}", "{\"valueText\":\"1 2\"}", "{\"valueText\":5}",
+                "{\"value\":1,\"readableByRunners\":\"yes\"}", "{\"value\":1,\"expectedUpdatedAt\":\"yesterday\"}"}) {
             assertThatThrownBy(() -> PutDataEntryRequest.parse(body)).as("body %s", body)
                     .isInstanceOfSatisfying(LocalizedStatusException.class, e -> {
                         assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);

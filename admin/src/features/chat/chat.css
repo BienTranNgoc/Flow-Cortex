@@ -44,3 +44,86 @@
   margin: 0;
   color: var(--admin-ink-4);
 }
+
+.chat-usage-section {
+  margin-bottom: 1.5rem;
+}
+
+.chat-usage-note {
+  margin: 0 0 1.5rem;
+  max-width: 70ch;
+  color: var(--admin-ink-3);
+}
+
+.chat-usage-table td {
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-log-search {
+  flex: 1 1 22rem;
+}
+
+.chat-log-dialog {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.chat-log-dialog h2,
+.chat-log-dialog p {
+  margin: 0;
+}
+
+.chat-log-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.chat-log-thread {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat-log-more {
+  margin-top: 1rem;
+}
+
+.chat-log-message {
+  min-width: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--admin-border-subtle);
+  border-radius: var(--radius-lg);
+}
+
+.chat-log-message.is-superseded {
+  border-style: dashed;
+}
+
+.chat-log-message__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.chat-log-message__body {
+  margin: 0.5rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-log-message__note {
+  margin: 0.5rem 0 0;
+  color: var(--admin-ink-3);
+  overflow-wrap: anywhere;
+}
+
+.chat-log-message__data {
+  overflow-x: auto;
+  font-size: 0.8rem;
+}

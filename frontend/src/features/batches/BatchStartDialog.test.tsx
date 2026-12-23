@@ -55,6 +55,45 @@ describe('BatchStartDialog', () => {
     expect(createBodies(calls)).toEqual([{ rows: ['a', 'b'], concurrency: 1 }]);
   });
 
+  it('names the columns of an input form, keeps the first line and lists each refused answer', async () => {
+    const { calls } = renderSlot(
+      {
+        [`POST ${CREATE_URL}`]: {
+          status: 422,
+          body: {
+            status: 422,
+            code: 'INPUT_FORM_INVALID',
+            errors: { 'rows[1].values.length': 'Enter a number.', 'rows[0]': 'Row 1 is not valid.' },
+          },
+        },
+      },
+      {
+        inputFields: [
+          { key: 'topic', label: 'Topic', type: 'short_text', required: true },
+          { key: 'length', label: 'Length', type: 'number', required: false },
+        ],
+      },
+    );
+    const user = await openDialog();
+    const rows = screen.getByLabelText('Rows, one per line');
+    expect(rows).toHaveValue('topic,length\n');
+
+    await user.click(screen.getByRole('button', { name: 'Start batch' }));
+    expect(screen.getByText('Add at least one row.')).toBeInTheDocument();
+    expect(createBodies(calls)).toEqual([]);
+
+    await user.click(rows);
+    await user.paste('Tea,300\nRice,many');
+    expect(screen.getByText('2 rows counted')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Start batch' }));
+
+    expect(await screen.findByText('Row 2, Length: Enter a number.')).toBeInTheDocument();
+    expect(screen.getByText('Row 1 is not valid.')).toBeInTheDocument();
+    expect(createBodies(calls)).toEqual([
+      { rows: ['topic,length', 'Tea,300', 'Rice,many'], concurrency: 1 },
+    ]);
+  });
+
   it('sends the uploaded file as content with its format and skipFirstLine, and no rows', async () => {
     const { calls } = renderSlot();
     const user = await openDialog();

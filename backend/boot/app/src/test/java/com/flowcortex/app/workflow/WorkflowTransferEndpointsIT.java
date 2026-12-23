@@ -116,6 +116,11 @@ class WorkflowTransferEndpointsIT extends AbstractWorkflowHttpIT {
                 UUID.randomUUID(), workflowId, key, dataType, json, json.length());
     }
 
+    private void mark(UUID workflowId, String key) {
+        jdbc.update("UPDATE workflow_data_store SET readable_by_runners = true WHERE workflow_id = ? AND key = ?",
+                workflowId, key);
+    }
+
     private List<Map<String, Object>> entriesOf(UUID workflowId) {
         return jdbc.queryForList("SELECT key, data_type, value::text AS value FROM workflow_data_store "
                 + "WHERE workflow_id = ? ORDER BY key", workflowId);
@@ -134,14 +139,15 @@ class WorkflowTransferEndpointsIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
-    void aForkCarriesTheOwnersTemplateRowsOnlyAndNeverTheirPrivateOnes() {
+    void aForkCarriesTheOwnersMarkedRowsOnlyAndNeverTheirPrivateOnes() {
         UserView ana = newUser("fork-rows-ana");
         UserView binh = userService.createUser(ana.id(), uniqueEmail("fork-rows-binh"), "password123", "Binh",
                 "MEMBER");
         UUID workflowId = insertWorkflow(ana.id(), true, true, "With a store");
         openForForking(workflowId);
         putEntry(workflowId, "promo", "template", "{\"data\":{\"brief\":\"Spring sale\",\"price\":2.50}}");
-        putEntry(workflowId, "apiNotes", "json", "{\"secret\":\"token-123\"}");
+        mark(workflowId, "promo");
+        putEntry(workflowId, "apiNotes", "template", "{\"secret\":\"token-123\"}");
 
         ResponseEntity<Map> forked = exchange(HttpMethod.POST, "/api/v1/workflows/" + workflowId + "/fork",
                 loginAs(binh), null);
@@ -183,24 +189,29 @@ class WorkflowTransferEndpointsIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
-    void anExportedWorkflowCarriesItsRowsThroughReviewAndImport() {
+    void anExportedWorkflowCarriesItsMarkedRowsThroughReviewAndImport() {
         UserView admin = newUser("transfer-rows");
         UUID workflowId = insertWorkflow(admin.id(), false, false, "Dub with store");
         putEntry(workflowId, "promo", "template", "{\"data\":{\"brief\":\"Spring sale\",\"price\":2.50}}");
         putEntry(workflowId, "notes", "json", "[1,\"two\",null]");
+        mark(workflowId, "promo");
+        mark(workflowId, "notes");
+        List<Map<String, Object>> marked = entriesOf(workflowId);
+        putEntry(workflowId, "private", "json", "\"token-123\"");
         String token = loginAs(admin);
 
         String file = exchange(HttpMethod.GET, ADMIN + "/" + workflowId + "/export", token, null, String.class)
                 .getBody();
-        assertThat(file).contains("\"dataStore\"");
+        assertThat(file).contains("\"dataStore\"").doesNotContain("token-123");
         ResponseEntity<Map> review = review(token, file, null);
-        assertThat(review.getBody()).containsEntry("blocked", false);
+        assertThat(review.getBody()).containsEntry("blocked", false)
+                .containsEntry("dataStoreKeys", List.of("notes", "promo"));
         ResponseEntity<Map> created = exchange(HttpMethod.POST, ADMIN + "/import", token,
                 Map.of("token", review.getBody().get("token")));
 
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         UUID importedId = UUID.fromString((String) created.getBody().get("id"));
-        assertThat(entriesOf(importedId)).isEqualTo(entriesOf(workflowId));
+        assertThat(entriesOf(importedId)).isEqualTo(marked);
         assertThat(entriesOf(importedId)).hasSize(2);
     }
 

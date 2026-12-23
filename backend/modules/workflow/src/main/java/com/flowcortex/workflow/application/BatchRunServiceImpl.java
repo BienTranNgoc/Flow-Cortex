@@ -5,6 +5,7 @@ import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.PageView;
 import com.flowcortex.shared.web.UnprocessableEntityException;
+import com.flowcortex.workflow.api.InputField;
 import com.flowcortex.workflow.api.batch.BatchFormat;
 import com.flowcortex.workflow.api.batch.BatchRequestException;
 import com.flowcortex.workflow.api.batch.BatchRowView;
@@ -27,6 +28,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -67,6 +69,7 @@ class BatchRunServiceImpl implements BatchRunService {
     private final WorkflowRunRepository runs;
     private final RunStartPreflight preflight;
     private final StepExecutorRegistry registry;
+    private final DeliveryRepeats deliveryRepeats;
     private final TransactionTemplate transactions;
     private final ApplicationEventPublisher events;
     private final JdbcTemplate jdbc;
@@ -74,7 +77,9 @@ class BatchRunServiceImpl implements BatchRunService {
 
     BatchRunServiceImpl(BatchRunRepository batches, BatchRunRowRepository rows, WorkflowRepository workflows,
             WorkflowRunRepository runs, RunStartPreflight preflight, StepExecutorRegistry registry,
-            TransactionTemplate transactions, ApplicationEventPublisher events, JdbcTemplate jdbc, Clock clock) {
+            DeliveryRepeats deliveryRepeats, TransactionTemplate transactions, ApplicationEventPublisher events,
+            JdbcTemplate jdbc, Clock clock) {
+        this.deliveryRepeats = deliveryRepeats;
         this.batches = batches;
         this.rows = rows;
         this.workflows = workflows;
@@ -99,9 +104,25 @@ class BatchRunServiceImpl implements BatchRunService {
             throw rejected(invalid);
         }
         Workflow workflow = preflight.resolve(callerId, workflowId);
-        checkCanStart(callerId, workflow, request.acknowledgeCost());
-        return store(callerId, workflow, null, cleanName(request.name()), concurrency, request.acknowledgeCost(),
-                inputs, null);
+        List<InputField> fields = preflight.inputFields(callerId, workflow);
+        checkCanStart(callerId, workflow, fields, request.acknowledgeCost());
+        List<String> stored = fields.isEmpty() ? inputs : BatchFormRows.of(fields, tableLines(request));
+        UUID batchId = UUID.randomUUID();
+        BatchRun batch = new BatchRun(batchId, callerId, workflow.getId(), null, cleanName(request.name()),
+                (short) concurrency, request.acknowledgeCost(), stored.size(), clock.instant())
+                .withFormInput(!fields.isEmpty());
+        return store(batch, workflow, IntStream.range(0, stored.size())
+                .mapToObj(index -> new BatchRunRow(UUID.randomUUID(), batchId, index, null, stored.get(index)))
+                .toList());
+    }
+
+    /** The first line of a table names the columns the answers are read from, so a form batch never drops it. */
+    private static List<String> tableLines(CreateBatch request) {
+        try {
+            return BatchInput.tableLines(request.rows(), request.content(), format(request.format()));
+        } catch (BatchInput.Invalid invalid) {
+            throw rejected(invalid);
+        }
     }
 
     @Override
@@ -172,7 +193,8 @@ class BatchRunServiceImpl implements BatchRunService {
     }
 
     @Override
-    public BatchView retry(UUID callerId, UUID batchId) {
+    public BatchView retry(UUID callerId, UUID batchId, boolean acknowledgeRepeat) {
+        Instant now = clock.instant();
         BatchRun parent = owned(callerId, batchId);
         if (parent.getFinishedAt() == null) {
             throw new ConflictException(new LocalizedMessage("workflow.batch.notFinished"));
@@ -184,11 +206,21 @@ class BatchRunServiceImpl implements BatchRunService {
                     "workflow.batch.noFailedRows");
         }
         Workflow workflow = preflight.resolve(callerId, parent.getWorkflowId());
-        checkCanStart(callerId, workflow, parent.isAcknowledgeCost());
+        List<InputField> fields = preflight.inputFields(callerId, workflow);
+        InputAnswers.requireSameKind(fields, parent.isFormInput());
+        List<WorkflowStep> steps = checkCanStart(callerId, workflow, fields, parent.isAcknowledgeCost());
+        if (!acknowledgeRepeat && steps.stream().anyMatch(step -> DeliveryRepeats.mayDeliver(step.getType()))) {
+            deliveryRepeats.requireNothingSentByRuns(failed.stream().map(BatchRunRow::lastRunId)
+                    .filter(Objects::nonNull).toList());
+        }
         try {
-            return store(callerId, workflow, parent.getId(), retryName(parent.getName()), parent.getConcurrency(),
-                    parent.isAcknowledgeCost(), failed.stream().map(BatchRunRow::getInput).toList(),
-                    failed.stream().map(BatchRunRow::getRowIndex).toList());
+            UUID retryId = UUID.randomUUID();
+            BatchRun retry = new BatchRun(retryId, callerId, workflow.getId(), parent.getId(),
+                    retryName(parent.getName()), parent.getConcurrency(), parent.isAcknowledgeCost(), failed.size(),
+                    now).withFormInput(parent.isFormInput()).withRepeatConfirmedAt(acknowledgeRepeat ? now : null);
+            return store(retry, workflow, IntStream.range(0, failed.size())
+                    .mapToObj(index -> BatchRunRow.retryOf(failed.get(index), UUID.randomUUID(), retryId, index))
+                    .toList());
         } catch (DataIntegrityViolationException e) {
             if (!violates(e, PARENT_INDEX)) {
                 throw e;
@@ -201,14 +233,18 @@ class BatchRunServiceImpl implements BatchRunService {
     /**
      * Everything a run start refuses, applied once for the whole batch, plus the two limits only a batch has:
      * its workflow's first step must take text, and a member holds a bounded number of unfinished batches.
+     * @return the steps each run would execute
      */
-    private void checkCanStart(UUID ownerId, Workflow workflow, boolean acknowledgeCost) {
+    private List<WorkflowStep> checkCanStart(UUID ownerId, Workflow workflow, List<InputField> fields,
+            boolean acknowledgeCost) {
         List<WorkflowStep> steps = preflight.checkStepsWithoutClaim(ownerId, workflow, acknowledgeCost);
-        if (!steps.isEmpty() && registry.isRemote(steps.getFirst().getType())) {
+        if (!steps.isEmpty() && registry.isRemote(steps.getFirst().getType())
+                || fields.stream().anyMatch(InputField::takesFile)) {
             throw new UnprocessableEntityException(new LocalizedMessage("workflow.batch.textInputOnly"),
                     "workflow.batch.textInputOnly");
         }
         throwIfTooManyUnfinished(ownerId);
+        return steps;
     }
 
     private void throwIfTooManyUnfinished(UUID ownerId) {
@@ -218,16 +254,8 @@ class BatchRunServiceImpl implements BatchRunService {
     }
 
     /** Saves the batch with its rows in one transaction and asks for it to be dispatched once that commits. */
-    private BatchView store(UUID ownerId, Workflow workflow, UUID parentId, String name, int concurrency,
-            boolean acknowledgeCost, List<String> inputs, List<Integer> sourceIndexes) {
-        UUID batchId = UUID.randomUUID();
-        Instant now = clock.instant();
-        BatchRun batch = new BatchRun(batchId, ownerId, workflow.getId(), parentId, name, (short) concurrency,
-                acknowledgeCost, inputs.size(), now);
-        List<BatchRunRow> newRows = IntStream.range(0, inputs.size())
-                .mapToObj(index -> new BatchRunRow(UUID.randomUUID(), batchId, index,
-                        sourceIndexes == null ? null : sourceIndexes.get(index), inputs.get(index)))
-                .toList();
+    private BatchView store(BatchRun batch, Workflow workflow, List<BatchRunRow> newRows) {
+        UUID ownerId = batch.getOwnerId();
         transactions.executeWithoutResult(status -> {
             // The check in checkCanStart is a fast refusal only: parallel creates all pass it, so the limit is
             // enforced here, serialised per member until this transaction commits.
@@ -236,10 +264,11 @@ class BatchRunServiceImpl implements BatchRunService {
             throwIfTooManyUnfinished(ownerId);
             batches.save(batch);
             rows.saveAll(newRows);
-            events.publishEvent(new BatchDispatchRequested(batchId));
+            events.publishEvent(new BatchDispatchRequested(batch.getId()));
         });
-        return new BatchView(batchId, workflow.getId(), workflow.getName(), name, BatchRun.RUNNING, concurrency,
-                inputs.size(), inputs.size(), 0, 0, 0, 0, null, null, parentId, now, null);
+        return new BatchView(batch.getId(), workflow.getId(), workflow.getName(), batch.getName(), BatchRun.RUNNING,
+                batch.getConcurrency(), newRows.size(), newRows.size(), 0, 0, 0, 0, null, null,
+                batch.getParentBatchId(), batch.getCreatedAt(), null);
     }
 
     /**

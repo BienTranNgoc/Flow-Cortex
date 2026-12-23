@@ -50,6 +50,13 @@ function InputItem({ input, imageNumber, onLoadError }: Readonly<InputItemProps>
       />
     );
   }
+  if (input.kind === 'document') {
+    return (
+      <a href={input.url} target="_blank" rel="noreferrer">
+        {t('workflow.inputs.document')}
+      </a>
+    );
+  }
   return (
     <img
       className="run-input-media run-input-image"

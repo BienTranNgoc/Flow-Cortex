@@ -77,7 +77,7 @@ class RunResumptionTest {
         return new RunResumption(workflowRepository, workflowRunRepository, runStepRepository,
                 mock(RunStepOutputVersionRepository.class), new StepExecutorRegistry(List.of(iterate, tts)),
                 mediaJobs, transactionTemplate, mock(RunUpdates.class), new RunStartGuards(guards), events,
-                RunViewFactsFactories.insightOff(), true);
+                RunViewFactsFactories.insightOff(), mock(DeliveryRepeats.class), true);
     }
 
     /** A failed run whose one step is an iterate step over {@code tts} items, in {@code status}. */
@@ -122,7 +122,7 @@ class RunResumptionTest {
     void retryingARunIsRefusedWhenAnIterateStepsChildTypeIsUnavailable() {
         givenFailedIterateRun(true);
 
-        assertThatThrownBy(() -> resumption(false).retryRun(ownerId, runId, null, true))
+        assertThatThrownBy(() -> resumption(false).retryRun(ownerId, runId, null, true, false))
                 .isInstanceOf(DubDisabledException.class);
 
         verify(workflowRunRepository, never()).save(any());

@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 /** Response bodies of the schedule routes. */
@@ -21,7 +22,8 @@ final class ScheduleResponses {
     /**
      * {@code pausedAt}, {@code nextRunAt} and {@code nextRunLocal} are mutually exclusive by status: an active
      * schedule has a next fire and no pause time, a paused one the reverse. {@code nextRunLocal} is {@code nextRunAt}
-     * in the schedule's own zone, with its offset.
+     * in the schedule's own zone, with its offset. {@code values} replaces {@code input} for a workflow with an input
+     * form.
      */
     record ScheduleResponse(
             @Schema(requiredMode = RequiredMode.REQUIRED) UUID id,
@@ -36,13 +38,14 @@ final class ScheduleResponses {
             @Schema(requiredMode = RequiredMode.REQUIRED, allowableValues = {"active", "paused"}) String status,
             @Schema(nullable = true) Instant pausedAt,
             @Schema(nullable = true, allowableValues = {"workflowUnavailable", "workflowIncomplete", "textInputOnly",
-                    "connectorNotOwned", "ruleInvalid"}) String pauseReason,
+                    "connectorNotOwned", "deliveryNotReady", "ruleInvalid"}) String pauseReason,
             @Schema(nullable = true) Instant nextRunAt,
             @Schema(nullable = true, format = "date-time", example = "2026-11-17T08:00:00+07:00") String nextRunLocal,
             @Schema(nullable = true) String input,
             @Schema(requiredMode = RequiredMode.REQUIRED) boolean acknowledgeCost,
             @Schema(requiredMode = RequiredMode.REQUIRED) Instant createdAt,
-            @Schema(requiredMode = RequiredMode.REQUIRED) Instant updatedAt) {
+            @Schema(requiredMode = RequiredMode.REQUIRED) Instant updatedAt,
+            @Schema(nullable = true) Map<String, Object> values) {
 
         static ScheduleResponse from(ScheduleView view) {
             return new ScheduleResponse(view.id(), view.workflowId(), view.frequency().wire(),
@@ -51,7 +54,7 @@ final class ScheduleResponses {
                     view.pauseReason(), view.nextRunAt(),
                     view.nextRunLocal() == null ? null
                             : DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(view.nextRunLocal()),
-                    view.input(), view.acknowledgeCost(), view.createdAt(), view.updatedAt());
+                    view.input(), view.acknowledgeCost(), view.createdAt(), view.updatedAt(), view.values());
         }
     }
 
@@ -70,19 +73,21 @@ final class ScheduleResponses {
             @Schema(requiredMode = RequiredMode.REQUIRED, allowableValues = {"active", "paused"}) String status,
             @Schema(nullable = true) Instant pausedAt,
             @Schema(nullable = true, allowableValues = {"workflowUnavailable", "workflowIncomplete", "textInputOnly",
-                    "connectorNotOwned", "ruleInvalid"}) String pauseReason,
+                    "connectorNotOwned", "deliveryNotReady", "ruleInvalid"}) String pauseReason,
             @Schema(nullable = true) Instant nextRunAt,
             @Schema(nullable = true, format = "date-time", example = "2026-11-17T08:00:00+07:00") String nextRunLocal,
             @Schema(nullable = true) String input,
             @Schema(requiredMode = RequiredMode.REQUIRED) boolean acknowledgeCost,
             @Schema(requiredMode = RequiredMode.REQUIRED) Instant createdAt,
-            @Schema(requiredMode = RequiredMode.REQUIRED) Instant updatedAt) {
+            @Schema(requiredMode = RequiredMode.REQUIRED) Instant updatedAt,
+            @Schema(nullable = true) Map<String, Object> values) {
 
         static ScheduleListItem from(ScheduleListItemView item) {
             ScheduleResponse s = ScheduleResponse.from(item.schedule());
             return new ScheduleListItem(s.id(), s.workflowId(), item.workflowName(), s.frequency(), s.dayOfWeek(),
                     s.dayOfMonth(), s.time(), s.timezone(), s.status(), s.pausedAt(), s.pauseReason(), s.nextRunAt(),
-                    s.nextRunLocal(), s.input(), s.acknowledgeCost(), s.createdAt(), s.updatedAt());
+                    s.nextRunLocal(), s.input(), s.acknowledgeCost(), s.createdAt(), s.updatedAt(),
+                    s.values());
         }
     }
 

@@ -79,6 +79,10 @@ export function pinnableStepTypes(): StepType[] {
 /** What the step-types read answers: the types, a failure, or no answer at all. */
 export type StepTypesAnswer = StepType[] | 'error' | 'pending';
 
+/** A readiness answer as a test states it; without `warnings` the stub answers none. */
+type ReadinessSeed = Omit<WorkflowReadinessResponse, 'warnings'> &
+  Partial<Pick<WorkflowReadinessResponse, 'warnings'>>;
+
 /** A step as a test states it; the stub fills in the rest of the wire shape. */
 export interface StepSeed {
   id: string;
@@ -98,7 +102,11 @@ export interface BuilderApiOptions {
   /** What the graph read reports as broken; a test clears it to model a fixed reference. */
   problems?: Problem[];
   /** What the readiness read reports; defaults to ready with every type available. */
-  readiness?: WorkflowReadinessResponse;
+  readiness?: ReadinessSeed;
+  /** The keys the workflow's data store holds; none by default. */
+  dataKeys?: string[];
+  /** The fields of the workflow's input form; none by default. */
+  inputFields?: WorkflowResponse['inputFields'];
   /** What the step-types read answers; defaults to the 39 types of the contract snapshot. */
   stepTypes?: StepTypesAnswer;
   /** The workflow's status and cost line, for the publish tests. */
@@ -129,7 +137,7 @@ export interface BuilderApi {
     status: 'draft' | 'published';
     steps: StepSeed[];
     problems: Problem[];
-    readiness: WorkflowReadinessResponse;
+    readiness: ReadinessSeed;
     /** What the step-types read answers now; a test may change it before a Retry. */
     stepTypes: StepTypesAnswer;
     /** The version id members run, as the pointer move last set it. */
@@ -184,6 +192,7 @@ export function stubBuilderApi(options: BuilderApiOptions = {}): BuilderApi {
     generateInsight: false,
     forkCount: 0,
     startInput: 'text',
+    inputFields: options.inputFields ?? [],
     steps: state.steps.map((seed, index) => stepView(seed, index)),
     status: state.status,
     ...(options.estimatedCredits === undefined
@@ -265,7 +274,13 @@ export function stubBuilderApi(options: BuilderApiOptions = {}): BuilderApi {
         },
       };
     }
-    if (path === `${WORKFLOW_PATH}/readiness`) return { status: 200, body: state.readiness };
+    if (path === `${WORKFLOW_PATH}/readiness`) {
+      return { status: 200, body: { warnings: [], ...state.readiness } };
+    }
+    if (path === `${WORKFLOW_PATH}/data`) {
+      const entries = (options.dataKeys ?? []).map((key) => ({ key, readableByRunners: false }));
+      return { status: 200, body: { entries, maxKeys: 100, maxValueBytes: 524288 } };
+    }
     if (path === `${WORKFLOW_PATH}/estimate`) return estimateReply();
     if (path === '/api/v1/step-types') {
       return state.stepTypes === 'error'
