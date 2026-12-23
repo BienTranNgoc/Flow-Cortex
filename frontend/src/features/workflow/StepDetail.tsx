@@ -9,6 +9,7 @@ import {
   parseSpeechOutput,
   parseStoryboardOutput,
 } from './ad-video/adVideoSchemas';
+import { dubStepErrorKey, isDubWorkflow } from './dubWorkflow';
 import { runningAdvice } from './runResultModel';
 import { StepActivityCard } from './StepActivityCard';
 import { StepEditPanel } from './StepEditPanel';
@@ -349,6 +350,7 @@ function StepErrorSection({
     return <p className="result-note run-step-stopped">{t('workflow.stepError.run_cancelled')}</p>;
   }
   const advice = recoveryKey(step.failure?.recovery);
+  const dubKey = isDubWorkflow(steps) ? dubStepErrorKey(step.errorCode) : null;
   const canReopenScript =
     isAdVideo &&
     step.type === 'generate_speech' &&
@@ -357,15 +359,17 @@ function StepErrorSection({
   return (
     <div className="run-step-failure">
       <p role="alert" className="run-step-error">
-        {stepErrorSentence(
-          step.errorCode,
-          step.errorMessage,
-          step.mode === 'remote',
-          t,
-          locale,
-          step.type,
-          step.failure?.category,
-        )}
+        {dubKey
+          ? t(dubKey)
+          : stepErrorSentence(
+              step.errorCode,
+              step.errorMessage,
+              step.mode === 'remote',
+              t,
+              locale,
+              step.type,
+              step.failure?.category,
+            )}
         {advice && (
           <>
             <br />
@@ -556,6 +560,11 @@ export function StepDetail({
               output={artifact}
               allowDownload={allowDownloadForStep}
               downloadLabel={downloadLabelFor(artifact.name)}
+              videoTitle={
+                step.type === 'compose_sales_dub'
+                  ? t('workflow.download.video', { name: artifact.name })
+                  : undefined
+              }
             />
           ))}
         {status === 'error' && (

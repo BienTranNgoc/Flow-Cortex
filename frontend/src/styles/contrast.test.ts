@@ -80,6 +80,7 @@ const textPairs: [string, string][] = [
   ['primary', 'primary-soft'],
   ['warning', 'warning-soft'],
   ['green', 'green-soft'],
+  ['ink', 'green-soft'],
   ['red', 'red-soft'],
   ...['paper', 'paper-3', 'input-bg'].map((s): [string, string] => ['ink-2', s]),
   ['ink-4', 'paper'],

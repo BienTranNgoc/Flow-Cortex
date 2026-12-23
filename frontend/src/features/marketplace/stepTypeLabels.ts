@@ -14,6 +14,8 @@ export const LABELLED_STEP_TYPES: readonly string[] = [
   'align_audio',
   'render_video',
   'separate_audio',
+  'transcribe',
+  'compose_sales_dub',
   'translate',
   'tts',
   'load_template',

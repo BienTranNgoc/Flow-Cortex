@@ -32,6 +32,8 @@ const REMOTE_TYPES = [
   'render_video',
   'separate_audio',
   'compose_dub',
+  'transcribe',
+  'compose_sales_dub',
   'generate_script',
   'generate_storyboard',
   'generate_speech',
@@ -51,10 +53,10 @@ describe('step catalog', () => {
     const types = STEP_CATALOG.map((step) => step.type);
     expect(new Set(types).size).toBe(types.length);
     expect([...types].sort()).toEqual([...SNAPSHOT_TYPES].sort());
-    expect(types).toHaveLength(41);
+    expect(types).toHaveLength(43);
   });
 
-  it('marks as remote the 13 executors that run remotely, plus the media video ops, and never the inline types', () => {
+  it('marks as remote the 15 executors that run remotely, plus the media video ops, and never the inline types', () => {
     const remote = STEP_CATALOG.filter((step) => step.remote).map((step) => step.type);
     expect([...remote].sort()).toEqual([...REMOTE_TYPES, ...VIDEO_OPS].sort());
     const find = (type: string) => STEP_CATALOG.find((step) => step.type === type);

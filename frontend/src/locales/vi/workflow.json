@@ -31,6 +31,10 @@
     "dub_disabled": "Tính năng lồng tiếng hiện đang tạm tắt.",
     "store_unavailable": "Không lưu được tệp kết quả do hệ thống lưu trữ tạm thời gián đoạn. Hãy thử chạy lại.",
     "translation_invalid": "Không thể tạo bản dịch hợp lệ ở bước này. Hãy thử chạy lại.",
+    "no_speech_detected": "Không nghe thấy lời nói nào để lồng tiếng trong video này.",
+    "separation_failed": "Không tách được nhạc khỏi giọng nói trong video này.",
+    "compose_failed": "Không ghép được video cuối. Hãy thử chạy lại.",
+    "voice_alignment_failed": "Không khớp được giọng AI với các câu thoại. Hãy thử chạy lại.",
     "context": {
       "ai": {
         "run_timeout": "Bước này xử lý quá lâu nên đã bị dừng. Hãy thử chạy lại.",
@@ -108,7 +112,12 @@
       "caption_burn": "Chèn phụ đề",
       "clean_overlay": "Xoá chữ chèn",
       "evaluate_cv": "Đánh giá CV",
-      "recommend_jobs": "Gợi ý việc làm"
+      "recommend_jobs": "Gợi ý việc làm",
+      "transcribe": "Chép lời thoại",
+      "translate": "Viết lời tiếng Việt",
+      "separate_audio": "Tách âm thanh nền",
+      "tts": "Đọc lời thoại",
+      "compose_sales_dub": "Ghép video"
     },
     "fallback": "Bước {{order}}",
     "progress": "Tiến độ bước {{order}}",
@@ -315,6 +324,7 @@
     "extractedAudio": "Tải âm thanh đã tách (WAV)",
     "named": "Tải {{name}}",
     "adVideo": "Video quảng cáo ({{name}})",
+    "video": "Video ({{name}})",
     "cannotPlay": "Trình duyệt của bạn không phát được video này.",
     "playFailed": "Không phát được video. Hãy tải video xuống.",
     "hideVideo": "Ẩn video",
@@ -920,6 +930,8 @@
       "align_audio": "Căn chỉnh âm thanh",
       "render_video": "Ghép video",
       "separate_audio": "Tách âm thanh nền",
+      "transcribe": "Chép lời thoại",
+      "compose_sales_dub": "Ghép video lồng tiếng bán hàng",
       "translate": "Dịch",
       "tts": "Chuyển văn bản thành giọng nói",
       "load_template": "Tải mẫu",

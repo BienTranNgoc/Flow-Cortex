@@ -18,6 +18,8 @@ import { StatusBlock } from '../../app/StatusBlock';
 import { problemDetailOf } from '../../lib/problemMessage';
 import { useFeatures } from '../../app/useFeatures';
 import { useRefreshOnboardingOnCompletion } from '../onboarding/useFirstResultClaim';
+import { PassportCard } from '../passport/PassportCard';
+import { WordingCard } from '../wording/WordingCard';
 import './WorkflowPages.css';
 import './ad-video/AdVideoStudio.css';
 import { Pipeline } from './Pipeline';
@@ -35,6 +37,8 @@ import {
   isAdVideoRun,
   parseProductBrief,
 } from './ad-video/adVideoSchemas';
+import { DubResultVideo } from './DubResultVideo';
+import { isDubWorkflow } from './dubWorkflow';
 import { RunCanvas, useRunCanvasWide } from './RunCanvas';
 import { RunEvalBar } from './RunEvalBar';
 import { RunInputPanel } from './RunInputPanel';
@@ -53,6 +57,7 @@ import {
   choiceTakenBack,
   inputPicked,
   needsYouStep,
+  reviewApproved,
   selectedStep,
   stateWord,
   stepKey,
@@ -522,6 +527,7 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
   const failedWithoutStep = hasErrorWithoutStep(run, steps);
   const backTo = workflowId ?? run.workflowId;
   const brief = parseProductBrief(run.input);
+  const dub = isDubWorkflow(steps);
 
   // The panel that is shown after the pick is the one to bring into view, so the scroll waits for
   // the render the pick causes.
@@ -696,6 +702,17 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
       )}
       {fileName && <p className="run-file">{t('workflow.file', { name: fileName })}</p>}
       {inputs}
+      {dub && run.status === 'error' && backTo && (
+        <Link className="run-dub-again action-link" to={`/workflows/${backTo}`}>
+          {t('dub.run.again')}
+        </Link>
+      )}
+      {dub && run.status === 'completed' && (
+        <div className="dub-result">
+          <DubResultVideo runId={runId} steps={steps} />
+          <PassportCard runId={runId} />
+        </div>
+      )}
       {selected && wide && (
         <div
           ref={split.gridRef}
@@ -713,6 +730,7 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
           {detail}
         </div>
       )}
+      {dub && reviewApproved(steps) && <WordingCard runId={runId} />}
       {run.status === 'completed' && (
         <div className="run-result">
           {run.insight && <RunInsightCard insight={run.insight} />}

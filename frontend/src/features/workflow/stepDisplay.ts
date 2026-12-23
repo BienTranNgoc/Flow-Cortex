@@ -66,6 +66,11 @@ const LABEL_KEYS: Record<string, string> = {
   clean_overlay: 'workflow.step.label.clean_overlay',
   evaluate_cv: 'workflow.step.label.evaluate_cv',
   recommend_jobs: 'workflow.step.label.recommend_jobs',
+  transcribe: 'workflow.step.label.transcribe',
+  translate: 'workflow.step.label.translate',
+  separate_audio: 'workflow.step.label.separate_audio',
+  tts: 'workflow.step.label.tts',
+  compose_sales_dub: 'workflow.step.label.compose_sales_dub',
 };
 
 type StepIdentity = Pick<RunStepResponse, 'id' | 'stepOrder' | 'type'>;
@@ -140,6 +145,11 @@ export function needsYouStep(
   return steps.find(
     (step) => HUMAN_STEP_TYPES.has(step.type ?? '') && (step.status ?? 'pending') === 'pending',
   );
+}
+
+/** Whether a review was approved; a rejected one ends in error. */
+export function reviewApproved(steps: readonly RunStepResponse[]): boolean {
+  return steps.some((step) => step.type === CHECKPOINT && step.status === 'completed');
 }
 
 export function stepState(

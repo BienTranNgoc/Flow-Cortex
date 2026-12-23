@@ -1,6 +1,11 @@
 import i18n from '../../lib/i18n';
 import { LABELLED_STEP_TYPES, stepTypeLabelKey } from './stepTypeLabels';
 
+const DUB_STEPS: readonly [string, string, string][] = [
+  ['transcribe', 'Transcribe speech', 'Chép lời thoại'],
+  ['compose_sales_dub', 'Compose sales dub', 'Ghép video lồng tiếng bán hàng'],
+];
+
 const VIDEO_OPS: readonly [string, string, string][] = [
   ['inspect', 'Inspect video', 'Kiểm tra video'],
   ['contact_sheet', 'Contact sheet', 'Bảng ảnh xem trước'],
@@ -16,7 +21,7 @@ const VIDEO_OPS: readonly [string, string, string][] = [
 ];
 
 describe('stepTypeLabels', () => {
-  it.each(VIDEO_OPS)('names %s in the marketplace step list', (type, en, vi) => {
+  it.each([...VIDEO_OPS, ...DUB_STEPS])('names %s in the marketplace step list', (type, en, vi) => {
     expect(LABELLED_STEP_TYPES).toContain(type);
     const key = stepTypeLabelKey(type);
     expect(key).toBe(`workflow.marketplace.stepTypes.${type}`);

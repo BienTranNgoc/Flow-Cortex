@@ -87,6 +87,16 @@ describe('UserMenu', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('links to the wording memory and closes once it is chosen', async () => {
+    const user = userEvent.setup();
+    renderMenu();
+    await user.click(screen.getByRole('button', { name: /open account menu/i }));
+    const link = screen.getByRole('link', { name: 'Wording memory' });
+    expect(link).toHaveAttribute('href', '/wording-memory');
+    await user.click(link);
+    expect(screen.queryByRole('link', { name: 'Wording memory' })).not.toBeInTheDocument();
+  });
+
   it('toggles the floating Help button switch and omits duplicate sidebar links', async () => {
     const user = userEvent.setup();
     renderMenu();

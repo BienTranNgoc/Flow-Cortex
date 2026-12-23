@@ -10,6 +10,24 @@ export const startRunSchema = z.object({
 
 export type StartRunFormValues = z.infer<typeof startRunSchema>;
 
+/** The voices a dub run accepts (`options.voice`); the server refuses any other value. */
+export const voiceSchema = z.enum(['female', 'male']);
+
+export type Voice = z.infer<typeof voiceSchema>;
+
+export type SalesField = 'product' | 'price' | 'offer';
+
+/** The longest product name or offer the server takes (`options.sales`). */
+export const SALES_TEXT_MAX = 80;
+
+/** A typed price as whole VND: `199000`, `199.000` or `199,000`, within the server's bounds. */
+export const priceSchema = z
+  .string()
+  .trim()
+  .regex(/^(?:\d+|\d{1,3}(?:\.\d{3})+|\d{1,3}(?:,\d{3})+)$/)
+  .transform((text) => Number(text.replace(/[.,]/g, '')))
+  .pipe(z.number().min(1_000).max(1_000_000_000));
+
 const MEGABYTE = 1024 * 1024;
 
 /**
@@ -86,6 +104,8 @@ export function linkProblem(text: string): FileProblem | null {
 }
 
 export const NO_FILE: FileProblem = { messageKey: 'workflow.validation.noFile' };
+
+export const PRICE_PROBLEM: FileProblem = { messageKey: 'dub.start.priceProblem' };
 
 /** Why a picked file cannot be checked, or `null` when it may be uploaded. */
 export function mediaFileProblem(file: File): FileProblem | null {

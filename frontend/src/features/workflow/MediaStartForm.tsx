@@ -2,17 +2,46 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { StartRunRequest } from '@flow-cortex/api-client';
+import type { SalesRequest, StartRunRequest } from '@flow-cortex/api-client';
 import { useTransitionNavigate } from '../../app/useTransitionNavigate';
 import { activeLocale } from '../../lib/i18n';
 import { CreditsRefusal } from '../credits/CreditsRefusal';
 import { invalidateBalance } from '../credits/useBalance';
 import { startProblem, type IncompleteWorkflow } from './startProblem';
 import { EMPTY_IMAGE_LIST, imageFileProblem } from './ad-video/adVideoUpload';
-import { IMAGE, mediaFileProblem, NO_FILE, type FileProblem } from './startRunSchema';
+import './DubStart.css';
+import {
+  IMAGE,
+  mediaFileProblem,
+  NO_FILE,
+  PRICE_PROBLEM,
+  priceSchema,
+  SALES_TEXT_MAX,
+  voiceSchema,
+  type FileProblem,
+  type SalesField,
+  type Voice,
+} from './startRunSchema';
 import { createStartWithUpload, StartStageError, type StartPhase } from './startWithUpload';
 import { uploadFile } from './uploadFile';
 import { useCreateUploadMutation, useStartRunMutation } from './useWorkflows';
+
+const VOICES: readonly { value: Voice; labelKey: string }[] = [
+  { value: 'female', labelKey: 'dub.start.voiceFemale' },
+  { value: 'male', labelKey: 'dub.start.voiceMale' },
+];
+
+const SALES_FIELDS: readonly SalesField[] = ['product', 'price', 'offer'];
+
+/** The `sales` option for what was typed, or `undefined` when every field is blank. */
+function salesOption(typed: Record<SalesField, string>): SalesRequest | undefined {
+  const product = typed.product.trim();
+  const price = priceSchema.safeParse(typed.price).data;
+  const offer = typed.offer.trim();
+  return product || price || offer
+    ? { ...(product && { product }), ...(price && { price }), ...(offer && { offer }) }
+    : undefined;
+}
 
 type Failure =
   | { kind: 'upload' }
@@ -24,6 +53,13 @@ type FieldProblem = { kind: 'check'; problem: FileProblem } | { kind: 'server'; 
 
 const asCheck = (problem: FileProblem | null): FieldProblem | null =>
   problem ? { kind: 'check', problem } : null;
+
+const problemText = (shown: FieldProblem, t: TFunction): string =>
+  shown.kind === 'server'
+    ? shown.message
+    : t(shown.problem.messageKey, shown.problem.values ?? {});
+
+type SalesProblems = Partial<Record<SalesField, FieldProblem | undefined>>;
 
 function startButtonLabel(phase: StartPhase | null, t: TFunction): string {
   if (phase?.kind === 'uploading') {
@@ -37,17 +73,24 @@ function startButtonLabel(phase: StartPhase | null, t: TFunction): string {
  * Pressing Start uploads the picked file and then starts the run, as one sequence; Start stays
  * focusable while it runs and a press during it changes nothing. A refusal because a step is not
  * configured goes to `onIncomplete`, which the page shows next to the pipeline.
+ * The dub workflow also asks for a voice and, optionally, for what the video sells, and says where
+ * the speech goes and which videos fit.
  */
 export function MediaStartForm({
   workflowId,
   disabled,
   onIncomplete,
   mode = 'media',
+  dub = false,
+  unavailable = false,
 }: Readonly<{
   workflowId: string;
   disabled: boolean;
   onIncomplete: (problem: IncompleteWorkflow | null) => void;
   mode?: 'media' | 'image';
+  dub?: boolean;
+  /** The server reports the dub workflow switched off: nothing may be started. */
+  unavailable?: boolean;
 }>) {
   const { t } = useTranslation();
   const { go } = useTransitionNavigate();
@@ -72,6 +115,13 @@ export function MediaStartForm({
   const [fieldProblem, setFieldProblem] = useState<FieldProblem | null>(null);
   const [phase, setPhase] = useState<StartPhase | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
+  const [voice, setVoice] = useState<Voice>('female');
+  const [sales, setSales] = useState<Record<SalesField, string>>({
+    product: '',
+    price: '',
+    offer: '',
+  });
+  const [salesProblems, setSalesProblems] = useState<SalesProblems>({});
 
   // A run started from here still starts after the member left, but must not pull them back to it.
   const mounted = useRef(false);
@@ -101,6 +151,13 @@ export function MediaStartForm({
     const problem = startProblem(stageError ? stageError.cause : error, undefined, t, activeLocale());
     if (problem.kind === 'field') {
       setFieldProblem({ kind: 'server', message: problem.message });
+    } else if (problem.kind === 'sales') {
+      const refused: SalesProblems = {};
+      for (const name of SALES_FIELDS) {
+        const message = problem.errors[name];
+        if (message) refused[name] = { kind: 'server', message };
+      }
+      setSalesProblems(refused);
     } else if (problem.kind === 'incomplete') {
       onIncomplete(problem);
     } else if (problem.kind === 'credits') {
@@ -134,12 +191,21 @@ export function MediaStartForm({
   const clearProblems = () => {
     setFailure(null);
     setFieldProblem(null);
+    setSalesProblems({});
     onIncomplete(null);
+  };
+
+  const priceRefused = () => {
+    const refused = sales.price.trim() !== '' && !priceSchema.safeParse(sales.price).success;
+    setSalesProblems(refused ? { price: { kind: 'check', problem: PRICE_PROBLEM } } : {});
+    return refused;
   };
 
   const run = (picked: File) => {
     clearProblems();
-    return settle(start(picked, setPhase));
+    const sold = salesOption(sales);
+    const options = { voice, ...(sold && { sales: sold }) };
+    return settle(start(picked, setPhase, dub ? options : undefined));
   };
 
   const runAnyway = (request: StartRunRequest) => {
@@ -149,20 +215,25 @@ export function MediaStartForm({
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (phase) {
+    if (phase || unavailable) {
       return;
     }
+    const badPrice = priceRefused();
     if (!file) {
       setFieldProblem(asCheck(isImage ? EMPTY_IMAGE_LIST : NO_FILE));
       return;
     }
-    if (fileProblem(file)) {
+    if (badPrice || fileProblem(file)) {
       return;
     }
     void run(file);
   };
 
   const resend = failure?.kind === 'credits' ? failure.resend : null;
+  const fileDescription =
+    [dub ? 'run-file-hint' : null, fieldProblem ? 'run-file-problem' : null]
+      .filter(Boolean)
+      .join(' ') || undefined;
 
   return (
     <form
@@ -171,6 +242,67 @@ export function MediaStartForm({
       aria-label={t('workflow.start.formLabel')}
       className="media-start-form"
     >
+      {dub && (
+        <>
+          <fieldset className="voice-choice" disabled={phase !== null}>
+            <legend>{t('dub.start.voice')}</legend>
+            {VOICES.map((option) => (
+              <label key={option.value} className="voice-option">
+                <input
+                  type="radio"
+                  name="voice"
+                  value={option.value}
+                  checked={voice === option.value}
+                  onChange={(event) => {
+                    const picked = voiceSchema.safeParse(event.target.value);
+                    if (picked.success) setVoice(picked.data);
+                  }}
+                />
+                {t(option.labelKey)}
+              </label>
+            ))}
+          </fieldset>
+          <fieldset
+            className="voice-choice sales-details"
+            disabled={phase !== null}
+            aria-describedby="run-sales-hint"
+          >
+            <legend>{t('dub.start.sales')}</legend>
+            <p id="run-sales-hint" className="field-hint">
+              {t('dub.start.salesHint')}
+            </p>
+            {SALES_FIELDS.map((name) => {
+              const problem = salesProblems[name];
+              return (
+                <div key={name} className="field">
+                  <label htmlFor={`run-sales-${name}`}>{t(`dub.start.${name}`)}</label>
+                  <input
+                    id={`run-sales-${name}`}
+                    type="text"
+                    lang="vi"
+                    autoComplete="off"
+                    inputMode={name === 'price' ? 'decimal' : undefined}
+                    maxLength={name === 'price' ? undefined : SALES_TEXT_MAX}
+                    value={sales[name]}
+                    onChange={(event) => {
+                      const typed = event.target.value;
+                      setSales((current) => ({ ...current, [name]: typed }));
+                      setSalesProblems((current) => ({ ...current, [name]: undefined }));
+                    }}
+                    aria-invalid={problem ? true : undefined}
+                    aria-describedby={problem ? `run-sales-${name}-problem` : undefined}
+                  />
+                  {problem && (
+                    <div id={`run-sales-${name}-problem`} className="field-error" role="alert">
+                      <p>{problemText(problem, t)}</p>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </fieldset>
+        </>
+      )}
       <div className="field">
         <label htmlFor="run-file">
           {t(isImage ? 'workflow.start.imageLabel' : 'workflow.start.mediaFile')}
@@ -182,15 +314,16 @@ export function MediaStartForm({
           required
           onChange={onPick}
           aria-invalid={fieldProblem ? true : undefined}
-          aria-describedby={fieldProblem ? 'run-file-problem' : undefined}
+          aria-describedby={fileDescription}
         />
+        {dub && (
+          <p id="run-file-hint" className="field-hint run-file-hint">
+            <span>{t('dub.start.length')}</span> <span>{t('dub.start.saveFirst')}</span>
+          </p>
+        )}
         {fieldProblem && (
           <div id="run-file-problem" className="field-error" role="alert">
-            <p>
-              {fieldProblem.kind === 'server'
-                ? fieldProblem.message
-                : t(fieldProblem.problem.messageKey, fieldProblem.problem.values ?? {})}
-            </p>
+            <p>{problemText(fieldProblem, t)}</p>
           </div>
         )}
       </div>
@@ -205,7 +338,7 @@ export function MediaStartForm({
       {failure?.kind === 'upload' && (
         <div role="alert">
           <p>{t('workflow.start.uploadUnfinished')}</p>
-          <button type="button" onClick={() => file && void run(file)}>
+          <button type="button" onClick={() => file && !priceRefused() && void run(file)}>
             {t('workflow.start.retry')}
           </button>
         </div>
@@ -223,11 +356,13 @@ export function MediaStartForm({
           onRunAnyway={resend ? () => void runAnyway(resend) : undefined}
         />
       )}
+      {dub && <p className="field-hint">{t('dub.start.sentToGemini')}</p>}
+      {unavailable && <p className="start-switched-off">{t('dub.start.switchedOff')}</p>}
       <button
         type="submit"
         className="cortex-btn cortex-btn--primary"
         aria-busy={phase !== null}
-        disabled={disabled}
+        disabled={disabled || unavailable}
       >
         {startButtonLabel(phase, t)}
       </button>

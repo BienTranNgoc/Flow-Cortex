@@ -4036,6 +4036,97 @@ paths:
                 $ref: "#/components/schemas/RunResponse"
         "429":
           $ref: "#/components/responses/ApiTokenDailyLimit"
+  /api/v1/runs/{id}/passport:
+    get:
+      tags:
+      - run-passport-controller
+      operationId: getRunPassport
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerPassportResponse"
+    post:
+      tags:
+      - run-passport-controller
+      operationId: createRunPassport
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePassportRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          headers:
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerPassportResponse"
+        "400":
+          $ref: "#/components/responses/IdempotencyKeyInvalid"
+        "409":
+          $ref: "#/components/responses/IdempotencyInProgress"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
+    patch:
+      tags:
+      - run-passport-controller
+      operationId: updateRunPassport
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePassportRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          headers:
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerPassportResponse"
+        "400":
+          $ref: "#/components/responses/IdempotencyKeyInvalid"
+        "409":
+          $ref: "#/components/responses/IdempotencyInProgress"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
   /api/v1/runs/{id}/cancel:
     post:
       tags:
@@ -4169,6 +4260,43 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReviewTaskResponse"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
+  /api/v1/review-tasks/{taskId}/audience-simulations:
+    post:
+      tags:
+      - virtual-audience-controller
+      operationId: simulateAudience
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SimulateAudienceRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          headers:
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AudienceResponse"
+        "400":
+          $ref: "#/components/responses/IdempotencyKeyInvalid"
+        "409":
+          $ref: "#/components/responses/IdempotencyInProgress"
         "422":
           $ref: "#/components/responses/IdempotencyKeyReused"
         "429":
@@ -5287,6 +5415,37 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
       security: []
+  /api/v1/dub-rules:
+    get:
+      tags:
+      - dub-rules-controller
+      operationId: listDubRules
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DubRuleResponse"
+    post:
+      tags:
+      - dub-rules-controller
+      operationId: saveDubRule
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveDubRuleRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DubRuleResponse"
   /api/v1/drive/uploads:
     post:
       tags:
@@ -11161,6 +11320,25 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/ReviewTaskResponse"
+  /api/v1/runs/{id}/wording-suggestions:
+    get:
+      tags:
+      - run-wording-controller
+      operationId: getWordingSuggestions
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WordingSuggestionsResponse"
   /api/v1/runs/{id}/steps/{order}/outputs/{name}/url:
     get:
       tags:
@@ -11446,6 +11624,25 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CurrentImages"
+  /api/v1/passports/{code}:
+    get:
+      tags:
+      - public-passport-controller
+      operationId: getPublicPassport
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicPassportResponse"
+      security: []
   /api/v1/onboarding/status:
     get:
       tags:
@@ -15073,6 +15270,21 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/dub-rules/{id}:
+    delete:
+      tags:
+      - dub-rules-controller
+      operationId: deleteDubRule
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
   /api/v1/chat/memory/{id}:
     delete:
       tags:
@@ -17644,6 +17856,24 @@ components:
           - female
           - male
           pattern: female|male
+        sales:
+          $ref: "#/components/schemas/SalesRequest"
+    SalesRequest:
+      type: object
+      properties:
+        product:
+          type: string
+          maxLength: 80
+          minLength: 0
+        price:
+          type: integer
+          format: int64
+          maximum: 1000000000
+          minimum: 1000
+        offer:
+          type: string
+          maxLength: 80
+          minLength: 0
     StartRunRequest:
       type: object
       properties:
@@ -18319,6 +18549,38 @@ components:
           format: int32
         acknowledgeCost:
           type: boolean
+    CreatePassportRequest:
+      type: object
+      properties:
+        showLines:
+          type: boolean
+    OwnerPassportResponse:
+      type: object
+      properties:
+        code:
+          type: string
+        url:
+          type:
+          - string
+          - "null"
+        qr:
+          type:
+          - string
+          - "null"
+        enabled:
+          type: boolean
+        showLines:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - code
+      - createdAt
+      - enabled
+      - qr
+      - showLines
+      - url
     CreateScriptRevisionRequest:
       type: object
       properties:
@@ -18433,6 +18695,59 @@ components:
           additionalProperties: {}
       required:
       - expiresAt
+    AudienceLineRequest:
+      type: object
+      properties:
+        index:
+          type: integer
+          format: int32
+        vi:
+          type: string
+      required:
+      - index
+      - vi
+    SimulateAudienceRequest:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/AudienceLineRequest"
+      required:
+      - lines
+    AudienceResponse:
+      type: object
+      properties:
+        viewers:
+          type: array
+          items:
+            $ref: "#/components/schemas/ViewerResponse"
+      required:
+      - viewers
+    ViewerResponse:
+      type: object
+      properties:
+        viewer:
+          type: string
+          enum:
+          - fast_scroller
+          - story_follower
+          - detail_seeker
+          - ad_skipper
+          - half_listener
+        leavesAt:
+          type:
+          - integer
+          - "null"
+          format: int32
+        reason:
+          type:
+          - string
+          - "null"
+      required:
+      - leavesAt
+      - reason
+      - viewer
     ApproveReviewTaskRequest:
       type: object
       properties:
@@ -19239,6 +19554,43 @@ components:
           type: boolean
       required:
       - ok
+    SaveDubRuleRequest:
+      type: object
+      properties:
+        zh:
+          type: string
+          minLength: 1
+        vi:
+          type: string
+          minLength: 1
+        declined:
+          type: boolean
+        replace:
+          type: boolean
+      required:
+      - vi
+      - zh
+    DubRuleResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        zh:
+          type: string
+        vi:
+          type: string
+        declined:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - createdAt
+      - declined
+      - id
+      - vi
+      - zh
     DriveUploadRequest:
       type: object
       properties:
@@ -21401,6 +21753,13 @@ components:
       - status
       - workflowId
       - workflowName
+    UpdatePassportRequest:
+      type: object
+      properties:
+        showLines:
+          type: boolean
+        enabled:
+          type: boolean
     PatchBody:
       type: object
       properties:
@@ -23032,6 +23391,41 @@ components:
       - page
       - size
       - total
+    WordingPairResponse:
+      type: object
+      properties:
+        zh:
+          type: string
+        vi:
+          type: string
+        current:
+          type:
+          - string
+          - "null"
+        declined:
+          type: boolean
+      required:
+      - current
+      - declined
+      - vi
+      - zh
+    WordingSuggestionsResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - none
+          - looking
+          - ready
+          - failed
+        pairs:
+          type: array
+          items:
+            $ref: "#/components/schemas/WordingPairResponse"
+      required:
+      - pairs
+      - status
     OutputUrlResponse:
       type: object
       properties:
@@ -23287,6 +23681,100 @@ components:
           $ref: "#/components/schemas/ProfileImageView"
         cover:
           $ref: "#/components/schemas/ProfileImageView"
+    PassportFileResponse:
+      type: object
+      properties:
+        sha256:
+          type: string
+        bytes:
+          type: integer
+          format: int64
+      required:
+      - bytes
+      - sha256
+    PassportLineResponse:
+      type: object
+      properties:
+        index:
+          type: integer
+          format: int32
+        startMs:
+          type: integer
+          format: int64
+        endMs:
+          type: integer
+          format: int64
+        zh:
+          type: string
+        draft:
+          type: string
+        approved:
+          type: string
+        voiced:
+          type:
+          - string
+          - "null"
+        class:
+          type: string
+          enum:
+          - kept
+          - edited
+          - shortened
+      required:
+      - approved
+      - class
+      - draft
+      - endMs
+      - index
+      - startMs
+      - voiced
+      - zh
+    PublicPassportResponse:
+      type: object
+      properties:
+        total:
+          type: integer
+          format: int32
+        kept:
+          type: integer
+          format: int32
+        edited:
+          type: integer
+          format: int32
+        shortened:
+          type:
+          - integer
+          - "null"
+          format: int32
+        voice:
+          type: string
+          enum:
+          - female
+          - male
+        durationMs:
+          type: integer
+          format: int64
+        exportedAt:
+          type: string
+          format: date-time
+        file:
+          $ref: "#/components/schemas/PassportFileResponse"
+        linesPublic:
+          type: boolean
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PassportLineResponse"
+      required:
+      - durationMs
+      - edited
+      - exportedAt
+      - file
+      - kept
+      - linesPublic
+      - shortened
+      - total
+      - voice
     OnboardingSampleWorkflow:
       type: object
       properties:

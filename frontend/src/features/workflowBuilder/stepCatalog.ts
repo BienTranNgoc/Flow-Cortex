@@ -14,7 +14,7 @@ const entry = (type: string, group: StepGroup, remote = false): StepCatalogEntry
 });
 
 /**
- * The display table: each type's group and remote flag, for all 39 types the server publishes. The
+ * The display table: each type's group and remote flag, for every type the server publishes. The
  * server states neither, so they live here; a contract test keeps the type set equal to the snapshot.
  */
 export const STEP_CATALOG: readonly StepCatalogEntry[] = [
@@ -34,6 +34,8 @@ export const STEP_CATALOG: readonly StepCatalogEntry[] = [
   entry('separate_audio', 'media', true),
   entry('render_video', 'media', true),
   entry('compose_dub', 'media', true),
+  entry('transcribe', 'media', true),
+  entry('compose_sales_dub', 'media', true),
   entry('inspect', 'media', true),
   entry('contact_sheet', 'media', true),
   entry('detect_shots', 'media', true),
