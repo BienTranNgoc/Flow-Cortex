@@ -49,11 +49,11 @@ jobs:
       - name: Check out the base commit
         env:
           EVENT: ${{ github.event_name }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
           BASE_BRANCH: ${{ inputs.base }}
         run: |
           if [ "$EVENT" = pull_request ]; then
-            base="$PR_BASE"
+            # The checked-out merge commit's first parent; the event's base.sha may be older.
+            base="$(git rev-parse HEAD^1)"
           elif git rev-parse --verify --quiet "refs/remotes/origin/$BASE_BRANCH^{commit}" >/dev/null; then
             base="$(git merge-base "refs/remotes/origin/$BASE_BRANCH" HEAD)"
           else
