@@ -162,10 +162,8 @@ describe('RunProgressPage — a dub run', () => {
     await waitFor(() => expect(calls.filter((call) => call.path === DUBBED_URL)).toHaveLength(2));
     expect(within(block).queryByRole('alert')).not.toBeInTheDocument();
 
-    await waitFor(() => {
-      fireEvent.error(block.querySelector('video')!);
-      expect(within(block).getByRole('alert')).toHaveTextContent('Could not play the video.');
-    });
+    fireEvent.error(block.querySelector('video')!);
+    expect(await within(block).findByRole('alert')).toHaveTextContent('Could not play the video.');
     expect(within(block).getByRole('button', { name: 'Download video' })).toBeInTheDocument();
   });
 
