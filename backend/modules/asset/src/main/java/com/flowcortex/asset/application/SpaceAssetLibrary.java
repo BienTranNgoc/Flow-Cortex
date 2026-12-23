@@ -7,6 +7,7 @@ import com.flowcortex.asset.application.AssetViews.Item;
 import com.flowcortex.asset.application.AssetViews.Page;
 import com.flowcortex.asset.application.AssetViews.SpaceUsage;
 import com.flowcortex.asset.application.AssetViews.Tag;
+import com.flowcortex.asset.application.AssetViews.Uploads;
 import com.flowcortex.asset.application.AssetViews.Usage;
 import com.flowcortex.asset.domain.AssetCursor;
 import com.flowcortex.asset.domain.AssetGroupKeys;
@@ -20,6 +21,7 @@ import com.flowcortex.asset.infrastructure.AssetLibraryQueries;
 import com.flowcortex.asset.infrastructure.AssetLibraryQueries.AssetRow;
 import com.flowcortex.asset.infrastructure.AssetLibraryQueries.GroupRow;
 import com.flowcortex.asset.infrastructure.AssetLibraryQueries.KindUsage;
+import com.flowcortex.asset.infrastructure.SpaceAssetStore;
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.NotFoundException;
 import java.time.Clock;
@@ -47,11 +49,16 @@ public class SpaceAssetLibrary {
     private final AssetLibraryQueries queries;
     private final AssetViews views;
     private final Clock clock;
+    private final SpaceAssetStore assets;
+    private final AssetLibraryProperties properties;
 
-    public SpaceAssetLibrary(AssetLibraryQueries queries, AssetViews views, Clock clock) {
+    SpaceAssetLibrary(AssetLibraryQueries queries, AssetViews views, Clock clock, SpaceAssetStore assets,
+            AssetLibraryProperties properties) {
         this.queries = queries;
         this.views = views;
         this.clock = clock;
+        this.assets = assets;
+        this.properties = properties;
     }
 
     /**
@@ -78,7 +85,8 @@ public class SpaceAssetLibrary {
         }
         LOG.info("asset.library.list space={} outcome=ok items={} more={}", spaceId, rows.size(), more);
         return new Page(items(rows, tags), counts.total(),
-                new Counts(counts.all(), counts.video(), counts.image(), counts.audio(), counts.favorite()),
+                new Counts(counts.all(), counts.video(), counts.image(), counts.audio(), counts.document(),
+                        counts.favorite()),
                 nextCursor, mark);
     }
 
@@ -119,7 +127,8 @@ public class SpaceAssetLibrary {
         }
         LOG.info("asset.library.usage space={} outcome=ok", spaceId);
         return new SpaceUsage(new Usage(count, bytes), usageOf(byKind, "video"), usageOf(byKind, "image"),
-                usageOf(byKind, "audio"));
+                usageOf(byKind, "audio"), usageOf(byKind, "document"),
+                new Uploads(assets.uploadedBytes(spaceId), properties.uploadMaxBytesPerSpace()));
     }
 
     /** The tags in use in the space, most used first. */

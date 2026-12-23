@@ -44,7 +44,8 @@ public final class AssetQuery {
     public enum Kind {
         VIDEO,
         IMAGE,
-        AUDIO;
+        AUDIO,
+        DOCUMENT;
 
         /** The value stored in {@code space_asset.kind}, also the request value. */
         public String value() {
@@ -55,7 +56,10 @@ public final class AssetQuery {
     /** Where an asset came from. */
     public enum Source {
         RUN,
-        UPLOAD;
+        /** An input of a run. */
+        UPLOAD,
+        /** A file the member uploaded straight into the library. */
+        LIBRARY;
 
         /** The value stored in {@code space_asset.source}, also the request value. */
         public String value() {
