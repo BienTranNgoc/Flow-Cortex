@@ -70,6 +70,9 @@ services:
       FLOWCORTEX_SMS_SENDER: ""
       FLOWCORTEX_PHONE_VERIFICATION_ENABLED: "false"
       FLOWCORTEX_PHONE_HASH_SECRET: ""
+      # Off until a real payment gateway exists: the test gateway adds credit for no money.
+      FLOWCORTEX_BILLING_CHECKOUT_ENABLED: "false"
+      FLOWCORTEX_BILLING_TEST_GATEWAY_ENABLED: "false"
       # Ships off; once the release is live, switch it on here and restart the backend.
       FLOWCORTEX_AUTH_PASSWORD_RESET_ENABLED: "false"
       # No dev fallback: with the assistant on, a blank secret stops startup instead of keying

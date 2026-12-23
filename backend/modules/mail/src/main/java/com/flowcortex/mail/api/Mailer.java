@@ -12,4 +12,9 @@ public interface Mailer {
      *         number of values differs from the key's; nothing is sent
      */
     MailOutcome send(OutgoingMail mail);
+
+    /** Whether a transport is configured; without one every {@link #send} is {@code FAILED} and nothing leaves. */
+    default boolean available() {
+        return true;
+    }
 }

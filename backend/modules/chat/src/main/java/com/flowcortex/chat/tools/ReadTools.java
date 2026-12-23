@@ -2,6 +2,7 @@ package com.flowcortex.chat.tools;
 
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.workflow.api.ChatWorkflowView;
+import com.flowcortex.workflow.api.InputField;
 import com.flowcortex.workflow.api.RunHistoryService;
 import com.flowcortex.workflow.api.WorkflowEstimateView;
 import com.flowcortex.workflow.api.WorkflowEstimates;
@@ -67,8 +68,11 @@ final class ReadTools {
         }
         ArrayNode inputs = json.createArrayNode();
         switch (workflow.get().inputKind()) {
+            case "form" -> workflow.get().inputFields().forEach(field -> formField(inputs, field));
             case "image" -> input(inputs, "images", "image", true, "1 to " + ChatTools.MAX_IMAGES
                     + " images the member attaches to their message; they are used automatically.");
+            case "document" -> input(inputs, "document", "file", true, "One PDF, DOCX or XLSX file. It cannot be "
+                    + "attached in chat: the member starts this workflow from its own page.");
             case "ad_video" -> {
                 input(inputs, "images", "image", true, "1 to " + ChatTools.MAX_AD_VIDEO_IMAGES
                         + " product images the member attaches to their message; they are used automatically.");
@@ -134,6 +138,31 @@ final class ReadTools {
         }
         return workflows.listChatCatalog(context.ownerId()).stream().filter(view -> view.id().equals(id))
                 .findFirst();
+    }
+
+    /** One field of an input form; its answer goes into {@code values} of the proposal under {@code name}. */
+    private void formField(ArrayNode inputs, InputField field) {
+        String help = field.help() == null ? "" : " " + field.help();
+        input(inputs, field.key(), field.type(), field.required(), field.takesFile()
+                ? field.label() + "." + help + " A file cannot be sent in chat: the member starts this workflow from "
+                        + "its own page."
+                : field.label() + "." + help + " Send it in values.");
+        ObjectNode input = (ObjectNode) inputs.get(inputs.size() - 1);
+        if (!field.options().isEmpty()) {
+            input.set("options", json.valueToTree(field.options()));
+        }
+        if (field.defaultValue() != null) {
+            input.put("default", field.defaultValue());
+        }
+        if (field.maxLength() != null) {
+            input.put("maxLength", field.maxLength());
+        }
+        if (field.min() != null) {
+            input.put("min", field.min());
+        }
+        if (field.max() != null) {
+            input.put("max", field.max());
+        }
     }
 
     private void input(ArrayNode inputs, String name, String type, boolean required, String description) {

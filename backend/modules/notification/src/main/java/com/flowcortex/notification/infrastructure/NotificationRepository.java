@@ -1,6 +1,8 @@
 package com.flowcortex.notification.infrastructure;
 
+import com.flowcortex.notification.api.GroupedNotification;
 import com.flowcortex.notification.api.NotificationRequested;
+import com.flowcortex.notification.api.NotificationTypes;
 import com.flowcortex.notification.application.Audience;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -45,12 +47,28 @@ public class NotificationRepository {
     public int insert(NotificationRequested request, Instant now) {
         return jdbc.update("INSERT INTO notification (id, user_id, type, title_code, body_code, args, link, "
                 + "created_at) VALUES (:id, :user, :type, :titleCode, :bodyCode, CAST(:args AS jsonb), :link, :now) "
-                + "ON CONFLICT (id) DO NOTHING", new MapSqlParameterSource()
+                + "ON CONFLICT (id) DO NOTHING", params(request, now));
+    }
+
+    /** @return 1 when the group was stored or grew, 0 when one at least as large is already stored */
+    public int upsertGroup(GroupedNotification group, Instant now) {
+        NotificationRequested request = group.notification();
+        return jdbc.update("INSERT INTO notification (id, user_id, type, title_code, body_code, args, link, "
+                + "created_at, group_size) VALUES (:id, :user, :type, :titleCode, :bodyCode, CAST(:args AS jsonb), "
+                + ":link, :now, :size) ON CONFLICT (id) DO UPDATE SET title_code = EXCLUDED.title_code, "
+                + "body_code = EXCLUDED.body_code, args = EXCLUDED.args, link = EXCLUDED.link, "
+                + "created_at = EXCLUDED.created_at, group_size = EXCLUDED.group_size, read_at = NULL "
+                + "WHERE notification.user_id = EXCLUDED.user_id AND notification.group_size < EXCLUDED.group_size",
+                params(request, now).addValue("size", group.size()));
+    }
+
+    private MapSqlParameterSource params(NotificationRequested request, Instant now) {
+        return new MapSqlParameterSource()
                 .addValue("id", request.id()).addValue("user", request.memberId())
                 .addValue("type", request.type()).addValue("titleCode", request.titleCode())
                 .addValue("bodyCode", request.bodyCode())
                 .addValue("args", jsonMapper.writeValueAsString(request.args()))
-                .addValue("link", request.link()).addValue("now", Timestamp.from(now)));
+                .addValue("link", request.link()).addValue("now", Timestamp.from(now));
     }
 
     /**
@@ -106,6 +124,19 @@ public class NotificationRepository {
     public boolean inAppEnabled(UUID userId) {
         List<Boolean> found = jdbc.query("SELECT in_app FROM notification_preference WHERE user_id = :user",
                 new MapSqlParameterSource("user", userId), (rs, n) -> rs.getBoolean("in_app"));
+        return found.isEmpty() || found.get(0);
+    }
+
+    /**
+     * The member's own choice for a type; no preference row means on.
+     * @throws IllegalArgumentException for a type outside {@link NotificationTypes}, which has no choice of its own
+     */
+    public boolean typeEnabled(UUID userId, String type) {
+        if (!NotificationTypes.hasOwnChoice(type)) {
+            throw new IllegalArgumentException("No choice exists for notification type " + type);
+        }
+        List<Boolean> found = jdbc.query("SELECT " + type + " FROM notification_preference WHERE user_id = :user",
+                new MapSqlParameterSource("user", userId), (rs, n) -> rs.getBoolean(type));
         return found.isEmpty() || found.get(0);
     }
 

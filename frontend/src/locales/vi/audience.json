@@ -2,7 +2,7 @@
   "title": "Khán giả ảo",
   "disclaimer": "Đây là mô phỏng của AI, không phải dự báo lượt xem.",
   "intro": "Xem năm kiểu người xem có thể dừng ở câu nào, và vì sao.",
-  "basis": "Chỉ dựa trên lời thoại và thời gian. Các câu hiện tại của bạn sẽ được gửi tới dịch vụ AI (mặc định là Google Gemini).",
+  "basis": "Chỉ dựa trên lời thoại và thời gian. Các câu hiện tại của bạn sẽ được gửi tới dịch vụ AI mà FlowCortex đang dùng.",
   "reading": "Năm khán giả ảo đang đọc lời thoại… Bạn vẫn có thể sửa tiếp hoặc duyệt.",
   "readingAgain": "Đang chạy lại… Vẫn hiện kết quả trước.",
   "ready": "Đã mô phỏng xong. {{summary}}",

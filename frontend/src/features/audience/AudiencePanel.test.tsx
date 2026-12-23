@@ -124,7 +124,7 @@ describe('AudiencePanel', () => {
     expect(panel()).toHaveTextContent(DISCLAIMER);
     expect(panel()).toHaveTextContent(INTRO);
     expect(panel()).toHaveTextContent(
-      'Sends your current lines to the AI service (Google Gemini by default).',
+      'Sends your current lines to the AI service FlowCortex uses.',
     );
     expect(simulations(calls)).toHaveLength(0);
   });

@@ -1,12 +1,11 @@
 /// <reference types="vitest" />
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath, URL } from 'node:url';
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [tailwindcss(), react()],
+  plugins: [react()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
@@ -26,12 +25,14 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
-    // jsdom's selector engine remembers 1000 selectors; past that every style lookup compiles them all
-    // again and the run page's tests time out. These files only decorate, so no test reads them.
+    // nwsapi (jsdom's selector engine) caches 1000 selectors. A page whose stylesheets hold more
+    // recompiles them on every getByRole, about 6 times slower, and whole-form tests pass 5 s on CI.
+    // The files left out only decorate, so no test reads them.
     css: {
       include: /.+/,
       exclude: /\/(AudiencePanel|PassportCard|WordingCard|DubResult|DubStart|SegmentReview)\.css/,
     },
+    testTimeout: 15_000,
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
     coverage: {
       provider: 'v8',

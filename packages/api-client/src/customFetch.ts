@@ -1,6 +1,7 @@
 import { withClientId } from './clientId';
 import { withLocale } from './locale';
 import { emitNetworkSignal, rateLimitWaitSeconds } from './networkSignals';
+import { accountIdOf } from './tokenAccount';
 import { getToken } from './tokenStore';
 import type { ProblemDetail } from './problemDetail';
 import { REFRESH_PATH, refreshAccessToken } from './session';
@@ -17,7 +18,8 @@ const NO_REFRESH_PATHS = [
 /**
  * Raw fetch with the session behaviour every client call shares: locale and client-id headers,
  * and on a 401 one shared refresh followed by a single replay with the new token. A replay that
- * is rejected again is returned as is.
+ * is rejected again is returned as is. When the session went to another account meanwhile (a
+ * sign-in in this tab or another one), the 401 is returned instead: replaying would act as that account.
  */
 export async function sessionFetch(url: string, options: RequestInit = {}): Promise<Response> {
   const sentToken = bearerOf(options.headers);
@@ -28,11 +30,17 @@ export async function sessionFetch(url: string, options: RequestInit = {}): Prom
   if (response.status === 401 && !NO_REFRESH_PATHS.includes(url.split('?')[0] ?? url)) {
     const current = getToken();
     const token = current !== null && current !== sentToken ? current : await refreshAccessToken();
-    if (token !== null) {
+    if (token !== null && (sentToken === null || isSameAccount(sentToken, token))) {
       response = await fetch(url, withBearer(options, token));
     }
   }
   return response;
+}
+
+/** False too when an account cannot be read: only a known match may be replayed. */
+function isSameAccount(sentToken: string, token: string): boolean {
+  const account = accountIdOf(sentToken);
+  return account !== null && account === accountIdOf(token);
 }
 
 /** Fetch used by every generated operation (orval `override.mutator`); a 429 also raises the rate-limit signal. */

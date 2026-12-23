@@ -47,6 +47,7 @@ import { RunInsightCard } from './RunInsightCard';
 import { RunLogPanel } from './RunLogPanel';
 import { RetryRunControl } from './RetryRunControl';
 import { RunMetaRow } from './RunMetaRow';
+import { PinSampleControl } from './showcase/PinSampleControl';
 import { stepPosition } from './runResultModel';
 import { RunSplitHandle } from './RunSplitHandle';
 import { CompletedAdVideoStepDetail, StepDetail } from './StepDetail';
@@ -735,6 +736,7 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
         <div className="run-result">
           {run.insight && <RunInsightCard insight={run.insight} />}
           <RunEvalBar runId={runId} feedback={run.feedback} />
+          {backTo && !isAdVideo && <PinSampleControl runId={runId} workflowId={backTo} />}
         </div>
       )}
       <RunLogPanel runId={runId} />

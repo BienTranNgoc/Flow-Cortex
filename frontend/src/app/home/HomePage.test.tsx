@@ -30,6 +30,7 @@ function workflow(
     bookmarked: false,
     owned: false,
     startInput: 'text',
+    inputFields: [],
     steps,
     ...overrides,
   };

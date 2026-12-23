@@ -143,6 +143,7 @@ class RealtimeStreamIT extends AbstractPostgresBootTest {
         Open stream = open("?topic=user", token(newUser()), null);
 
         stream.await(line -> line.equals(": ping"));
+        assertThat(stream.seen().get(0)).as("written when the stream was accepted").isEqualTo(": open");
     }
 
     @Test

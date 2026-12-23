@@ -1,0 +1,18 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+left to right direction
+actor "Chủ workflow" as Owner
+actor "Thành viên" as Member
+rectangle "Biểu mẫu đầu vào" {
+  usecase "UC-WF-FORM-01\nKhai báo biểu mẫu" as Define
+  usecase "UC-WF-FORM-02\nĐiền và chạy" as Run
+  usecase "UC-WF-FORM-03\nChạy hàng loạt, theo lịch\nvà từ trò chuyện" as Other
+  usecase "Kiểm tra từng câu trả lời" as Check
+}
+Owner -- Define
+Member -- Run
+Member -- Other
+Run ..> Check : <<include>>
+Other ..> Check : <<include>>
+@enduml

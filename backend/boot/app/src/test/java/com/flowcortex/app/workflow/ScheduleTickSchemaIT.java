@@ -65,7 +65,7 @@ class ScheduleTickSchemaIT extends AbstractWorkflowModuleIT {
     @Test
     void aPausedRowWithAKnownReasonIsAccepted() {
         for (String reason : List.of("workflowUnavailable", "workflowIncomplete", "textInputOnly",
-                "connectorNotOwned", "ruleInvalid")) {
+                "connectorNotOwned", "deliveryNotReady", "ruleInvalid")) {
             UUID schedule = activeSchedule(workflow());
 
             assertThatCode(() -> jdbc.update("UPDATE workflow_schedule SET status = 'paused', paused_at = now(), "

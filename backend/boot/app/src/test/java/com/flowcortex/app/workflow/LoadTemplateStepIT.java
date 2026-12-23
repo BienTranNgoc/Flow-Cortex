@@ -124,13 +124,15 @@ class LoadTemplateStepIT extends AbstractWorkflowModuleIT {
     }
 
     @Test
-    void aForkRunsLoadTemplateAgainstItsOwnCopyOfTheTemplateAndHasNoPrivateRow() {
+    void aForkRunsLoadTemplateAgainstItsOwnCopyOfAMarkedTemplateAndHasNoPrivateRow() {
         UserView ana = memberWithBalance("fork-src", 10);
         UserView ben = memberWithBalance("fork-ben", 10);
         WorkflowView source = newWorkflow(ana.id(), true, new NewWorkflowStep("load", "load_template", null),
                 new NewWorkflowStep("show", "echo", "{step:1.brief}"));
         putEntry(source.id(), "promo", "template", PROMO);
-        putEntry(source.id(), "apiNotes", "json", "{\"secret\":\"token-123\"}");
+        putEntry(source.id(), "apiNotes", "template", "{\"secret\":\"token-123\"}");
+        jdbc.update("UPDATE workflow_data_store SET readable_by_runners = true WHERE workflow_id = ? "
+                + "AND key = 'promo'", source.id());
         jdbc.update("UPDATE workflow SET allow_fork = true, status = 'published', visibility = 'public' "
                 + "WHERE id = ?", source.id());
 

@@ -117,4 +117,11 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
     /** Ids and display names only, whatever the status: the email and the password hash stay unread. */
     @Query("SELECT new com.flowcortex.user.infrastructure.UserName(u.id, u.name) FROM AppUser u WHERE u.id IN :ids")
     List<UserName> findNamesByIdIn(@Param("ids") Collection<UUID> ids);
+
+    /** The name other people may read; null where only part of the email is stored and there is no username. */
+    @Query("""
+            SELECT new com.flowcortex.user.infrastructure.UserName(u.id,
+                cast(function('app_user_public_name', u.name, u.username, u.email) as String))
+            FROM AppUser u WHERE u.id IN :ids""")
+    List<UserName> findPublicNamesByIdIn(@Param("ids") Collection<UUID> ids);
 }

@@ -1,12 +1,17 @@
 import type { ChatMessage } from '@flow-cortex/api-client';
 import { Paperclip } from '@phosphor-icons/react/dist/csr/Paperclip';
+import { PencilSimple } from '@phosphor-icons/react/dist/csr/PencilSimple';
 import { Markdown, NodiAvatar, type NodiAvatarMood } from '@flow-cortex/ui-kit';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
+import { AnswerRating } from './AnswerRating';
 import { readCard, readRunId } from './cards/cardModel';
 import { ConfirmCard } from './cards/ConfirmCard';
+import type { ListedStatus } from './cards/finishedRuns';
 import { RunCard } from './cards/RunCard';
 import { chatProblem } from './chatProblem';
+import { EditMessageForm } from './EditMessageForm';
 import { useRetryMessage } from './useConversations';
 
 const attachmentPayload = z.object({
@@ -65,9 +70,80 @@ function notice(status: string | undefined, t: ReturnType<typeof useTranslation>
   return null;
 }
 
+interface UserMessageProps {
+  conversationId: string;
+  message: ChatMessage;
+  canEdit: boolean;
+  onEdited: () => void;
+}
+
+function UserMessage({ conversationId, message, canEdit, onEdited }: Readonly<UserMessageProps>) {
+  const { t } = useTranslation();
+  const [editing, setEditing] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
+  useEffect(() => {
+    if (wasEditing.current && !editing) editButton.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
+  const payload = attachmentPayload.safeParse(message.payload);
+  const attachments = payload.success ? payload.data.attachments : [];
+  return (
+    <li className="chat-message chat-message--user">
+      <Speaker role="user" />
+      {attachments.length > 0 && (
+        <ul className="chat-message__attachments" aria-label={t('chat.composer.attach')}>
+          {attachments.map(({ uploadId, fileName }) => (
+            <li key={uploadId}>
+              <Paperclip size={14} aria-hidden="true" />
+              {fileName}
+            </li>
+          ))}
+        </ul>
+      )}
+      {editing && message.id !== undefined ? (
+        <EditMessageForm
+          conversationId={conversationId}
+          messageId={message.id}
+          text={message.body ?? ''}
+          attachments={attachments}
+          blocked={!canEdit}
+          onCancel={() => setEditing(false)}
+          onEdited={() => {
+            setEditing(false);
+            onEdited();
+          }}
+        />
+      ) : (
+        <>
+          <p className="chat-message__text">{message.body}</p>
+          {canEdit && message.id !== undefined && (
+            <button
+              ref={editButton}
+              type="button"
+              className="chat-button chat-button--quiet chat-message__edit"
+              aria-label={t('chat.edit.open')}
+              onClick={() => setEditing(true)}
+            >
+              <PencilSimple size={14} aria-hidden="true" />
+              {t('chat.edit.short')}
+            </button>
+          )}
+        </>
+      )}
+    </li>
+  );
+}
+
 interface MessageItemProps {
   conversationId: string;
   message: ChatMessage;
+  /** Whether a sent message can be edited now: chat is on and no answer is running. */
+  canEdit: boolean;
+  /** An edit was taken and the thread read back, so this message is gone from it. */
+  onEdited: () => void;
+  /** What the run history says of a run in the thread. */
+  listedStatus: (runId: string) => ListedStatus;
   /** The text of this answer as streamed so far, while it is still being written. */
   liveText?: string | undefined;
   /** Whether this is the last message of the thread: only then can a failed answer be retried. */
@@ -77,27 +153,21 @@ interface MessageItemProps {
 export function MessageItem({
   conversationId,
   message,
+  canEdit,
+  onEdited,
+  listedStatus,
   liveText,
   isLast,
 }: Readonly<MessageItemProps>) {
   const { t } = useTranslation();
   if (message.role === 'user') {
-    const payload = attachmentPayload.safeParse(message.payload);
     return (
-      <li className="chat-message chat-message--user">
-        <Speaker role="user" />
-        {payload.success && payload.data.attachments.length > 0 && (
-          <ul className="chat-message__attachments" aria-label={t('chat.composer.attach')}>
-            {payload.data.attachments.map(({ uploadId, fileName }) => (
-              <li key={uploadId}>
-                <Paperclip size={14} aria-hidden="true" />
-                {fileName}
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="chat-message__text">{message.body}</p>
-      </li>
+      <UserMessage
+        conversationId={conversationId}
+        message={message}
+        canEdit={canEdit}
+        onEdited={onEdited}
+      />
     );
   }
   if (message.kind === 'card' && message.id !== undefined) {
@@ -125,7 +195,7 @@ export function MessageItem({
         </div>
         <div className="chat-message__content">
           <Speaker role="assistant" />
-          <RunCard runId={runId} />
+          <RunCard runId={runId} listed={listedStatus(runId)} />
         </div>
       </li>
     );
@@ -137,6 +207,8 @@ export function MessageItem({
   const status = failed ? null : notice(message.status, t);
   // A turn that only produced a card ends done with an empty body: nothing to bubble.
   if (body.trim() === '' && status === null && !failed) return null;
+  const rateable =
+    body.trim() !== '' && (message.status === 'done' || message.status === 'stopped');
   let mood: NodiAvatarMood = 'idle';
   if (failed) mood = 'error';
   else if (message.status === 'streaming') mood = 'thinking';
@@ -152,6 +224,13 @@ export function MessageItem({
           <FailedNotice conversationId={conversationId} messageId={message.id} canRetry={isLast} />
         )}
         {status !== null && <p className="chat-message__notice">{status}</p>}
+        {rateable && message.id !== undefined && (
+          <AnswerRating
+            conversationId={conversationId}
+            messageId={message.id}
+            feedback={message.feedback ?? null}
+          />
+        )}
       </div>
     </li>
   );

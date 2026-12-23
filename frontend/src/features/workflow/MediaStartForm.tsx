@@ -11,8 +11,11 @@ import { startProblem, type IncompleteWorkflow } from './startProblem';
 import { EMPTY_IMAGE_LIST, imageFileProblem } from './ad-video/adVideoUpload';
 import './DubStart.css';
 import {
+  DOCUMENT,
+  documentFileProblem,
   IMAGE,
   mediaFileProblem,
+  NO_DOCUMENT,
   NO_FILE,
   PRICE_PROBLEM,
   priceSchema,
@@ -68,8 +71,33 @@ function startButtonLabel(phase: StartPhase | null, t: TFunction): string {
   return phase?.kind === 'starting' ? t('workflow.start.starting') : t('workflow.start.button');
 }
 
+const accepts = (extensions: readonly string[]) =>
+  extensions.map((extension) => `.${extension}`).join(',');
+
+/** What differs between the files a run can start with. */
+const MODES = {
+  media: {
+    label: 'workflow.start.mediaFile',
+    accept: undefined,
+    fileProblem: mediaFileProblem,
+    missing: NO_FILE,
+  },
+  image: {
+    label: 'workflow.start.imageLabel',
+    accept: accepts(IMAGE.extensions),
+    fileProblem: imageFileProblem,
+    missing: EMPTY_IMAGE_LIST,
+  },
+  document: {
+    label: 'workflow.start.documentLabel',
+    accept: accepts(DOCUMENT.extensions),
+    fileProblem: documentFileProblem,
+    missing: NO_DOCUMENT,
+  },
+} as const;
+
 /**
- * Start form of a workflow whose first step works on an uploaded file (one image in `image` mode).
+ * Start form of a workflow whose first step works on an uploaded file, of the kind `mode` names.
  * Pressing Start uploads the picked file and then starts the run, as one sequence; Start stays
  * focusable while it runs and a press during it changes nothing. A refusal because a step is not
  * configured goes to `onIncomplete`, which the page shows next to the pipeline.
@@ -87,7 +115,7 @@ export function MediaStartForm({
   workflowId: string;
   disabled: boolean;
   onIncomplete: (problem: IncompleteWorkflow | null) => void;
-  mode?: 'media' | 'image';
+  mode?: keyof typeof MODES;
   dub?: boolean;
   /** The server reports the dub workflow switched off: nothing may be started. */
   unavailable?: boolean;
@@ -97,8 +125,7 @@ export function MediaStartForm({
   const queryClient = useQueryClient();
   const createUpload = useCreateUploadMutation();
   const startRun = useStartRunMutation(workflowId);
-  const isImage = mode === 'image';
-  const fileProblem = isImage ? imageFileProblem : mediaFileProblem;
+  const { label, accept, fileProblem, missing } = MODES[mode];
   const start = useMemo(
     () =>
       createStartWithUpload(
@@ -107,7 +134,7 @@ export function MediaStartForm({
           uploadFile,
           startRun: startRun.mutateAsync,
         },
-        mode,
+        mode === 'image' ? 'image' : 'media',
       ),
     [createUpload.mutateAsync, startRun.mutateAsync, mode],
   );
@@ -220,7 +247,7 @@ export function MediaStartForm({
     }
     const badPrice = priceRefused();
     if (!file) {
-      setFieldProblem(asCheck(isImage ? EMPTY_IMAGE_LIST : NO_FILE));
+      setFieldProblem(asCheck(missing));
       return;
     }
     if (badPrice || fileProblem(file)) {
@@ -304,13 +331,11 @@ export function MediaStartForm({
         </>
       )}
       <div className="field">
-        <label htmlFor="run-file">
-          {t(isImage ? 'workflow.start.imageLabel' : 'workflow.start.mediaFile')}
-        </label>
+        <label htmlFor="run-file">{t(label)}</label>
         <input
           id="run-file"
           type="file"
-          accept={isImage ? IMAGE.extensions.map((extension) => `.${extension}`).join(',') : undefined}
+          accept={accept}
           required
           onChange={onPick}
           aria-invalid={fieldProblem ? true : undefined}

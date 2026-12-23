@@ -8,12 +8,14 @@ import com.flowcortex.llm.api.ModelResolution.Refused;
 import com.flowcortex.llm.api.ModelResolution.Resolved;
 import com.flowcortex.llm.api.ModelResolveRequest;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Function;
 
 /**
  * Picks the model row that serves a capability, with no implicit fallback: without a pin exactly one runnable
- * row is chosen and several are refused; a pin is honoured or refused, never replaced by another row. Pure:
- * the snapshot and the readiness of each row's provider come in as arguments.
+ * row is chosen and several are refused; a pin is honoured or refused, never replaced by another row, except
+ * that a {@code cheap} tier with nothing runnable is served by a free local default model. Pure: the snapshot and
+ * the readiness of each row's provider come in as arguments.
  */
 final class ModelResolver {
 
@@ -85,6 +87,7 @@ final class ModelResolver {
             return runnable.stream()
                     .filter(row -> request.tierPin().equals(row.tier()))
                     .findFirst()
+                    .or(() -> freeDefaultForCheap(request, runnable))
                     .<ModelResolution>map(ModelResolver::resolved)
                     .orElseGet(() -> new Refused(Code.NO_MODEL_IN_TIER, capability, keys));
         }
@@ -113,6 +116,20 @@ final class ModelResolver {
             }
         }
         return runnable.size() == 1 ? resolved(runnable.get(0)) : new Refused(Code.AMBIGUOUS, capability, keys);
+    }
+
+    /**
+     * The default model for a {@code cheap} pin whose tier has no runnable row, when that default runs on the
+     * operator's own Ollama. A default at a paid provider never stands in: the step asked for the cheap price.
+     */
+    private static Optional<ModelRow> freeDefaultForCheap(ModelResolveRequest request, List<ModelRow> runnable) {
+        if (!request.fallbackToStandardTier() || !"cheap".equals(request.tierPin())) {
+            return Optional.empty();
+        }
+        return runnable.stream()
+                .filter(row -> "ollama".equals(row.providerKey())
+                        && row.modelKey().equals(request.defaultModelKey()))
+                .findFirst();
     }
 
     private static ModelResolution resolvePinned(String capability, String pin, List<ModelRow> rows,

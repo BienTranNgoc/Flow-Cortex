@@ -95,7 +95,8 @@ class MediaJobsImplTest {
     private static final byte[] WEBP_PREFIX = {'R', 'I', 'F', 'F', 0x24, 0, 0, 0, 'W', 'E', 'B', 'P', 'V', 'P', '8',
         ' '};
     private static final String TYPE_SENTENCE =
-            "This file type can't be checked yet. Use .mp4, .mov, .webm, .mkv, .m4a, .mp3, .wav, .jpg, .jpeg, .png or .webp.";
+            "This file type can't be checked yet. Use .mp4, .mov, .webm, .mkv, .m4a, .mp3, .wav, .jpg, .jpeg, .png, "
+                    + ".webp, .pdf, .docx or .xlsx.";
     private static final String MEDIA_TYPE_SENTENCE =
             "This file type can't be checked yet. Use .mp4, .mov, .webm, .mkv, .m4a, .mp3 or .wav.";
 

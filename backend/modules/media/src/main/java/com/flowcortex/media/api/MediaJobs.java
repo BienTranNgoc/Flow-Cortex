@@ -51,6 +51,14 @@ public interface MediaJobs {
      */
     MediaAssetInput resolveUpload(UUID ownerId, UUID uploadId);
 
+    /**
+     * {@link #resolveUpload} for a run that starts with a document: the upload must be a PDF, DOCX or XLSX file.
+     * @throws UploadRejectedException on field {@code uploadId} if the object is missing, too large or another type
+     */
+    default MediaAssetInput resolveDocumentUpload(UUID ownerId, UUID uploadId) {
+        throw new UnsupportedOperationException("resolveDocumentUpload is not implemented");
+    }
+
     /** Whether an output stored in {@code bucket} can be signed for download: only the media bucket's can. */
     boolean isDownloadable(String bucket);
 

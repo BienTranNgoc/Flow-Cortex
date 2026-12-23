@@ -61,6 +61,17 @@ function renderForm(type: string, options: Options = {}) {
 
 const box = (name: string) => screen.getByRole('textbox', { name });
 
+describe('ParamForm: table.chart', () => {
+  it('names each choice in words and stores the wire value', async () => {
+    const { last, user } = renderForm('table.chart');
+    const type = screen.getByRole('combobox', { name: /Chart type/ });
+
+    await user.selectOptions(type, 'Pie');
+
+    expect(last().value).toMatchObject({ type: 'pie' });
+  });
+});
+
 describe('ParamForm: llm.text', () => {
   it('renders a labelled control per declared field, a textarea for long text', () => {
     renderForm('llm.text');
@@ -245,6 +256,15 @@ describe('ParamForm: other kinds', () => {
     await user.selectOptions(within(child).getByRole('combobox', { name: 'Type' }), 'echo');
 
     expect(last()).toEqual({ ok: true, value: { child: { type: 'echo' } } });
+  });
+
+  it('says beside the text of a data store step that copies and exports carry it', () => {
+    renderForm('data_store.set');
+
+    expect(screen.getByRole('textbox', { name: /^Text to save/ })).toHaveAccessibleDescription(
+      /copied along when the workflow is copied or exported/,
+    );
+    expect(box('Data store key')).not.toHaveAccessibleDescription(/copied along/);
   });
 
   it('edits a boolean as a switch', async () => {

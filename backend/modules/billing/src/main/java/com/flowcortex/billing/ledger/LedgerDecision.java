@@ -49,6 +49,13 @@ public final class LedgerDecision {
     public record Refused(String reason, boolean derivedSuccess) implements Decision {
     }
 
+    /** Whether the provider's own table reads the event's code as money given back, in part or whole. */
+    public static boolean statesRefund(PaymentProviderEvent event) {
+        return MoneyDerivation.codeMoney(event.provider(), event.resultCode())
+                .filter(money -> money == MoneyStatus.PARTIALLY_REFUNDED || money == MoneyStatus.REFUNDED)
+                .isPresent();
+    }
+
     /**
      * Event readability comes first, because the payment can only be found through the event; then the
      * payment, then what the event means for money, its order among earlier events, and the move itself.

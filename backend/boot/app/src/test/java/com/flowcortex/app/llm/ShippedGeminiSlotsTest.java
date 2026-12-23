@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 
 import com.flowcortex.llm.ark.ArkProperties;
 import com.flowcortex.llm.cooldown.CooldownProperties;
+import com.flowcortex.llm.descriptor.SeededModelDescriptors;
 import com.flowcortex.llm.gateway.ModelVendor;
 import com.flowcortex.llm.gemini.GeminiSlotProperties;
 import com.flowcortex.llm.gemini.GeminiSlotProperties.Slot;
@@ -30,6 +31,8 @@ import org.springframework.core.io.ClassPathResource;
  * such as an unquoted {@code off} would load as the boolean {@code false} and only show up here.
  */
 class ShippedGeminiSlotsTest {
+
+    private static final String LOCAL_MODEL = OllamaTextSeed.DEFAULT_MODEL_KEY;
 
     private static StandardEnvironment environment;
 
@@ -97,7 +100,7 @@ class ShippedGeminiSlotsTest {
         assertThat(audience.attempts()).isEqualTo(1);
         assertThat(audience.thinking()).isEqualTo("off");
         assertThat(audience.safetyThreshold()).isEqualTo("OFF");
-        assertThat(audience.models()).containsExactly("gemini-3.5-flash-lite", "gemini-3.8-flash");
+        assertThat(audience.models()).containsExactly(LOCAL_MODEL);
         assertThat(audience.callTimeout().multipliedBy(audience.models().size())).isLessThan(Duration.ofSeconds(150));
         assertThat(bindWith(Map.of("FLOWCORTEX_DUB_TRANSLATE_MODELS", "ollama/a", "FLOWCORTEX_DUB_AUDIENCE_MODELS",
                 "ollama/b")).slots().get("dub-audience").models()).containsExactly("ollama/b");
@@ -110,39 +113,50 @@ class ShippedGeminiSlotsTest {
     }
 
     @Test
-    void noShippedSlotListsAnOllamaModel() {
-        assertThat(bind().slots().values()).allSatisfy(slot -> assertThat(slot.models())
-                .noneMatch(model -> ModelVendor.of(model) == ModelVendor.OLLAMA));
+    void everyTextCallRunsOnTheLocalModelsWhenNothingIsSet() {
+        Map<String, Slot> slots = bind().slots();
+
+        slots.forEach((name, slot) -> assertThat(slot.models()).as(name).isEqualTo("dub-speech".equals(name)
+                ? List.of("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts") : List.of(LOCAL_MODEL)));
+        assertThat(environment.getProperty("flowcortex.chat.model")).isEqualTo(LOCAL_MODEL);
+        assertThat(environment.getProperty("flowcortex.llm.chat.default-model")).isEqualTo(LOCAL_MODEL);
+        assertThat(environment.getProperty("flowcortex.llm.text.default-model")).isEqualTo(LOCAL_MODEL);
+        assertThat(environment.getProperty("flowcortex.llm.embedding.model")).isEqualTo("ollama/bge-m3");
     }
 
     @Test
-    void theShippedModelsAndTimeoutsAreUnchangedWhenNothingIsSet() {
+    void theShippedTimeoutsStayUnderTheLimitsTheyAreBoundBy() {
         Map<String, Slot> slots = bind().slots();
-        List<String> lite = List.of("gemini-3.5-flash-lite");
-        List<String> liteAndFlash = List.of("gemini-3.5-flash-lite", "gemini-3.8-flash");
+        Duration proxyReadTimeout = Duration.ofSeconds(150);
+        Duration answerTimeout = duration("flowcortex.llm.gemini.answer-timeout");
 
-        assertThat(slots.get("dub-translate").models()).isEqualTo(liteAndFlash);
-        assertThat(slots.get("dub-translate").callTimeout()).isEqualTo(Duration.ofSeconds(60));
-        assertThat(slots.get("support-assistant").models()).isEqualTo(liteAndFlash);
-        assertThat(slots.get("support-assistant").callTimeout()).isEqualTo(Duration.ofSeconds(9));
-        assertThat(slots.get("cv-check").models()).isEqualTo(liteAndFlash);
-        assertThat(slots.get("cv-check").callTimeout()).isEqualTo(Duration.ofSeconds(30));
-        assertThat(slots.get("cv-rank").models()).isEqualTo(lite);
-        assertThat(slots.get("cv-rank").callTimeout()).isEqualTo(Duration.ofSeconds(20));
-        assertThat(slots.get("qa-questions").models()).isEqualTo(lite);
-        assertThat(slots.get("qa-questions").callTimeout()).isEqualTo(Duration.ofSeconds(20));
-        assertThat(slots.get("run-insight").models()).isEqualTo(lite);
-        assertThat(slots.get("run-insight").callTimeout()).isEqualTo(Duration.ofSeconds(20));
-        assertThat(slots.get("chat-memory").models()).isEqualTo(List.of("gemini-3.8-flash", "gemini-3.5-flash-lite"));
-        assertThat(slots.get("chat-memory").callTimeout()).isEqualTo(Duration.ofSeconds(20));
-        assertThat(slots.get("dub-speech").models())
-                .isEqualTo(List.of("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"));
+        assertThat(slots.get("support-assistant").jsonWorstCase()).isLessThanOrEqualTo(answerTimeout);
+        assertThat(answerTimeout).isLessThan(proxyReadTimeout);
+        // The evaluate_cv and recommend_jobs steps run at most two minutes. A lookup embeds its query, waits 30 s for
+        // the role's lock and 30 s for the job feed, embeds the postings (the last batch may begin just inside the
+        // budget) and ranks them.
+        assertThat(slots.get("cv-check").jsonWorstCase()).isLessThan(Duration.ofMinutes(2));
+        assertThat(duration("flowcortex.llm.embedding.timeout").multipliedBy(2).plusSeconds(60)
+                .plus(duration("flowcortex.cvcheck.embed-budget")).plus(slots.get("cv-rank").jsonWorstCase()))
+                .isLessThan(Duration.ofMinutes(2));
+        // The run page waits two minutes for an insight.
+        assertThat(slots.get("run-insight").jsonWorstCase()).isLessThan(Duration.ofMinutes(2));
+        assertThat(slots.get("qa-questions").jsonWorstCase())
+                .isLessThan(duration("flowcortex.workflow.qa-review.generating-timeout"));
+        assertThat(slots.get("chat-memory").jsonWorstCase().multipliedBy(2))
+                .isLessThanOrEqualTo(duration("flowcortex.chat.memory.lease"));
+        // ImageInspectionService gives one request's images 16 s in total.
+        assertThat(slots.get("image-inspection").jsonWorstCase()).isLessThan(Duration.ofSeconds(16));
+    }
+
+    private static Duration duration(String property) {
+        return Binder.get(environment).bind(property, Duration.class).get();
     }
 
     @Test
     void everyJsonSlotTakesItsModelsAndCallTimeoutFromTheEnvironmentAndSpeechDoesNot() {
         Map<String, Object> env = new HashMap<>();
-        // The three model variables that existed before keep their names.
+        env.put("FLOWCORTEX_IMAGE_INSPECTION_MODELS", "ollama/qwen2.5:3b");
         env.put("FLOWCORTEX_DUB_TRANSLATE_MODELS", "ollama/qwen2.5:3b");
         env.put("FLOWCORTEX_SUPPORT_ASSISTANT_MODEL", "ollama/qwen2.5:3b");
         env.put("FLOWCORTEX_CV_CHECK_MODELS", "ollama/qwen2.5:3b");
@@ -164,8 +178,8 @@ class ShippedGeminiSlotsTest {
                 assertThat(slot.models()).containsExactly("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts");
                 assertThat(slot.callTimeout()).isEqualTo(Duration.ofSeconds(60));
             } else if ("image-inspection".equals(name)) {
-                assertThat(slot.models()).containsExactly("gemini-3.5-flash-lite");
-                assertThat(slot.callTimeout()).isEqualTo(Duration.ofSeconds(6));
+                assertThat(slot.models()).containsExactly("ollama/qwen2.5:3b");
+                assertThat(slot.callTimeout()).isEqualTo(Duration.ofSeconds(15));
             } else {
                 assertThat(slot.models()).as(name).containsExactly("ollama/qwen2.5:3b");
                 assertThat(slot.callTimeout()).as(name).isEqualTo(Duration.ofSeconds(180));
@@ -182,6 +196,14 @@ class ShippedGeminiSlotsTest {
 
         assertThat(Binder.get(set).bind("flowcortex.llm.ollama", OllamaProperties.class).get().baseUrl())
                 .isEqualTo("http://ollama:11434/v1");
+    }
+
+    @Test
+    void theOllamaWindowIsTheDefaultModelsContextAndFollowsTheServersVariable() {
+        assertThat(environment.getProperty("flowcortex.llm.ollama.context-length", Integer.class)).isEqualTo(
+                new SeededModelDescriptors().describe(LOCAL_MODEL).orElseThrow().limits().context());
+        assertThat(environmentWith(Map.<String, Object>of("OLLAMA_CONTEXT_LENGTH", "32768"))
+                .getProperty("flowcortex.llm.ollama.context-length")).isEqualTo("32768");
     }
 
     @Test

@@ -27,9 +27,9 @@ public class ConversationStore {
 
     private static final String COLUMNS = "id, title, last_activity_at, created_at, pinned, folder_id";
 
-    /** The latest text message with a non-blank body, trimmed; no row when there is none. */
+    /** The latest live text message with a non-blank body, trimmed; no row when there is none. */
     private static final String LATEST_TEXT = "LEFT JOIN LATERAL (SELECT btrim(m.body, E' \\t\\r\\n') AS body "
-            + "FROM chat_message m WHERE m.conversation_id = c.id AND m.kind = 'text' "
+            + "FROM chat_message m WHERE m.conversation_id = c.id AND m.kind = 'text' AND m.superseded_at IS NULL "
             + "AND btrim(coalesce(m.body, ''), E' \\t\\r\\n') <> '' ORDER BY m.seq DESC LIMIT 1) latest ON true";
 
     /** The trimmed text cut to the cap, and whether the cut dropped anything; null and false when there is none. */
@@ -54,7 +54,8 @@ public class ConversationStore {
     private static final RowMapper<StoredMessage> MESSAGE = (rs, rowNum) -> new StoredMessage(
             rs.getObject("id", UUID.class), rs.getInt("seq"), rs.getString("role"), rs.getString("kind"),
             rs.getString("body"), rs.getString("payload"), rs.getString("status"),
-            rs.getTimestamp("created_at").toInstant());
+            rs.getTimestamp("created_at").toInstant(), rs.getString("feedback_verdict") == null ? null
+                    : new Feedback(rs.getString("feedback_verdict"), rs.getString("feedback_reason")));
 
     private final JdbcTemplate jdbcTemplate;
 
@@ -71,8 +72,18 @@ public class ConversationStore {
         }
     }
 
+    /** {@code verdict} is {@code up} or {@code down}; {@code reason} is null without one. */
+    public record Feedback(String verdict, String reason) {
+    }
+
+    /** {@code feedback} is the owner's rating, null without one; only {@link #messages} reads it. */
     public record StoredMessage(UUID id, int seq, String role, String kind, String body, String payload,
-            String status, Instant createdAt) {
+            String status, Instant createdAt, Feedback feedback) {
+
+        public StoredMessage(UUID id, int seq, String role, String kind, String body, String payload,
+                String status, Instant createdAt) {
+            this(id, seq, role, kind, body, payload, status, createdAt, null);
+        }
     }
 
     /**
@@ -167,7 +178,8 @@ public class ConversationStore {
         for (String word : words) {
             sql.append(" AND (chat_search_fold(c.title) LIKE ").append(WORD_PATTERN)
                     .append(" ESCAPE '\\' OR EXISTS (SELECT 1 FROM chat_message m WHERE m.conversation_id = c.id "
-                            + "AND m.kind = 'text' AND chat_search_fold(m.body) LIKE ").append(WORD_PATTERN)
+                            + "AND m.kind = 'text' AND m.superseded_at IS NULL AND chat_search_fold(m.body) LIKE ")
+                    .append(WORD_PATTERN)
                     .append(" ESCAPE '\\'))");
             args.add(word);
             args.add(word);
@@ -208,7 +220,10 @@ public class ConversationStore {
         return jdbcTemplate.update("DELETE FROM chat_conversation WHERE id = ? AND owner_id = ?", id, ownerId) == 1;
     }
 
-    /** The owner's messages by seq; empty when the conversation is not theirs or does not exist. */
+    /**
+     * The owner's messages by seq with their rating, without the ones an edit replaced; empty when the conversation
+     * is not theirs or does not exist.
+     */
     @Transactional(readOnly = true)
     public Optional<List<StoredMessage>> messages(UUID ownerId, UUID id) {
         boolean owned = Boolean.TRUE.equals(jdbcTemplate.queryForObject(
@@ -217,8 +232,12 @@ public class ConversationStore {
         if (!owned) {
             return Optional.empty();
         }
-        return Optional.of(jdbcTemplate.query("SELECT id, seq, role, kind, body, payload::text AS payload, status, "
-                + "created_at FROM chat_message WHERE conversation_id = ? ORDER BY seq", MESSAGE, id));
+        return Optional.of(jdbcTemplate.query("SELECT m.id, m.seq, m.role, m.kind, m.body, "
+                + "m.payload::text AS payload, m.status, m.created_at, f.verdict AS feedback_verdict, "
+                + "f.reason AS feedback_reason FROM chat_message m "
+                + "JOIN chat_conversation c ON c.id = m.conversation_id "
+                + "LEFT JOIN chat_message_feedback f ON f.message_id = m.id AND f.member_id = c.owner_id "
+                + "WHERE m.conversation_id = ? AND m.superseded_at IS NULL ORDER BY m.seq", MESSAGE, id));
     }
 
     @Transactional(readOnly = true)

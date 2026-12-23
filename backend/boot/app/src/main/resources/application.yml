@@ -437,6 +437,11 @@ flowcortex:
       api-base-url: https://api.telegram.org
       read-timeout: 8s
       send-timeout: 15s
+    # Off means connecting Slack answers 503 and no message leaves for Slack. hooks.slack.com must also be on the
+    # egress proxy's allowlist.
+    slack:
+      enabled: ${FLOWCORTEX_CONNECTORS_SLACK_ENABLED:false}
+      send-timeout: 15s
     # Off means every Google route and call answers 503 and no request leaves for Google (disconnect and the
     # callback still answer). On needs the client and the redirect URI, or startup fails. *.googleapis.com must
     # stay on the egress proxy's allowlist; drive.readonly is a restricted scope, so a public launch needs Google's
@@ -476,6 +481,13 @@ flowcortex:
   # Personal spaces: off means the session space answers 503; spaces are still provisioned at activation.
   spaces:
     enabled: ${FLOWCORTEX_SPACES_ENABLED:false}
+  # Community: off means every /api/v1/community route answers 503 and no member page or feed opens.
+  community:
+    enabled: ${FLOWCORTEX_COMMUNITY_ENABLED:false}
+    follows-per-hour: ${FLOWCORTEX_COMMUNITY_FOLLOWS_PER_HOUR:30}
+    visitor-reads-per-minute: ${FLOWCORTEX_COMMUNITY_VISITOR_READS_PER_MINUTE:120}
+    posts-per-hour: ${FLOWCORTEX_COMMUNITY_POSTS_PER_HOUR:10}
+    replies-per-hour: ${FLOWCORTEX_COMMUNITY_REPLIES_PER_HOUR:60}
   # Trash: off means the routes answer 503 and the sweep and reminder passes do nothing; recording still works.
   # An entry is purged retention after its delete; the reminder goes out reminder-lead before that.
   trash:
@@ -498,6 +510,8 @@ flowcortex:
   # open-ended row with effective_from = T.
   credits:
     enabled: ${FLOWCORTEX_CREDITS_ENABLED:false}
+    # The most credit an admin may add to or remove from a member in one adjustment.
+    adjustment-limit: ${FLOWCORTEX_CREDITS_ADJUSTMENT_LIMIT:10000}
   # Payments region gate: off places nobody, shadow only counts callers outside Vietnam,
   # enforce refuses them on payment-opening handlers. The mode is the configured layer of the console
   # setting payment.region_gate.mode: a value stored there wins. The refresh pace is for the registry download.
@@ -527,6 +541,14 @@ flowcortex:
         enabled: ${FLOWCORTEX_BILLING_MOMO_CIRCUIT_ENABLED:true}
         failure-threshold: ${FLOWCORTEX_BILLING_MOMO_CIRCUIT_FAILURE_THRESHOLD:5}
         open-duration: ${FLOWCORTEX_BILLING_MOMO_CIRCUIT_OPEN_DURATION:PT30S}
+    # Member top-up. On, it needs credits and the test gateway on too, or startup fails. An order waits for its
+    # payment for order-ttl (5 minutes to 24 hours).
+    checkout:
+      enabled: ${FLOWCORTEX_BILLING_CHECKOUT_ENABLED:false}
+      order-ttl: ${FLOWCORTEX_BILLING_CHECKOUT_ORDER_TTL:PT15M}
+    # A gateway that adds credit for no money: startup fails with it on unless the dev, test or staging profile is active.
+    test-gateway:
+      enabled: ${FLOWCORTEX_BILLING_TEST_GATEWAY_ENABLED:false}
     # Applies accepted provider callbacks to payments; switched off, callbacks wait unapplied.
     ledger:
       apply:
@@ -582,6 +604,13 @@ flowcortex:
     # Workflow schedules: off answers 503 on every schedule route, as no timer fires a schedule yet.
     schedules:
       enabled: ${FLOWCORTEX_WORKFLOW_SCHEDULES_ENABLED:false}
+    # Delivery steps: a run's result to the member who started it, over their own Telegram bot, confirmed email or
+    # Slack webhook. Off: a workflow with that step answers 503. Telegram and Slack also need their connector switch.
+    delivery:
+      telegram-enabled: ${FLOWCORTEX_WORKFLOW_DELIVERY_TELEGRAM_ENABLED:false}
+      email-enabled: ${FLOWCORTEX_WORKFLOW_DELIVERY_EMAIL_ENABLED:false}
+      email-daily-limit: ${FLOWCORTEX_WORKFLOW_DELIVERY_EMAIL_DAILY_LIMIT:20}
+      slack-enabled: ${FLOWCORTEX_WORKFLOW_DELIVERY_SLACK_ENABLED:false}
     # A picked-up step must report within this window (a heartbeat every 30 s)
     # or the reaper closes it as lease_expired; the reaper runs every interval.
     lease-seconds: 120
@@ -598,8 +627,9 @@ flowcortex:
       expire-after: ${FLOWCORTEX_REVIEW_EXPIRE_AFTER:7d}
       sweep-interval-ms: 60000
     qa-review:
-      # ON SENDS RUN CONTENT TO GEMINI: the step's instruction, the run input and the reviewed content
-      # (each cut to 8000 characters, no names or ids) leave for the provider to write the questions.
+      # ON SENDS RUN CONTENT TO THE qa-questions MODELS: the step's instruction, the run input and the
+      # reviewed content (each cut to 8000 characters, no names or ids). The default model is the local
+      # Ollama; a hosted model (Gemini, Ark) receives that content outside this machine.
       # Off: every QA review asks the standard questions. Env var + restart.
       ai-questions:
         enabled: ${FLOWCORTEX_QA_REVIEW_AI_QUESTIONS_ENABLED:false}
@@ -613,9 +643,10 @@ flowcortex:
         queue-capacity: 50
     # A short reading (headline and highlights) of a table result, for workflows that ask for it.
     run-insight:
-      # ON SENDS RUN CONTENT TO GEMINI: at most the first 60 rows and 20 columns of the final table, each
-      # cell cut to 300 characters (no names or ids), leave for the provider. Off: no insight is written
-      # whatever a workflow asks for. Env var + restart.
+      # ON SENDS RUN CONTENT TO THE run-insight MODELS: at most the first 60 rows and 20 columns of the final
+      # table, each cell cut to 300 characters (no names or ids). The default model is the local Ollama; a
+      # hosted model receives it outside this machine. Off: no insight is written whatever a workflow asks
+      # for. Env var + restart.
       enabled: ${FLOWCORTEX_WORKFLOW_RUN_INSIGHT_ENABLED:false}
       # The model call runs on its own threads so it never starves the shared async pool. `size` run
       # at once, `queue-capacity` wait; a run arriving with both full gets no insight.
@@ -665,11 +696,12 @@ flowcortex:
       enabled: ${FLOWCORTEX_VENDOR_JOBS_CLEANUP_ENABLED:true}
       interval: ${FLOWCORTEX_VENDOR_JOBS_CLEANUP_INTERVAL:1h}
     retention: ${FLOWCORTEX_VENDOR_JOBS_RETENTION:7d}
-  # Vietnamese dubbing: the translate and tts steps call Gemini. Off by default; the steps count as
-  # available only with the switch on AND a key — otherwise a dub run is refused (503 dub_disabled)
-  # and a run already past its start fails dub_disabled at its next dub step. Env var + restart,
-  # like the switches above. The key is never logged. The models, retries and timeouts live in
-  # flowcortex.llm.gemini.slots (dub-translate, dub-speech, dub-audience).
+  # Vietnamese dubbing: the translate step runs on the local Ollama, the tts step on Gemini or the TTS
+  # service. Off by default; the steps count as available only with the switch on AND a configured
+  # provider for each slot — otherwise a dub run is refused (503 dub_disabled) and a run already past its
+  # start fails dub_disabled at its next dub step. Env var + restart, like the switches above. The key is
+  # never logged. The models, retries and timeouts live in flowcortex.llm.gemini.slots (dub-translate,
+  # dub-speech, dub-audience).
   dub:
     enabled: ${FLOWCORTEX_DUB_ENABLED:false}
     # How fast a voice reads Vietnamese: a line may have floor(rate x slot seconds) characters.
@@ -707,10 +739,15 @@ flowcortex:
     blocked-countries: ${FLOWCORTEX_CLIP_GUARD_BLOCKED_COUNTRIES:}
     daily-runs: ${FLOWCORTEX_CLIP_GUARD_DAILY_RUNS:5}
     geoip-db-path: ${FLOWCORTEX_GEOIP_DB_PATH:}
-  # Hosted language model (Gemini API). An empty api-key still boots; every model call then fails
-  # and logs a config error. read-timeout bounds each request; answer-timeout bounds one whole
-  # answer.
+  # Language models. Every text call runs on local-model by default, on the Ollama server below, free and
+  # without a key. The hosted providers (Gemini, Ark) stay available: set the key and name the model in the
+  # variable of the feature. An empty gemini.api-key still boots; a call that names a Gemini model then fails
+  # and logs a config error. gemini.read-timeout bounds each Gemini request; answer-timeout bounds one whole
+  # assistant answer, whichever model writes it.
   llm:
+    # Its tag is also named by the ollama service of docker-compose.yml, SeededModelDescriptors and the
+    # llm.text catalogue row.
+    local-model: ollama/qwen3.5:4b
     # Image providers. An empty key leaves its provider unconfigured: a call fails NOT_CONFIGURED
     # without a request. The Gemini image models use the Gemini key below.
     fal:
@@ -725,7 +762,7 @@ flowcortex:
       base-url: ${SELFHOST_IMAGE_BASE_URL:}
       timeout: ${SELFHOST_IMAGE_TIMEOUT:180s}
     text:
-      default-model: ${FLOWCORTEX_LLM_TEXT_DEFAULT_MODEL:gemini-3.8-flash}
+      default-model: ${FLOWCORTEX_LLM_TEXT_DEFAULT_MODEL:${flowcortex.llm.local-model}}
       estimate-input-tokens: ${FLOWCORTEX_LLM_TEXT_ESTIMATE_INPUT_TOKENS:1000}
       estimate-output-tokens: ${FLOWCORTEX_LLM_TEXT_ESTIMATE_OUTPUT_TOKENS:500}
     # The in-memory capability and model snapshot reloads after each admin write on the same instance
@@ -739,20 +776,26 @@ flowcortex:
       base-url: ${ARK_BASE_URL:https://ark.ap-southeast.bytepluses.com/api/v3}
       # Ark model ids that validate a strict response schema; any other Ark model gets a non-strict one.
       strict-schema-models: ${ARK_STRICT_SCHEMA_MODELS:}
-    # Ollama for slot calls, chosen by an ollama/ prefix on a slot model id (for example ollama/qwen2.5:3b).
-    # Off while the base URL is empty: such a model is left out of every call. No key; speech never uses it.
+    # The Ollama server, chosen by an ollama/ prefix on a model id. Off while the base URL is empty: such a
+    # model is left out of every call, and with the shipped defaults no text call works. .env.example
+    # sets the URL for compose; a bare bootRun sets OLLAMA_BASE_URL itself. No key; speech never uses it. Needs
+    # Ollama 0.40.25 or later: older ones refuse the default model, or drop a slot's JSON schema or token cap.
     ollama:
       base-url: ${OLLAMA_BASE_URL:}
+      # The window the server runs its models with, in tokens. The server cuts a longer prompt without saying so,
+      # so a request that may not fit is refused before it is sent. Never set it above the server's own value.
+      context-length: ${OLLAMA_CONTEXT_LENGTH:16384}
       # How long one llm.text call waits for an Ollama answer; keep it under flowcortex.llm.text.max-runtime.
       text-timeout: ${OLLAMA_TEXT_TIMEOUT:110s}
-    # Text embeddings for CV job recommendations. A model starting ollama/ (for example ollama/bge-m3, after
-    # `ollama pull bge-m3`) embeds on the Ollama server above, any other on Gemini (needs GEMINI_API_KEY).
+    # Text embeddings for CV job recommendations. A model starting ollama/ embeds on the Ollama server above,
+    # any other on Gemini (gemini-embedding-001, needs GEMINI_API_KEY).
     # Each stored job vector records its model; after a switch, vectors of the old model are not used and the
     # job-feed sync re-embeds them. Recalibrate flowcortex.cvcheck.semantic-match-threshold for a new model.
     embedding:
-      model: ${FLOWCORTEX_EMBEDDING_MODEL:gemini-embedding-001}
-      # How long one Ollama embedding call waits; a CPU-hosted model loads slowly on its first call.
-      timeout: ${FLOWCORTEX_EMBEDDING_TIMEOUT:60s}
+      model: ${FLOWCORTEX_EMBEDDING_MODEL:ollama/bge-m3}
+      # How long one Ollama embedding call waits. A job recommendation can wait for two of them; see cv-rank. A
+      # call that fails leaves the keyword order.
+      timeout: ${FLOWCORTEX_EMBEDDING_TIMEOUT:10s}
       # Ollama only: each text is cut to max-chars, and one request carries at most batch-size texts.
       max-chars: 2000
       batch-size: 16
@@ -774,12 +817,21 @@ flowcortex:
       failure-window: 5s
       duration: 60s
       store-timeout: 250ms
+    # How the member chat walks its models. An admin picks and orders them in the console (Model catalog, Chat
+    # models); while none is picked the chat asks default-model alone. Each model gets `attempts` tries with
+    # retry-waits between them, and the next model is asked only while nothing of the answer has streamed.
+    # flowcortex.chat.turn-timeout bounds the whole turn.
+    chat:
+      default-model: ${flowcortex.chat.model}
+      attempts: 2
+      retry-waits: 1s
     gemini:
       api-key: ${GEMINI_API_KEY:}
       base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com/v1beta}
       connect-timeout: ${GEMINI_CONNECT_TIMEOUT:5s}
       read-timeout: ${GEMINI_READ_TIMEOUT:20s}
-      answer-timeout: ${GEMINI_ANSWER_TIMEOUT:20s}
+      # Under the 150 s proxy read timeout, and room for two support-assistant models.
+      answer-timeout: ${GEMINI_ANSWER_TIMEOUT:120s}
       # Content-safety threshold sent with every slot JSON call: BLOCK_LOW_AND_ABOVE,
       # BLOCK_MEDIUM_AND_ABOVE, BLOCK_ONLY_HIGH, BLOCK_NONE or OFF. A slot's own value overrides it.
       safety-threshold: ${GEMINI_SAFETY_THRESHOLD:BLOCK_MEDIUM_AND_ABOVE}
@@ -788,12 +840,15 @@ flowcortex:
       # run times are derived from these. A model switched off in the admin registry is skipped.
       # A slot may set reask-unparseable: true to ask once more when an answer is not JSON after local
       # repair; that adds one call-timeout to the slot's worst case, so none of these set it.
+      # The call timeouts are sized for one local model; each one's bound is named on its slot. A list of
+      # two models doubles the worst case, so shorten the slot's call-timeout with it.
       slots:
+        # Worst case 6 min 40 s; the step's max run time follows it.
         dub-translate:
-          models: ${FLOWCORTEX_DUB_TRANSLATE_MODELS:gemini-3.5-flash-lite,gemini-3.8-flash}
+          models: ${FLOWCORTEX_DUB_TRANSLATE_MODELS:${flowcortex.llm.local-model}}
           attempts: 3
           retry-waits: 10s,30s
-          call-timeout: ${FLOWCORTEX_DUB_TRANSLATE_CALL_TIMEOUT:60s}
+          call-timeout: ${FLOWCORTEX_DUB_TRANSLATE_CALL_TIMEOUT:120s}
           # Quoted: unquoted off/OFF load as the boolean false.
           thinking: "off"
           # Mature dialogue in a member's film must not end a paid dub run.
@@ -801,64 +856,70 @@ flowcortex:
         # The simulated viewers of a dub review: a member waits for the answer, so one attempt per model. The
         # caller also caps the whole call at 140 s, under the 150 s proxy read timeout.
         dub-audience:
-          models: ${FLOWCORTEX_DUB_AUDIENCE_MODELS:${FLOWCORTEX_DUB_TRANSLATE_MODELS:gemini-3.5-flash-lite,gemini-3.8-flash}}
+          models: ${FLOWCORTEX_DUB_AUDIENCE_MODELS:${FLOWCORTEX_DUB_TRANSLATE_MODELS:${flowcortex.llm.local-model}}}
           attempts: 1
           retry-waits:
-          call-timeout: ${FLOWCORTEX_DUB_AUDIENCE_CALL_TIMEOUT:60s}
+          call-timeout: ${FLOWCORTEX_DUB_AUDIENCE_CALL_TIMEOUT:120s}
           thinking: "off"
           safety-threshold: "OFF"
-        # The Help Center assistant: one attempt per model so both fit the 20s answer-timeout.
+        # The Help Center assistant: one attempt per model; the whole list must fit answer-timeout (120 s).
         support-assistant:
-          models: ${FLOWCORTEX_SUPPORT_ASSISTANT_MODEL:gemini-3.5-flash-lite,gemini-3.8-flash}
+          models: ${FLOWCORTEX_SUPPORT_ASSISTANT_MODEL:${flowcortex.llm.local-model}}
           attempts: 1
           retry-waits:
-          call-timeout: ${FLOWCORTEX_SUPPORT_ASSISTANT_CALL_TIMEOUT:9s}
+          call-timeout: ${FLOWCORTEX_SUPPORT_ASSISTANT_CALL_TIMEOUT:60s}
           thinking: "off"
+        # The image check before a run: the service allows 16 s for all of a request's images. The model must
+        # read images. Past the time the check answers "unavailable" and the member can still start.
         image-inspection:
-          models: gemini-3.5-flash-lite
+          models: ${FLOWCORTEX_IMAGE_INSPECTION_MODELS:${flowcortex.llm.local-model}}
           attempts: 1
           retry-waits:
-          call-timeout: 6s
+          call-timeout: 15s
           thinking: "off"
         dub-speech:
           models: ${FLOWCORTEX_DUB_SPEECH_MODELS:gemini-3.8-flash-tts,gemini-3.8-flash-lite-tts}
           attempts: 3
           retry-waits: 10s,30s
           call-timeout: ${FLOWCORTEX_DUB_SPEECH_CALL_TIMEOUT:60s}
-        # A CV evaluation; its worst case (about 124 s) stays under the 150 s proxy read timeout.
+        # A CV evaluation; its worst case (112 s) stays under the evaluate_cv step's 2 min and the 150 s proxy
+        # read timeout. Two models need a call-timeout of at most 27 s to stay under it.
         cv-check:
-          models: ${FLOWCORTEX_CV_CHECK_MODELS:gemini-3.5-flash-lite,gemini-3.8-flash}
+          models: ${FLOWCORTEX_CV_CHECK_MODELS:${flowcortex.llm.local-model}}
           attempts: 2
           retry-waits: 2s
-          call-timeout: ${FLOWCORTEX_CV_CHECK_CALL_TIMEOUT:30s}
-        # Ranking job postings for a CV: one attempt, so with the job feed's 30 s budget the recommendation
-        # endpoint's worst case (about 60 s) stays well under the 150 s proxy read timeout. A failed
-        # ranking falls back to the keyword order.
+          call-timeout: ${FLOWCORTEX_CV_CHECK_CALL_TIMEOUT:55s}
+        # Ranking job postings for a CV: one attempt. The whole recommendation takes at most 115 s: the query's
+        # embedding 10 s, the role's lock 30 s, the job feed 30 s, embed-budget 10 s and the batch that began
+        # just inside it 10 s, then this call. That stays under the recommend_jobs step's 2 min and the 150 s
+        # proxy read timeout. A failed ranking falls back to the keyword order.
         cv-rank:
-          models: ${FLOWCORTEX_CV_RANK_MODEL:gemini-3.5-flash-lite}
+          models: ${FLOWCORTEX_CV_RANK_MODEL:${flowcortex.llm.local-model}}
           attempts: 1
           retry-waits:
-          call-timeout: ${FLOWCORTEX_CV_RANK_CALL_TIMEOUT:20s}
+          call-timeout: ${FLOWCORTEX_CV_RANK_CALL_TIMEOUT:25s}
           thinking: "off"
-        # Questions for a QA review; its worst case (about 42 s) stays under qa-review.generating-timeout.
+        # Questions for a QA review; its worst case (112 s) stays under qa-review.generating-timeout (2 min).
         qa-questions:
-          models: ${FLOWCORTEX_QA_QUESTIONS_MODELS:gemini-3.5-flash-lite}
+          models: ${FLOWCORTEX_QA_QUESTIONS_MODELS:${flowcortex.llm.local-model}}
           attempts: 2
           retry-waits: 2s
-          call-timeout: ${FLOWCORTEX_QA_QUESTIONS_CALL_TIMEOUT:20s}
-        # The insight of a table result; the same values as qa-questions, nothing waits on it.
+          call-timeout: ${FLOWCORTEX_QA_QUESTIONS_CALL_TIMEOUT:55s}
+        # The insight of a table result; its worst case (112 s) stays under the 2 min the run page waits for it
+        # (RunInsightRules.PENDING_WINDOW).
         run-insight:
-          models: ${FLOWCORTEX_RUN_INSIGHT_MODELS:gemini-3.5-flash-lite}
+          models: ${FLOWCORTEX_RUN_INSIGHT_MODELS:${flowcortex.llm.local-model}}
           attempts: 2
           retry-waits: 2s
-          call-timeout: ${FLOWCORTEX_RUN_INSIGHT_CALL_TIMEOUT:20s}
-        # The chat's memory learning call. Its worst case (2 models x (2 attempts x 20s + 5s) = 90s) sets the
-        # floor of flowcortex.chat.memory.lease, which must be at least twice that.
+          call-timeout: ${FLOWCORTEX_RUN_INSIGHT_CALL_TIMEOUT:55s}
+        # The chat's memory learning call. Its worst case (2 attempts x 60s + 5s = 125s per model) sets the
+        # floor of flowcortex.chat.memory.lease, which must be at least twice that: 250 s for one model,
+        # 500 s for two.
         chat-memory:
-          models: ${FLOWCORTEX_CHAT_MEMORY_MODELS:gemini-3.8-flash,gemini-3.5-flash-lite}
+          models: ${FLOWCORTEX_CHAT_MEMORY_MODELS:${flowcortex.llm.local-model}}
           attempts: 2
           retry-waits: 5s
-          call-timeout: ${FLOWCORTEX_CHAT_MEMORY_CALL_TIMEOUT:20s}
+          call-timeout: ${FLOWCORTEX_CHAT_MEMORY_CALL_TIMEOUT:60s}
           thinking: "off"
   # CV checker. Off answers both endpoints with 503 before any model, job feed or charge is touched; the
   # limits are per member, and each call is also charged in credits (evaluate_cv, recommend_jobs).
@@ -870,11 +931,13 @@ flowcortex:
     translate-per-day: ${FLOWCORTEX_CV_CHECK_TRANSLATE_DAILY_QUOTA:30}
     job-sync-interval: ${FLOWCORTEX_CV_CHECK_JOB_SYNC_INTERVAL:P7D}
     # The semantic score (cosine) a posting needs to count as a strong match; at least three strong matches
-    # serve the semantic pool, else the role's postings are used. 0.65 is tuned for gemini-embedding-001.
+    # serve the semantic pool, else the role's postings are used. 0.65 was tuned for gemini-embedding-001
+    # and is not measured for bge-m3 yet: recalibrate it from real scores.
     semantic-match-threshold: ${FLOWCORTEX_CVCHECK_SEMANTIC_THRESHOLD:0.65}
-    # How long one role's embedding, and the sync's re-embed pass of stored postings, may take. A CPU-hosted
-    # Ollama model is slower than Gemini: raise it (for example 120s). The job's lease grows with it.
-    embed-budget: ${FLOWCORTEX_CVCHECK_EMBED_BUDGET:15s}
+    # How long one role's embedding, and the sync's re-embed pass of stored postings, may take; no new batch
+    # starts past it, and what is left waits for the next sync. A member's first lookup of a role waits for
+    # it too, so it stays short; the job's lease grows with it.
+    embed-budget: ${FLOWCORTEX_CVCHECK_EMBED_BUDGET:10s}
     serpapi-api-key: ${SERPAPI_API_KEY:}
     jsearch-api-key: ${JSEARCH_API_KEY:}
   # Help Center. Off: no help button, member and guest support routes answer 503 (admin routes stay
@@ -929,22 +992,22 @@ flowcortex:
       interval: PT6H
   # Main chat. Off: the page is hidden by the features flag. The console's chat switch gates sends on top
   # of it. Restart to apply. Limits count member messages; the sweeper fails a turn still running
-  # sweep-grace after turn-timeout. A model written ollama/<tag> streams from the local Ollama (needs
-  # OLLAMA_BASE_URL, no Gemini key); on CPU raise turn-timeout, for example to 300s.
+  # sweep-grace after turn-timeout. The default model streams from the local Ollama, so turn-timeout is
+  # sized for a CPU; nothing but the sweeper waits on it.
   chat:
     enabled: ${FLOWCORTEX_CHAT_ENABLED:false}
-    model: ${FLOWCORTEX_CHAT_MODEL:gemini-3.5-flash}
+    model: ${FLOWCORTEX_CHAT_MODEL:${flowcortex.llm.local-model}}
     quota:
       member-per-day: ${FLOWCORTEX_CHAT_MEMBER_DAILY_QUOTA:100}
       global-per-day: ${FLOWCORTEX_CHAT_GLOBAL_DAILY_QUOTA:5000}
       per-minute: ${FLOWCORTEX_CHAT_PER_MINUTE:10}
-    turn-timeout: ${FLOWCORTEX_CHAT_TURN_TIMEOUT:90s}
+    turn-timeout: ${FLOWCORTEX_CHAT_TURN_TIMEOUT:300s}
     sweep-grace: ${FLOWCORTEX_CHAT_SWEEP_GRACE:30s}
     max-tool-rounds: ${FLOWCORTEX_CHAT_MAX_TOOL_ROUNDS:4}
     turn-threads: ${FLOWCORTEX_CHAT_TURN_THREADS:8}
     turn-queue: ${FLOWCORTEX_CHAT_TURN_QUEUE:32}
     # One answer's token cap. The provider counts the model's thinking tokens inside it, so the thinking
-    # budget is the share thinking may use and must stay below it.
+    # budget is the share thinking may use and must stay below it. An Ollama model never thinks.
     max-output-tokens: ${FLOWCORTEX_CHAT_MAX_OUTPUT_TOKENS:8192}
     thinking-budget: ${FLOWCORTEX_CHAT_THINKING_BUDGET:1024}
     # Conversation history. max-folders is the most folders one member holds; the sidebar reads them all.
@@ -956,11 +1019,15 @@ flowcortex:
     memory:
       enabled: ${FLOWCORTEX_CHAT_MEMORY_ENABLED:false}
       debounce: ${FLOWCORTEX_CHAT_MEMORY_DEBOUNCE:5m}
-      lease: ${FLOWCORTEX_CHAT_MEMORY_LEASE:5m}
+      lease: ${FLOWCORTEX_CHAT_MEMORY_LEASE:10m}
       poll: ${FLOWCORTEX_CHAT_MEMORY_POLL:30s}
       workers: ${FLOWCORTEX_CHAT_MEMORY_WORKERS:2}
       max-facts: ${FLOWCORTEX_CHAT_MEMORY_MAX_FACTS:100}
       facts-per-turn: ${FLOWCORTEX_CHAT_MEMORY_FACTS_PER_TURN:50}
+    # Lets an admin who holds chat.conversation.view read a member's conversation, with a reason and an audit
+    # row for each read. Off: both routes answer 503.
+    admin-log:
+      enabled: ${FLOWCORTEX_CHAT_ADMIN_LOG_ENABLED:false}
   # Media engine: the one home of every media timeout and limit (MediaProperties
   # has no code defaults). The kill switch works like the workflow one above —
   # env var + restart. S3_* is provider-neutral, so another S3-compatible store

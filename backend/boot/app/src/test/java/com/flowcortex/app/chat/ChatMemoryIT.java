@@ -246,6 +246,23 @@ class ChatMemoryIT extends ChatItSupport {
     }
 
     @Test
+    void messagesAnEditReplacedAreNeverSentToTheModelAndTheCursorPassesThem() {
+        String marker = marker();
+        UUID conversation = talk(UUID.randomUUID(), marker);
+        jdbcTemplate.update("UPDATE chat_message SET superseded_at = now() WHERE conversation_id = ?", conversation);
+        seedMessage(conversation, 3, "user", "edited-msg " + marker, "done");
+        seedMessage(conversation, 4, "assistant", "edited-reply", "done");
+        dueNow(conversation);
+        slots.script(marker, answer(ops()));
+
+        runAndWait(dueTime());
+
+        assertThat(slots.requestsFor(marker)).singleElement().extracting(request -> request.userText()).asString()
+                .contains("edited-msg", "edited-reply").doesNotContain("first-msg", "first-reply");
+        assertThat(cursor(conversation)).isEqualTo(4);
+    }
+
+    @Test
     void rememberingOffMakesNoClaimAndNoModelCall() {
         String marker = marker();
         UUID conversation = talk(UUID.randomUUID(), marker);

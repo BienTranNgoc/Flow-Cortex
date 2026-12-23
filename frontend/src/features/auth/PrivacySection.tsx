@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PrivacySettings } from '@flow-cortex/api-client';
+import { useFeatures } from '../../app/useFeatures';
 import { failureMessage } from './useAuth';
 import { useAccountPreferencesQuery, useSavePrivacy } from './useAccountPreferences';
 
@@ -12,13 +13,14 @@ const AUDIENCE = ['everyone', 'followers', 'only_me'] as const;
 const STATS = ['show', 'hide'] as const;
 const FIELDS: ReadonlyArray<{ key: Field; options: readonly string[]; fallback: string }> = [
   { key: 'profile', options: AUDIENCE, fallback: 'everyone' },
-  { key: 'activity', options: AUDIENCE, fallback: 'everyone' },
+  { key: 'activity', options: AUDIENCE, fallback: 'followers' },
   { key: 'message', options: AUDIENCE, fallback: 'everyone' },
   { key: 'stats', options: STATS, fallback: 'show' },
 ];
 
 export function PrivacySection() {
   const { t } = useTranslation();
+  const { community } = useFeatures();
   const query = useAccountPreferencesQuery();
   const save = useSavePrivacy();
   // The value just picked, shown until its save settles; a failed save drops it so the saved one returns.
@@ -42,7 +44,9 @@ export function PrivacySection() {
       <h2 id="profile-privacy-title" className="profile-card__title">
         {t('auth.profile.privacy.title')}
       </h2>
-      <p className="profile-card__hint">{t('auth.profile.privacy.hint')}</p>
+      <p className="profile-card__hint">
+        {t(community ? 'community.privacy.hint' : 'auth.profile.privacy.hint')}
+      </p>
 
       <div className="profile-privacy__grid">
         {FIELDS.map(({ key, options, fallback }) => {
@@ -55,6 +59,7 @@ export function PrivacySection() {
                 id={id}
                 value={value}
                 disabled={!saved}
+                aria-describedby={community ? `${id}-hint` : undefined}
                 onChange={(event) => choose(key, event.target.value)}
               >
                 {options.map((option) => (
@@ -63,6 +68,11 @@ export function PrivacySection() {
                   </option>
                 ))}
               </select>
+              {community && (
+                <p id={`${id}-hint`} className="profile-card__hint">
+                  {t(`community.privacy.${key}`)}
+                </p>
+              )}
             </div>
           );
         })}

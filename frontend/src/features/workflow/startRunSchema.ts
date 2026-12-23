@@ -46,6 +46,10 @@ export const IMAGE: UploadKind = {
   extensions: ['jpg', 'jpeg', 'png', 'webp'],
   maxBytes: 10 * MEGABYTE,
 };
+export const DOCUMENT: UploadKind = {
+  extensions: ['pdf', 'docx', 'xlsx'],
+  maxBytes: 20 * MEGABYTE,
+};
 const MEDIA_KINDS: readonly UploadKind[] = [VIDEO, AUDIO];
 
 /** A translation key with its values, so a problem already on screen follows a language switch. */
@@ -106,6 +110,15 @@ export function linkProblem(text: string): FileProblem | null {
 export const NO_FILE: FileProblem = { messageKey: 'workflow.validation.noFile' };
 
 export const PRICE_PROBLEM: FileProblem = { messageKey: 'dub.start.priceProblem' };
+
+export const NO_DOCUMENT: FileProblem = { messageKey: 'workflow.validation.noDocument' };
+
+/** Why a picked file cannot be read as a document, or `null` when it may be uploaded. */
+export function documentFileProblem(file: File): FileProblem | null {
+  return DOCUMENT.extensions.includes(extensionOf(file.name))
+    ? sizeProblem(file, DOCUMENT)
+    : { messageKey: 'workflow.validation.documentType' };
+}
 
 /** Why a picked file cannot be checked, or `null` when it may be uploaded. */
 export function mediaFileProblem(file: File): FileProblem | null {

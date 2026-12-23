@@ -59,7 +59,7 @@ class WorkflowAudienceImpl implements WorkflowAudience {
     private static StartKind startKindOf(WorkflowView view) {
         return switch (view.startInput()) {
             case "link" -> StartKind.LINK;
-            case "upload", "image" -> StartKind.UPLOAD;
+            case "upload", "image", "document" -> StartKind.UPLOAD;
             default -> StartKind.TEXT;
         };
     }

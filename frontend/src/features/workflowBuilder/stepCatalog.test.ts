@@ -53,7 +53,7 @@ describe('step catalog', () => {
     const types = STEP_CATALOG.map((step) => step.type);
     expect(new Set(types).size).toBe(types.length);
     expect([...types].sort()).toEqual([...SNAPSHOT_TYPES].sort());
-    expect(types).toHaveLength(43);
+    expect(types).toHaveLength(57);
   });
 
   it('marks as remote the 15 executors that run remotely, plus the media video ops, and never the inline types', () => {

@@ -9,6 +9,7 @@ import com.flowcortex.llm.api.LlmTool;
 import com.flowcortex.llm.api.LlmTurn;
 import com.flowcortex.llm.ark.ArkJsonSchema;
 import com.flowcortex.llm.gateway.ModelVendor;
+import com.flowcortex.llm.gateway.OutputTokenPolicy;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import java.io.BufferedReader;
@@ -81,13 +82,33 @@ public final class OllamaChatClient implements LlmChatClient {
             LOG.error("llm.request mode=stream outcome=config_error reason=missing_base_url model={}", model);
             return finish(model, "config_error", started, new LlmChatOutcome.Failed(Kind.REJECTED));
         }
+        List<LlmTurn> turns = request.turns();
+        ObjectNode body = body(request, turns);
+        boolean fits = OllamaWindow.fits(body, properties.contextLength());
+        int dropped = 0;
+        // Older turns are left out up to the next member turn, so a call keeps its result and the last member turn
+        // and all that follows it always stay.
+        for (int start = 1; !fits && start < turns.size(); start++) {
+            if (turns.get(start) instanceof LlmTurn.User) {
+                body = body(request, turns.subList(start, turns.size()));
+                fits = OllamaWindow.fits(body, properties.contextLength());
+                dropped = start;
+            }
+        }
+        if (!fits) {
+            LOG.warn("llm.request mode=stream outcome={} model={}", OllamaModelPort.PROMPT_TOO_LONG, model);
+            return finish(model, OllamaModelPort.PROMPT_TOO_LONG, started, new LlmChatOutcome.Failed(Kind.REJECTED));
+        }
+        if (dropped > 0) {
+            LOG.info("llm.request mode=stream history_shortened dropped_turns={} model={}", dropped, model);
+        }
         HttpRequest httpRequest;
         try {
             httpRequest = HttpRequest.newBuilder(URI.create(properties.endpoint() + "/chat/completions"))
                     .timeout(properties.textTimeout())
                     .header("Content-Type", "application/json")
                     .header("Accept", "text/event-stream")
-                    .POST(HttpRequest.BodyPublishers.ofByteArray(JSON.writeValueAsBytes(body(request))))
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(JSON.writeValueAsBytes(body)))
                     .build();
         } catch (IllegalArgumentException ex) {
             LOG.error("llm.request mode=stream outcome=config_error reason=invalid_base_url model={}", model);
@@ -126,19 +147,20 @@ public final class OllamaChatClient implements LlmChatClient {
                 LOG.warn("llm.request mode=stream outcome={} status={} model={} latency_ms={}",
                         OllamaModelPort.outcome(statusKind), response.statusCode(), model, millisSince(started));
                 return finish(model, OllamaModelPort.outcome(statusKind), started,
-                        new LlmChatOutcome.Failed(statusKind));
+                        new LlmChatOutcome.Failed(statusKind, response.statusCode()));
             }
             watch.touch();
             watch.body = in;
-            return read(model, in, listener, watch, started);
+            Round round = new Round();
+            return read(model, in, round, listener, watch, started)
+                    .withUsage(LlmChatOutcome.Usage.counted(round.inputTokens, round.outputTokens));
         } catch (IOException ex) {
             return ioFailure(model, ex, watch, started);
         }
     }
 
-    private LlmChatOutcome read(String model, InputStream in, LlmChatListener listener, Watch watch, long started)
-            throws IOException {
-        Round round = new Round();
+    private LlmChatOutcome read(String model, InputStream in, Round round, LlmChatListener listener, Watch watch,
+            long started) throws IOException {
         BufferedReader lines = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
         try {
             for (String line = lines.readLine(); line != null; line = lines.readLine()) {
@@ -228,19 +250,22 @@ public final class OllamaChatClient implements LlmChatClient {
         return true;
     }
 
-    private static ObjectNode body(LlmChatRequest request) {
+    private static ObjectNode body(LlmChatRequest request, List<LlmTurn> turns) {
         ObjectNode body = JSON.createObjectNode();
         body.put("model", ModelVendor.wireModel(request.model()));
         body.put("stream", true);
         body.putObject("stream_options").put("include_usage", true);
         body.put("temperature", request.temperature());
-        body.put("max_completion_tokens", request.maxOutputTokens());
+        // The answer shares the window with the history; nothing is lost of it to thinking, which is off.
+        body.put("max_completion_tokens",
+                Math.min(request.maxOutputTokens(), OutputTokenPolicy.jsonCap(request.model())));
+        OllamaModelPort.withoutThinking(body);
         ArrayNode messages = body.putArray("messages");
         String language = "Answer in " + ("vi".equals(request.language()) ? "Vietnamese" : "English") + ".";
         String system = request.systemInstruction() == null || request.systemInstruction().isBlank() ? language
                 : request.systemInstruction() + "\n\n" + language;
         messages.addObject().put("role", "system").put("content", system);
-        addTurns(messages, request.turns());
+        addTurns(messages, turns);
         if (!request.tools().isEmpty()) {
             ArrayNode tools = body.putArray("tools");
             for (LlmTool tool : request.tools()) {

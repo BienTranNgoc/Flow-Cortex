@@ -176,6 +176,54 @@ paths:
           description: No Content
         "429":
           $ref: "#/components/responses/ApiTokenDailyLimit"
+  /api/v1/workflows/{id}/sample:
+    put:
+      tags:
+      - workflow-showcase-controller
+      description: 409 when the result is no longer the previewed one.
+      operationId: pinWorkflowSample
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SampleRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShowcaseResponse"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
+    delete:
+      tags:
+      - workflow-showcase-controller
+      operationId: unpinWorkflowSample
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShowcaseResponse"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
   /api/v1/workflows/{id}/reviews/{reviewId}/helpful:
     put:
       tags:
@@ -268,6 +316,57 @@ paths:
       responses:
         "200":
           description: OK
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
+  /api/v1/workflows/{id}/input-form:
+    put:
+      tags:
+      - workflows-controller
+      operationId: setWorkflowInputForm
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetInputFormRequest"
+        required: true
+      responses:
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: Unprocessable Content
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowResponse"
         "429":
           $ref: "#/components/responses/ApiTokenDailyLimit"
   /api/v1/workflows/{id}/data/{key}:
@@ -383,6 +482,14 @@ paths:
         required: true
         schema:
           type: string
+      - name: expectedUpdatedAt
+        in: query
+        description: The updatedAt the caller last saw; an entry changed since is
+          kept and answers DATA_STORE_CONFLICT. Left out to delete whatever is there
+        required: false
+        schema:
+          type: string
+          format: date-time
       responses:
         "204":
           description: No Content
@@ -404,6 +511,53 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
+  /api/v1/workflows/{id}/cover:
+    put:
+      tags:
+      - workflow-showcase-controller
+      operationId: setWorkflowCover
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CoverRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShowcaseResponse"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
+    delete:
+      tags:
+      - workflow-showcase-controller
+      operationId: removeWorkflowCover
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShowcaseResponse"
         "429":
           $ref: "#/components/responses/ApiTokenDailyLimit"
   /api/v1/workflows/{id}/bookmark:
@@ -597,6 +751,317 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
         "422":
           description: Unprocessable Content
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/community/posts/{postId}:
+    get:
+      tags:
+      - community-posts-controller
+      operationId: getCommunityPost
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommunityPost"
+        "404":
+          description: "unknown, or not shown to the caller"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    put:
+      tags:
+      - community-posts-controller
+      operationId: editCommunityPost
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommunityPostText"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommunityPost"
+    delete:
+      tags:
+      - community-posts-controller
+      operationId: deleteCommunityPost
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+  /api/v1/community/posts/{postId}/save:
+    put:
+      tags:
+      - community-posts-controller
+      operationId: saveCommunityPost
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+    delete:
+      tags:
+      - community-posts-controller
+      operationId: unsaveCommunityPost
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+  /api/v1/community/posts/{postId}/like:
+    put:
+      tags:
+      - community-posts-controller
+      operationId: likeCommunityPost
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: "liked, also when the caller already had"
+        "422":
+          description: COMMUNITY_PROFILE_REQUIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    delete:
+      tags:
+      - community-posts-controller
+      operationId: unlikeCommunityPost
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+  /api/v1/community/members/{username}/follow:
+    put:
+      tags:
+      - community-members-controller
+      operationId: followCommunityMember
+      parameters:
+      - name: username
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: "following, also when the caller already was"
+        "422":
+          description: COMMUNITY_SELF or COMMUNITY_PROFILE_REQUIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "429":
+          description: hourly limit reached (Retry-After)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    delete:
+      tags:
+      - community-members-controller
+      operationId: unfollowCommunityMember
+      parameters:
+      - name: username
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: "not following, whoever the name belongs to"
+  /api/v1/community/me:
+    get:
+      tags:
+      - own-community-controller
+      operationId: getOwnCommunityProfile
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnCommunityProfile"
+    put:
+      tags:
+      - own-community-controller
+      operationId: saveOwnCommunityProfile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveCommunityProfile"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnCommunityProfile"
+        "422":
+          description: COMMUNITY_USERNAME_REQUIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/chat/profile/instructions:
+    put:
+      tags:
+      - member-profile-controller
+      operationId: saveChatInstructions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatInstructions"
+        required: true
+      responses:
+        "200":
+          description: The text as stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatInstructions"
+        "400":
+          description: validation-failed (errors.text)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/chat/memory/{id}:
+    put:
+      tags:
+      - memory-controller
+      description: The text it replaces is kept as an earlier version
+      operationId: editChatMemoryFact
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatMemoryFactEdit"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatMemoryFact"
+        "400":
+          description: "validation-failed (errors.topic, errors.label, errors.value)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: chat-memory-fact-not-found; missing or not the member's
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    delete:
+      tags:
+      - memory-controller
+      description: Also stops the member's conversations from teaching the assistant
+        anything they said before now.
+      operationId: deleteChatMemoryFact
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: chat-memory-fact-not-found; missing or not the member's
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/chat/memory/settings:
+    put:
+      tags:
+      - memory-controller
+      description: Off keeps every fact but neither learns new ones nor uses them
+        in answers. What was said before a change is never learned after it.
+      operationId: saveChatMemorySettings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatMemorySettings"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatMemorySettings"
+        "400":
+          description: validation-failed (errors.enabled)
           content:
             application/problem+json:
               schema:
@@ -806,6 +1271,81 @@ paths:
         "404":
           description: chat-conversation-not-found or chat-folder-not-found; nothing
             moves
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/chat/conversations/{conversationId}/messages/{messageId}/feedback:
+    put:
+      tags:
+      - message-controller
+      operationId: rateChatMessage
+      parameters:
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatMessageRating"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatMessageFeedback"
+        "400":
+          description: "validation-failed (errors.verdict, errors.reason)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: chat-conversation-not-found or chat-message-not-found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: chat-message-not-rateable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    delete:
+      tags:
+      - message-controller
+      operationId: unrateChatMessage
+      parameters:
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: chat-conversation-not-found or chat-message-not-found
           content:
             application/problem+json:
               schema:
@@ -1820,6 +2360,65 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/ai/chat-chain:
+    get:
+      tags:
+      - admin-ai-chat-chain-controller
+      operationId: getAdminAiChatChain
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatChain"
+        "401":
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    put:
+      tags:
+      - admin-ai-chat-chain-controller
+      operationId: replaceAdminAiChatChain
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReplaceChatChainRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatChain"
+        "400":
+          description: validation-failed (errors)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/admin/ai/capabilities/{capability}:
     get:
       tags:
@@ -2650,6 +3249,30 @@ paths:
         "429":
           $ref: "#/components/responses/ApiTokenDailyLimit"
   /api/v1/workflows/{id}/report:
+    get:
+      tags:
+      - workflow-reports-controller
+      operationId: getMyWorkflowReport
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportWorkflowResponse"
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
     post:
       tags:
       - workflow-reports-controller
@@ -5678,6 +6301,24 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/TelegramConnection"
+  /api/v1/connectors/slack/connect:
+    post:
+      tags:
+      - slack-connector-controller
+      operationId: connectSlack
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SlackConnectRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SlackConnection"
   /api/v1/connectors/http:
     get:
       tags:
@@ -5733,6 +6374,241 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/community/posts:
+    get:
+      tags:
+      - community-posts-controller
+      operationId: listCommunityPosts
+      parameters:
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          default: newest
+          pattern: newest|following|popular|saved
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommunityPostPage"
+    post:
+      tags:
+      - community-posts-controller
+      operationId: createCommunityPost
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewCommunityPost"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommunityPost"
+        "422":
+          description: "COMMUNITY_PROFILE_REQUIRED, COMMUNITY_WORKFLOW_UNAVAILABLE\
+            \ or COMMUNITY_IMAGE_REFUSED"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "429":
+          description: hourly limit reached (Retry-After)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/community/posts/{postId}/report:
+    post:
+      tags:
+      - community-reports-controller
+      operationId: reportCommunityPost
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommunityReportRequest"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: own post
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: "unknown, or not shown to the caller"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "429":
+          description: hourly limit reached (Retry-After)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/community/posts/{postId}/replies:
+    get:
+      tags:
+      - community-replies-controller
+      operationId: listCommunityReplies
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommunityReplyPage"
+    post:
+      tags:
+      - community-replies-controller
+      operationId: createCommunityReply
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommunityReplyText"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedCommunityReply"
+        "422":
+          description: COMMUNITY_PROFILE_REQUIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "429":
+          description: hourly limit reached (Retry-After)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/community/posts/{postId}/replies/{replyId}/report:
+    post:
+      tags:
+      - community-reports-controller
+      operationId: reportCommunityReply
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: replyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommunityReportRequest"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: own reply
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: "unknown, or not shown to the caller"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "429":
+          description: hourly limit reached (Retry-After)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/community/members/{username}/block:
+    post:
+      tags:
+      - community-members-controller
+      operationId: blockCommunityMember
+      parameters:
+      - name: username
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommunityBlock"
   /api/v1/client-errors:
     post:
       tags:
@@ -5767,6 +6643,39 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
       security: []
+  /api/v1/chat/memory/{id}/versions/{version}/restore:
+    post:
+      tags:
+      - memory-controller
+      description: Brings the earlier text back; the text it replaces becomes a version
+        itself
+      operationId: restoreChatMemoryFactVersion
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatMemoryFact"
+        "404":
+          description: chat-memory-version-not-found; missing or not the member's
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/chat/folders:
     get:
       tags:
@@ -6074,6 +6983,78 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/chat/conversations/{conversationId}/messages/{messageId}/edit:
+    post:
+      tags:
+      - message-controller
+      operationId: editChatMessage
+      parameters:
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatSendMessage"
+        required: true
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatMessageSent"
+        "400":
+          description: "validation-failed (errors.text, errors.attachments, errors.Idempotency-Key)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: chat-conversation-not-found or chat-message-not-found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: chat-turn-in-progress or chat-message-not-editable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: idempotency-key-reused
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "429":
+          description: chat-quota (resumeAt)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "503":
+          description: chat-disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/chat/conversations/{conversationId}/cards/{messageId}/confirm:
     post:
       tags:
@@ -6336,6 +7317,47 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/billing/test-gateway/orders/{orderRef}/answer:
+    post:
+      tags:
+      - test-gateway-controller
+      summary: "Pay, fail or cancel an order at the test gateway"
+      description: "No real money moves. The first answer to an order counts; the\
+        \ order changes a few seconds later, once the answer is applied."
+      operationId: answerTestPayment
+      parameters:
+      - name: orderRef
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TestPaymentRequest"
+        required: true
+      responses:
+        "200":
+          description: The answer was taken; the order as it stands now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckoutOrderResponse"
+        "401":
+          description: Not signed in
+        "404":
+          description: "No test gateway here, or not the member's order (code checkout_order_not_found)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: The order no longer waits (code checkout_order_closed)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/billing/profiles:
     get:
       tags:
@@ -6410,6 +7432,61 @@ paths:
           description: Not application/json
         "429":
           description: More than 30 requests in a minute; Retry-After gives the wait
+  /api/v1/billing/checkout/topups:
+    post:
+      tags:
+      - checkout-controller
+      summary: Open or continue the order of a top-up package
+      description: "A repeated key answers the order it opened. With a new key, the\
+        \ member's order of the same package that still waits for a payment is continued."
+      operationId: openTopupCheckout
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TopupCheckoutRequest"
+        required: true
+      responses:
+        "200":
+          description: The order; send the payer to payUrl while it is WAITING
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckoutOrderResponse"
+        "400":
+          description: A field is missing or malformed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Not signed in
+        "403":
+          description: Payments are not available where the caller is (code payments_region_unavailable)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: Package not on sale (code topup_package_not_found)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: The key opened another package's order (code idempotency_key_reused)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "429":
+          description: More than 10 attempts in a minute; Retry-After gives the wait
+        "503":
+          description: "Checkout is off, or the gateway does not answer"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/batches/{id}/retry:
     post:
       tags:
@@ -6422,6 +7499,11 @@ paths:
         schema:
           type: string
           format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RetryBatchRequest"
       responses:
         "401":
           description: Unauthorized
@@ -7507,6 +8589,50 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/users/{userId}/credits/adjustments:
+    post:
+      tags:
+      - admin-credits-controller
+      operationId: adjustMemberCredits
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreditAdjustmentRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditAdjustmentResult"
+        "403":
+          description: forbidden (needs user.account.adjust_credit) or STEP_UP_REQUIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: IDEMPOTENCY_KEY_REUSED
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: "CREDIT_ADJUSTMENT_AMOUNT or CREDIT_ADJUSTMENT_BELOW_ZERO (errors.amount),\
+            \ or CREDIT_ADJUSTMENT_UNCONFIRMED"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/admin/trend/taxonomy/tags:
     post:
       tags:
@@ -8149,6 +9275,112 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/community-reports/{kind}/{id}/restore:
+    post:
+      tags:
+      - admin-community-reports-controller
+      operationId: restoreCommunityContent
+      parameters:
+      - name: kind
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: post|reply
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+  /api/v1/admin/community-reports/{kind}/{id}/hide:
+    post:
+      tags:
+      - admin-community-reports-controller
+      operationId: hideCommunityContent
+      parameters:
+      - name: kind
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: post|reply
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+  /api/v1/admin/community-reports/{kind}/{id}/dismiss:
+    post:
+      tags:
+      - admin-community-reports-controller
+      operationId: dismissCommunityReports
+      parameters:
+      - name: kind
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: post|reply
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+  /api/v1/admin/chat/conversations/{id}/log:
+    post:
+      tags:
+      - admin-chat-log-controller
+      operationId: readAdminChatConversation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminChatLogRead"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminChatLog"
+  /api/v1/admin/chat/conversations/search:
+    post:
+      tags:
+      - admin-chat-log-controller
+      operationId: searchAdminChatConversations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminChatConversationSearch"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageViewAdminChatConversation"
   /api/v1/admin/ai/providers/{providerKey}/test:
     post:
       tags:
@@ -9216,7 +10448,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/NotificationPreferencesView"
         "400":
-          description: "empty body, or a field that is not one of the three booleans"
+          description: "empty body, or a field that is not one of the six booleans"
           content:
             application/problem+json:
               schema:
@@ -10153,6 +11385,25 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/VisibilityAuditPageResponse"
+  /api/v1/workflows/{id}/showcase:
+    get:
+      tags:
+      - workflow-showcase-controller
+      operationId: getWorkflowShowcase
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShowcaseResponse"
   /api/v1/workflows/{id}/sharing:
     get:
       tags:
@@ -10234,6 +11485,33 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PageViewScheduleFireResponse"
+  /api/v1/workflows/{id}/sample/preview:
+    get:
+      tags:
+      - workflow-showcase-controller
+      description: What viewers would see if the owner pinned this run; its contentHash
+        confirms the pin.
+      operationId: previewWorkflowSample
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: runId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SamplePreviewResponse"
   /api/v1/workflows/{id}/reviews:
     get:
       tags:
@@ -10639,6 +11917,33 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AccessLogPageResponse"
+  /api/v1/workflows/showcases:
+    get:
+      tags:
+      - workflow-showcase-controller
+      description: "A workflow without a cover or a sample, or that the caller cannot\
+        \ read, is absent. Sample texts are cut for a card."
+      operationId: listWorkflowShowcases
+      parameters:
+      - name: ids
+        in: query
+        required: true
+        schema:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 50
+          minItems: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ShowcaseResponse"
   /api/v1/workflows/counts:
     get:
       tags:
@@ -12371,6 +13676,57 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TopupCreditResponse"
+  /api/v1/credits/ledger:
+    get:
+      tags:
+      - credits-controller
+      operationId: listCreditLedger
+      parameters:
+      - name: type
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - GIFT
+          - CHARGE
+          - REFUND
+          - ADJUSTMENT
+          - PURCHASE
+          - REVERSAL
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditLedgerPage"
   /api/v1/credits/balance:
     get:
       tags:
@@ -12885,6 +14241,184 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/community/members/{username}:
+    get:
+      tags:
+      - community-members-controller
+      operationId: getCommunityMember
+      parameters:
+      - name: username
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberProfileResponse"
+        "404":
+          description: "unknown, or not shown to the caller"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/community/members/{username}/workflows:
+    get:
+      tags:
+      - community-members-controller
+      operationId: listCommunityMemberWorkflows
+      parameters:
+      - name: username
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberWorkflowPage"
+  /api/v1/community/members/{username}/following:
+    get:
+      tags:
+      - community-members-controller
+      operationId: listCommunityFollowing
+      parameters:
+      - name: username
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommunityMemberPage"
+  /api/v1/community/members/{username}/followers:
+    get:
+      tags:
+      - community-members-controller
+      operationId: listCommunityFollowers
+      parameters:
+      - name: username
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommunityMemberPage"
+  /api/v1/community/members/{username}/avatar:
+    get:
+      tags:
+      - community-members-controller
+      operationId: getCommunityMemberAvatar
+      parameters:
+      - name: username
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+  /api/v1/community/me/blocks:
+    get:
+      tags:
+      - own-community-controller
+      operationId: listCommunityBlocks
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommunityBlockPage"
+  /api/v1/chat/profile:
+    get:
+      tags:
+      - member-profile-controller
+      operationId: getChatMemberProfile
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatMemberProfile"
   /api/v1/chat/opening:
     get:
       tags:
@@ -12918,6 +14452,48 @@ paths:
       responses:
         "204":
           description: No Content
+  /api/v1/chat/memory/{id}/versions:
+    get:
+      tags:
+      - memory-controller
+      description: "What the fact said before each change, newest first; the latest\
+        \ 20"
+      operationId: listChatMemoryFactVersions
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChatMemoryFactVersion"
+        "404":
+          description: chat-memory-fact-not-found; missing or not the member's
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/chat/memory/export:
+    get:
+      tags:
+      - memory-controller
+      description: Every fact with its earlier versions as a JSON file
+      operationId: exportChatMemory
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatMemoryExport"
   /api/v1/chat/conversations/{id}/messages:
     get:
       tags:
@@ -13247,6 +14823,35 @@ paths:
               schema:
                 $ref: "#/components/schemas/PlanListResponse"
       security: []
+  /api/v1/billing/checkout/orders/{orderRef}:
+    get:
+      tags:
+      - checkout-controller
+      summary: Read where one of the member's orders stands
+      description: The only source a result page may trust. It answers while checkout
+        is off too.
+      operationId: getCheckoutOrder
+      parameters:
+      - name: orderRef
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: The order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckoutOrderResponse"
+        "401":
+          description: Not signed in
+        "404":
+          description: Not the member's order (code checkout_order_not_found)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/billing/change-of-mind:
     get:
       tags:
@@ -14055,6 +15660,82 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/WorkflowReportDetailResponse"
+  /api/v1/admin/users/{userId}/credits:
+    get:
+      tags:
+      - admin-credits-controller
+      operationId: getMemberCredits
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberCredits"
+  /api/v1/admin/users/{userId}/credits/ledger:
+    get:
+      tags:
+      - admin-credits-controller
+      operationId: listMemberCreditLedger
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: type
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - GIFT
+          - CHARGE
+          - REFUND
+          - ADJUSTMENT
+          - PURCHASE
+          - REVERSAL
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberCreditLedgerPage"
   /api/v1/admin/trend/taxonomy:
     get:
       tags:
@@ -14651,6 +16332,53 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/payment-reviews:
+    get:
+      tags:
+      - payment-reviews-admin-controller
+      summary: List the payments that wait for a person
+      description: "Newest first: money that arrived for a closed order, partial refunds,\
+        \ and refunds that arrived before their payment. No credit was changed for\
+        \ any of them."
+      operationId: listPaymentReviews
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 100000
+          minimum: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageViewPaymentReviewView"
+        "400":
+          description: "validation-failed (errors.page, errors.size)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: forbidden (needs payment.review.view)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/admin/moderation/workflows/{id}/history:
     get:
       tags:
@@ -14836,6 +16564,179 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/community-reports:
+    get:
+      tags:
+      - admin-community-reports-controller
+      operationId: listCommunityReports
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 21474836
+          minimum: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          default: open
+          pattern: open|handled
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageViewCommunityReportRow"
+  /api/v1/admin/chat/usage:
+    get:
+      tags:
+      - admin-chat-usage-controller
+      operationId: getAdminChatUsage
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminChatUsage"
+  /api/v1/admin/chat/usage/members:
+    get:
+      tags:
+      - admin-chat-usage-controller
+      operationId: listAdminChatUsageMembers
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 21474836
+          minimum: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageViewAdminChatUsageMember"
+  /api/v1/admin/chat/usage/export:
+    get:
+      tags:
+      - admin-chat-usage-controller
+      operationId: exportAdminChatUsage
+      parameters:
+      - name: by
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - day
+          - model
+          - member
+          pattern: day|model|member
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          description: OK
+          content:
+            text/csv:
+              schema:
+                type: string
+  /api/v1/admin/chat/conversations/{id}/log/{readId}:
+    get:
+      tags:
+      - admin-chat-log-controller
+      operationId: readAdminChatConversationPage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: readId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: after
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminChatLogPage"
   /api/v1/admin/audit-log:
     get:
       tags:
@@ -15285,15 +17186,34 @@ paths:
       responses:
         "204":
           description: No Content
-  /api/v1/chat/memory/{id}:
+  /api/v1/community/posts/{postId}/replies/{replyId}:
     delete:
       tags:
-      - memory-controller
-      description: Also stops the member's conversations from teaching the assistant
-        anything they said before now.
-      operationId: deleteChatMemoryFact
+      - community-replies-controller
+      operationId: deleteCommunityReply
       parameters:
-      - name: id
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: replyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+  /api/v1/community/me/blocks/{blockId}:
+    delete:
+      tags:
+      - own-community-controller
+      operationId: unblockCommunityMember
+      parameters:
+      - name: blockId
         in: path
         required: true
         schema:
@@ -15303,7 +17223,7 @@ paths:
         "204":
           description: No Content
         "404":
-          description: chat-memory-fact-not-found; missing or not the member's
+          description: "unknown block, or not the caller's"
           content:
             application/problem+json:
               schema:
@@ -15386,6 +17306,11 @@ components:
         acknowledgeCost:
           type: boolean
           default: false
+        values:
+          type: object
+          additionalProperties: {}
+          description: "The answers of the workflow's input form by field key, as\
+            \ a run start takes them; only for a workflow that has one"
       required:
       - frequency
       - time
@@ -15445,6 +17370,7 @@ components:
           - workflowIncomplete
           - textInputOnly
           - connectorNotOwned
+          - deliveryNotReady
           - ruleInvalid
         nextRunAt:
           type:
@@ -15469,6 +17395,11 @@ components:
         updatedAt:
           type: string
           format: date-time
+        values:
+          type:
+          - object
+          - "null"
+          additionalProperties: {}
       required:
       - acknowledgeCost
       - createdAt
@@ -15479,6 +17410,69 @@ components:
       - timezone
       - updatedAt
       - workflowId
+    SampleRequest:
+      type: object
+      properties:
+        runId:
+          type: string
+          format: uuid
+        contentHash:
+          type: string
+          pattern: "[0-9a-f]{64}"
+      required:
+      - contentHash
+      - runId
+    ShowcaseResponse:
+      type: object
+      properties:
+        workflowId:
+          type: string
+          format: uuid
+        coverUrl:
+          type:
+          - string
+          - "null"
+        coverAssetId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        sample:
+          $ref: "#/components/schemas/WorkflowSample"
+      required:
+      - workflowId
+    WorkflowSample:
+      type: object
+      properties:
+        runId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        text:
+          type:
+          - string
+          - "null"
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkflowSampleFile"
+      required:
+      - files
+    WorkflowSampleFile:
+      type: object
+      properties:
+        name:
+          type: string
+        mime:
+          type:
+          - string
+          - "null"
+        url:
+          type: string
+      required:
+      - name
+      - url
     HelpfulRequest:
       type: object
       properties:
@@ -15501,7 +17495,8 @@ components:
       type: object
       properties:
         rating:
-          type: string
+          type: integer
+          format: int32
           maximum: 5
           minimum: 1
         body:
@@ -15564,17 +17559,209 @@ components:
       - images
       - rating
       - updatedAt
-    PutDataEntryRequest:
+    SetInputFormRequest:
       type: object
       properties:
-        value:
-          description: Any JSON value
-        dataType:
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkflowInputField"
+          maxItems: 100
+          minItems: 0
+      required:
+      - fields
+    WorkflowInputField:
+      type: object
+      properties:
+        key:
+          type: string
+          maxLength: 40
+          pattern: "[a-z][a-z0-9_]{0,39}"
+        label:
+          type: string
+          maxLength: 120
+        help:
+          type:
+          - string
+          - "null"
+          maxLength: 300
+        type:
+          type: string
+          enum:
+          - short_text
+          - long_text
+          - number
+          - yes_no
+          - choice
+          - date
+          - link
+          - file
+        required:
+          type: boolean
+        defaultValue:
+          type:
+          - string
+          - "null"
+        maxLength:
+          type:
+          - integer
+          - "null"
+          format: int32
+        min:
+          type:
+          - number
+          - "null"
+        max:
+          type:
+          - number
+          - "null"
+        options:
+          type: array
+          items:
+            type: string
+      required:
+      - key
+      - label
+      - required
+      - type
+    WorkflowResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        visibility:
+          type: string
+          enum:
+          - private
+          - unlisted
+          - public
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkflowStepResponse"
+        estimatedCredits:
+          type: integer
+          format: int64
+        available:
+          type: boolean
+        status:
+          type: string
+          enum:
+          - draft
+          - published
+        publishedVersionId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        servedVersion:
+          type:
+          - integer
+          - "null"
+          format: int32
+        allowFork:
+          type: boolean
+        forkCount:
+          type: integer
+          format: int32
+        forkedFromId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        startInput:
+          type: string
+          enum:
+          - link
+          - image
+          - document
+          - upload
+          - text
+        generateInsight:
+          type: boolean
+        owned:
+          type: boolean
+        bookmarked:
+          type: boolean
+        inputFields:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkflowInputField"
+      required:
+      - allowFork
+      - available
+      - bookmarked
+      - forkCount
+      - generateInsight
+      - inputFields
+      - owned
+      - startInput
+    WorkflowStepResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        stepOrder:
+          type: integer
+          format: int32
+        name:
+          type: string
+        type:
+          type: string
+        mode:
+          type: string
+          enum:
+          - inline
+          - remote
+        inputRef:
+          type:
+          - string
+          - "null"
+        config:
           type:
           - string
           - "null"
       required:
-      - value
+      - mode
+    PutDataEntryRequest:
+      type: object
+      properties:
+        value:
+          description: Any JSON value; required unless valueText is given
+        valueText:
+          type:
+          - string
+          - "null"
+          description: "The value written as JSON text, in place of value, for a client\
+            \ whose own numbers would lose digits"
+        dataType:
+          type:
+          - string
+          - "null"
+        readableByRunners:
+          type:
+          - boolean
+          - "null"
+          description: Whether runs started by other members may read the entry; left
+            out to keep the entry's mark (a new entry is not readable)
+        expectedUpdatedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+          description: "The updatedAt the caller last saw, or null for a key they\
+            \ saw no entry under; the write is refused with DATA_STORE_CONFLICT when\
+            \ it is no longer so. Left out to write over any entry"
     DataEntryResponse:
       type: object
       properties:
@@ -15582,11 +17769,16 @@ components:
           type: string
         value:
           description: Any JSON value
+        valueText:
+          type: string
+          description: "The value as JSON text, with every digit of its numbers"
         dataType:
           type: string
         sizeBytes:
           type: integer
           format: int32
+        readableByRunners:
+          type: boolean
         createdAt:
           type: string
           format: date-time
@@ -15594,7 +17786,17 @@ components:
           type: string
           format: date-time
       required:
+      - readableByRunners
       - value
+      - valueText
+    CoverRequest:
+      type: object
+      properties:
+        assetId:
+          type: string
+          format: uuid
+      required:
+      - assetId
     BookmarkRequest:
       type: object
       properties:
@@ -15763,6 +17965,195 @@ components:
         expiresIn:
           type: integer
           format: int64
+    CommunityPostText:
+      type: object
+      properties:
+        body:
+          type: string
+          maxLength: 4000
+          minLength: 0
+      required:
+      - body
+    CommunityAuthor:
+      type: object
+      properties:
+        username:
+          type: string
+        name:
+          type: string
+        hasAvatar:
+          type: boolean
+      required:
+      - hasAvatar
+      - name
+      - username
+    CommunityPost:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        author:
+          $ref: "#/components/schemas/CommunityAuthor"
+        own:
+          type: boolean
+        body:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        editedAt:
+          type: string
+          format: date-time
+        images:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommunityPostImage"
+        workflow:
+          $ref: "#/components/schemas/CommunityPostWorkflow"
+        likeCount:
+          type: integer
+          format: int64
+        replyCount:
+          type: integer
+          format: int64
+        liked:
+          type: boolean
+        saved:
+          type: boolean
+      required:
+      - author
+      - body
+      - createdAt
+      - id
+      - images
+      - likeCount
+      - liked
+      - own
+      - replyCount
+      - saved
+    CommunityPostImage:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+        width:
+          type: integer
+          format: int32
+        height:
+          type: integer
+          format: int32
+      required:
+      - height
+      - id
+      - url
+      - width
+    CommunityPostWorkflow:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    SaveCommunityProfile:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        openToVisitors:
+          type: boolean
+        bio:
+          type: string
+          maxLength: 300
+          minLength: 0
+      required:
+      - bio
+      - enabled
+      - openToVisitors
+    OwnCommunityProfile:
+      type: object
+      properties:
+        username:
+          type: string
+        enabled:
+          type: boolean
+        openToVisitors:
+          type: boolean
+        bio:
+          type: string
+      required:
+      - bio
+      - enabled
+      - openToVisitors
+    ChatInstructions:
+      type: object
+      properties:
+        text:
+          type: string
+          description: At most 1500 characters; empty removes them
+      required:
+      - text
+    ChatMemoryFactEdit:
+      type: object
+      properties:
+        topic:
+          type: string
+          enum:
+          - brand
+          - audience
+          - style
+          - content
+          - work
+          - other
+        label:
+          type: string
+          description: 1-80 characters
+        value:
+          type: string
+          description: 1-300 characters
+      required:
+      - label
+      - topic
+      - value
+    ChatMemoryFact:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        topic:
+          type: string
+          enum:
+          - brand
+          - audience
+          - style
+          - content
+          - work
+          - other
+        label:
+          type: string
+        value:
+          type: string
+        source:
+          type: string
+          description: "Who wrote the current text: the assistant or the member"
+          enum:
+          - learned
+          - member
+        updatedAt:
+          type: string
+          format: date-time
+    ChatMemorySettings:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+      - enabled
     ChatFolderName:
       type: object
       properties:
@@ -15827,6 +18218,36 @@ components:
           - "null"
           format: uuid
           description: The folder to file into; null returns the conversation to Recent
+    ChatMessageRating:
+      type: object
+      properties:
+        verdict:
+          type: string
+          enum:
+          - up
+          - down
+        reason:
+          type:
+          - string
+          - "null"
+          maxLength: 500
+      required:
+      - verdict
+    ChatMessageFeedback:
+      type: object
+      properties:
+        verdict:
+          type: string
+          enum:
+          - up
+          - down
+        reason:
+          type:
+          - string
+          - "null"
+          maxLength: 500
+      required:
+      - verdict
     ProfileUpdateRequest:
       type: object
       properties:
@@ -15936,6 +18357,9 @@ components:
             - moderation.report.view
             - moderation.report.resolve
             - moderation.content.hide
+            - chat.conversation.view
+            - user.account.adjust_credit
+            - payment.review.view
         adminDisabled:
           type: boolean
         phoneVerificationRequired:
@@ -16585,6 +19009,9 @@ components:
             - moderation.report.view
             - moderation.report.resolve
             - moderation.content.hide
+            - chat.conversation.view
+            - user.account.adjust_credit
+            - payment.review.view
         permissionsVersion:
           type: integer
           format: int32
@@ -17055,6 +19482,65 @@ components:
       - supportsAudio
       - supportsVision
       - updatedAt
+    ReplaceChatChainRequest:
+      type: object
+      properties:
+        models:
+          type: array
+          items:
+            type: string
+            maxLength: 128
+            minLength: 0
+          maxItems: 5
+          minItems: 0
+      required:
+      - models
+    ChatChain:
+      type: object
+      properties:
+        slot:
+          type: string
+        models:
+          type: array
+          items:
+            type: string
+        defaultModel:
+          type: string
+        candidates:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatChainCandidate"
+        updatedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+      required:
+      - candidates
+      - defaultModel
+      - models
+      - slot
+    ChatChainCandidate:
+      type: object
+      properties:
+        modelKey:
+          type: string
+        providerKey:
+          type: string
+        adapterStatus:
+          type: string
+          enum:
+          - PROVIDER_NOT_REGISTERED
+          - PROVIDER_NOT_CONFIGURED
+          - MODEL_NOT_ACCEPTED
+          - READY
+        active:
+          type: boolean
+      required:
+      - active
+      - adapterStatus
+      - modelKey
+      - providerKey
     CatalogCapabilityRequest:
       type: object
       properties:
@@ -17376,109 +19862,6 @@ components:
           minLength: 0
       required:
       - name
-    WorkflowResponse:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-        visibility:
-          type: string
-          enum:
-          - private
-          - unlisted
-          - public
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
-        steps:
-          type: array
-          items:
-            $ref: "#/components/schemas/WorkflowStepResponse"
-        estimatedCredits:
-          type: integer
-          format: int64
-        available:
-          type: boolean
-        status:
-          type: string
-          enum:
-          - draft
-          - published
-        publishedVersionId:
-          type:
-          - string
-          - "null"
-          format: uuid
-        servedVersion:
-          type:
-          - integer
-          - "null"
-          format: int32
-        allowFork:
-          type: boolean
-        forkCount:
-          type: integer
-          format: int32
-        forkedFromId:
-          type:
-          - string
-          - "null"
-          format: uuid
-        startInput:
-          type: string
-          enum:
-          - link
-          - image
-          - upload
-          - text
-        generateInsight:
-          type: boolean
-        owned:
-          type: boolean
-        bookmarked:
-          type: boolean
-      required:
-      - allowFork
-      - available
-      - bookmarked
-      - forkCount
-      - generateInsight
-      - owned
-      - startInput
-    WorkflowStepResponse:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        stepOrder:
-          type: integer
-          format: int32
-        name:
-          type: string
-        type:
-          type: string
-        mode:
-          type: string
-          enum:
-          - inline
-          - remote
-        inputRef:
-          type:
-          - string
-          - "null"
-        config:
-          type:
-          - string
-          - "null"
-      required:
-      - mode
     SaveVersionRequest:
       type: object
       properties:
@@ -17899,6 +20282,9 @@ components:
           $ref: "#/components/schemas/RunOptionsRequest"
         acknowledgeCost:
           type: boolean
+        values:
+          type: object
+          additionalProperties: {}
     ReportRequest:
       type: object
       properties:
@@ -18549,6 +20935,8 @@ components:
           format: int32
         acknowledgeCost:
           type: boolean
+        acknowledgeRepeat:
+          type: boolean
     CreatePassportRequest:
       type: object
       properties:
@@ -19139,6 +21527,7 @@ components:
           - ACCOUNT_DELETION
           - TOTP_SETUP
           - TOTP_ENABLE
+          - CREDIT_ADJUSTMENT
       required:
       - password
       - purpose
@@ -19822,6 +22211,28 @@ components:
           format: int64
         usageEnabled:
           type: boolean
+    SlackConnectRequest:
+      type: object
+      properties:
+        webhookUrl:
+          type: string
+          maxLength: 300
+          minLength: 0
+        label:
+          type: string
+          maxLength: 80
+          minLength: 0
+      required:
+      - webhookUrl
+    SlackConnection:
+      type: object
+      properties:
+        provider:
+          type: string
+        label:
+          type: string
+        usageEnabled:
+          type: boolean
     SaveRequest:
       type: object
       properties:
@@ -19874,6 +22285,78 @@ components:
       properties:
         authorizationUrl:
           type: string
+    NewCommunityPost:
+      type: object
+      properties:
+        body:
+          type: string
+          maxLength: 4000
+          minLength: 0
+        imageUploadIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 4
+          minItems: 0
+        workflowId:
+          type: string
+          format: uuid
+      required:
+      - body
+    CommunityReportRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          enum:
+          - spam
+          - harmful
+          - scam
+          - inappropriate
+          - other
+          pattern: spam|harmful|scam|inappropriate|other
+        details:
+          type: string
+          maxLength: 1000
+          minLength: 0
+      required:
+      - reason
+    CommunityReplyText:
+      type: object
+      properties:
+        body:
+          type: string
+          maxLength: 1000
+          minLength: 0
+      required:
+      - body
+    CreatedCommunityReply:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+      required:
+      - id
+    CommunityBlock:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        name:
+          type: string
+        blockedAt:
+          type: string
+          format: date-time
+      required:
+      - blockedAt
+      - id
+      - name
+      - username
     Attachment:
       type: object
       properties:
@@ -19956,6 +22439,10 @@ components:
         createdAt:
           type: string
           format: date-time
+        feedback:
+          type: "null"
+          $ref: "#/components/schemas/ChatMessageFeedback"
+          description: The caller's rating of this answer; null without one
     ChatSendMessage:
       type: object
       properties:
@@ -20244,6 +22731,73 @@ components:
       - serverTime
       - status
       - transferCode
+    TestPaymentRequest:
+      type: object
+      properties:
+        choice:
+          type: string
+          enum:
+          - PAY
+          - FAIL
+          - CANCEL
+      required:
+      - choice
+    CheckoutOrderResponse:
+      type: object
+      properties:
+        transactionId:
+          type: string
+          format: uuid
+        orderRef:
+          type: string
+        packageId:
+          type: string
+        description:
+          type: string
+        amountVnd:
+          type: integer
+          format: int64
+        credits:
+          type: integer
+          format: int64
+        state:
+          type: string
+          enum:
+          - WAITING
+          - PAID
+          - FAILED
+          - CANCELLED
+          - EXPIRED
+          - REFUNDED
+          - HELD
+          - HELD_REFUNDED
+        credited:
+          type: boolean
+        testPayment:
+          type: boolean
+        payUrl:
+          type:
+          - string
+          - "null"
+        openedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+      required:
+      - amountVnd
+      - credited
+      - credits
+      - description
+      - expiresAt
+      - openedAt
+      - orderRef
+      - packageId
+      - payUrl
+      - state
+      - testPayment
+      - transactionId
     BillingProfileRequest:
       type: object
       properties:
@@ -20321,6 +22875,23 @@ components:
       - legalName
       - type
       - updatedAt
+    TopupCheckoutRequest:
+      type: object
+      properties:
+        packageId:
+          type: string
+          format: uuid
+        idempotencyKey:
+          type: string
+          format: uuid
+      required:
+      - idempotencyKey
+      - packageId
+    RetryBatchRequest:
+      type: object
+      properties:
+        acknowledgeRepeat:
+          type: boolean
     StepUpProofRequest:
       type: object
       properties:
@@ -20675,6 +23246,12 @@ components:
           description: The workflow's data-store entries; absent when it has none
           items:
             $ref: "#/components/schemas/WorkflowArtifactDataEntry"
+        inputForm:
+          type: array
+          description: The fields of the workflow's input form; absent when it has
+            none
+          items:
+            $ref: "#/components/schemas/WorkflowInputField"
       required:
       - exportedAt
       - formatVersion
@@ -20786,8 +23363,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/OutboundTargetResponse"
+        dataStoreKeys:
+          type: array
+          description: Keys of the data store entries the import writes
+          items:
+            type: string
       required:
       - blocked
+      - dataStoreKeys
       - expiresAt
       - issues
       - outbound
@@ -21057,6 +23640,45 @@ components:
       - id
       - rateBps
       - validFrom
+    CreditAdjustmentRequest:
+      type: object
+      properties:
+        amount:
+          type: integer
+          format: int64
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 0
+        idempotencyKey:
+          type: string
+          format: uuid
+        stepUpProof:
+          type: string
+      required:
+      - amount
+      - idempotencyKey
+      - reason
+    CreditAdjustmentResult:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        amount:
+          type: integer
+          format: int64
+        balance:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - amount
+      - balance
+      - createdAt
+      - id
     AdminTrendTagCreateRequest:
       type: object
       properties:
@@ -21393,6 +24015,150 @@ components:
       - seoMeta
       - slug
       - version
+    AdminChatLogRead:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 10
+      required:
+      - reason
+    AdminChatConversation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        memberId:
+          type: string
+          format: uuid
+        memberEmail:
+          type:
+          - string
+          - "null"
+        createdAt:
+          type: string
+          format: date-time
+        lastActivityAt:
+          type: string
+          format: date-time
+        messages:
+          type: integer
+          format: int32
+      required:
+      - createdAt
+      - id
+      - lastActivityAt
+      - memberEmail
+      - memberId
+      - messages
+    AdminChatLog:
+      type: object
+      properties:
+        readId:
+          type: string
+          format: uuid
+        conversation:
+          $ref: "#/components/schemas/AdminChatConversation"
+        title:
+          type: string
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminChatLogMessage"
+        nextAfter:
+          type:
+          - integer
+          - "null"
+          format: int32
+      required:
+      - conversation
+      - messages
+      - nextAfter
+      - readId
+      - title
+    AdminChatLogMessage:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        role:
+          type: string
+        kind:
+          type: string
+        status:
+          type: string
+        body:
+          type:
+          - string
+          - "null"
+        payload:
+          type:
+          - object
+          - "null"
+          $ref: "#/components/schemas/JsonNode"
+        createdAt:
+          type: string
+          format: date-time
+        superseded:
+          type: boolean
+        feedback:
+          type:
+          - object
+          - "null"
+          $ref: "#/components/schemas/ChatMessageFeedback"
+      required:
+      - body
+      - createdAt
+      - feedback
+      - id
+      - kind
+      - payload
+      - role
+      - status
+      - superseded
+    AdminChatConversationSearch:
+      type: object
+      properties:
+        q:
+          type: string
+          maxLength: 255
+          minLength: 0
+        page:
+          type: integer
+          format: int32
+          maximum: 21474836
+          minimum: 0
+        size:
+          type: integer
+          format: int32
+          maximum: 100
+          minimum: 1
+      required:
+      - q
+    PageViewAdminChatConversation:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminChatConversation"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+      required:
+      - items
+      - page
+      - size
+      - total
     ProbeResult:
       type: object
       properties:
@@ -21641,6 +24407,8 @@ components:
           - string
           - "null"
           format: date-time
+          description: Absent keeps the current expiry of a live link; null removes
+            it
       required:
       - visibility
     RenameVersionRequest:
@@ -21769,6 +24537,12 @@ components:
           type: boolean
         marketingEmail:
           type: boolean
+        newFollower:
+          type: boolean
+        postReply:
+          type: boolean
+        postLike:
+          type: boolean
     NotificationPreferencesView:
       type: object
       properties:
@@ -21777,6 +24551,12 @@ components:
         careEmail:
           type: boolean
         marketingEmail:
+          type: boolean
+        newFollower:
+          type: boolean
+        postReply:
+          type: boolean
+        postLike:
           type: boolean
     UpdateEntityRequest:
       type: object
@@ -22208,6 +24988,16 @@ components:
       - scheduledAt
       - status
       - trigger
+    SamplePreviewResponse:
+      type: object
+      properties:
+        contentHash:
+          type: string
+        sample:
+          $ref: "#/components/schemas/WorkflowSample"
+      required:
+      - contentHash
+      - sample
     ReviewListItemResponse:
       type: object
       properties:
@@ -22251,6 +25041,22 @@ components:
       - mine
       - rating
       - updatedAt
+    ReviewPageMeta:
+      type: object
+      properties:
+        total:
+          type: integer
+          format: int64
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+      required:
+      - page
+      - size
+      - total
     ReviewPageResponse:
       type: object
       properties:
@@ -22259,7 +25065,7 @@ components:
           items:
             $ref: "#/components/schemas/ReviewListItemResponse"
         meta:
-          $ref: "#/components/schemas/Meta"
+          $ref: "#/components/schemas/ReviewPageMeta"
       required:
       - data
       - meta
@@ -22312,6 +25118,12 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Fault"
+        warnings:
+          type: array
+          description: What will fail a step unless it is put right before the run;
+            never blocks a run
+          items:
+            $ref: "#/components/schemas/WorkflowReadinessWarning"
         unavailableTypes:
           type: array
           items:
@@ -22320,6 +25132,22 @@ components:
       - faults
       - ready
       - unavailableTypes
+      - warnings
+    WorkflowReadinessWarning:
+      type: object
+      properties:
+        stepOrder:
+          type: integer
+          format: int32
+        stepId:
+          type: string
+          format: uuid
+        message:
+          type: string
+      required:
+      - message
+      - stepId
+      - stepOrder
     Grant:
       type: object
       properties:
@@ -22545,7 +25373,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/StepChangeResponse"
+        inputFormChanged:
+          type: boolean
       required:
+      - inputFormChanged
       - name
       - skeleton
       - source
@@ -22574,21 +25405,65 @@ components:
         sizeBytes:
           type: integer
           format: int32
+        readableByRunners:
+          type: boolean
         createdAt:
           type: string
           format: date-time
         updatedAt:
           type: string
           format: date-time
+      required:
+      - readableByRunners
+    AccessLogEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        accessedAt:
+          type: string
+          format: date-time
+        userId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        name:
+          type:
+          - string
+          - "null"
+        network:
+          type:
+          - string
+          - "null"
+        userAgent:
+          type:
+          - string
+          - "null"
+    AccessLogMeta:
+      type: object
+      properties:
+        hasMore:
+          type: boolean
+        nextCursor:
+          type:
+          - string
+          - "null"
+        total7d:
+          type: integer
+          format: int64
+      required:
+      - total7d
     AccessLogPageResponse:
       type: object
       properties:
         data:
           type: array
           items:
-            $ref: "#/components/schemas/Entry"
+            $ref: "#/components/schemas/AccessLogEntry"
         meta:
-          $ref: "#/components/schemas/Meta"
+          $ref: "#/components/schemas/AccessLogMeta"
     WorkflowCountsResponse:
       type: object
       properties:
@@ -22616,7 +25491,17 @@ components:
         steps:
           type: array
           items:
-            $ref: "#/components/schemas/Step"
+            $ref: "#/components/schemas/SharedWorkflowStep"
+    SharedWorkflowStep:
+      type: object
+      properties:
+        stepOrder:
+          type: integer
+          format: int32
+        name:
+          type: string
+        type:
+          type: string
     BookmarkedWorkflowPageResponse:
       type: object
       properties:
@@ -22782,6 +25667,17 @@ components:
         deletedAt:
           type: string
           format: date-time
+        deletedBy:
+          type: string
+          description: Whether the member or someone of the staff deleted it
+          enum:
+          - member
+          - staff
+        deletedByName:
+          type:
+          - string
+          - "null"
+          description: The member's own display name; null when staff deleted it
         expiresAt:
           type: string
           format: date-time
@@ -22793,6 +25689,7 @@ components:
           minimum: 0
       required:
       - deletedAt
+      - deletedBy
       - expiresAt
       - id
       - location
@@ -23335,6 +26232,7 @@ components:
           - workflowIncomplete
           - textInputOnly
           - connectorNotOwned
+          - deliveryNotReady
           - ruleInvalid
         nextRunAt:
           type:
@@ -23359,6 +26257,11 @@ components:
         updatedAt:
           type: string
           format: date-time
+        values:
+          type:
+          - object
+          - "null"
+          additionalProperties: {}
       required:
       - acknowledgeCost
       - createdAt
@@ -24258,13 +27161,30 @@ components:
           type: boolean
         schedules:
           type: boolean
+        community:
+          type: boolean
+        checkout:
+          type: boolean
+        testPayments:
+          type: boolean
+        trash:
+          type: boolean
+        telegramDelivery:
+          type: boolean
+        emailDelivery:
+          type: boolean
+        slackDelivery:
+          type: boolean
         simulatedTopups:
           type: boolean
       required:
       - chat
+      - checkout
+      - community
       - credits
       - drive
       - emailConfirmation
+      - emailDelivery
       - onboarding
       - passwordReset
       - personalAccessTokens
@@ -24272,8 +27192,12 @@ components:
       - runCancellation
       - schedules
       - simulatedTopups
+      - slackDelivery
       - supportAssistant
       - supportWidget
+      - telegramDelivery
+      - testPayments
+      - trash
       - uploadContentCheck
     EntityKindCounts:
       type: object
@@ -24703,6 +27627,50 @@ components:
         balance:
           type: integer
           format: int64
+    CreditLedgerItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+          - GIFT
+          - CHARGE
+          - REFUND
+          - ADJUSTMENT
+          - PURCHASE
+          - REVERSAL
+        amount:
+          type: integer
+          format: int64
+        runId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - amount
+      - createdAt
+      - id
+      - type
+    CreditLedgerPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreditLedgerItem"
+        nextCursor:
+          type:
+          - string
+          - "null"
+      required:
+      - items
     BalanceResponse:
       type: object
       properties:
@@ -24929,6 +27897,193 @@ components:
           type: string
         state:
           type: string
+    CommunityPostPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommunityPost"
+        nextCursor:
+          type: string
+      required:
+      - items
+    CommunityReply:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        author:
+          $ref: "#/components/schemas/CommunityAuthor"
+        own:
+          type: boolean
+        body:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - author
+      - body
+      - createdAt
+      - id
+      - own
+    CommunityReplyPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommunityReply"
+        nextCursor:
+          type: string
+      required:
+      - items
+    MemberProfileResponse:
+      type: object
+      properties:
+        username:
+          type: string
+        name:
+          type: string
+        bio:
+          type: string
+        joinedMonth:
+          type: string
+          example: 2026-12
+        hasAvatar:
+          type: boolean
+        self:
+          type: boolean
+        following:
+          type: boolean
+        followsYou:
+          type: boolean
+        listsOpen:
+          type: boolean
+        followerCount:
+          type: integer
+          format: int64
+        followingCount:
+          type: integer
+          format: int64
+        workflowCount:
+          type: integer
+          format: int64
+      required:
+      - bio
+      - following
+      - followsYou
+      - hasAvatar
+      - joinedMonth
+      - listsOpen
+      - name
+      - self
+      - username
+    MemberWorkflow:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        publishedAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - name
+      - publishedAt
+    MemberWorkflowPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberWorkflow"
+        nextCursor:
+          type: string
+      required:
+      - items
+    CommunityMember:
+      type: object
+      properties:
+        username:
+          type: string
+        name:
+          type: string
+        hasAvatar:
+          type: boolean
+        open:
+          type: boolean
+        self:
+          type: boolean
+        following:
+          type: boolean
+      required:
+      - following
+      - hasAvatar
+      - name
+      - open
+      - self
+      - username
+    CommunityMemberPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommunityMember"
+        nextCursor:
+          type: string
+      required:
+      - items
+    CommunityBlockPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommunityBlock"
+        nextCursor:
+          type: string
+      required:
+      - items
+    ChatMemberAnswers:
+      type: object
+      description: The stored onboarding answers; null or empty when unanswered. The
+        answer 'other' is stored but tells the assistant nothing.
+      properties:
+        aiLevel:
+          type: string
+        industries:
+          type: array
+          items:
+            type: string
+        contentTypes:
+          type: array
+          items:
+            type: string
+        usageType:
+          type: string
+    ChatMemberProfile:
+      type: object
+      properties:
+        answers:
+          $ref: "#/components/schemas/ChatMemberAnswers"
+        stage:
+          type: string
+          description: neutral when the stage could not be read
+          enum:
+          - new
+          - activating
+          - returning
+          - neutral
+        instructions:
+          type: string
+          description: Empty when the member wrote none
     ChatOpening:
       type: object
       properties:
@@ -24940,19 +28095,6 @@ components:
           - activating
           - returning
           - neutral
-    ChatMemoryFact:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        label:
-          type: string
-        value:
-          type: string
-        updatedAt:
-          type: string
-          format: date-time
     ChatMemoryList:
       type: object
       properties:
@@ -24962,8 +28104,75 @@ components:
             $ref: "#/components/schemas/ChatMemoryFact"
         enabled:
           type: boolean
-          description: Whether the assistant is learning new facts; the list shows
-            and deletes either way
+          description: Whether remembering is on for this service; the list shows
+            and changes either way
+        memberEnabled:
+          type: boolean
+          description: "The member's own switch: off stops both learning and using\
+            \ the facts"
+        factsPerTurn:
+          type: integer
+          format: int32
+          description: "While remembering is on, an answer uses this many facts: the\
+            \ first ones of the list"
+    ChatMemoryFactVersion:
+      type: object
+      properties:
+        version:
+          type: integer
+          format: int32
+        topic:
+          type: string
+          enum:
+          - brand
+          - audience
+          - style
+          - content
+          - work
+          - other
+        label:
+          type: string
+        value:
+          type: string
+        source:
+          type: string
+          enum:
+          - learned
+          - member
+        writtenAt:
+          type: string
+          format: date-time
+        replacedAt:
+          type: string
+          format: date-time
+    ChatMemoryExport:
+      type: object
+      properties:
+        exportedAt:
+          type: string
+          format: date-time
+        facts:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatMemoryExportFact"
+    ChatMemoryExportFact:
+      type: object
+      properties:
+        topic:
+          type: string
+        label:
+          type: string
+        value:
+          type: string
+        source:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        earlierVersions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatMemoryFactVersion"
     ChatFolderList:
       type: object
       properties:
@@ -25235,15 +28444,24 @@ components:
           type:
           - string
           - "null"
-        timeline:
-          type: array
-          items:
-            $ref: "#/components/schemas/TransactionTimelineEvent"
         credits:
           type:
           - integer
           - "null"
           format: int64
+        creditStatus:
+          type:
+          - string
+          - "null"
+          enum:
+          - waiting
+          - added
+          - taken_back
+          - held
+        timeline:
+          type: array
+          items:
+            $ref: "#/components/schemas/TransactionTimelineEvent"
         simulated:
           type: boolean
         expiresAt:
@@ -25255,6 +28473,7 @@ components:
           type: boolean
       required:
       - amountVnd
+      - creditStatus
       - credits
       - description
       - expiresAt
@@ -25285,6 +28504,9 @@ components:
           - paid
           - payment_failed
           - payment_expired
+          - partially_refunded
+          - refunded
+          - disputed
         code:
           type:
           - string
@@ -25799,9 +29021,9 @@ components:
         terms:
           $ref: "#/components/schemas/AgreementTermsResponse"
         sections:
-          type: string
-          description: "The document's sections as published: [{type, schemaVersion,\
-            \ data}]"
+          type: array
+          items:
+            $ref: "#/components/schemas/AgreementSection"
         seoMeta:
           $ref: "#/components/schemas/JsonNode"
           description: "The document's SEO text as published: {title, description}\
@@ -25811,6 +29033,21 @@ components:
       - sections
       - seoMeta
       - terms
+    AgreementSection:
+      type: object
+      properties:
+        type:
+          type: string
+        schemaVersion:
+          type: integer
+          format: int32
+        data:
+          type: object
+          additionalProperties: {}
+      required:
+      - data
+      - schemaVersion
+      - type
     PageViewBatchResponse:
       type: object
       properties:
@@ -26315,6 +29552,74 @@ components:
       - category
       - jurisdiction
       - rates
+    MemberCredits:
+      type: object
+      properties:
+        balance:
+          type: integer
+          format: int64
+        granted:
+          type: integer
+          format: int64
+        adjustmentLimit:
+          type: integer
+          format: int64
+      required:
+      - adjustmentLimit
+      - balance
+      - granted
+    MemberCreditLedgerItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+          - GIFT
+          - CHARGE
+          - REFUND
+          - ADJUSTMENT
+          - PURCHASE
+          - REVERSAL
+        amount:
+          type: integer
+          format: int64
+        runId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        reason:
+          type:
+          - string
+          - "null"
+        actorEmail:
+          type:
+          - string
+          - "null"
+      required:
+      - amount
+      - createdAt
+      - id
+      - type
+    MemberCreditLedgerPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberCreditLedgerItem"
+        nextCursor:
+          type:
+          - string
+          - "null"
+      required:
+      - items
     AdminTrendTaxonomy:
       type: object
       properties:
@@ -26784,6 +30089,9 @@ components:
           - moderation.report.view
           - moderation.report.resolve
           - moderation.content.hide
+          - chat.conversation.view
+          - user.account.adjust_credit
+          - payment.review.view
         module:
           type: string
         feature:
@@ -26855,6 +30163,95 @@ components:
       - changedAt
       - id
       - key
+    PageViewPaymentReviewView:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentReviewView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+      required:
+      - items
+      - page
+      - size
+      - total
+    PaymentReviewView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          enum:
+          - paid_after_close
+          - partial_refund
+          - refund_before_payment
+        transactionId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        orderRef:
+          type: string
+        description:
+          type: string
+        amountVnd:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum:
+          - pending
+          - succeeded
+          - failed
+          - expired
+          - partially_refunded
+          - refunded
+          - disputed
+        credits:
+          type:
+          - integer
+          - "null"
+          format: int64
+        resultCode:
+          type:
+          - string
+          - "null"
+        statedAmountVnd:
+          type:
+          - integer
+          - "null"
+          format: int64
+        evidenceRef:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - amountVnd
+      - createdAt
+      - credits
+      - description
+      - evidenceRef
+      - id
+      - orderRef
+      - reason
+      - resultCode
+      - statedAmountVnd
+      - status
+      - transactionId
+      - userId
     MediaJobResponse:
       type: object
       properties:
@@ -27100,6 +30497,224 @@ components:
       - sections
       - seoMeta
       - version
+    CommunityReportReason:
+      type: object
+      properties:
+        reason:
+          type: string
+        count:
+          type: integer
+          format: int64
+      required:
+      - count
+      - reason
+    CommunityReportRow:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - post
+          - reply
+        authorName:
+          type: string
+        authorUsername:
+          type: string
+        body:
+          type: string
+        images:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommunityPostImage"
+        hidden:
+          type: boolean
+        openReports:
+          type: integer
+          format: int64
+        reasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommunityReportReason"
+        notes:
+          type: array
+          items:
+            type: string
+        lastReportedAt:
+          type: string
+          format: date-time
+      required:
+      - authorName
+      - authorUsername
+      - body
+      - hidden
+      - id
+      - images
+      - kind
+      - lastReportedAt
+      - notes
+      - openReports
+      - reasons
+    PageViewCommunityReportRow:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommunityReportRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+      required:
+      - items
+      - page
+      - size
+      - total
+    AdminChatUsage:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        total:
+          $ref: "#/components/schemas/ChatUsageTally"
+        days:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatUsageDay"
+        models:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatUsageModel"
+      required:
+      - days
+      - from
+      - models
+      - to
+      - total
+    ChatUsageDay:
+      type: object
+      properties:
+        day:
+          type: string
+          format: date
+        usage:
+          $ref: "#/components/schemas/ChatUsageTally"
+      required:
+      - day
+      - usage
+    ChatUsageModel:
+      type: object
+      properties:
+        modelKey:
+          type:
+          - string
+          - "null"
+        usage:
+          $ref: "#/components/schemas/ChatUsageTally"
+      required:
+      - modelKey
+      - usage
+    ChatUsageTally:
+      type: object
+      properties:
+        turns:
+          type: integer
+          format: int64
+        partialTurns:
+          type: integer
+          format: int64
+        unknownTurns:
+          type: integer
+          format: int64
+        unpricedTurns:
+          type: integer
+          format: int64
+        inputTokens:
+          type:
+          - integer
+          - "null"
+          format: int64
+        outputTokens:
+          type:
+          - integer
+          - "null"
+          format: int64
+        costCredits:
+          type:
+          - number
+          - "null"
+      required:
+      - costCredits
+      - inputTokens
+      - outputTokens
+      - partialTurns
+      - turns
+      - unknownTurns
+      - unpricedTurns
+    AdminChatUsageMember:
+      type: object
+      properties:
+        memberId:
+          type: string
+          format: uuid
+        email:
+          type:
+          - string
+          - "null"
+        usage:
+          $ref: "#/components/schemas/ChatUsageTally"
+      required:
+      - email
+      - memberId
+      - usage
+    PageViewAdminChatUsageMember:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminChatUsageMember"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+      required:
+      - items
+      - page
+      - size
+      - total
+    AdminChatLogPage:
+      type: object
+      properties:
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminChatLogMessage"
+        nextAfter:
+          type:
+          - integer
+          - "null"
+          format: int32
+      required:
+      - messages
+      - nextAfter
     AuditLogItem:
       type: object
       properties:

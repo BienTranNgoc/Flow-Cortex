@@ -65,6 +65,24 @@ describe('visibility select', () => {
     expect(screen.getByRole('radio', { name: /Private/ })).toBeChecked();
   });
 
+  it('asks for no expiry in words the server can tell from silence when the date is cleared', async () => {
+    const calls = stubApi({ [`PATCH ${PATH}`]: { status: 200, body: { visibility: 'unlisted' } } });
+    renderRoute(
+      '/',
+      '/',
+      <VisibilitySelect workflowId="w1" visibility="unlisted" expiresAt="2099-01-01T00:00:00Z" />,
+    );
+
+    fireEvent.change(expiryField(), { target: { value: '' } });
+    await apply();
+
+    expect(await screen.findByText('Visibility saved.')).toBeInTheDocument();
+    expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({
+      visibility: 'unlisted',
+      expiresAt: null,
+    });
+  });
+
   it('sends nothing when the choice is unchanged', async () => {
     const calls = stubApi({});
     open();

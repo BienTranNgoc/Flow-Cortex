@@ -1,0 +1,40 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+|Thành viên|
+start
+if (Sửa tin đã gửi?) then (Có)
+  :Viết lại và gửi;
+  |Máy chủ|
+  if (Đang có câu trả lời chạy,\ntin đã bị thay thế\nhoặc hết hạn mức?) then (Có)
+    :Từ chối, giữ nguyên luồng tin;
+    stop
+  else (Không)
+    :Đánh dấu tin cũ và các tin sau là đã thay thế;
+  endif
+else (Không)
+  |Thành viên|
+  :Viết tin mới;
+  |Trình duyệt|
+  if (Đang có câu trả lời chạy\nhoặc hàng đợi còn tin?) then (Có)
+    :Thêm vào hàng đợi (tối đa 5 tin);
+    :Chờ câu trả lời kết thúc;
+    if (Câu trả lời bị lỗi?) then (Có)
+      :Giữ hàng đợi lại;
+      |Thành viên|
+      :Bấm "Gửi tiếp" hoặc thử lại câu trả lời;
+    else (Không)
+    endif
+    |Trình duyệt|
+    :Gửi tin đầu hàng đợi;
+  else (Không)
+    :Gửi ngay;
+  endif
+endif
+|Máy chủ|
+:Lưu tin, tính hạn mức và trả lời;
+|Thành viên|
+:Đọc câu trả lời;
+:Đánh giá nếu muốn;
+stop
+@enduml

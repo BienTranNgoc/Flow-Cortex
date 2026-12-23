@@ -74,6 +74,26 @@ class WorkflowReportEndpointsIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
+    void reportedStateIsTheCallersOwnAndHidesUnseenWorkflows() {
+        UserView owner = newUser("report-state-owner");
+        String reporter = loginAs(member(owner, "report-state"));
+        String other = loginAs(member(owner, "report-state-other"));
+        UUID id = publicWorkflow(owner);
+        String path = WORKFLOWS + id + "/report";
+        assertThat(call(HttpMethod.GET, path, reporter, null, String.class).getBody()).contains("\"reported\":false");
+
+        assertThat(report(reporter, id, "spam", null).getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        assertThat(call(HttpMethod.GET, path, reporter, null, String.class).getBody()).contains("\"reported\":true");
+        assertThat(call(HttpMethod.GET, path, other, null, String.class).getBody()).contains("\"reported\":false");
+        UUID hidden = newWorkflow(owner.id(), false, new NewWorkflowStep("only", "echo", null)).id();
+        assertThat(call(HttpMethod.GET, WORKFLOWS + hidden + "/report", reporter, null, String.class).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(call(HttpMethod.GET, path, null, null, String.class).getStatusCode())
+                .isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
     void reporterIdInBodyIsIgnored() {
         UserView owner = newUser("report-body-owner");
         UserView reporter = member(owner, "report-body");

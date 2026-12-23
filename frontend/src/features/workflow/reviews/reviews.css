@@ -1,0 +1,208 @@
+/* Reviews and reports of a workflow. Theme tokens only. */
+
+.reviews {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-top: 1.5rem;
+  min-width: 0;
+}
+
+.reviews h2,
+.reviews h3 {
+  margin: 0;
+}
+
+.review-hint {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 0.875rem;
+}
+
+.review-summary ul,
+.review-list,
+.review-images {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.review-summary li {
+  display: grid;
+  grid-template-columns: 5rem 10rem auto;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.review-summary meter {
+  width: 100%;
+}
+
+.review-mine,
+.review-form,
+.review-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.review-form {
+  max-width: 40rem;
+}
+
+.review-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.5rem;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
+  background: var(--input-bg);
+  color: var(--input-text);
+  font: inherit;
+}
+
+.review-stars {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.review-stars label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  border-radius: var(--radius-sm);
+  color: var(--primary);
+  cursor: pointer;
+}
+
+.review-stars input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.review-stars label:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.review-rating {
+  display: inline-flex;
+  color: var(--primary);
+}
+
+.review-actions,
+.review-filters,
+.review-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.review-filters select {
+  min-height: var(--target-min);
+}
+
+.review-actions button[aria-pressed='true'] {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.review-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.review-item__body {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.review-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.review-images li {
+  position: relative;
+}
+
+.review-images li[aria-busy='true'] {
+  opacity: 0.6;
+}
+
+.review-images img {
+  display: block;
+  width: 6rem;
+  height: 6rem;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+
+.review-images li > button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.report-body {
+  outline: none;
+}
+
+.report-reasons {
+  margin: 0 0 0.75rem;
+  padding: 0;
+  border: 0;
+}
+
+.report-reasons legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.report-reasons label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--target-min);
+}
+
+/* Above the card's stretched link, like its save toggle. */
+.report-button {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--ink-3);
+}
+
+.report-button:hover {
+  color: var(--primary);
+}

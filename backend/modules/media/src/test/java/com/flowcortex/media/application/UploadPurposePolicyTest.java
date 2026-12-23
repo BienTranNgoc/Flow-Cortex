@@ -6,7 +6,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.flowcortex.media.api.UploadPurpose;
 import com.flowcortex.media.api.UploadRejectedException;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -51,6 +53,20 @@ class UploadPurposePolicyTest {
     }
 
     @Test
+    void aDocumentIsARunInputOfAtMost20MegabytesAndNothingElse() {
+        long cap = 20L * 1024 * 1024;
+        for (String fileName : List.of("a.pdf", "a.DOCX", "a.xlsx")) {
+            assertThat(policy.grant(UploadPurpose.RUN_INPUT, fileName, cap).kind()).isEqualTo("document");
+            assertThatThrownBy(() -> policy.grant(UploadPurpose.RUN_INPUT, fileName, cap + 1))
+                    .isInstanceOfSatisfying(UploadRejectedException.class, e -> assertThat(e.detail().args())
+                            .containsExactly(20L, ".pdf, .docx, .xlsx"));
+            assertThatThrownBy(() -> policy.grant(UploadPurpose.DRIVE_ITEM, fileName, 16L))
+                    .isInstanceOfSatisfying(UploadRejectedException.class,
+                            e -> assertThat(e.field()).isEqualTo("fileName"));
+        }
+    }
+
+    @Test
     void runInputRefusesOneByteOverTheKindCapOnSize() {
         assertThatThrownBy(() -> policy.grant(UploadPurpose.RUN_INPUT, "clip.mp4", VIDEO_CAP + 1))
                 .isInstanceOfSatisfying(UploadRejectedException.class, e -> {
@@ -64,12 +80,12 @@ class UploadPurposePolicyTest {
 
     @Test
     void runInputRefusesAnExtensionOutsideTheTableOnFileName() {
-        for (String fileName : List.of("notes.pdf", "noextension", "trailing.")) {
+        for (String fileName : List.of("notes.doc", "noextension", "trailing.")) {
             assertThatThrownBy(() -> policy.grant(UploadPurpose.RUN_INPUT, fileName, 16L))
                     .isInstanceOfSatisfying(UploadRejectedException.class, e -> {
                         assertThat(e.field()).as(fileName).isEqualTo("fileName");
                         assertThat(e.detail().code()).isEqualTo("upload.typeMany");
-                        assertThat(e.detail().args()[1]).isEqualTo(".webp");
+                        assertThat(e.detail().args()[1]).isEqualTo(".xlsx");
                     });
         }
     }
@@ -157,7 +173,7 @@ class UploadPurposePolicyTest {
     }
 
     @Test
-    void driveItemAcceptsEveryRunInputKindAtItsCapUnderTheDriveItemPrefix() {
+    void driveItemAcceptsEveryRunInputKindButDocumentsAtItsCapUnderTheDriveItemPrefix() {
         record Row(String file, String type, String kind, long cap) {
         }
 
@@ -177,7 +193,9 @@ class UploadPurposePolicyTest {
             assertThat(allowed.maxBytes()).as(row.file()).isEqualTo(row.cap());
             assertThat(policy.maxBytes(UploadPurpose.DRIVE_ITEM, row.kind())).isEqualTo(row.cap());
         }
-        assertThat(policy.mimeTypes(UploadPurpose.DRIVE_ITEM)).isEqualTo(policy.mimeTypes(UploadPurpose.RUN_INPUT));
+        Map<String, String> runInputs = new HashMap<>(policy.mimeTypes(UploadPurpose.RUN_INPUT));
+        runInputs.keySet().removeAll(List.of("pdf", "docx", "xlsx"));
+        assertThat(policy.mimeTypes(UploadPurpose.DRIVE_ITEM)).isEqualTo(runInputs);
         UUID owner = UUID.randomUUID();
         UUID upload = UUID.randomUUID();
         assertThat(policy.objectKey(UploadPurpose.DRIVE_ITEM, owner, upload))
