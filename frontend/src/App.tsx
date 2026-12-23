@@ -29,6 +29,7 @@ import { TestGatewayPage } from './features/billing/TestGatewayPage';
 import { TopupEntryPage } from './features/billing/TopupEntryPage';
 import { TopupPaymentPage } from './features/billing/TopupPaymentPage';
 import { TransactionDetailPage } from './features/billing/TransactionDetailPage';
+import { UpgradePlanPage } from './features/billing/UpgradePlanPage';
 import { BuilderDashboardPage } from './features/builderDashboard/BuilderDashboardPage';
 import { CommunityFeatureGate } from './features/community/CommunityFeatureGate';
 import { FeedPage } from './features/community/FeedPage';
@@ -238,6 +239,7 @@ export function App() {
               <Route index element={<HomePage />} />
               <Route path="profile" element={<ProfilePage />} />
               <Route path="billing/plans" element={<PlansPage />} />
+              <Route path="billing/plans/upgrade/:planId" element={<UpgradePlanPage />} />
               <Route path="billing/topup" element={<TopupEntryPage />} />
               <Route path="billing/topups" element={<TopupEntryPage />} />
               <Route path="billing/topups/:orderId" element={<TopupPaymentPage />} />

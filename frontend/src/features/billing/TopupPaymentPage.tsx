@@ -1,18 +1,22 @@
-import type { TopupOrderResponse } from '@flow-cortex/api-client';
+import type { OrderPlan, TopupOrderResponse } from '@flow-cortex/api-client';
+import type { TFunction } from 'i18next';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { PageHeading } from '../../app/PageHeading';
 import { Skeleton } from '../../app/Skeleton';
 import { StatusBlock } from '../../app/StatusBlock';
 import { useFeaturesQuery } from '../../app/useFeatures';
 import { formatNumber } from '../../lib/format';
-import { activeLocale } from '../../lib/i18n';
+import { activeLocale, type Locale } from '../../lib/i18n';
+import { PLANS_PATH, localized, planUpgradePath } from './plans';
+import { paidOutcome, type CreditArrival } from './paidOutcome';
 import { StatusChip } from './StatusChip';
 import { TopupOpenDialog } from './TopupOpenDialog';
 import { TopupTestPanel } from './TopupTestPanel';
 import { TOPUPS_PATH, formatClock, remainingMs, safeReturnPath, withReturn } from './topups';
 import { useOpenTopup } from './useOpenTopup';
+import { useRunningPlan } from './useRunningPlan';
 import {
   NOTICE_WATCH_MS,
   useTick,
@@ -65,7 +69,12 @@ function Payment({ orderId }: Readonly<{ orderId: string }>) {
   const left = found ? remainingMs(found.order, found.receivedAt, now) : 0;
   let status = order?.status;
   if (status === 'pending' && left <= 0) status = 'expired';
-  const credit = useTopupCredit(orderId, status === 'succeeded');
+  const plan: OrderPlan | null = order?.plan ?? null;
+  const credit = useTopupCredit(orderId, status === 'succeeded' && plan?.outcome !== 'held');
+  const running = useRunningPlan(plan !== null);
+  const navigate = useNavigate();
+  // A plan order goes back to the plans, a top-up to the packages.
+  const backPath = withReturn(plan ? PLANS_PATH : TOPUPS_PATH, returnTo);
   const lost = lookup.isError && order !== undefined;
   const off =
     (!features.isPending && !available) ||
@@ -74,7 +83,8 @@ function Payment({ orderId }: Readonly<{ orderId: string }>) {
 
   const wasLost = useRef(false);
   useEffect(() => {
-    if (lost !== wasLost.current) say(t(lost ? 'billing.topup.pay.lost' : 'billing.topup.pay.back'));
+    if (lost !== wasLost.current)
+      say(t(lost ? 'billing.topup.pay.lost' : 'billing.topup.pay.back'));
     wasLost.current = lost;
   }, [lost, say, t]);
 
@@ -101,18 +111,17 @@ function Payment({ orderId }: Readonly<{ orderId: string }>) {
     previous.current = status;
   }, [status, refetch, say, t]);
 
-  const paidMessage =
-    status === 'succeeded' && order
-      ? credit
-        ? [
-            t('billing.topup.paid.title', { amount: formatNumber(order.amount, locale) }),
-            t('billing.topup.paid.added', {
-              credits: formatNumber(credit.amount ?? order.credits, locale),
-            }),
-            t('billing.topup.paid.balance', { balance: formatNumber(credit.balance ?? 0, locale) }),
-          ].join(' ')
-        : t('billing.topup.paid.adding')
-      : '';
+  const paid = status === 'succeeded' && order ? paidOutcome(order, credit, t, locale) : undefined;
+  let paidMessage = '';
+  if (order && paid) {
+    paidMessage = paid.done
+      ? [
+          t('billing.topup.paid.title', { amount: formatNumber(order.amount, locale) }),
+          ...paid.lines,
+          ...(paid.balance ? [paid.balance] : []),
+        ].join(' ')
+      : paid.lines.join(' ');
+  }
   useEffect(() => {
     if (paidMessage) say(paidMessage);
   }, [paidMessage, say]);
@@ -120,11 +129,7 @@ function Payment({ orderId }: Readonly<{ orderId: string }>) {
   const heading = order && (
     <PageHeading
       title={t('billing.topup.pay.title')}
-      lede={
-        locale === 'en'
-          ? t('billing.topup.orderName', { credits: formatNumber(order.credits, locale) })
-          : order.description
-      }
+      lede={orderLede(order, t, locale)}
       actions={
         <>
           <StatusChip status={status ?? order.status} late={order.late} />
@@ -140,7 +145,7 @@ function Payment({ orderId }: Readonly<{ orderId: string }>) {
         {message}
       </p>
       {order && !off && (
-        <Link to={packagesPath} className="action-link billing-detail__back">
+        <Link to={backPath} className="action-link billing-detail__back">
           {t('billing.topup.pay.backToPackages')}
         </Link>
       )}
@@ -180,6 +185,7 @@ function Payment({ orderId }: Readonly<{ orderId: string }>) {
             {status === 'succeeded' && (
               <PaidResult order={order} credit={credit} returnTo={returnTo} />
             )}
+
             {status === 'pending' && (
               <section className="page-card">
                 {lost && (
@@ -223,10 +229,20 @@ function Payment({ orderId }: Readonly<{ orderId: string }>) {
                   <button
                     type="button"
                     className="cortex-btn cortex-btn--primary"
-                    aria-busy={opener.busyPackageId !== undefined}
-                    onClick={() => opener.open(order.packageId)}
+                    aria-busy={opener.busyId !== undefined}
+                    onClick={() => {
+                      if (!plan) {
+                        if (order.packageId) opener.open(order.packageId);
+                        return;
+                      }
+                      // A member on a plan upgrades only through its confirmation.
+                      if (!running.data) navigate(withReturn(PLANS_PATH, returnTo));
+                      else if (running.data.plan) {
+                        navigate(withReturn(planUpgradePath(plan.planId), returnTo));
+                      } else opener.openPlan(plan.planId);
+                    }}
                   >
-                    {opener.busyPackageId === undefined
+                    {opener.busyId === undefined
                       ? t('billing.topup.newOrder')
                       : t('billing.topup.creating')}
                   </button>
@@ -373,38 +389,37 @@ function TransferDetails({
   );
 }
 
+function orderLede(order: TopupOrderResponse, t: TFunction, locale: Locale): string {
+  const plan: OrderPlan | null = order.plan ?? null;
+  const credits = formatNumber(order.credits, locale);
+  if (plan) {
+    const name = localized(locale, plan.name, plan.nameEn);
+    return t('billing.plans.paid.lede', { name, credits });
+  }
+  return locale === 'en' ? t('billing.topup.orderName', { credits }) : order.description;
+}
+
 function PaidResult({
   order,
   credit,
   returnTo,
 }: Readonly<{
   order: TopupOrderResponse;
-  credit: { amount?: number; balance?: number } | undefined;
+  credit: CreditArrival | undefined;
   returnTo: string | null;
 }>) {
   const { t } = useTranslation();
   const locale = activeLocale();
   const run = credit !== undefined && returnTo !== null;
+  const { lines, balance } = paidOutcome(order, credit, t, locale);
   return (
     <section className="page-card topup-paid">
       <h2>{t('billing.topup.paid.title', { amount: formatNumber(order.amount, locale) })}</h2>
       {order.late && <p>{t('billing.topup.paid.late')}</p>}
-      {credit ? (
-        <>
-          <p>
-            {t('billing.topup.paid.added', {
-              credits: formatNumber(credit.amount ?? order.credits, locale),
-            })}
-          </p>
-          <p className="topup-paid__balance">
-            {t('billing.topup.paid.balance', {
-              balance: formatNumber(credit.balance ?? 0, locale),
-            })}
-          </p>
-        </>
-      ) : (
-        <p>{t('billing.topup.paid.adding')}</p>
-      )}
+      {lines.map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+      {balance && <p className="topup-paid__balance">{balance}</p>}
       <div className="topup-actions">
         {run && (
           <Link to={returnTo} className="cortex-btn cortex-btn--primary">
@@ -417,7 +432,12 @@ function PaidResult({
         >
           {t('billing.topup.paid.view')}
         </Link>
-        {credit && returnTo === null && (
+        {order.plan && (
+          <Link to={PLANS_PATH} className="cortex-btn cortex-btn--secondary">
+            {t('billing.plans.paid.view')}
+          </Link>
+        )}
+        {!order.plan && credit && returnTo === null && (
           <Link to={TOPUPS_PATH} className="cortex-btn cortex-btn--secondary">
             {t('billing.topup.paid.more')}
           </Link>

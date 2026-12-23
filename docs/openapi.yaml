@@ -7100,7 +7100,8 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
         "409":
           description: "Another order is open (code open_order_exists, with orderId,\
-            \ description, amount and expiresAt)"
+            \ description, amount and expiresAt), or no paid plan is running (code\
+            \ topup_requires_active_plan)"
           content:
             application/problem+json:
               schema:
@@ -7243,6 +7244,53 @@ paths:
           description: "billing_profile_invalid with errors.<field> (type, legalName,\
             \ taxCode, personalIdNumber, address, email, isDefault), or billing_profile_limit_reached\
             \ when the member already holds 20 profiles"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/billing/plan-orders:
+    post:
+      tags:
+      - plan-orders-controller
+      summary: Open an order for a month of a paid plan
+      operationId: openPlanOrder
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpenPlanOrderRequest"
+        required: true
+      responses:
+        "200":
+          description: The open order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TopupOrderResponse"
+        "401":
+          description: Not signed in
+        "403":
+          description: Payments are not available in the caller's region
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: No such paid plan on sale (code plan_not_found)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: "Another order is open (code open_order_exists), or the plan\
+            \ running is the same (code plan_already_active) or higher (code plan_change_not_allowed),\
+            \ with its planId and endsAt"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "503":
+          description: Switched off
           content:
             application/problem+json:
               schema:
@@ -13497,6 +13545,8 @@ paths:
           - ADJUSTMENT
           - PURCHASE
           - REVERSAL
+          - PLAN
+          - EXPIRY
       - name: from
         in: query
         required: false
@@ -14626,6 +14676,27 @@ paths:
               schema:
                 $ref: "#/components/schemas/PlanListResponse"
       security: []
+  /api/v1/billing/plan:
+    get:
+      tags:
+      - plan-orders-controller
+      summary: Read the member's running paid plan
+      operationId: getRunningPlan
+      responses:
+        "200":
+          description: "The running plan, or null"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunningPlanResponse"
+        "401":
+          description: Not signed in
+        "503":
+          description: Switched off
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/billing/checkout/orders/{orderRef}:
     get:
       tags:
@@ -15506,6 +15577,8 @@ paths:
           - ADJUSTMENT
           - PURCHASE
           - REVERSAL
+          - PLAN
+          - EXPIRY
       - name: from
         in: query
         required: false
@@ -22232,6 +22305,32 @@ components:
       required:
       - expectedVnd
       - receivedVnd
+    OrderPlan:
+      type: object
+      properties:
+        planId:
+          type: string
+        name:
+          type: string
+        nameEn:
+          type: string
+        outcome:
+          type: string
+          enum:
+          - waiting
+          - active
+          - held
+        endsAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+      required:
+      - endsAt
+      - name
+      - nameEn
+      - outcome
+      - planId
     TopupOrderResponse:
       type: object
       properties:
@@ -22239,7 +22338,9 @@ components:
           type: string
           format: uuid
         packageId:
-          type: string
+          type:
+          - string
+          - "null"
         description:
           type: string
         amount:
@@ -22278,6 +22379,16 @@ components:
         mismatch:
           type: "null"
           $ref: "#/components/schemas/Mismatch"
+        kind:
+          type: string
+          enum:
+          - plan_purchase
+          - topup
+        plan:
+          type:
+          - object
+          - "null"
+          $ref: "#/components/schemas/OrderPlan"
       required:
       - accountName
       - accountNumber
@@ -22288,8 +22399,10 @@ components:
       - expiresAt
       - hasNotice
       - id
+      - kind
       - late
       - packageId
+      - plan
       - qrDataUrl
       - serverTime
       - status
@@ -22314,7 +22427,9 @@ components:
           type: string
           format: uuid
         packageId:
-          type: string
+          type:
+          - string
+          - "null"
         description:
           type: string
         amount:
@@ -22353,6 +22468,16 @@ components:
         mismatch:
           type: "null"
           $ref: "#/components/schemas/Mismatch"
+        kind:
+          type: string
+          enum:
+          - plan_purchase
+          - topup
+        plan:
+          type:
+          - object
+          - "null"
+          $ref: "#/components/schemas/OrderPlan"
         outcome:
           type: string
           enum:
@@ -22372,9 +22497,11 @@ components:
       - expiresAt
       - hasNotice
       - id
+      - kind
       - late
       - outcome
       - packageId
+      - plan
       - qrDataUrl
       - serverTime
       - status
@@ -22523,6 +22650,18 @@ components:
       - legalName
       - type
       - updatedAt
+    OpenPlanOrderRequest:
+      type: object
+      properties:
+        planId:
+          type: string
+          minLength: 1
+        replaceOrderId:
+          type:
+          - string
+          - "null"
+      required:
+      - planId
     TopupCheckoutRequest:
       type: object
       properties:
@@ -27139,6 +27278,11 @@ components:
         balance:
           type: integer
           format: int64
+        carriedOver:
+          type:
+          - integer
+          - "null"
+          format: int64
     CreditLedgerItem:
       type: object
       properties:
@@ -27154,6 +27298,8 @@ components:
           - ADJUSTMENT
           - PURCHASE
           - REVERSAL
+          - PLAN
+          - EXPIRY
         amount:
           type: integer
           format: int64
@@ -27190,6 +27336,9 @@ components:
           type: integer
           format: int64
         granted:
+          type: integer
+          format: int64
+        planBalance:
           type: integer
           format: int64
     LegalIndex:
@@ -27887,6 +28036,10 @@ components:
           format: date-time
         late:
           type: boolean
+        planId:
+          type:
+          - string
+          - "null"
       required:
       - amountVnd
       - credits
@@ -27896,6 +28049,7 @@ components:
       - kind
       - late
       - openedAt
+      - planId
       - simulated
       - status
       - succeededAt
@@ -27983,6 +28137,10 @@ components:
           format: date-time
         late:
           type: boolean
+        planId:
+          type:
+          - string
+          - "null"
       required:
       - amountVnd
       - creditStatus
@@ -27996,6 +28154,7 @@ components:
       - openedAt
       - orderRef
       - outcomeCode
+      - planId
       - provider
       - providerPayType
       - providerTransactionId
@@ -28337,6 +28496,37 @@ components:
       - campaign
       - percent
       - priceVnd
+    RunningPlan:
+      type: object
+      properties:
+        planId:
+          type: string
+        name:
+          type: string
+        nameEn:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+      required:
+      - endsAt
+      - name
+      - nameEn
+      - planId
+      - startedAt
+    RunningPlanResponse:
+      type: object
+      properties:
+        plan:
+          type:
+          - object
+          - "null"
+          $ref: "#/components/schemas/RunningPlan"
+      required:
+      - plan
     ChangeOfMindResponse:
       type: object
       properties:
@@ -29095,6 +29285,8 @@ components:
           - ADJUSTMENT
           - PURCHASE
           - REVERSAL
+          - PLAN
+          - EXPIRY
         amount:
           type: integer
           format: int64
@@ -29708,6 +29900,7 @@ components:
           - paid_after_close
           - partial_refund
           - refund_before_payment
+          - plan_not_applicable
         transactionId:
           type: string
           format: uuid
