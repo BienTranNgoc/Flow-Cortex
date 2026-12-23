@@ -246,6 +246,16 @@
   margin: 0;
 }
 
+.dub-wording {
+  color: var(--primary);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.dub-wording-unused {
+  color: var(--ink-3);
+}
+
 .dub-segment-time {
   color: var(--ink-3);
   font-size: 0.85rem;

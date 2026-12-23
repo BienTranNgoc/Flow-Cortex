@@ -10,6 +10,11 @@ const segmentSchema = z
     endMs: z.number().int(),
     zh: z.string(),
     vi: z.string().optional(),
+    /** Remembered wordings offered for this line; unreadable ones must not cost the whole review. */
+    rules: z
+      .array(z.object({ zh: z.string(), vi: z.string() }))
+      .optional()
+      .catch(undefined),
   })
   .passthrough();
 

@@ -271,6 +271,67 @@ describe('ApprovalPanel — a dub review', () => {
     );
   });
 
+  describe('with remembered wordings', () => {
+    const RULE = { zh: '家人们', vi: 'cả nhà ơi' };
+    const withLines = (...lines: { vi: string; rules?: unknown }[]) => ({
+      ...DUB_TASK,
+      originalPayload: JSON.stringify({
+        segments: lines.map((line, index) => ({ ...SEGMENTS[0], index, ...line })),
+      }),
+    });
+
+    it('labels the lines that use one, says where it was not used and counts only the first', async () => {
+      renderDub(
+        {},
+        withLines(
+          { vi: 'Cả nhà ơi, xem này', rules: [RULE] },
+          { vi: 'Mọi người ơi', rules: [RULE] },
+          { vi: 'Tôi bán hàng', rules: [{ zh: '安全', vi: 'an' }] },
+          { vi: 'Xin chào' },
+        ),
+      );
+
+      const first = await screen.findByLabelText('Vietnamese line 1');
+      const items = screen.getAllByRole('listitem');
+      expect(items[0]).toHaveTextContent('From your memory: 家人们 → cả nhà ơi');
+      expect(items[1]).toHaveTextContent('Not used here: 家人们 → cả nhà ơi');
+      expect(items[2]).toHaveTextContent('Not used here: 安全 → an');
+      expect(items[3]).not.toHaveTextContent(/From your memory|Not used here/);
+      expect(first).toHaveAccessibleDescription(/From your memory: 家人们 → cả nhà ơi/);
+      expect(screen.getByText('1 line uses your wording.', { exact: false })).toBeInTheDocument();
+      const link = screen.getByRole('link', { name: 'Wording memory in a new tab' });
+      expect(link).toHaveAttribute('href', '/wording-memory');
+      expect(link).toHaveAttribute('target', '_blank');
+    });
+
+    it('changes the label and the count while the line is edited', async () => {
+      const user = userEvent.setup();
+      renderDub(
+        {},
+        withLines({ vi: 'cả nhà ơi', rules: [RULE] }, { vi: 'Cả nhà ơi!', rules: [RULE] }),
+      );
+
+      const first = await screen.findByLabelText('Vietnamese line 1');
+      const item = screen.getAllByRole('listitem')[0]!;
+      expect(screen.getByText('2 lines use your wording.', { exact: false })).toBeInTheDocument();
+
+      await user.type(first, '{Backspace}');
+      expect(item).toHaveTextContent('Not used here: 家人们 → cả nhà ơi');
+      expect(item).not.toHaveTextContent('From your memory');
+      expect(screen.getByText('1 line uses your wording.', { exact: false })).toBeInTheDocument();
+
+      await user.type(first, 'i');
+      expect(item).toHaveTextContent('From your memory: 家人们 → cả nhà ơi');
+    });
+
+    it('shows no label and no count without them, or when they cannot be read', async () => {
+      renderDub({}, withLines({ vi: 'Cả nhà ơi' }, { vi: 'Cả nhà ơi', rules: 'broken' }));
+
+      expect(await screen.findByLabelText('Vietnamese line 2')).toHaveValue('Cả nhà ơi');
+      expect(screen.queryByText(/From your memory|Not used here|your wording/)).toBeNull();
+    });
+  });
+
   it('offers no control to add, remove or re-time a segment', async () => {
     renderDub();
 

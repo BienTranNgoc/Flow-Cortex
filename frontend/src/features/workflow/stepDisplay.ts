@@ -57,6 +57,11 @@ export function needsYouStep(
   return steps.find((step) => step.type === CHECKPOINT && (step.status ?? 'pending') === 'pending');
 }
 
+/** Whether a review was approved; a rejected one ends in error. */
+export function reviewApproved(steps: readonly RunStepResponse[]): boolean {
+  return steps.some((step) => step.type === CHECKPOINT && step.status === 'completed');
+}
+
 export function stepState(
   step: RunStepResponse,
   steps: readonly RunStepResponse[],

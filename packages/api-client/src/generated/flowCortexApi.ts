@@ -339,6 +339,23 @@ export interface SendCodeResponse {
   expiresAt: string;
 }
 
+export interface SaveDubRuleRequest {
+  /** @minLength 1 */
+  zh: string;
+  /** @minLength 1 */
+  vi: string;
+  declined?: boolean;
+  replace?: boolean;
+}
+
+export interface DubRuleResponse {
+  id: string;
+  zh: string;
+  vi: string;
+  declined: boolean;
+  createdAt: string;
+}
+
 export interface ResendConfirmationRequest {
   /**
    * @minLength 0
@@ -450,6 +467,29 @@ export interface PageViewMemberRunResponse {
   page: number;
   size: number;
   total: number;
+}
+
+export interface WordingPairResponse {
+  zh: string;
+  vi: string;
+  /** @nullable */
+  current: string | null;
+  declined: boolean;
+}
+
+export type WordingSuggestionsResponseStatus =
+  (typeof WordingSuggestionsResponseStatus)[keyof typeof WordingSuggestionsResponseStatus];
+
+export const WordingSuggestionsResponseStatus = {
+  none: 'none',
+  looking: 'looking',
+  ready: 'ready',
+  failed: 'failed',
+} as const;
+
+export interface WordingSuggestionsResponse {
+  status: WordingSuggestionsResponseStatus;
+  pairs: WordingPairResponse[];
 }
 
 export interface OutputUrlResponse {
@@ -1453,6 +1493,74 @@ export const sendCode = async (
   });
 };
 
+export type listDubRulesResponse200 = {
+  data: DubRuleResponse[];
+  status: 200;
+};
+
+export type listDubRulesResponseSuccess = listDubRulesResponse200 & {
+  headers: Headers;
+};
+export type listDubRulesResponse = listDubRulesResponseSuccess;
+
+export const getListDubRulesUrl = () => {
+  return `/api/v1/dub-rules`;
+};
+
+export const listDubRules = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listDubRulesResponse> => {
+  return customFetch<listDubRulesResponse>(getListDubRulesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type saveDubRuleResponse200 = {
+  data: DubRuleResponse;
+  status: 200;
+};
+
+export type saveDubRuleResponseSuccess = saveDubRuleResponse200 & {
+  headers: Headers;
+};
+export type saveDubRuleResponse = saveDubRuleResponseSuccess;
+
+export const getSaveDubRuleUrl = () => {
+  return `/api/v1/dub-rules`;
+};
+
+export const saveDubRule = async (
+  saveDubRuleRequest: SaveDubRuleRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<saveDubRuleResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<saveDubRuleResponse>(getSaveDubRuleUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(saveDubRuleRequest),
+  });
+};
+
 export type resendConfirmationResponse202 = {
   data: ConfirmationSentResponse;
   status: 202;
@@ -1886,6 +1994,30 @@ export const getRun = async (
   });
 };
 
+export type getWordingSuggestionsResponse200 = {
+  data: WordingSuggestionsResponse;
+  status: 200;
+};
+
+export type getWordingSuggestionsResponseSuccess = getWordingSuggestionsResponse200 & {
+  headers: Headers;
+};
+export type getWordingSuggestionsResponse = getWordingSuggestionsResponseSuccess;
+
+export const getGetWordingSuggestionsUrl = (id: string) => {
+  return `/api/v1/runs/${id}/wording-suggestions`;
+};
+
+export const getWordingSuggestions = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getWordingSuggestionsResponse> => {
+  return customFetch<getWordingSuggestionsResponse>(getGetWordingSuggestionsUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
 export type getOutputUrlResponse200 = {
   data: OutputUrlResponse;
   status: 200;
@@ -2256,5 +2388,29 @@ export const listAdminMediaJobs = async (
   return customFetch<listAdminMediaJobsResponse>(getListAdminMediaJobsUrl(params), {
     ...options,
     method: 'GET',
+  });
+};
+
+export type deleteDubRuleResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteDubRuleResponseSuccess = deleteDubRuleResponse204 & {
+  headers: Headers;
+};
+export type deleteDubRuleResponse = deleteDubRuleResponseSuccess;
+
+export const getDeleteDubRuleUrl = (id: string) => {
+  return `/api/v1/dub-rules/${id}`;
+};
+
+export const deleteDubRule = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteDubRuleResponse> => {
+  return customFetch<deleteDubRuleResponse>(getDeleteDubRuleUrl(id), {
+    ...options,
+    method: 'DELETE',
   });
 };

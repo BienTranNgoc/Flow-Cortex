@@ -111,6 +111,13 @@ export function UserMenu({ name, email }: Readonly<UserMenuProps>) {
           <Link to="/profile" className="cortex-user-menu__item" onClick={() => setOpen(false)}>
             <span>Account settings</span>
           </Link>
+          <Link
+            to="/wording-memory"
+            className="cortex-user-menu__item"
+            onClick={() => setOpen(false)}
+          >
+            <span>Wording memory</span>
+          </Link>
           {demoPagesEnabled() && (
             <Link
               to="/integrations"

@@ -59,6 +59,16 @@ describe('UserMenu', () => {
     expect(trigger).toHaveFocus();
   });
 
+  it('links to the wording memory and closes once it is chosen', async () => {
+    const user = userEvent.setup();
+    renderMenu();
+    await user.click(screen.getByRole('button', { name: /open account menu/i }));
+    const link = screen.getByRole('link', { name: 'Wording memory' });
+    expect(link).toHaveAttribute('href', '/wording-memory');
+    await user.click(link);
+    expect(screen.queryByRole('link', { name: 'Wording memory' })).not.toBeInTheDocument();
+  });
+
   it('hides Connected services while the demo pages are off and shows it when on', async () => {
     const user = userEvent.setup();
     const { unmount } = renderMenu();

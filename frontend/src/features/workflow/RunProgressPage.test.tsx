@@ -1886,6 +1886,53 @@ describe('RunProgressPage — a dub run', () => {
     expect(calls.some((call) => call.path.endsWith('/passport'))).toBe(false);
   });
 
+  const WORDING_PATH = '/api/v1/runs/r1/wording-suggestions';
+
+  it('asks what to remember under the steps, without taking the focus', async () => {
+    renderRun(dubRun(), {
+      [`GET ${DUBBED_URL}`]: { status: 200, body: LINK },
+      [`GET ${WORDING_PATH}`]: {
+        status: 200,
+        body: {
+          status: 'ready',
+          pairs: [{ zh: '家人们', vi: 'cả nhà ơi', current: null, declined: false }],
+        },
+      },
+    });
+
+    const card = await screen.findByRole('region', { name: 'Wording from your edits' });
+    const lastStep = [...screen.getByRole('main').querySelectorAll('.pipeline-item')].at(-1)!;
+    expect(
+      lastStep.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(document.body).toHaveFocus();
+  });
+
+  it('keeps the video when the wording suggestions cannot be read', async () => {
+    const { calls, queryClient } = renderRun(dubRun(), {
+      [`GET ${DUBBED_URL}`]: { status: 200, body: LINK },
+      [`GET ${WORDING_PATH}`]: { status: 500, body: { status: 500 } },
+    });
+
+    expect(await screen.findByRole('button', { name: 'Download video' })).toBeInTheDocument();
+    await waitFor(() => expect(calls.some((call) => call.path === WORDING_PATH)).toBe(true));
+    await settled(queryClient);
+    expect(screen.getByRole('button', { name: 'Download video' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Wording from your edits' })).toBeNull();
+  });
+
+  it.each([
+    ['a cancelled review', () => dubRun({ order: 5, code: 'APPROVAL_REJECTED' })],
+    ['a run that never reached the review', () => dubRun({ order: 3, code: 'no_speech_detected' })],
+    ['a run that is not a dub', completedPipeline],
+  ])('asks for no wording suggestions after %s', async (_, body) => {
+    const { calls, queryClient } = renderRun(body());
+
+    await screen.findByText('File: ' + body().input);
+    await settled(queryClient);
+    expect(calls.some((call) => call.path === WORDING_PATH)).toBe(false);
+  });
+
   it('shows no "Your video" block on a run whose last step stored no video', async () => {
     const { queryClient } = renderRun(completedPipeline());
 

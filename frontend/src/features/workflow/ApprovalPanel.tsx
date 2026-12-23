@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ApiError } from '@flow-cortex/api-client';
 import type { ReviewTaskResponse, ScriptRevisionResponse } from '@flow-cortex/api-client';
+import { WordingCount, WordingLabels } from '../wording/WordingLabels';
 import {
   formatClock,
   lineLength,
@@ -305,14 +306,17 @@ function SegmentReview({ runId, task, payload }: Readonly<SegmentReviewProps>) {
           </strong>
         </p>
       )}
+      <WordingCount segments={payload.segments} lines={lines} />
       <ol className="dub-segments" aria-label="Lines to voice">
         {payload.segments.map((segment, position) => {
           const line = lines[position] ?? '';
           const id = `${baseId}-${position}`;
           const overLimit = lineLength(line) > lineLimit(segment);
           const refused = refusal?.lines.get(position);
+          const rules = segment.rules ?? [];
           const described = [
             `${id}-time`,
+            rules.length > 0 ? `${id}-wording` : null,
             overLimit ? `${id}-limit` : null,
             refused ? `${id}-error` : null,
           ]
@@ -342,6 +346,11 @@ function SegmentReview({ runId, task, payload }: Readonly<SegmentReviewProps>) {
                 aria-invalid={refused ? true : undefined}
                 aria-describedby={described}
               />
+              {rules.length > 0 && (
+                <div id={`${id}-wording`} aria-live="polite">
+                  <WordingLabels rules={rules} line={line} />
+                </div>
+              )}
               <div aria-live="polite">
                 {overLimit && (
                   <p id={`${id}-limit`} className="field-hint">

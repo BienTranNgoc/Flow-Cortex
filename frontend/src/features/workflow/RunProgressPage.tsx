@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useFeatures } from '../../app/useFeatures';
 import { PassportCard } from '../passport/PassportCard';
+import { WordingCard } from '../wording/WordingCard';
 import './WorkflowPages.css';
 import { isDubWorkflow } from './dubWorkflow';
 import { Pipeline } from './Pipeline';
@@ -12,6 +13,7 @@ import { StoredOutputDownload } from './StoredOutputDownload';
 import {
   choiceTakenBack,
   needsYouStep,
+  reviewApproved,
   selectedStep,
   STATE_WORDS,
   stepKey,
@@ -252,6 +254,7 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
           </div>
         </div>
       )}
+      {dub && reviewApproved(steps) && <WordingCard runId={runId} />}
       {backTo && !dubAgain && (
         <Link className="run-back-link action-link" to={`/workflows/${backTo}`}>
           Back to workflow

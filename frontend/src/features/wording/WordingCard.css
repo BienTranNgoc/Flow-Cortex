@@ -1,0 +1,54 @@
+.wording-card {
+  margin: 1.25rem 0;
+  padding: 1.25rem;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  background: var(--paper-3);
+}
+
+.wording-card h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.wording-card p {
+  margin: 0;
+}
+
+.wording-card-pairs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wording-card-pair {
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.wording-card-text {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.wording-card .wording-card-note {
+  margin-top: 0.75rem;
+  color: var(--ink-3);
+  font-size: 0.85rem;
+}
+
+.wording-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.wording-actions button {
+  margin-right: 0;
+}
+
+.wording-actions button[aria-disabled='true'] {
+  cursor: progress;
+}
