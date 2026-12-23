@@ -3,6 +3,7 @@ package com.flowcortex.app.workflow;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -24,6 +25,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.BDDMockito;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
@@ -183,17 +185,21 @@ class VirtualAudienceIT extends AbstractWorkflowHttpIT {
     @Test
     void aFailingAiIsToldByItsCodeAndTheReviewCanStillBeApproved() {
         Waiting run = waitingRun("audience-failed", threeSegments());
-        when(gemini.generateJsonOnce(anyString(), anyString(), anyString()))
-                .thenThrow(new GeminiException(GeminiException.Reason.QUOTA_EXCEEDED, "gemini-3.8-flash"))
-                .thenThrow(new GeminiException(GeminiException.Reason.UNAVAILABLE, "gemini-3.8-flash"))
-                .thenReturn("[" + viewer("fast_scroller", 1, REASON) + "]");
 
+        // One answer at a time: the test's HTTP client sends a request again after a 503.
+        givenAnswer().willThrow(new GeminiException(GeminiException.Reason.QUOTA_EXCEEDED, "gemini-3.8-flash"));
         assertRefused(run, run.token(), LINES, HttpStatus.SERVICE_UNAVAILABLE, "provider_quota_exceeded");
+        givenAnswer().willThrow(new GeminiException(GeminiException.Reason.UNAVAILABLE, "gemini-3.8-flash"));
         assertRefused(run, run.token(), LINES, HttpStatus.SERVICE_UNAVAILABLE, "provider_unavailable");
+        givenAnswer().willReturn("[" + viewer("fast_scroller", 1, REASON) + "]");
         assertRefused(run, run.token(), LINES, HttpStatus.BAD_GATEWAY, "answer_unusable");
 
-        verify(gemini, times(3)).generateJsonOnce(anyString(), anyString(), anyString());
         assertThat(post("/api/v1/review-tasks/" + run.taskId() + "/approve", run.token(), null, String.class)
                 .getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    private BDDMockito.BDDMyOngoingStubbing<String> givenAnswer() {
+        reset(gemini);
+        return BDDMockito.given(gemini.generateJsonOnce(anyString(), anyString(), anyString()));
     }
 }
