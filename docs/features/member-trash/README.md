@@ -1,6 +1,6 @@
 # Thùng rác của thành viên
 
-Thành viên xem lại quy trình và tài sản đã xóa, khôi phục hoặc xóa vĩnh viễn. Cờ `FLOWCORTEX_TRASH_ENABLED` (mặc định tắt) mở trang `/trash`, mục **Thùng rác** ở thanh bên và các API `/api/v1/trash`. Mục bị xóa được giữ 30 ngày.
+Thành viên xem lại quy trình và tài sản đã xóa, khôi phục hoặc xóa vĩnh viễn. Cờ `FLOWCORTEX_TRASH_ENABLED` (mặc định tắt) mở trang `/trash`, tab **Thùng rác** trong **Không gian của tôi** và các API `/api/v1/trash`. Mục bị xóa được giữ 30 ngày.
 
 Việc xóa luôn được ghi vào Thùng rác, kể cả khi cờ tắt. Khi bật cờ, những mục còn trong hạn sẽ hiện ra. Khi cờ tắt, xóa quy trình vẫn tạm dừng lịch và chặn đường dẫn chia sẻ.
 
