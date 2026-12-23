@@ -62,7 +62,7 @@ class VirtualAudienceTest {
 
     private ReviewTask waitingTask(String payload) {
         ReviewTask task = new ReviewTask(UUID.randomUUID(), run.getId(), UUID.randomUUID(), "APPROVAL_CHECKPOINT",
-                payload, NOW);
+                payload, NOW, NOW.plus(Duration.ofDays(7)), null);
         run.markWaitingApproval();
         when(reviewTasks.findById(task.getId())).thenReturn(Optional.of(task));
         when(runs.findByIdAndOwnerId(run.getId(), OWNER)).thenReturn(Optional.of(run));

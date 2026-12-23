@@ -1,6 +1,7 @@
 package com.flowcortex.workflow.application;
 
 import static com.flowcortex.workflow.application.DubFixtures.context;
+import static com.flowcortex.workflow.application.DubFixtures.contextWith;
 import static com.flowcortex.workflow.application.DubFixtures.dub;
 import static com.flowcortex.workflow.application.DubFixtures.slots;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -166,7 +167,7 @@ class TtsStepExecutorTest {
 
     @Test
     void anApprovedLineOfASalesRunIsNeverReworded() {
-        String output = executor().execute(context("tts", 7, reviewed(segment(1, 500, 3100, LONG_LINE, false)),
+        String output = executor().execute(contextWith("tts", 7, reviewed(segment(1, 500, 3100, LONG_LINE, false)),
                 new RunOptions("female", new RunOptions.Sales(null, 199_000L, null))));
 
         assertThat(output).isEqualTo("{\"voiced\":1,\"reworded\":[]}");

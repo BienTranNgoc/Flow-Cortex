@@ -46,14 +46,15 @@ final class FakeDubLlm implements LlmSlots {
         throw new UnsupportedOperationException("no dub IT voices text through this stub");
     }
 
+    /** Short enough for the start-up checks of the other modules' slots. */
     @Override
     public Duration jsonWorstCase(String slot) {
-        return Duration.ofSeconds(60);
+        return Duration.ofSeconds(10);
     }
 
     @Override
     public Duration speechWorstCase(String slot) {
-        return Duration.ofSeconds(60);
+        return Duration.ofSeconds(10);
     }
 
     @Override

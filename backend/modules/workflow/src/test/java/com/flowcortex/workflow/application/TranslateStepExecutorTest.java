@@ -1,6 +1,7 @@
 package com.flowcortex.workflow.application;
 
 import static com.flowcortex.workflow.application.DubFixtures.context;
+import static com.flowcortex.workflow.application.DubFixtures.contextWith;
 import static com.flowcortex.workflow.application.DubFixtures.dub;
 import static com.flowcortex.workflow.application.DubFixtures.slots;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -71,7 +72,7 @@ class TranslateStepExecutorTest {
     }
 
     private String sell(String product, Long price, String offer) {
-        return executor().execute(context("translate", 4, TRANSCRIPT,
+        return executor().execute(contextWith("translate", 4, TRANSCRIPT,
                 new RunOptions("female", new RunOptions.Sales(product, price, offer))));
     }
 

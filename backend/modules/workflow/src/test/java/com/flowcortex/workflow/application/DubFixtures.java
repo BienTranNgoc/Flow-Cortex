@@ -48,10 +48,10 @@ final class DubFixtures {
     }
 
     static StepContext context(String type, int order, String input, String voice) {
-        return context(type, order, input, new RunOptions(voice, null));
+        return contextWith(type, order, input, new RunOptions(voice, null));
     }
 
-    static StepContext context(String type, int order, String input, RunOptions options) {
+    static StepContext contextWith(String type, int order, String input, RunOptions options) {
         return new StepContext(UUID.randomUUID(), UUID.randomUUID(), order, type, (short) 1, input, null, null,
                 options, new ArrayList<>());
     }

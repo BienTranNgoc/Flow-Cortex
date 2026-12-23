@@ -83,7 +83,7 @@ class WordingSuggesterTest {
 
     private ReviewTask pendingTask(String draft) {
         ReviewTask task = new ReviewTask(UUID.randomUUID(), runId, UUID.randomUUID(), "APPROVAL_CHECKPOINT", draft,
-                NOW);
+                NOW, NOW.plus(Duration.ofDays(7)), null);
         when(reviewTasks.findById(task.getId())).thenReturn(Optional.of(task));
         when(reviewTasks.findByRunId(runId)).thenReturn(List.of(task));
         givenRun(null);
