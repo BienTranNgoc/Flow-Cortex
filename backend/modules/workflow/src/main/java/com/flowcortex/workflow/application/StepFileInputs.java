@@ -30,6 +30,9 @@ import java.util.TreeMap;
  * <li>compose_dub.py:32-37,122-134: {@code voice} required (require_audio, :63); the picture is {@code video} else the
  * bound {@code media} (require_video, :60), so {@code video} is optional with {@code runUpload}; {@code background}
  * and {@code effects} are optional audio (:65-67).</li>
+ * <li>transcribe.py: the bound {@code media} for the clip's length, and {@code audio}, its speech track.</li>
+ * <li>compose_sales_dub.py: the bound {@code media} (the picture), {@code music}, {@code manifest} (the voiced lines,
+ * json) and {@code voice}, which the handler asks for only when the manifest lists a voiced line.</li>
  * <li>render_video.py:32,300-340: {@code image_1..image_n}, n 1..10, run-bound (assembly/inputs.py:11-18), so optional
  * with {@code runUpload}; {@code speech} required (audio); {@code generated_video_1} required and
  * {@code generated_video_2} optional (video); {@code mc} and {@code background} are tolerated auxiliary keys
@@ -78,6 +81,10 @@ final class StepFileInputs {
         types.put("compose_dub", List.of(plain("voice", true, false, "audio"),
                 plain("video", false, true, "video"), plain("background", false, false, "audio"),
                 plain("effects", false, false, "audio")));
+        types.put("transcribe", List.of(plain("media", false, true, "video"), plain("audio", true, false, "audio")));
+        types.put("compose_sales_dub", List.of(plain("media", false, true, "video"),
+                plain("music", true, false, "audio"), plain("manifest", true, false, "json"),
+                plain("voice", false, false, "audio")));
         types.put("render_video", List.of(numbered("image", 0, 10, false, true, "image"),
                 plain("speech", true, false, "audio"), numbered("generated_video", 1, 2, true, false, "video"),
                 plain("mc", false, false, "image"), plain("background", false, false, "image")));

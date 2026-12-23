@@ -199,7 +199,9 @@ class WorkflowRunServiceImpl implements WorkflowRunService {
         String stepInputJson = copied.isEmpty() ? null : json(singleUpload ? copied.getFirst() : copied);
 
         String displayedInput = runInput;
-        String runOptions = json(options == null || options.voice() == null ? RunOptions.DEFAULTS : options);
+        RunOptions chosen = options == null ? RunOptions.DEFAULTS : options;
+        String runOptions = json(chosen.voice() != null ? chosen
+                : new RunOptions(RunOptions.DEFAULTS.voice(), chosen.sales()));
         return runCreation.create(RunCreation.NewRun.started(runId, workflow.getId(), currentUserId, stepDefs,
                 displayedInput, runOptions, stepInputJson, copies, requestKey));
     }

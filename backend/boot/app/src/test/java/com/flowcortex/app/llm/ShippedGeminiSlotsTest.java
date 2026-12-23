@@ -68,8 +68,9 @@ class ShippedGeminiSlotsTest {
     void theShippedSlotsBindAndPassTheirChecks() {
         assertThatCode(ShippedGeminiSlotsTest::bind).doesNotThrowAnyException();
 
-        assertThat(bind().slots()).containsOnlyKeys("dub-translate", "dub-speech", "support-assistant",
-                "image-inspection", "qa-questions", "run-insight", "chat-memory", "cv-check", "cv-rank");
+        assertThat(bind().slots()).containsOnlyKeys("dub-translate", "dub-audience", "dub-speech",
+                "support-assistant", "image-inspection", "qa-questions", "run-insight", "chat-memory", "cv-check",
+                "cv-rank");
     }
 
     @Test
@@ -87,6 +88,19 @@ class ShippedGeminiSlotsTest {
         assertThat(properties.safetyThreshold()).isEqualTo("BLOCK_MEDIUM_AND_ABOVE");
         assertThat(properties.slots().get("dub-translate").safetyThreshold()).isEqualTo("OFF");
         assertThat(properties.slots().get("support-assistant").safetyThreshold()).isNull();
+    }
+
+    @Test
+    void theAudienceSlotTriesEachModelOnceWithinTheProxysPatienceAndFollowsTheTranslateModels() {
+        Slot audience = bind().slots().get("dub-audience");
+
+        assertThat(audience.attempts()).isEqualTo(1);
+        assertThat(audience.thinking()).isEqualTo("off");
+        assertThat(audience.safetyThreshold()).isEqualTo("OFF");
+        assertThat(audience.models()).containsExactly("gemini-3.5-flash-lite", "gemini-3.8-flash");
+        assertThat(audience.callTimeout().multipliedBy(audience.models().size())).isLessThan(Duration.ofSeconds(150));
+        assertThat(bindWith(Map.of("FLOWCORTEX_DUB_TRANSLATE_MODELS", "ollama/a", "FLOWCORTEX_DUB_AUDIENCE_MODELS",
+                "ollama/b")).slots().get("dub-audience").models()).containsExactly("ollama/b");
     }
 
     @Test
@@ -136,14 +150,15 @@ class ShippedGeminiSlotsTest {
         env.put("FLOWCORTEX_QA_QUESTIONS_MODELS", "ollama/qwen2.5:3b");
         env.put("FLOWCORTEX_RUN_INSIGHT_MODELS", "ollama/qwen2.5:3b");
         env.put("FLOWCORTEX_CHAT_MEMORY_MODELS", "ollama/qwen2.5:3b");
-        for (String slot : List.of("DUB_TRANSLATE", "SUPPORT_ASSISTANT", "CV_CHECK", "CV_RANK", "QA_QUESTIONS",
-                "RUN_INSIGHT", "CHAT_MEMORY")) {
+        // dub-audience has no models of its own here: it takes the translate slot's.
+        for (String slot : List.of("DUB_TRANSLATE", "DUB_AUDIENCE", "SUPPORT_ASSISTANT", "CV_CHECK", "CV_RANK",
+                "QA_QUESTIONS", "RUN_INSIGHT", "CHAT_MEMORY")) {
             env.put("FLOWCORTEX_" + slot + "_CALL_TIMEOUT", "180s");
         }
 
         Map<String, Slot> slots = bindWith(env).slots();
 
-        assertThat(slots).hasSize(9);
+        assertThat(slots).hasSize(10);
         slots.forEach((name, slot) -> {
             if ("dub-speech".equals(name)) {
                 assertThat(slot.models()).containsExactly("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts");
@@ -212,7 +227,7 @@ class ShippedGeminiSlotsTest {
 
     @Test
     void everyShippedSlotHasReaskOff() {
-        assertThat(bind().slots()).hasSize(9).allSatisfy((name, slot) -> assertThat(slot.reask()).isFalse());
+        assertThat(bind().slots()).hasSize(10).allSatisfy((name, slot) -> assertThat(slot.reask()).isFalse());
     }
 
     @Test

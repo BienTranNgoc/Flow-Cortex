@@ -76,6 +76,8 @@ final class StepParamSchemas {
         declare(table, "render_video", MediaStepParamSchemas::renderVideo);
         declare(table, "separate_audio", MediaStepParamSchemas::separateAudio);
         declare(table, "compose_dub", MediaStepParamSchemas::composeDub);
+        declare(table, "transcribe", MediaStepParamSchemas::transcribe);
+        declare(table, "compose_sales_dub", MediaStepParamSchemas::composeSalesDub);
         declare(table, "inspect", MediaStepParamSchemas::inspect);
         declare(table, "contact_sheet", MediaStepParamSchemas::contactSheet);
         declare(table, "detect_shots", MediaStepParamSchemas::detectShots);

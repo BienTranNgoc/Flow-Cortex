@@ -22,6 +22,7 @@ import com.flowcortex.llm.api.LlmSpeechResult;
 import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.media.api.MediaOutput;
 import com.flowcortex.media.api.MediaStoreUnavailableException;
+import com.flowcortex.workflow.api.RunOptions;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.time.Duration;
@@ -88,7 +89,7 @@ class TtsStepExecutorTest {
 
         verify(llm, times(1)).speak(SPEECH, "Xin chào <long pause> Tạm biệt", "Charon");
         verify(llm, never()).generateJson(anyString(), anyString(), anyString());
-        assertThat(output).isEqualTo("{\"voiced\":2}");
+        assertThat(output).isEqualTo("{\"voiced\":2,\"reworded\":[]}");
         assertThat(storedText.get("voice-manifest.json")).isEqualTo("{\"voice\":\"Charon\",\"model\":\""
                 + VOICE_MODEL + "\",\"segments\":[{\"index\":1,\"startMs\":500,\"endMs\":3100,\"vi\":\"Xin chào\"},"
                 + "{\"index\":3,\"startMs\":5000,\"endMs\":9800,\"vi\":\"Tạm biệt\"}]}");
@@ -118,8 +119,10 @@ class TtsStepExecutorTest {
                 segment(2, 3500, 9800, "Vừa vặn", false),
                 segment(3, 10000, 12600, LONG_LINE, false)), "female");
 
-        executor().execute(context);
+        String output = executor().execute(context);
 
+        assertThat(output).isEqualTo("{\"voiced\":3,\"reworded\":[{\"index\":1,\"vi\":\"Chào cả nhà\"},"
+                + "{\"index\":3,\"vi\":\"Đi chợ sớm\"}]}");
         verify(llm, times(1)).generateJson(eq(TRANSLATE), prompt.capture(), anyString());
         assertThat(prompt.getValue()).contains("1 (max 33 characters): " + LONG_LINE)
                 .contains("3 (max 33 characters): " + LONG_LINE).doesNotContain("Vừa vặn");
@@ -162,14 +165,25 @@ class TtsStepExecutorTest {
     }
 
     @Test
+    void anApprovedLineOfASalesRunIsNeverReworded() {
+        String output = executor().execute(context("tts", 7, reviewed(segment(1, 500, 3100, LONG_LINE, false)),
+                new RunOptions("female", new RunOptions.Sales(null, 199_000L, null))));
+
+        assertThat(output).isEqualTo("{\"voiced\":1,\"reworded\":[]}");
+        verify(llm, never()).generateJson(anyString(), anyString(), anyString());
+        verify(llm).speak(SPEECH, LONG_LINE, "Kore");
+    }
+
+    @Test
     void aShorteningAnswerThatIsMissingOrNotShorterKeepsTheMembersLine() {
         when(llm.generateJson(eq(TRANSLATE), anyString(), anyString())).thenReturn(
                 answered("[{\"index\":1,\"vi\":\"" + LONG_LINE + " nữa\"}]"));
 
-        executor().execute(context("tts", 7, reviewed(
+        String output = executor().execute(context("tts", 7, reviewed(
                 segment(1, 500, 3100, LONG_LINE, false),
                 segment(2, 10000, 12600, LONG_LINE, false)), "female"));
 
+        assertThat(output).isEqualTo("{\"voiced\":2,\"reworded\":[]}");
         verify(llm).speak(SPEECH, LONG_LINE + " <long pause> " + LONG_LINE, "Kore");
     }
 
@@ -239,7 +253,7 @@ class TtsStepExecutorTest {
         String output = executor().execute(context);
 
         verify(llm, never()).speak(anyString(), anyString(), anyString());
-        assertThat(output).isEqualTo("{\"voiced\":0}");
+        assertThat(output).isEqualTo("{\"voiced\":0,\"reworded\":[]}");
         assertThat(storedText).containsOnlyKeys("voice-manifest.json");
         assertThat(storedText.get("voice-manifest.json"))
                 .isEqualTo("{\"voice\":\"Kore\",\"model\":null,\"segments\":[]}");
@@ -276,7 +290,7 @@ class TtsStepExecutorTest {
         String output = executor().execute(
                 context("tts", 7, reviewed(segment(1, 500, 3100, "Xin chào", false)), "female"));
 
-        assertThat(output).isEqualTo("{\"voiced\":1}");
+        assertThat(output).isEqualTo("{\"voiced\":1,\"reworded\":[]}");
         verify(mediaJobs).putRunObject(any(), eq(7), eq("voice.wav"), eq("audio/wav"), eq(WAV));
         assertThat(storedText.get("voice-manifest.json")).contains("\"model\":\"" + LITE_VOICE_MODEL + "\"");
     }
@@ -312,7 +326,7 @@ class TtsStepExecutorTest {
                 segment(3, 5000, 9800, "<whisper>Tạm biệt", false)), "female"));
 
         verify(llm).speak(SPEECH, "Xin chào các bạn <long pause> Tạm biệt", "Kore");
-        assertThat(output).isEqualTo("{\"voiced\":2}");
+        assertThat(output).isEqualTo("{\"voiced\":2,\"reworded\":[]}");
         assertThat(storedText.get("voice-manifest.json")).isEqualTo("{\"voice\":\"Kore\",\"model\":\"" + VOICE_MODEL
                 + "\",\"segments\":[{\"index\":1,\"startMs\":500,\"endMs\":3100,\"vi\":\"Xin chào các bạn\"},"
                 + "{\"index\":3,\"startMs\":5000,\"endMs\":9800,\"vi\":\"Tạm biệt\"}]}");

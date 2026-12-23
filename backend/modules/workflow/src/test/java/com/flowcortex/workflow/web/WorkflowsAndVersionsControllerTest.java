@@ -132,9 +132,9 @@ class WorkflowsAndVersionsControllerTest {
                 new StartRunRequest("in", null, null, null, null, null)).getStatusCode()).isEqualTo(HttpStatus.OK);
 
         when(runService.startRun(eq(ownerId), eq(wfId), eq("in"), eq(null), eq(null), eq(null),
-                eq(new RunOptions("nova")), eq(true))).thenReturn(run);
+                eq(new RunOptions("nova", null)), eq(true))).thenReturn(run);
         assertThat(workflowsController.startRun(jwt, wfId, "k2", http,
-                new StartRunRequest("in", null, null, null, new RunOptionsRequest("nova"), true))
+                new StartRunRequest("in", null, null, null, new RunOptionsRequest("nova", null), true))
                 .getStatusCode()).isEqualTo(HttpStatus.OK);
 
         WorkflowStepView broken = new WorkflowStepView(stepId, 1, "Bad", "llm", "inline", null, "{bad-json");

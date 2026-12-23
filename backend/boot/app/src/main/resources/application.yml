@@ -669,7 +669,7 @@ flowcortex:
   # available only with the switch on AND a key — otherwise a dub run is refused (503 dub_disabled)
   # and a run already past its start fails dub_disabled at its next dub step. Env var + restart,
   # like the switches above. The key is never logged. The models, retries and timeouts live in
-  # flowcortex.llm.gemini.slots (dub-translate, dub-speech).
+  # flowcortex.llm.gemini.slots (dub-translate, dub-speech, dub-audience).
   dub:
     enabled: ${FLOWCORTEX_DUB_ENABLED:false}
     # How fast a voice reads Vietnamese: a line may have floor(rate x slot seconds) characters.
@@ -797,6 +797,15 @@ flowcortex:
           # Quoted: unquoted off/OFF load as the boolean false.
           thinking: "off"
           # Mature dialogue in a member's film must not end a paid dub run.
+          safety-threshold: "OFF"
+        # The simulated viewers of a dub review: a member waits for the answer, so one attempt per model. The
+        # caller also caps the whole call at 140 s, under the 150 s proxy read timeout.
+        dub-audience:
+          models: ${FLOWCORTEX_DUB_AUDIENCE_MODELS:${FLOWCORTEX_DUB_TRANSLATE_MODELS:gemini-3.5-flash-lite,gemini-3.8-flash}}
+          attempts: 1
+          retry-waits:
+          call-timeout: ${FLOWCORTEX_DUB_AUDIENCE_CALL_TIMEOUT:60s}
+          thinking: "off"
           safety-threshold: "OFF"
         # The Help Center assistant: one attempt per model so both fit the 20s answer-timeout.
         support-assistant:
