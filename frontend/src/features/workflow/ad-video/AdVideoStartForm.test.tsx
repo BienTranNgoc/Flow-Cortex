@@ -532,7 +532,7 @@ describe('AdVideoStartForm', () => {
       mcPresetId: 'mc-nu-tre',
       backgroundPresetId: 'bg-studio-minimal',
     });
-  }, 15_000);
+  });
 
   it('supports custom Vietnamese sceneNote for background and music-only preview summary', async () => {
     const user = userEvent.setup();
