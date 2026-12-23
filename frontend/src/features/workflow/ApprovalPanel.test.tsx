@@ -239,8 +239,8 @@ describe('ApprovalPanel — a dub review', () => {
 
     const lines = screen.getAllByRole('listitem');
     expect(lines).toHaveLength(2);
-    expect(lines[0]).toHaveTextContent('0:00.5 – 0:03.1');
-    expect(lines[1]).toHaveTextContent('0:05.0 – 0:09.8');
+    expect(lines[0]).toHaveTextContent('Line 1 · 0:00.5 – 0:03.1');
+    expect(lines[1]).toHaveTextContent('Line 2 · 0:05.0 – 0:09.8');
     expect(within(lines[0]!).getByText('大家好').tagName).toBe('P');
     expect(within(lines[0]!).getAllByRole('textbox')).toEqual([first]);
     expect(first).toHaveAccessibleDescription(/0:00\.5 – 0:03\.1/);
@@ -337,6 +337,7 @@ describe('ApprovalPanel — a dub review', () => {
 
     await screen.findByLabelText('Vietnamese line 1');
     expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Ask 5 virtual viewers',
       'Approve',
       'Cancel this video',
     ]);

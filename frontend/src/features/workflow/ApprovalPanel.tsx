@@ -1,6 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ApiError } from '@flow-cortex/api-client';
 import type { ReviewTaskResponse, ScriptRevisionResponse } from '@flow-cortex/api-client';
+import { AudienceNotes } from '../audience/AudienceNotes';
+import { AudiencePanel } from '../audience/AudiencePanel';
+import { useAudience } from '../audience/useAudience';
 import { WordingCount, WordingLabels } from '../wording/WordingLabels';
 import {
   formatClock,
@@ -258,6 +261,12 @@ function SegmentReview({ runId, task, payload }: Readonly<SegmentReviewProps>) {
   const reject = useRejectTaskMutation(runId, task.id ?? '');
   const busy = approve.isPending || reject.isPending;
   const inputs = useRef<(HTMLTextAreaElement | null)[]>([]);
+  const audience = useAudience({
+    runId,
+    taskId: task.id ?? '',
+    segments: payload.segments,
+    lines,
+  });
 
   const refusal =
     approve.error instanceof ApiError && approve.error.status < 500
@@ -277,6 +286,7 @@ function SegmentReview({ runId, task, payload }: Readonly<SegmentReviewProps>) {
   // Busy rather than disabled, so focus stays on the button while the decision is sent.
   const onApprove = () => {
     if (busy) return;
+    audience.drop();
     reject.reset();
     const changed = lines.some((line, position) => line !== original[position]);
     approve.mutate({ reviewedPayload: changed ? reviewedPayload(payload, lines) : undefined });
@@ -284,8 +294,15 @@ function SegmentReview({ runId, task, payload }: Readonly<SegmentReviewProps>) {
   const onConfirmCancel = () => {
     setConfirming(false);
     if (busy) return;
+    audience.drop();
     approve.reset();
     reject.mutate();
+  };
+  const goToLine = (position: number) => {
+    const box = inputs.current[position];
+    if (!box) return;
+    box.focus();
+    box.setSelectionRange(box.value.length, box.value.length);
   };
 
   return (
@@ -307,6 +324,14 @@ function SegmentReview({ runId, task, payload }: Readonly<SegmentReviewProps>) {
         </p>
       )}
       <WordingCount segments={payload.segments} lines={lines} />
+      <AudiencePanel
+        audience={audience}
+        segments={payload.segments}
+        lines={lines}
+        sales={sales !== undefined}
+        busy={busy}
+        onGoToLine={goToLine}
+      />
       <ol className="dub-segments" aria-label="Lines to voice">
         {payload.segments.map((segment, position) => {
           const line = lines[position] ?? '';
@@ -314,9 +339,11 @@ function SegmentReview({ runId, task, payload }: Readonly<SegmentReviewProps>) {
           const overLimit = lineLength(line) > lineLimit(segment);
           const refused = refusal?.lines.get(position);
           const rules = segment.rules ?? [];
+          const leaving = audience.verdicts.filter((verdict) => verdict.position === position);
           const described = [
             `${id}-time`,
             rules.length > 0 ? `${id}-wording` : null,
+            leaving.length > 0 ? `${id}-viewers` : null,
             overLimit ? `${id}-limit` : null,
             refused ? `${id}-error` : null,
           ]
@@ -325,7 +352,7 @@ function SegmentReview({ runId, task, payload }: Readonly<SegmentReviewProps>) {
           return (
             <li key={segment.index} className="dub-segment">
               <p id={`${id}-time`} className="dub-segment-time">
-                {formatClock(segment.startMs)} – {formatClock(segment.endMs)}
+                Line {position + 1} · {formatClock(segment.startMs)} – {formatClock(segment.endMs)}
               </p>
               <span className="dub-segment-label">Chinese</span>
               <p className="dub-segment-zh" lang="zh-Hans">
@@ -351,6 +378,12 @@ function SegmentReview({ runId, task, payload }: Readonly<SegmentReviewProps>) {
                   <WordingLabels rules={rules} line={line} />
                 </div>
               )}
+              <AudienceNotes
+                id={`${id}-viewers`}
+                leaving={leaving}
+                outdated={audience.outdated}
+                onBack={() => audience.backToViewers(position)}
+              />
               <div aria-live="polite">
                 {overLimit && (
                   <p id={`${id}-limit`} className="field-hint">

@@ -268,6 +268,37 @@ export interface ReviewTaskResponse {
   approvedRevisionId?: string;
 }
 
+export interface AudienceLineRequest {
+  index: number;
+  vi: string;
+}
+
+export interface SimulateAudienceRequest {
+  lines: AudienceLineRequest[];
+}
+
+export type ViewerResponseViewer = (typeof ViewerResponseViewer)[keyof typeof ViewerResponseViewer];
+
+export const ViewerResponseViewer = {
+  fast_scroller: 'fast_scroller',
+  story_follower: 'story_follower',
+  detail_seeker: 'detail_seeker',
+  ad_skipper: 'ad_skipper',
+  half_listener: 'half_listener',
+} as const;
+
+export interface ViewerResponse {
+  viewer: ViewerResponseViewer;
+  /** @nullable */
+  leavesAt: number | null;
+  /** @nullable */
+  reason: string | null;
+}
+
+export interface AudienceResponse {
+  viewers: ViewerResponse[];
+}
+
 export interface ApproveReviewTaskRequest {
   reviewedPayload?: string;
   revisionId?: string;
@@ -1309,6 +1340,52 @@ export const rejectTask = async (
   return customFetch<rejectTaskResponse>(getRejectTaskUrl(taskId), {
     ...options,
     method: 'POST',
+  });
+};
+
+export type simulateAudienceResponse200 = {
+  data: AudienceResponse;
+  status: 200;
+};
+
+export type simulateAudienceResponseSuccess = simulateAudienceResponse200 & {
+  headers: Headers;
+};
+export type simulateAudienceResponse = simulateAudienceResponseSuccess;
+
+export const getSimulateAudienceUrl = (taskId: string) => {
+  return `/api/v1/review-tasks/${taskId}/audience-simulations`;
+};
+
+export const simulateAudience = async (
+  taskId: string,
+  simulateAudienceRequest: SimulateAudienceRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<simulateAudienceResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<simulateAudienceResponse>(getSimulateAudienceUrl(taskId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(simulateAudienceRequest),
   });
 };
 

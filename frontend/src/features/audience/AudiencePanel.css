@@ -1,0 +1,99 @@
+.audience-panel {
+  margin: 0 0 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper-3);
+  overflow-wrap: anywhere;
+}
+
+.audience-panel h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.audience-panel p {
+  margin: 0.25rem 0 0;
+}
+
+.audience-panel p.visually-hidden {
+  margin: -1px;
+}
+
+.audience-panel .audience-note {
+  color: var(--ink-3);
+  font-size: 0.85rem;
+}
+
+.audience-panel button,
+.audience-notes button {
+  margin: 0.5rem 0 0;
+}
+
+.audience-panel button[aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.audience-panel button[aria-busy='true'] {
+  cursor: progress;
+}
+
+.audience-panel .audience-summary {
+  margin-top: 0.75rem;
+  font-weight: 600;
+}
+
+.audience-counts,
+.audience-viewers {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.audience-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  font-size: 0.85rem;
+}
+
+.audience-counts li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.audience-figures {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.audience-figure {
+  width: 12px;
+  height: 16px;
+  fill: var(--primary);
+  stroke: var(--primary);
+}
+
+.audience-figure-gone {
+  fill: none;
+  stroke: var(--edge);
+}
+
+.audience-viewer {
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--line);
+}
+
+/* A jump back must not end under the sticky header. */
+.audience-viewer button {
+  margin: 0;
+  scroll-margin-block: 7rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.audience-notes {
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}

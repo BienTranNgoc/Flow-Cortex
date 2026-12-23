@@ -336,6 +336,31 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReviewTaskResponse"
+  /api/v1/review-tasks/{taskId}/audience-simulations:
+    post:
+      tags:
+      - virtual-audience-controller
+      operationId: simulateAudience
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SimulateAudienceRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AudienceResponse"
   /api/v1/review-tasks/{taskId}/approve:
     post:
       tags:
@@ -1454,6 +1479,59 @@ components:
         approvedRevisionId:
           type: string
           format: uuid
+    AudienceLineRequest:
+      type: object
+      properties:
+        index:
+          type: integer
+          format: int32
+        vi:
+          type: string
+      required:
+      - index
+      - vi
+    SimulateAudienceRequest:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/AudienceLineRequest"
+      required:
+      - lines
+    AudienceResponse:
+      type: object
+      properties:
+        viewers:
+          type: array
+          items:
+            $ref: "#/components/schemas/ViewerResponse"
+      required:
+      - viewers
+    ViewerResponse:
+      type: object
+      properties:
+        viewer:
+          type: string
+          enum:
+          - fast_scroller
+          - story_follower
+          - detail_seeker
+          - ad_skipper
+          - half_listener
+        leavesAt:
+          type:
+          - integer
+          - "null"
+          format: int32
+        reason:
+          type:
+          - string
+          - "null"
+      required:
+      - leavesAt
+      - reason
+      - viewer
     ApproveReviewTaskRequest:
       type: object
       properties:

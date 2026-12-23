@@ -272,6 +272,8 @@
 }
 
 .dub-segment textarea {
+  /* A jump to the line must not end under the sticky header. */
+  scroll-margin-block: 7rem;
   width: 100%;
   min-height: var(--target-min);
   padding: 0.5rem;
