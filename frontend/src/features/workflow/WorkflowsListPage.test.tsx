@@ -465,6 +465,7 @@ describe('WorkflowsListPage', () => {
       forkCount: 0,
       bookmarked: false,
       startInput: 'text',
+      inputFields: [],
       steps: [
         { id: 's1', stepOrder: 1, name: 'Evaluate CV', type: 'evaluate_cv', mode: 'inline' },
         { id: 's2', stepOrder: 2, name: 'Recommend Jobs', type: 'recommend_jobs', mode: 'inline' },
