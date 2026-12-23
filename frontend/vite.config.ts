@@ -25,7 +25,12 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
-    css: true,
+    // jsdom's selector engine remembers 1000 selectors; past that every style lookup compiles them all
+    // again and the run page's tests time out. These files only decorate, so no test reads them.
+    css: {
+      include: /.+/,
+      exclude: /\/(AudiencePanel|PassportCard|WordingCard|DubResult|DubStart|SegmentReview)\.css/,
+    },
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
     coverage: {
       provider: 'v8',
