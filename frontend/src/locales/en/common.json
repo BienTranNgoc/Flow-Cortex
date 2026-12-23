@@ -32,6 +32,7 @@
   },
   "nav": {
     "homeLink": "FlowCortex home",
+    "breadcrumbs": "Breadcrumb",
     "label": "Main navigation",
     "home": "Home",
     "explore": "Explore",
@@ -53,7 +54,7 @@
       "data": "Data",
       "system": "System"
     },
-    "brand": "Nodi",
+    "brand": "Flow Cortex",
     "menu": "Menu",
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
@@ -163,6 +164,7 @@
     "recentRunsTitle": "Continue recent work",
     "viewAllHistory": "View all history",
     "emptyRecentRuns": "No recent runs yet. Pick a workflow above to get started.",
+    "recentCredits": "{{amount}} credits",
     "recentAction": {
       "review": "Review checkpoint now",
       "completed": "View & download output",

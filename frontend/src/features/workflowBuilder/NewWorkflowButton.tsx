@@ -1,3 +1,4 @@
+import { Plus } from '@phosphor-icons/react/dist/csr/Plus';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -58,7 +59,8 @@ export function NewWorkflowButton() {
   const invalid = Boolean(clientError ?? refusal);
   return (
     <>
-      <button type="button" onClick={openDialog}>
+      <button type="button" className="cortex-btn cortex-btn--primary" onClick={openDialog}>
+        <Plus size={16} weight="bold" aria-hidden="true" />
         {t('workflowBuilder.create.button')}
       </button>
       <dialog
@@ -97,11 +99,17 @@ export function NewWorkflowButton() {
             )}
           </div>
           <div className="wb-dialog__actions">
-            <button type="button" disabled={create.isPending} onClick={close}>
+            <button
+              type="button"
+              className="cortex-btn cortex-btn--secondary"
+              disabled={create.isPending}
+              onClick={close}
+            >
               {t('workflowBuilder.create.cancel')}
             </button>
             <button
               type="submit"
+              className="cortex-btn cortex-btn--primary"
               disabled={create.isPending}
               aria-busy={create.isPending || undefined}
             >

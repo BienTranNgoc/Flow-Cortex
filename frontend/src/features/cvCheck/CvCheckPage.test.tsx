@@ -219,7 +219,7 @@ describe('CvCheckPage', () => {
     [
       402,
       { detail: 'Insufficient credits', code: 'INSUFFICIENT_CREDITS', balance: 0, required: 3 },
-      /số dư credit không đủ|credit balance is too low/i,
+      /số dư điểm không đủ|credit balance is too low/i,
     ],
     [
       400,
@@ -266,7 +266,7 @@ describe('CvCheckPage', () => {
     await settled(queryClient);
     await user.click(screen.getByRole('button', { name: /Việc làm phù hợp|Matching Jobs/i }));
 
-    expect(await screen.findByText(/số dư credit không đủ|credit balance is too low/i)).toBeInTheDocument();
+    expect(await screen.findByText(/số dư điểm không đủ|credit balance is too low/i)).toBeInTheDocument();
   });
 
   it('submits optional Job Description and renders JD Fit verdict card', async () => {

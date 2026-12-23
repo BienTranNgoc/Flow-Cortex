@@ -601,7 +601,7 @@ flowcortex:
     # Member-initiated run cancellation: off answers 503 and the app hides the stop button.
     cancel:
       enabled: ${FLOWCORTEX_WORKFLOW_CANCEL_ENABLED:false}
-    # Workflow schedules: off answers 503 on every schedule route, as no timer fires a schedule yet.
+    # Workflow schedules: off answers 503 on every schedule route and skips the cluster tick job.
     schedules:
       enabled: ${FLOWCORTEX_WORKFLOW_SCHEDULES_ENABLED:false}
     # Delivery steps: a run's result to the member who started it, over their own Telegram bot, confirmed email or
@@ -818,8 +818,9 @@ flowcortex:
       duration: 60s
       store-timeout: 250ms
     # How the member chat walks its models. An admin picks and orders them in the console (Model catalog, Chat
-    # models); while none is picked the chat asks default-model alone. Each model gets `attempts` tries with
-    # retry-waits between them, and the next model is asked only while nothing of the answer has streamed.
+    # models); while none is picked the chat walks default-model, one id or a comma list. Each model gets
+    # `attempts` tries with retry-waits between them, and the next model is asked only while nothing of the
+    # answer has streamed.
     # flowcortex.chat.turn-timeout bounds the whole turn.
     chat:
       default-model: ${flowcortex.chat.model}
@@ -992,8 +993,8 @@ flowcortex:
       interval: PT6H
   # Main chat. Off: the page is hidden by the features flag. The console's chat switch gates sends on top
   # of it. Restart to apply. Limits count member messages; the sweeper fails a turn still running
-  # sweep-grace after turn-timeout. The default model streams from the local Ollama, so turn-timeout is
-  # sized for a CPU; nothing but the sweeper waits on it.
+  # sweep-grace after turn-timeout. model accepts a comma-separated fallback chain tried in order; the
+  # default streams from the local Ollama, so turn-timeout is sized for a CPU.
   chat:
     enabled: ${FLOWCORTEX_CHAT_ENABLED:false}
     model: ${FLOWCORTEX_CHAT_MODEL:${flowcortex.llm.local-model}}

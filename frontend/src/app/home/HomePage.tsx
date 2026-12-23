@@ -5,9 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useMeQuery } from '../../features/auth/useAuth';
 import { formatCredits } from '../../features/credits/formatCredits';
-import { WorkflowIcon } from '../../features/dashboard/WorkflowIcon';
-import { iconForWorkflow } from '../../features/dashboard/workflowIconKey';
-import { metaFor } from '../../features/dashboard/workflowMeta';
+import { isBuiltinCvCheckWorkflow } from '../../features/dashboard/cvCheckCardFilter';
+import { isDemoWorkflow, metaFor } from '../../features/dashboard/workflowMeta';
 import { formatStart, runName } from '../../features/runHistory/runDisplay';
 import { useRunTrayQuery } from '../../features/runHistory/useRunHistory';
 import { isHiddenAdVideoWorkflow } from '../../features/workflow/ad-video/adVideoSchemas';
@@ -23,7 +22,8 @@ import { StatusBlock } from '../StatusBlock';
 import { useFeatures } from '../useFeatures';
 import { HomeHero } from './HomeHero';
 import { HomeShowcase, type ShowcaseCardItem } from './HomeShowcase';
-import { coverAsset, coverForWorkflow } from './workflowCover';
+import { coverAsset, coverForWorkflow, type CoverKind } from './workflowCover';
+import { WorkflowCoverMedia } from './WorkflowCoverMedia';
 import './HomePage.css';
 
 const HOME_WORKFLOW_TABS = ['popular', 'recent', 'saved'] as const;
@@ -37,7 +37,7 @@ interface LaunchpadCardItem {
   readonly categoryLabel: string;
   readonly metaLabel: string;
   readonly coverSrc: string | null;
-  readonly iconKey?: ReturnType<typeof iconForWorkflow>;
+  readonly coverKind: CoverKind | null;
   readonly featured: boolean;
 }
 
@@ -109,19 +109,25 @@ function toCardItem(
   const steps = workflow.steps?.length ?? 0;
   const metaLabel =
     typeof workflow.estimatedCredits === 'number' && workflow.estimatedCredits > 0
-      ? `~${formatCredits(workflow.estimatedCredits, locale)}`
+      ? t('common.home.recentCredits', {
+          amount: `~${formatCredits(workflow.estimatedCredits, locale)}`,
+        })
       : t('dashboard.card.steps', { count: steps, n: formatNumber(steps, locale) });
+
+  const isBuiltinCv = isBuiltinCvCheckWorkflow(workflow);
 
   return {
     key: workflow.id ?? workflow.name ?? 'workflow',
-    to: workflow.id ? `/workflows/${workflow.id}` : '/workflows',
-    title: workflow.name ?? t('dashboard.card.untitled'),
+    to: isBuiltinCv ? '/check-cv' : workflow.id ? `/workflows/${workflow.id}` : '/workflows',
+    title: isBuiltinCv
+      ? t('cvCheck.homeCard.title', 'CV Checker')
+      : (workflow.name ?? t('dashboard.card.untitled')),
     description: meta.description,
     categoryLabel: t(`dashboard.filter.${meta.category}`),
     metaLabel,
     coverSrc: cover?.src ?? null,
-    iconKey: iconForWorkflow(workflow.name),
-    featured: cover !== null,
+    coverKind: cover?.kind ?? null,
+    featured: cover !== null && cover.src !== null,
   };
 }
 
@@ -138,7 +144,9 @@ export function HomePage() {
   const workflows = useMemo(
     () =>
       (workflowsQuery.data ?? []).filter(
-        (workflow) => !isHiddenAdVideoWorkflow(workflow.id, capabilitiesQuery.data),
+        (workflow) =>
+          !isHiddenAdVideoWorkflow(workflow.id, capabilitiesQuery.data) &&
+          !isDemoWorkflow(workflow.name),
       ),
     [workflowsQuery.data, capabilitiesQuery.data],
   );
@@ -158,14 +166,15 @@ export function HomePage() {
     () => ({
       key: 'cv-check-featured',
       to: '/check-cv',
-      title: t('cvCheck.card.title', 'CV Checker'),
+      title: t('cvCheck.homeCard.title', 'CV Checker'),
       description: t(
-        'cvCheck.card.description',
+        'cvCheck.homeCard.description',
         'Upload your PDF CV for international ATS scoring, STAR bullet optimization, and matching job recommendations.',
       ),
       categoryLabel: 'ATS · CV',
       metaLabel: t('dashboard.card.steps', { count: 4, n: formatNumber(4, locale) }),
       coverSrc: coverAsset('cv-check'),
+      coverKind: 'cv-check',
       featured: true,
     }),
     [t, locale],
@@ -182,7 +191,11 @@ export function HomePage() {
         coverSrc: coverAsset('cv-check'),
       },
     ];
-    const featuredWorkflow = workflows.find((w) => coverForWorkflow(w) !== null);
+    const featuredWorkflow = workflows.find((w) => {
+      if (isBuiltinCvCheckWorkflow(w)) return false;
+      const cover = coverForWorkflow(w);
+      return cover !== null && cover.src !== null;
+    });
     if (featuredWorkflow) {
       const card = toCardItem(featuredWorkflow, t, locale);
       if (card.coverSrc) {
@@ -222,7 +235,9 @@ export function HomePage() {
         .map((w) => toCardItem(w, t, locale));
     }
 
-    const mapped = workflows.map((w) => toCardItem(w, t, locale));
+    const mapped = workflows
+      .filter((w) => !isBuiltinCvCheckWorkflow(w))
+      .map((w) => toCardItem(w, t, locale));
     const prioritized = [...mapped].sort((a, b) => Number(b.featured) - Number(a.featured));
     return [cvCheckCard, ...prioritized].slice(0, MAX_HOME_CARDS);
   }, [activeTab, workflows, activeRuns, recentTrayRuns, cvCheckCard, t, locale]);
@@ -258,6 +273,195 @@ export function HomePage() {
       </BusyRegion>
     );
   }
+
+  const recentSection = (
+    <section
+      className="launchpad-recent"
+      data-testid="home-section-recent"
+      aria-labelledby="launchpad-recent-title"
+    >
+      <header className="launchpad-cards__head">
+        <h2 id="launchpad-recent-title" className="home-section-title">
+          {t('common.home.recentRunsTitle')}
+        </h2>
+        <Link to="/runs" className="launchpad-section-link">
+          {t('common.home.viewAllHistory')}
+          <ArrowRight size={14} weight="bold" aria-hidden="true" />
+        </Link>
+      </header>
+
+      {trayStatus ??
+        (continueRuns.length === 0 ? (
+          <StatusBlock
+            kind="empty"
+            message={t('common.home.emptyRecentRuns')}
+            action={{ label: t('common.home.viewAll'), to: '/workflows' }}
+          />
+        ) : (
+          <div className="launchpad-recent-grid">
+            {continueRuns.map((run) => {
+              const isReview = run.status === 'waiting_approval';
+              const isCompleted = run.status === 'completed';
+              let ctaLabel = t('common.home.recentAction.inspect');
+              if (isReview) {
+                ctaLabel = t('common.home.recentAction.review');
+              } else if (isCompleted) {
+                ctaLabel = t('common.home.recentAction.completed');
+              }
+              const displayTitle = runName(run);
+              const showWorkflowSub =
+                Boolean(run.workflowName) && run.workflowName !== displayTitle;
+              const metaParts = [formatStart(run.startedAt)];
+              if (typeof run.creditsCharged === 'number' && run.creditsCharged > 0) {
+                metaParts.push(
+                  t('common.home.recentCredits', {
+                    amount: formatCredits(run.creditsCharged, locale),
+                  }),
+                );
+              }
+
+              return (
+                <article key={run.id} className="launchpad-recent-card">
+                  <div className="launchpad-recent-card__head">
+                    <h3 className="launchpad-recent-card__title">{displayTitle}</h3>
+                    <span className={statusPillClass(run.status)}>
+                      {t(`runHistory.status.${run.status}`)}
+                    </span>
+                  </div>
+                  <div className="launchpad-recent-card__info">
+                    {showWorkflowSub && (
+                      <p className="launchpad-recent-card__wf">{run.workflowName}</p>
+                    )}
+                    <p className="launchpad-recent-card__meta">{metaParts.join(' · ')}</p>
+                  </div>
+                  <Link
+                    to={`/runs/${run.id}`}
+                    className={
+                      isReview
+                        ? 'cortex-btn cortex-btn--primary launchpad-recent-card__btn'
+                        : 'cortex-btn cortex-btn--ghost launchpad-recent-card__btn'
+                    }
+                  >
+                    {ctaLabel}
+                    <ArrowRight size={14} weight="bold" aria-hidden="true" />
+                  </Link>
+                </article>
+              );
+            })}
+          </div>
+        ))}
+    </section>
+  );
+
+  const cardsSection = (
+    <section
+      className="launchpad-cards"
+      data-testid="home-section-foryou"
+      aria-labelledby="launchpad-cards-title"
+    >
+      <header className="launchpad-cards__head">
+        <div className="launchpad-cards__title-group">
+          <h2 id="launchpad-cards-title" className="home-section-title">
+            {t('common.home.popularTitle')}
+          </h2>
+          <fieldset className="launchpad-pill-tabs">
+            <legend className="visually-hidden">{t('common.home.tabs.label')}</legend>
+            {HOME_WORKFLOW_TABS.map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                className={
+                  activeTab === tab ? 'launchpad-pill-tab is-active' : 'launchpad-pill-tab'
+                }
+                aria-pressed={activeTab === tab}
+                onClick={() => setActiveTab(tab)}
+              >
+                {t(`common.home.tabs.${tab}`)}
+              </button>
+            ))}
+          </fieldset>
+        </div>
+        <Link to="/workflows" className="launchpad-section-link">
+          {t('common.home.viewAll')}
+          <ArrowRight size={14} weight="bold" aria-hidden="true" />
+        </Link>
+      </header>
+
+      {workflowsQuery.isError && (
+        <StatusBlock
+          kind="error"
+          message={problemDetailOf(workflowsQuery.error) ?? t('common.home.loadWorkflowsError')}
+          action={{
+            label: t('common.state.retry'),
+            onClick: () => void workflowsQuery.refetch(),
+          }}
+        />
+      )}
+
+      {workflowsReady &&
+        activeTab === 'recent' &&
+        displayedCards.length === 0 &&
+        (trayStatus ?? (
+          <StatusBlock
+            kind="empty"
+            message={t('common.home.emptyRecentWorkflows')}
+            action={{ label: t('common.home.viewAll'), to: '/workflows' }}
+          />
+        ))}
+
+      {workflowsReady && activeTab === 'saved' && displayedCards.length === 0 && (
+        <StatusBlock
+          kind="empty"
+          message={t('common.home.emptySavedWorkflows')}
+          action={{ label: t('common.home.exploreTemplates'), to: '/explore' }}
+        />
+      )}
+
+      {(workflowsQuery.isLoading || (workflowsReady && displayedCards.length > 0)) && (
+        <div className="launchpad-cover-grid" aria-busy={workflowsQuery.isLoading || undefined}>
+          {workflowsQuery.isLoading ? (
+            <Skeleton shape="card" count={PLACEHOLDER_CARDS} />
+          ) : (
+            displayedCards.map((card) => (
+              <Link
+                key={card.key}
+                to={card.to}
+                className="launchpad-cover-card"
+                aria-label={t('dashboard.card.open', { name: card.title })}
+              >
+                <div className="launchpad-cover-card__media">
+                  {activeTab === 'popular' && card.featured && (
+                    <span className="launchpad-cover-card__badge">
+                      {t('common.home.badgePopular')}
+                    </span>
+                  )}
+                  <WorkflowCoverMedia
+                    coverSrc={card.coverSrc}
+                    coverKind={card.coverKind}
+                    title={card.title}
+                  />
+                </div>
+                <div className="launchpad-cover-card__body">
+                  <h3 className="launchpad-cover-card__title">{card.title}</h3>
+                  <p className="launchpad-cover-card__desc">{card.description}</p>
+                  <div className="launchpad-cover-card__foot">
+                    <div className="launchpad-cover-card__chips">
+                      <span className="launchpad-cover-card__chip">{card.categoryLabel}</span>
+                      <span className="launchpad-cover-card__chip">{card.metaLabel}</span>
+                    </div>
+                    <span className="launchpad-cover-card__cta" aria-hidden="true">
+                      {t('common.home.cardCta')}
+                      <ArrowRight size={14} weight="bold" />
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            ))
+          )}
+        </div>
+      )}
+    </section>
+  );
 
   return (
     <PageContainer variant="launchpad" className="launchpad home-page" data-testid="home-page">
@@ -295,190 +499,8 @@ export function HomePage() {
 
         <HomeShowcase items={showcaseItems} loading={workflowsQuery.isLoading} />
 
-        <section
-          className="launchpad-cards"
-          data-testid="home-section-foryou"
-          aria-labelledby="launchpad-cards-title"
-        >
-          <header className="launchpad-cards__head">
-            <div className="launchpad-cards__title-group">
-              <h2 id="launchpad-cards-title" className="home-section-title">
-                {t('common.home.popularTitle')}
-              </h2>
-              <fieldset className="launchpad-pill-tabs">
-                <legend className="visually-hidden">{t('common.home.tabs.label')}</legend>
-                {HOME_WORKFLOW_TABS.map((tab) => (
-                  <button
-                    key={tab}
-                    type="button"
-                    className={
-                      activeTab === tab ? 'launchpad-pill-tab is-active' : 'launchpad-pill-tab'
-                    }
-                    aria-pressed={activeTab === tab}
-                    onClick={() => setActiveTab(tab)}
-                  >
-                    {t(`common.home.tabs.${tab}`)}
-                  </button>
-                ))}
-              </fieldset>
-            </div>
-            <Link to="/workflows" className="launchpad-section-link">
-              {t('common.home.viewAll')}
-              <ArrowRight size={14} weight="bold" aria-hidden="true" />
-            </Link>
-          </header>
-
-          {workflowsQuery.isError && (
-            <StatusBlock
-              kind="error"
-              message={problemDetailOf(workflowsQuery.error) ?? t('common.home.loadWorkflowsError')}
-              action={{
-                label: t('common.state.retry'),
-                onClick: () => void workflowsQuery.refetch(),
-              }}
-            />
-          )}
-
-          {workflowsReady &&
-            activeTab === 'recent' &&
-            displayedCards.length === 0 &&
-            (trayStatus ?? (
-              <StatusBlock
-                kind="empty"
-                message={t('common.home.emptyRecentWorkflows')}
-                action={{ label: t('common.home.viewAll'), to: '/workflows' }}
-              />
-            ))}
-
-          {workflowsReady && activeTab === 'saved' && displayedCards.length === 0 && (
-            <StatusBlock
-              kind="empty"
-              message={t('common.home.emptySavedWorkflows')}
-              action={{ label: t('common.home.exploreTemplates'), to: '/explore' }}
-            />
-          )}
-
-          {(workflowsQuery.isLoading || (workflowsReady && displayedCards.length > 0)) && (
-            <div className="launchpad-cover-grid" aria-busy={workflowsQuery.isLoading || undefined}>
-              {workflowsQuery.isLoading ? (
-                <Skeleton shape="card" count={PLACEHOLDER_CARDS} />
-              ) : (
-                displayedCards.map((card) => (
-                  <Link
-                    key={card.key}
-                    to={card.to}
-                    className="launchpad-cover-card"
-                    aria-label={t('dashboard.card.open', { name: card.title })}
-                  >
-                    <div className="launchpad-cover-card__media">
-                      {activeTab === 'popular' && card.featured && (
-                        <span className="launchpad-cover-card__badge">
-                          {t('common.home.badgePopular')}
-                        </span>
-                      )}
-                      {card.coverSrc ? (
-                        <img
-                          src={card.coverSrc}
-                          alt=""
-                          className="launchpad-cover-card__img"
-                          loading="lazy"
-                        />
-                      ) : (
-                        <div className="launchpad-cover-card__fallback" aria-hidden="true">
-                          {card.iconKey && <WorkflowIcon icon={card.iconKey} size={36} />}
-                        </div>
-                      )}
-                    </div>
-                    <div className="launchpad-cover-card__body">
-                      <h3 className="launchpad-cover-card__title">{card.title}</h3>
-                      <p className="launchpad-cover-card__desc">{card.description}</p>
-                      <div className="launchpad-cover-card__foot">
-                        <div className="launchpad-cover-card__chips">
-                          <span className="launchpad-cover-card__chip">{card.categoryLabel}</span>
-                          <span className="launchpad-cover-card__chip">{card.metaLabel}</span>
-                        </div>
-                        <span className="launchpad-cover-card__cta" aria-hidden="true">
-                          {t('common.home.cardCta')}
-                          <ArrowRight size={14} weight="bold" />
-                        </span>
-                      </div>
-                    </div>
-                  </Link>
-                ))
-              )}
-            </div>
-          )}
-        </section>
-
-        <section
-          className="launchpad-recent"
-          data-testid="home-section-recent"
-          aria-labelledby="launchpad-recent-title"
-        >
-          <header className="launchpad-cards__head">
-            <h2 id="launchpad-recent-title" className="home-section-title">
-              {t('common.home.recentRunsTitle')}
-            </h2>
-            <Link to="/runs" className="launchpad-section-link">
-              {t('common.home.viewAllHistory')}
-              <ArrowRight size={14} weight="bold" aria-hidden="true" />
-            </Link>
-          </header>
-
-          {trayStatus ??
-            (continueRuns.length === 0 ? (
-              <StatusBlock
-                kind="empty"
-                message={t('common.home.emptyRecentRuns')}
-                action={{ label: t('common.home.viewAll'), to: '/workflows' }}
-              />
-            ) : (
-              <div className="launchpad-recent-grid">
-                {continueRuns.map((run) => {
-                  const isReview = run.status === 'waiting_approval';
-                  const isCompleted = run.status === 'completed';
-                  let ctaLabel = t('common.home.recentAction.inspect');
-                  if (isReview) {
-                    ctaLabel = t('common.home.recentAction.review');
-                  } else if (isCompleted) {
-                    ctaLabel = t('common.home.recentAction.completed');
-                  }
-                  const metaParts = [formatStart(run.startedAt)];
-                  if (typeof run.creditsCharged === 'number' && run.creditsCharged > 0) {
-                    metaParts.push(formatCredits(run.creditsCharged, locale));
-                  }
-
-                  return (
-                    <article key={run.id} className="launchpad-recent-card">
-                      <div className="launchpad-recent-card__well">
-                        <div className="launchpad-recent-card__well-row">
-                          <span className="launchpad-recent-card__wf">{run.workflowName}</span>
-                          <span className={statusPillClass(run.status)}>
-                            {t(`runHistory.status.${run.status}`)}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="launchpad-recent-card__info">
-                        <h3 className="launchpad-recent-card__title">{runName(run)}</h3>
-                        <p className="launchpad-recent-card__meta">{metaParts.join(' · ')}</p>
-                      </div>
-                      <Link
-                        to={`/runs/${run.id}`}
-                        className={
-                          isReview
-                            ? 'cortex-btn cortex-btn--primary launchpad-recent-card__btn'
-                            : 'cortex-btn cortex-btn--ghost launchpad-recent-card__btn'
-                        }
-                      >
-                        {ctaLabel}
-                        <ArrowRight size={14} weight="bold" aria-hidden="true" />
-                      </Link>
-                    </article>
-                  );
-                })}
-              </div>
-            ))}
-        </section>
+        {cardsSection}
+        {recentSection}
       </div>
     </PageContainer>
   );

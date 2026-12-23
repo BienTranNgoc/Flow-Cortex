@@ -82,19 +82,19 @@
     "failed": "Không thể xóa mục này. Hãy thử lại."
   },
   "keep": {
-    "title": "Giữ lại trong Drive",
+    "title": "Giữ lại trong Kho tài nguyên",
     "submit": "Giữ lại"
   },
   "suggestions": {
     "title": "Gợi ý từ các lần chạy gần đây",
-    "hint": "Đầu ra và đầu vào của các lần chạy gần nhất mà bạn có thể giữ lại trong Drive.",
+    "hint": "Đầu ra và đầu vào của các lần chạy gần nhất mà bạn có thể giữ lại trong Kho tài nguyên.",
     "empty": "Chưa có gợi ý nào. Hãy chạy một quy trình, kết quả sẽ hiện ở đây.",
     "from": "Từ {{workflow}}",
     "mediaLabel": "{{kind}} từ {{workflow}}",
     "keep": "Giữ lại",
     "keepLabel": "Giữ lại {{kind}} từ {{workflow}}",
     "kept": "Đã giữ",
-    "keptAnnouncement": "Đã giữ “{{name}}” trong Drive.",
+    "keptAnnouncement": "Đã giữ “{{name}}” trong Kho tài nguyên.",
     "tooLong": "Quá dài để giữ lại thành mục văn bản"
   }
 }

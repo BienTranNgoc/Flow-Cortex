@@ -244,6 +244,25 @@ describe('HomePage — Studio Launchpad', () => {
     );
   });
 
+  it('hides duplicate seeded CV Checker (Evaluate & Recommend Jobs) card on Featured tab', async () => {
+    stubApi({
+      'GET /api/v1/auth/me': { status: 200, body: ME },
+      'GET /api/v1/workflows': {
+        status: 200,
+        body: [
+          workflow('wf-cv', 'CV Checker (Evaluate & Recommend Jobs)', []),
+          workflow('wf-check', 'Check a video file', []),
+        ],
+      },
+      'GET /api/v1/runs/tray': { status: 200, body: { active: [], recent: [] } },
+    });
+
+    renderHome();
+
+    expect(await screen.findAllByRole('link', { name: 'Open CV Checker' })).toHaveLength(1);
+    expect(screen.queryByText('CV Checker (Evaluate & Recommend Jobs)')).not.toBeInTheDocument();
+  });
+
   it('shows a retry block when /me or /workflows fails', async () => {
     stubApi({
       'GET /api/v1/auth/me': { status: 200, body: ME },

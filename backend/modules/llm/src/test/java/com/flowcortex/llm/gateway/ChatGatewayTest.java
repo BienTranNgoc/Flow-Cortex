@@ -115,6 +115,30 @@ class ChatGatewayTest {
     }
 
     @Test
+    void withNoChainACommaSeparatedRequestModelIsWalkedInOrder() {
+        chain = List.of();
+        LlmChatRequest request = request().withModel(LITE + ", " + FLASH + ", ," + LITE);
+        answers(new Failed(Kind.REJECTED, 404), finished(), finished());
+        LlmChatTurn turn = open();
+
+        assertThat(turn.stream(request, listener)).isEqualTo(finished());
+        assertThat(turn.model()).isEqualTo(FLASH);
+        assertThat(turn.stream(request, listener)).isEqualTo(finished());
+
+        assertThat(asked).containsExactly(LITE, FLASH, FLASH);
+    }
+
+    @Test
+    void aChosenChainWinsOverACommaSeparatedRequestModel() {
+        chain = List.of(FLASH);
+        answers(finished());
+
+        open().stream(request().withModel(DEFAULT + "," + LITE), listener);
+
+        assertThat(asked).containsExactly(FLASH);
+    }
+
+    @Test
     void anOutageIsRetriedAfterTheWaitThenTheNextModelAnswers() {
         answers(new Failed(Kind.UPSTREAM, 503), new Failed(Kind.TIMEOUT), finished());
         LlmChatTurn turn = open();
