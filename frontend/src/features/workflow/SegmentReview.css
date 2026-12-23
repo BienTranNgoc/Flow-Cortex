@@ -1,3 +1,135 @@
+/* The review is as wide as the step panel beside the canvas, so the panel decides, not the window. */
+.dub-review {
+  container-type: inline-size;
+}
+
+.dub-review-body {
+  display: grid;
+  gap: 1rem;
+}
+
+.dub-review-video {
+  position: sticky;
+  top: var(--topbar-h);
+  z-index: 1;
+  min-width: 0;
+  padding-block: 0.5rem;
+  background: var(--paper-2);
+}
+
+.dub-review-lines {
+  min-width: 0;
+}
+
+.dub-source-frame {
+  position: relative;
+}
+
+.dub-source-frame video {
+  display: block;
+  width: 100%;
+  max-height: 32dvh;
+  border-radius: var(--radius-md);
+  background: var(--paper-3);
+}
+
+.dub-source-frame video:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Above the player's own controls. */
+.dub-source-caption {
+  position: absolute;
+  inset-inline: 1rem;
+  bottom: 3.5rem;
+  margin: 0;
+  text-align: center;
+  pointer-events: none;
+}
+
+.dub-source-caption span {
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: var(--paper-2);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.dub-source-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--control-h);
+  font-size: var(--fs-sm);
+}
+
+.dub-source-toggle input {
+  width: auto;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.dub-source-missing {
+  margin: 0;
+  color: var(--ink-4);
+}
+
+.dub-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 0.75rem;
+  padding: 0.25rem;
+  border-radius: var(--radius-md);
+  background: var(--paper-3);
+}
+
+.dub-filter {
+  width: auto;
+  min-height: var(--control-h);
+  margin: 0;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.dub-filter:hover {
+  color: var(--ink);
+}
+
+.dub-filter[aria-pressed='true'] {
+  border-color: var(--line);
+  background: var(--paper-2);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.dub-review-status {
+  margin: 0;
+  margin-inline-end: auto;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+}
+
+@container (min-width: 44rem) {
+  .dub-review-body {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
+  }
+
+  .dub-source-frame video {
+    max-height: 60dvh;
+  }
+}
+
 .dub-segments {
   display: flex;
   flex-direction: column;
@@ -18,8 +150,44 @@
   background: var(--paper-3);
 }
 
+.dub-segment[aria-current] {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
 .dub-segment p {
   margin: 0;
+}
+
+.dub-segment-head,
+.dub-segment-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.dub-segment button {
+  width: auto;
+  margin: 0;
+}
+
+.dub-segment-edited {
+  color: var(--primary-ink);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+.dub-segment-length {
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.dub-segment-length[data-over] {
+  color: var(--warning);
+  font-weight: 600;
 }
 
 .dub-wording {
@@ -38,6 +206,19 @@
   font-variant-numeric: tabular-nums;
 }
 
+button.dub-segment-time {
+  min-height: var(--control-h);
+  padding: 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+button.dub-segment-time:hover {
+  color: var(--primary-ink);
+}
+
 .dub-segment-label {
   font-weight: 600;
   font-size: 0.85rem;
@@ -50,7 +231,7 @@
 /* Colours and borders come from `.approval-panel textarea`. */
 .dub-segment textarea {
   /* A jump to the line must not end under the sticky header. */
-  scroll-margin-block: 7rem;
+  scroll-margin-block: calc(var(--topbar-h) + 32dvh + 6rem) 7rem;
   min-height: var(--target-min);
 }
 

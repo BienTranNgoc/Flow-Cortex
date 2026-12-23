@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { writeDraft, writeQueue } from '../features/chat/chatStorage';
 import { SupportWidget } from '../features/support/SupportWidget';
+import { keepDubDraft, readDubDraft } from '../features/workflow/dubDraft';
 import { stubApi } from '../test/fakeApi';
 import { jwt } from '../test/jwt';
 import { AccountCacheReset } from './AccountCacheReset';
@@ -51,6 +52,17 @@ describe('AccountCacheReset', () => {
     act(() => setToken(null));
 
     expect(chatEntries()).toEqual([]);
+  });
+
+  it('forgets the unsent lines of a dub review when the member signs out', () => {
+    setToken(jwt('a'), true);
+    renderReset();
+    keepDubDraft('t1', ['Xin chào']);
+    expect(readDubDraft('t1', 1)).toEqual(['Xin chào']);
+
+    act(() => setToken(null));
+
+    expect(readDubDraft('t1', 1)).toBeNull();
   });
 
   it('drops the cache when another account replaces the token', () => {

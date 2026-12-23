@@ -1,5 +1,5 @@
 import { setToken } from '@flow-cortex/api-client';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderRoute, stubApi, type FakeReply, type Handler } from '../../test/fakeApi';
 import { stubModalDialog } from '../../test/modalDialog';
@@ -190,6 +190,9 @@ describe('ApprovalPanel — a dub review', () => {
     await screen.findByLabelText('Vietnamese line 1');
     expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
       'Ask 5 virtual viewers',
+      'All 2',
+      'Too long 0',
+      'Edited 0',
       'Cancel this video',
       'Approve',
     ]);
@@ -300,19 +303,203 @@ describe('ApprovalPanel — a dub review', () => {
     );
   });
 
-  it('loads the open task from the server again on a reload, not an earlier draft', async () => {
+  describe('with unsent edits', () => {
+    const reload = () => renderRoute('/', '/', <ApprovalPanel runId="r1" />);
+
+    it('brings them back after a reload of the tab and says how many are not sent', async () => {
+      const user = userEvent.setup();
+      const { view } = renderDub();
+      const first = await screen.findByLabelText('Vietnamese line 1');
+      expect(screen.getByText('No lines edited.')).toBeInTheDocument();
+      await user.type(first, ' draft');
+      view.unmount();
+
+      reload();
+      expect(await screen.findByLabelText('Vietnamese line 1')).toHaveValue('Xin chào draft');
+      expect(screen.getByText('Lines edited, not sent: 1')).toBeInTheDocument();
+    });
+
+    it('ignores a draft that no longer fits the lines, and one that cannot be read', async () => {
+      for (const draft of ['["one line"]', '{broken']) {
+        window.sessionStorage.setItem('flow-cortex:dub-draft:t1', draft);
+        const { view } = renderDub();
+        expect(await screen.findByLabelText('Vietnamese line 1')).toHaveValue('Xin chào');
+        view.unmount();
+      }
+    });
+
+    it('forgets them once the approval is accepted, and keeps them when it is not', async () => {
+      const user = userEvent.setup();
+      const answers: FakeReply[] = [
+        refusal(500, 'boom'),
+        { status: 200, body: { ...DUB_TASK, status: 'approved' } },
+      ];
+      const { calls } = renderDub({ [APPROVE]: () => answers.shift()! });
+      await user.type(await screen.findByLabelText('Vietnamese line 1'), '!');
+
+      await user.click(screen.getByRole('button', { name: 'Approve' }));
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      expect(screen.getByLabelText('Vietnamese line 1')).toHaveValue('Xin chào!');
+      expect(window.sessionStorage.getItem('flow-cortex:dub-draft:t1')).not.toBeNull();
+
+      await user.click(screen.getByRole('button', { name: 'Approve' }));
+      await waitFor(() => expect(approvals(calls)).toHaveLength(2));
+      await waitFor(() =>
+        expect(window.sessionStorage.getItem('flow-cortex:dub-draft:t1')).toBeNull(),
+      );
+    });
+
+    it('sends other lines under a new key after a failed approval', async () => {
+      const user = userEvent.setup();
+      renderDub({ [APPROVE]: refusal(500, 'boom') });
+      const first = await screen.findByLabelText('Vietnamese line 1');
+      const approve = screen.getByRole('button', { name: 'Approve' });
+      const keys = () =>
+        vi
+          .mocked(fetch)
+          .mock.calls.filter(([path]) => String(path).endsWith('/approve'))
+          .map(([, init]) => new Headers(init?.headers).get('Idempotency-Key'));
+
+      await user.click(approve);
+      await screen.findByRole('alert');
+      await user.click(approve);
+      await waitFor(() => expect(keys()).toHaveLength(2));
+      expect(keys()[1]).toBe(keys()[0]);
+
+      await screen.findByRole('alert');
+      await user.type(first, '!');
+      await user.click(approve);
+      await waitFor(() => expect(keys()).toHaveLength(3));
+      expect(keys()[2]).not.toBe(keys()[0]);
+    });
+  });
+
+  it('counts each line against its limit and restores one edited line', async () => {
     const user = userEvent.setup();
-    const setItem = vi.spyOn(Storage.prototype, 'setItem');
-    const { calls, view } = renderDub();
+    renderDub();
+    const first = await screen.findByLabelText('Vietnamese line 1');
+    const row = screen.getAllByRole('listitem')[0]!;
+    expect(row).toHaveTextContent('8/33 characters');
 
-    await user.type(await screen.findByLabelText('Vietnamese line 1'), ' draft');
-    view.unmount();
+    await user.clear(first);
+    expect(row).toHaveTextContent("This line is empty, so it won't be voiced.");
+    expect(screen.getByRole('button', { name: 'Edited 1' })).toBeInTheDocument();
 
-    const reloaded = renderRoute('/', '/', <ApprovalPanel runId="r1" />);
-    expect(await reloaded.findByLabelText('Vietnamese line 1')).toHaveValue('Xin chào');
-    expect(calls.filter((call) => call.path.endsWith('/review-tasks'))).toHaveLength(2);
-    expect(setItem).not.toHaveBeenCalled();
-    setItem.mockRestore();
+    await user.click(within(row).getByRole('button', { name: 'Restore original line 1' }));
+    expect(first).toHaveValue('Xin chào');
+    expect(first).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Edited 0' })).toBeInTheDocument();
+  });
+
+  it('keeps the row being shortened until it is left, though it no longer fits the filter', async () => {
+    const user = userEvent.setup();
+    const long = { ...SEGMENTS[0], vi: 'x'.repeat(34) };
+    renderDub({}, { ...DUB_TASK, originalPayload: JSON.stringify([long, SEGMENTS[1]]) });
+    await user.click(await screen.findByRole('button', { name: 'Too long 1' }));
+    expect(screen.queryByLabelText('Vietnamese line 2')).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Vietnamese line 1'), '{Backspace}');
+    expect(screen.getByRole('button', { name: 'Too long 0' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Vietnamese line 1')).toHaveFocus();
+
+    act(() => screen.getByRole('button', { name: 'Approve' }).focus());
+    expect(screen.queryByLabelText('Vietnamese line 1')).not.toBeInTheDocument();
+    expect(screen.getByText('No lines here.')).toBeInTheDocument();
+  });
+
+  it('lists a refused line the filter hides, and focuses it', async () => {
+    const user = userEvent.setup();
+    renderDub({
+      [APPROVE]: refusal(422, 'Validation failed', { errors: { 'segments[1].vi': 'Too long.' } }),
+    });
+    await user.type(await screen.findByLabelText('Vietnamese line 1'), '!');
+    await user.click(screen.getByRole('button', { name: 'Edited 1' }));
+    expect(screen.queryByLabelText('Vietnamese line 2')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+    const second = await screen.findByLabelText('Vietnamese line 2');
+    await waitFor(() => expect(second).toHaveFocus());
+    expect(second).toHaveAccessibleDescription(/Too long\./);
+  });
+
+  it('keeps a line in one paragraph: Enter adds nothing, Ctrl+Enter goes on, breaks become spaces', async () => {
+    const user = userEvent.setup();
+    const { calls } = renderDub();
+    const first = await screen.findByLabelText('Vietnamese line 1');
+    await user.type(first, '{Enter}');
+    expect(first).toHaveValue('Xin chào');
+
+    fireEvent.change(first, { target: { value: 'Xin chào\r\ncả nhà' } });
+    expect(first).toHaveValue('Xin chào cả nhà');
+
+    // An input method confirms a syllable with Enter: the key is left to it.
+    expect(fireEvent.keyDown(first, { key: 'Enter', isComposing: true })).toBe(true);
+    await user.type(first, '{Control>}{Enter}{/Control}');
+    expect(screen.getByLabelText('Vietnamese line 2')).toHaveFocus();
+    expect(approvals(calls)).toHaveLength(0);
+  });
+
+  describe('beside the uploaded video', () => {
+    const INPUTS = 'GET /api/v1/runs/r1/inputs';
+    const input = (url: string, expiresAt: string) => ({
+      status: 200,
+      body: [{ bindingKey: 'video', kind: 'video', mimeType: 'video/mp4', url, expiresAt }],
+    });
+    const LATER = '2999-01-01T00:00:00Z';
+    const player = async () => (await screen.findByLabelText('Original video')) as HTMLVideoElement;
+
+    it('moves the video to a line and shows its text, as edited, as the caption', async () => {
+      const user = userEvent.setup();
+      renderDub({ [INPUTS]: input('http://media/a.mp4', LATER) });
+      const video = await player();
+      const caption = () => document.querySelector('.dub-source-caption')?.textContent;
+      expect(caption()).toBeUndefined();
+
+      await user.click(screen.getByRole('button', { name: /^Go in the video to Line 2/ }));
+      expect(video.currentTime).toBe(5);
+      expect(screen.getAllByRole('listitem')[1]).toHaveAttribute('aria-current', 'true');
+      expect(caption()).toBe('Chào mừng đến kênh của tôi');
+
+      await user.type(screen.getByLabelText('Vietnamese line 1'), '!');
+      expect(video.currentTime).toBe(0.5);
+      expect(caption()).toBe('Xin chào!');
+
+      video.currentTime = 4;
+      fireEvent.timeUpdate(video);
+      expect(caption()).toBeUndefined();
+
+      video.currentTime = 6;
+      fireEvent.timeUpdate(video);
+      expect(caption()).toBe('Chào mừng đến kênh của tôi');
+      await user.click(screen.getByRole('checkbox', { name: 'Show the translation on the video' }));
+      expect(caption()).toBeUndefined();
+    });
+
+    it('takes one new link when the old one has expired and goes on from the same place', async () => {
+      const links = [
+        input('http://media/a.mp4', '2020-01-01T00:00:00Z'),
+        input('http://media/b.mp4', LATER),
+      ];
+      renderDub({ [INPUTS]: () => links.shift() ?? input('http://media/c.mp4', LATER) });
+      const video = await player();
+      const first = video.src;
+      video.currentTime = 7;
+      fireEvent.error(video);
+      await waitFor(() => expect(video.src).not.toBe(first));
+
+      video.currentTime = 0;
+      fireEvent.loadedMetadata(video);
+      expect(video.currentTime).toBe(7);
+    });
+
+    it('says so when the video cannot be opened, and leaves the lines editable', async () => {
+      renderDub({ [INPUTS]: input('http://media/a.mp4', LATER) });
+      fireEvent.error(await player());
+
+      expect(await screen.findByText(/^The original video can't be opened/)).toBeInTheDocument();
+      expect(screen.getByLabelText('Vietnamese line 1')).toBeEnabled();
+      expect(screen.queryByRole('button', { name: /^Go in the video/ })).not.toBeInTheDocument();
+    });
   });
 
   it('asks before cancelling: Cancel keeps the task open, Confirm rejects it', async () => {
