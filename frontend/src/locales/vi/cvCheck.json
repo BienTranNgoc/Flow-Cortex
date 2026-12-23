@@ -128,6 +128,7 @@
     "failedBadge": "Cần kiểm tra lại",
     "elapsedAria": "Thời gian chạy",
     "backToEdit": "Quay lại chỉnh sửa",
+    "backToRuns": "Quay lại Lượt chạy",
     "newCheck": "Đánh giá CV mới",
     "stepCounter": "Bước {{current}} / {{total}}",
     "standaloneBadge": "Đánh giá CV độc lập",

@@ -8,7 +8,7 @@ import {
 import type { TFunction } from 'i18next';
 import { type ChangeEvent, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { PageHeading } from '../../app/PageHeading';
 import { CvPdfPreview } from './CvPdfPreview';
 import {
@@ -84,11 +84,14 @@ function createPreviewUrl(file: File | null): string | null {
 export function CvCheckPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
   const fileUploadId = useId();
   const jdInputId = useId();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const initialSession = getCvCheckSession();
+  const preserveSession =
+    (location.state as { preserveSession?: boolean } | null)?.preserveSession === true;
+  const initialSession = preserveSession ? getCvCheckSession() : null;
   const [cvFile, setCvFile] = useState<File | null>(() => initialSession?.cvFile ?? null);
   const [cvPdfUrl, setCvPdfUrl] = useState<string | null>(() =>
     createPreviewUrl(initialSession?.cvFile ?? null),
@@ -98,6 +101,12 @@ export function CvCheckPage() {
     () => initialSession?.jobDescription ?? '',
   );
   const [isDragOver, setIsDragOver] = useState(false);
+
+  useEffect(() => {
+    if (!preserveSession) {
+      clearCvCheckSession();
+    }
+  }, [preserveSession]);
 
   useEffect(() => {
     return () => {

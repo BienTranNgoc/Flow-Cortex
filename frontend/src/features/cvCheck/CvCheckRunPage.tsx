@@ -364,7 +364,7 @@ function CvRunPageContent({ session }: Readonly<{ session: CvCheckSession }>) {
             <button
               type="button"
               className="cortex-btn cortex-btn--ghost"
-              onClick={() => navigate('/check-cv')}
+              onClick={() => navigate('/check-cv', { state: { preserveSession: true } })}
             >
               <ArrowLeft size={16} aria-hidden="true" />
               {t('cvCheck.run.backToEdit', 'Quay lại chỉnh sửa')}

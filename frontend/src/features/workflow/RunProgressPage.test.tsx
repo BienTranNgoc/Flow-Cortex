@@ -259,27 +259,61 @@ describe('RunProgressPage', () => {
     expect(screen.queryByText('Charged 0 / estimate 25 credits')).not.toBeInTheDocument();
   });
 
-  it('sends a check recorded by the CV Checker page back to the run history', async () => {
+  it('renders the stored CV Checker report view when opening a recorded CV check run', async () => {
     stubApi({
       'GET /api/v1/runs/r1': {
         status: 200,
-        body: run([step({ id: 'r1', type: 'evaluate_cv', status: 'completed' })], {
-          status: 'completed',
-        }),
+        body: run(
+          [
+            step({
+              id: 'r1',
+              type: 'evaluate_cv',
+              status: 'completed',
+              output: JSON.stringify({
+                overallScore: 88,
+                dimensions: {
+                  hardSkills: 90,
+                  experienceImpact: 85,
+                  softSkills: 84,
+                  atsCompliance: 92,
+                  domainRelevance: 86,
+                },
+                atsChecks: [],
+                strengths: ['Strong Java backend architecture'],
+                weaknesses: ['Add more latency metrics'],
+                rewrittenBullets: [],
+                interviewQuestions: [],
+              }),
+            }),
+          ],
+          {
+            status: 'completed',
+            input: 'CV_Nguyen_An.pdf',
+          },
+        ),
       },
     });
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter initialEntries={['/workflows/w1/runs/r1']}>
+        <MemoryRouter initialEntries={['/runs/r1']}>
           <Routes>
-            <Route path="/workflows/:workflowId/runs/:runId" element={<RunProgressPage />} />
+            <Route path="/runs/:runId" element={<RunProgressPage />} />
             <Route path="/runs" element={<p>history</p>} />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>,
     );
 
-    expect(await screen.findByText('history')).toBeInTheDocument();
+    expect(await screen.findByText('88')).toBeInTheDocument();
+    expect(screen.getByText('Strong Java backend architecture')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Back to runs|Quay lại Lượt chạy/i })).toHaveAttribute(
+      'href',
+      '/runs',
+    );
+    expect(screen.getByRole('link', { name: /New CV check|Đánh giá CV mới/i })).toHaveAttribute(
+      'href',
+      '/check-cv',
+    );
   });
 
   it("shows a run of a member's own workflow that only evaluates a CV", async () => {

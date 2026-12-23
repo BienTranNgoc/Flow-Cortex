@@ -397,4 +397,25 @@ describe('CvCheckPage', () => {
       'random joke text',
     );
   });
+
+  it('starts with an empty form when reopening /check-cv directly after a previous session', async () => {
+    const { saveCvCheckSession } = await import('./cvCheckSession');
+    saveCvCheckSession({
+      cvFile: new File(['%PDF-1.4 old'], 'old-resume.pdf', { type: 'application/pdf' }),
+      cvText: '',
+      jobDescription: 'Old JD text',
+    });
+
+    stubApi(ROUTES);
+    const { queryClient } = renderCvFlow();
+    await settled(queryClient);
+
+    expect(
+      screen.getByRole('button', { name: /Khung tải lên file CV PDF|PDF CV upload frame/i }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('old-resume.pdf')).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /Job Description|Bản mô tả công việc/i })).toHaveValue(
+      '',
+    );
+  });
 });
