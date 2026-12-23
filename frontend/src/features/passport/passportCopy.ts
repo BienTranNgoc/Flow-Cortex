@@ -40,7 +40,7 @@ export const COPY = {
   countsTitle: 'Ai quyết định lời lồng tiếng',
   drafted: 'AI viết bản nháp cho tất cả các câu.',
   approvedByUser: 'Người dùng đã bấm duyệt.',
-  total: 'câu lồng tiếng',
+  total: 'câu thoại',
   kept: 'câu giữ nguyên bản AI',
   edited: 'câu người sửa',
   allKept: (total: number) =>
@@ -87,7 +87,7 @@ export const COPY = {
   notChecked: 'Chưa kiểm tra được file này trên thiết bị của bạn.',
   notCheckedNext: {
     insecure: 'Trang cần kết nối HTTPS.',
-    'too-large': 'File quá lớn, hãy thử trên máy tính.',
+    'too-large': 'Trang này chỉ kiểm tra được file tối đa 200 MB.',
     unreadable: 'Trình duyệt không đọc được file. Hãy chọn lại hoặc thử trên máy tính.',
   },
   insecurePage: 'Chưa so được file trên trang này. Trang cần kết nối HTTPS.',

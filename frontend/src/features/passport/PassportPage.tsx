@@ -1,6 +1,6 @@
 import { ApiError } from '@flow-cortex/api-client';
 import { FlowCortexLogo } from '@flow-cortex/ui-kit';
-import { useId } from 'react';
+import { useId, useRef, type RefObject } from 'react';
 import { useParams } from 'react-router-dom';
 import { formatClock } from '../workflow/dubSegments';
 import { FileCheck } from './FileCheck';
@@ -8,7 +8,7 @@ import './PassportPage.css';
 import type { PassportLine, PublicPassport } from './passportApi';
 import { COPY, formatDuration, formatExportedAt } from './passportCopy';
 import { PassportIcon } from './PassportIcon';
-import { usePublicPassportQuery } from './usePassport';
+import { usePublicPassportQuery, useRetry } from './usePassport';
 
 function Counts({ passport }: Readonly<{ passport: PublicPassport }>) {
   const { total, kept, edited, shortened } = passport;
@@ -26,7 +26,9 @@ function Counts({ passport }: Readonly<{ passport: PublicPassport }>) {
           </li>
         ))}
       </ul>
-      {edited === 0 && <p>{kept === total ? COPY.allKept(total) : COPY.noneEdited}</p>}
+      {edited === 0 && (
+        <p>{shortened !== null && kept === total ? COPY.allKept(total) : COPY.noneEdited}</p>
+      )}
       <p className={shortened === 0 ? 'passport-note passport-muted' : 'passport-note'}>
         <PassportIcon name={shortened === null ? 'info' : 'shortened'} />
         <span>{shortened === null ? COPY.shortenedUnknown : COPY.shortened(shortened)}</span>
@@ -122,12 +124,19 @@ function Lines({ lines }: Readonly<{ lines: PassportLine[] | undefined }>) {
   );
 }
 
-function Passport({ passport }: Readonly<{ passport: PublicPassport }>) {
+interface PassportProps {
+  passport: PublicPassport;
+  headingRef: RefObject<HTMLHeadingElement>;
+}
+
+function Passport({ passport, headingRef }: Readonly<PassportProps>) {
   const lines = passport.linesPublic ? passport.lines : undefined;
   const limitsId = useId();
   return (
     <>
-      <h1>{COPY.title}</h1>
+      <h1 ref={headingRef} tabIndex={-1}>
+        {COPY.title}
+      </h1>
       <p className="passport-exported">{COPY.exported(formatExportedAt(passport.exportedAt))}</p>
       <Counts passport={passport} />
       <Lines lines={lines} />
@@ -145,7 +154,13 @@ function Passport({ passport }: Readonly<{ passport: PublicPassport }>) {
   );
 }
 
-function Unavailable({ error, onRetry }: Readonly<{ error: unknown; onRetry: () => void }>) {
+interface UnavailableProps {
+  error: unknown;
+  headingRef: RefObject<HTMLHeadingElement>;
+  onRetry: () => void;
+}
+
+function Unavailable({ error, headingRef, onRetry }: Readonly<UnavailableProps>) {
   const status = error instanceof ApiError ? error.status : undefined;
   const [headline, next] =
     status === 404
@@ -155,7 +170,9 @@ function Unavailable({ error, onRetry }: Readonly<{ error: unknown; onRetry: () 
         : [COPY.failed, COPY.failedNext];
   return (
     <>
-      <h1>{headline}</h1>
+      <h1 ref={headingRef} tabIndex={-1}>
+        {headline}
+      </h1>
       <p>{next}</p>
       {status !== 404 && status !== 410 && (
         <button type="button" onClick={onRetry}>
@@ -169,7 +186,10 @@ function Unavailable({ error, onRetry }: Readonly<{ error: unknown; onRetry: () 
 /** `/p/:code`: what anyone with the link sees, signed in or not. */
 export function PassportPage() {
   const { code = '' } = useParams<{ code: string }>();
-  const { data, error, isFetching, refetch } = usePublicPassportQuery(code);
+  const passportQuery = usePublicPassportQuery(code);
+  const { data, error, isFetching } = passportQuery;
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const onRetry = useRetry(passportQuery, headingRef);
 
   return (
     <main className="passport" lang="vi">
@@ -179,11 +199,11 @@ export function PassportPage() {
       </p>
       <article className="passport-sheet">
         {data ? (
-          <Passport passport={data} />
+          <Passport passport={data} headingRef={headingRef} />
         ) : isFetching ? (
           <output>{COPY.loading}</output>
         ) : (
-          <Unavailable error={error} onRetry={() => void refetch()} />
+          <Unavailable error={error} headingRef={headingRef} onRetry={onRetry} />
         )}
       </article>
     </main>

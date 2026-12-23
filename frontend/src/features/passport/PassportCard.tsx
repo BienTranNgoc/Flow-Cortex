@@ -8,7 +8,18 @@ import {
   useChangePassportMutation,
   useCreatePassportMutation,
   useOwnerPassportQuery,
+  useRetry,
 } from './usePassport';
+
+/** Creating again returns the existing passport with its own settings, which may not be the asked ones. */
+function createdMessage(passport: OwnerPassport, askedToShowLines: boolean): string {
+  if (!passport.enabled) return 'This video already has a passport, and it is off.';
+  if (passport.showLines !== askedToShowLines) {
+    const lines = passport.showLines ? 'shown to viewers' : 'hidden from viewers';
+    return `This video already has a passport. Its lines are ${lines}.`;
+  }
+  return 'The passport is ready.';
+}
 
 /** A refusal keeps the server's own sentence; a broken request or a server fault gets ours. */
 function createProblem(error: unknown): string {
@@ -79,13 +90,18 @@ export function PassportCard({ runId }: Readonly<{ runId: string }>) {
     if (replaced > 0) headingRef.current?.focus();
   }, [replaced]);
 
-  const run = async (action: () => Promise<unknown>, message: string, buttonLeaves: boolean) => {
+  const onRetry = useRetry(passportQuery, headingRef);
+
+  const run = async (
+    action: () => Promise<OwnerPassport>,
+    message: (passport: OwnerPassport) => string,
+    buttonLeaves: boolean,
+  ) => {
     if (sending.current) return;
     sending.current = true;
     setSaid('');
     try {
-      await action();
-      setSaid(message);
+      setSaid(message(await action()));
       if (buttonLeaves) setReplaced((count) => count + 1);
     } catch {
       // The mutation holds the error, which the alerts below read.
@@ -95,7 +111,11 @@ export function PassportCard({ runId }: Readonly<{ runId: string }>) {
     }
   };
   const onChange = (settings: PassportSettings, message: string) =>
-    void run(() => change.mutateAsync(settings), message, settings.enabled !== undefined);
+    void run(
+      () => change.mutateAsync(settings),
+      () => message,
+      settings.enabled !== undefined,
+    );
 
   const passport = passportQuery.data;
   return (
@@ -107,7 +127,7 @@ export function PassportCard({ runId }: Readonly<{ runId: string }>) {
       {passport === undefined && passportQuery.isError && (
         <>
           <p role="alert">Could not load the passport. Your video is not affected.</p>
-          <button type="button" onClick={() => void passportQuery.refetch()}>
+          <button type="button" onClick={onRetry}>
             Try again
           </button>
         </>
@@ -198,7 +218,11 @@ export function PassportCard({ runId }: Readonly<{ runId: string }>) {
         busy={create.isPending}
         onCancel={() => setDialog(undefined)}
         onConfirm={() =>
-          void run(() => create.mutateAsync(showLines), 'The passport is ready.', true)
+          void run(
+            () => create.mutateAsync(showLines),
+            (created) => createdMessage(created, showLines),
+            true,
+          )
         }
       >
         <p>

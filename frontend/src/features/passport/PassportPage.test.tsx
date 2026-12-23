@@ -1,8 +1,9 @@
 import { setToken } from '@flow-cortex/api-client';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createHash, webcrypto } from 'node:crypto';
 import { renderRoute, stubApi, type Handler } from '../../test/fakeApi';
+import { MAX_HASH_BYTES } from './checkFile';
 import { PassportPage } from './PassportPage';
 
 const CONTENT = 'the original export';
@@ -84,7 +85,7 @@ describe('PassportPage', () => {
     const counts = within(screen.getByRole('region', { name: 'Ai quyết định lời lồng tiếng' }))
       .getAllByRole('listitem')
       .map((item) => item.textContent);
-    expect(counts).toEqual(['3 câu lồng tiếng', '2 câu giữ nguyên bản AI', '1 câu người sửa']);
+    expect(counts).toEqual(['3 câu thoại', '2 câu giữ nguyên bản AI', '1 câu người sửa']);
     expect(screen.getByRole('main')).toHaveAttribute('lang', 'vi');
     expect(pageText()).toContain('Nữ (giọng AI)');
     expect(pageText()).toContain('0:24');
@@ -173,6 +174,35 @@ describe('PassportPage', () => {
     expect(pageText()).not.toMatch(/\d+ câu AI rút gọn/);
   });
 
+  it('claims no more than "not edited" when shortening was not recorded', async () => {
+    await openPassport({
+      kept: 3,
+      edited: 0,
+      shortened: null,
+      lines: LINES.map((_, index) => line(index + 1, 'kept')),
+    });
+
+    expect(screen.getByText('Người dùng đã bấm duyệt và không sửa câu nào.')).toBeInTheDocument();
+    expect(pageText()).not.toContain('đều giữ nguyên');
+    expect(screen.getByText(/không ghi lại việc AI có rút gọn/)).toBeInTheDocument();
+  });
+
+  it('lists an edited line before a shortened one that comes earlier in the video', async () => {
+    await openPassport({
+      kept: 1,
+      edited: 1,
+      shortened: 1,
+      lines: [line(1, 'shortened', { voiced: 'ngắn 1' }), line(2, 'edited'), line(3, 'kept')],
+    });
+
+    const headings = screen.getAllByRole('heading', { level: 3 });
+    expect(headings.map((heading) => heading.textContent?.slice(0, 5))).toEqual([
+      'Câu 2',
+      'Câu 1',
+      'Câu 3',
+    ]);
+  });
+
   it('shows an emptied line as not voiced', async () => {
     await openPassport({ lines: [line(1, 'kept'), line(2, 'edited', { approved: ' ' })] });
 
@@ -211,7 +241,20 @@ describe('PassportPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Chưa mở được hộ chiếu.' })).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Thử lại' }));
-    expect(await screen.findByRole('heading', { name: 'Hộ chiếu video' })).toBeInTheDocument();
+    const heading = await screen.findByRole('heading', { name: 'Hộ chiếu video' });
+    await waitFor(() => expect(heading).toHaveFocus());
+  });
+
+  it('moves focus to the heading when another try fails too', async () => {
+    const user = userEvent.setup();
+    const calls = open({ status: 500, body: { status: 500 } });
+
+    await user.click(await screen.findByRole('button', { name: 'Thử lại' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Chưa mở được hộ chiếu.' })).toHaveFocus(),
+    );
+    expect(calls).toHaveLength(2);
   });
 
   it('states its limits', async () => {
@@ -253,13 +296,41 @@ describe('PassportPage', () => {
     }
   });
 
+  it('lets the original be chosen without an extension, and matches it', async () => {
+    const user = userEvent.setup();
+    await openPassport();
+    const input = screen.getByLabelText('Chọn file video');
+
+    expect(input).not.toHaveAttribute('accept');
+    await user.upload(input, fileOf(CONTENT, 'ban-cuoi', 'application/octet-stream'));
+
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('Trùng khớp với file gốc.'),
+    );
+  });
+
+  it('names the 200 MB limit for a larger file, without a verdict', async () => {
+    const user = userEvent.setup();
+    const bytes = MAX_HASH_BYTES + 1;
+    await openPassport({ file: { sha256: 'a'.repeat(64), bytes } });
+    const large = Object.defineProperty(fileOf('x'), 'size', { value: bytes });
+
+    await user.upload(screen.getByLabelText('Chọn file video'), large);
+
+    const status = screen.getByRole('status');
+    await waitFor(() => expect(status).toHaveTextContent('Chưa kiểm tra được file này'));
+    expect(status).toHaveTextContent('Trang này chỉ kiểm tra được file tối đa 200 MB.');
+    expect(status).not.toHaveTextContent('máy tính');
+  });
+
   it('asks for a video when a picture is chosen', async () => {
+    const user = userEvent.setup();
     await openPassport();
 
-    // A visitor can get past the picker's own filter, which `user.upload` applies.
-    fireEvent.change(screen.getByLabelText('Chọn file video'), {
-      target: { files: [fileOf('x', 'IMG_2031.jpg', 'image/jpeg')] },
-    });
+    await user.upload(
+      screen.getByLabelText('Chọn file video'),
+      fileOf('x', 'IMG_2031.jpg', 'image/jpeg'),
+    );
 
     await waitFor(() =>
       expect(screen.getByRole('status')).toHaveTextContent('Đây không phải file video.'),

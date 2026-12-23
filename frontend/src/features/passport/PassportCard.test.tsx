@@ -114,6 +114,19 @@ describe('PassportCard', () => {
     expect(calls.at(-1)?.body).toEqual({ showLines: true });
   });
 
+  it.each([
+    [{ enabled: false }, 'This video already has a passport, and it is off.'],
+    [{ showLines: true }, 'This video already has a passport. Its lines are shown to viewers.'],
+  ])('says what an existing passport with %j is like', async (settings, message) => {
+    const user = userEvent.setup();
+    open({ GET: NONE, POST: owner(settings) });
+
+    await user.click(await screen.findByRole('button', { name: 'Create passport' }));
+    await user.click(button('Create'));
+
+    expect(await screen.findByText(message)).toBe(screen.getByRole('status'));
+  });
+
   it('closes on Escape without creating and gives focus back', async () => {
     const user = userEvent.setup();
     const calls = open({ GET: NONE });
@@ -266,5 +279,8 @@ describe('PassportCard', () => {
     reply = NONE;
     await user.click(button('Try again'));
     expect(await screen.findByRole('button', { name: 'Create passport' })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Video passport' })).toHaveFocus(),
+    );
   });
 });

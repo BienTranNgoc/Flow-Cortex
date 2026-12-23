@@ -7,15 +7,18 @@ export type FileCheckResult =
   | { outcome: 'not-video' }
   | { outcome: 'not-checked'; reason: 'insecure' | 'too-large' | 'unreadable' };
 
-export type CheckableFile = Pick<File, 'name' | 'type' | 'size' | 'arrayBuffer'>;
+export type CheckableFile = Pick<File, 'type' | 'size' | 'arrayBuffer'>;
 
 /** Browsers offer SHA-256 only to pages opened over HTTPS or on this computer. */
 export function canCheckFiles(): boolean {
   return window.isSecureContext && Boolean(globalThis.crypto?.subtle);
 }
 
-function isVideo(file: CheckableFile): boolean {
-  return file.type.startsWith('video/') || (!file.type && /\.mp4$/i.test(file.name));
+/** What browsers report for a file they cannot name, such as an export renamed without ".mp4". */
+const UNKNOWN_TYPES = ['', 'application/octet-stream', 'binary/octet-stream'];
+
+function mayBeVideo({ type }: CheckableFile): boolean {
+  return type.startsWith('video/') || UNKNOWN_TYPES.includes(type);
 }
 
 /** Compares `file` with the original export on this device; nothing about it leaves the page. */
@@ -24,7 +27,7 @@ export async function checkFile(
   original: { sha256: string; bytes: number },
 ): Promise<FileCheckResult> {
   if (!canCheckFiles()) return { outcome: 'not-checked', reason: 'insecure' };
-  if (!isVideo(file)) return { outcome: 'not-video' };
+  if (!mayBeVideo(file)) return { outcome: 'not-video' };
   if (file.size !== original.bytes) return { outcome: 'no-match' };
   if (file.size > MAX_HASH_BYTES) return { outcome: 'not-checked', reason: 'too-large' };
   try {

@@ -57,9 +57,9 @@ export function FileCheck({ original, exportedAt, compare }: Readonly<FileCheckP
             <p className="passport-muted">{COPY.fileIphone}</p>
           </div>
           <label className="passport-pick">
+            {/* No `accept`: it would hide an export that was renamed without its extension. */}
             <input
               type="file"
-              accept="video/*"
               className="visually-hidden"
               aria-describedby={hintId}
               onChange={(event) => void onPick(event)}

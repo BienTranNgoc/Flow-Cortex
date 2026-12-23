@@ -10,7 +10,6 @@ const ORIGINAL = {
 function video(content: Uint8Array, overrides: Partial<CheckableFile> = {}) {
   const arrayBuffer = vi.fn(async () => content.slice().buffer as ArrayBuffer);
   return {
-    name: 'dubbed.mp4',
     type: 'video/mp4',
     size: content.byteLength,
     arrayBuffer,
@@ -27,15 +26,12 @@ describe('checkFile', () => {
     vi.unstubAllGlobals();
   });
 
-  it('matches the original export under any file name', async () => {
-    expect(await checkFile(video(CONTENT, { name: 'ban-cuoi.mp4' }), ORIGINAL)).toEqual({
-      outcome: 'match',
-    });
-  });
-
-  it('accepts an .mp4 the device gives no type for', async () => {
-    expect(await checkFile(video(CONTENT, { type: '' }), ORIGINAL)).toEqual({ outcome: 'match' });
-  });
+  it.each(['video/mp4', 'video/quicktime', '', 'application/octet-stream'])(
+    'matches the original export when the device calls its type "%s"',
+    async (type) => {
+      expect(await checkFile(video(CONTENT, { type }), ORIGINAL)).toEqual({ outcome: 'match' });
+    },
+  );
 
   it('answers a different size without reading the file, however large it is', async () => {
     const file = video(CONTENT, { size: MAX_HASH_BYTES + 1 });
@@ -85,8 +81,8 @@ describe('checkFile', () => {
     });
   });
 
-  it('asks for a video when a picture is chosen', async () => {
-    const file = video(CONTENT, { name: 'IMG_2031.jpg', type: 'image/jpeg' });
+  it.each(['image/jpeg', 'application/pdf'])('asks for a video instead of %s', async (type) => {
+    const file = video(CONTENT, { type });
 
     expect(await checkFile(file, ORIGINAL)).toEqual({ outcome: 'not-video' });
     expect(file.arrayBuffer).not.toHaveBeenCalled();
