@@ -473,15 +473,17 @@ describe('WorkflowsListPage', () => {
     };
     stubAndRender([seededCv, ECHO]);
 
-    const gridNameLink = await screen.findByRole('link', { name: 'CV Checker' });
-    expect(gridNameLink).toHaveAttribute('href', '/check-cv');
+    // The page head links to /check-cv under the same name, so the name link is read inside the card or row.
+    const gridRunLink = await screen.findByRole('link', { name: /Run CV Checker/i });
+    expect(gridRunLink).toHaveAttribute('href', '/check-cv');
+    const card = gridRunLink.closest('li') as HTMLElement;
+    expect(within(card).getByRole('link', { name: 'CV Checker' })).toHaveAttribute('href', '/check-cv');
     expect(screen.queryByText('CV Checker (Evaluate & Recommend Jobs)')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Run CV Checker/i })).toHaveAttribute('href', '/check-cv');
 
     await user.click(screen.getByRole('button', { name: /List view|Table|List/i }));
-    const listNameLink = await screen.findByRole('link', { name: 'CV Checker' });
-    expect(listNameLink).toHaveAttribute('href', '/check-cv');
-    expect(screen.getByRole('link', { name: /Run CV Checker/i })).toHaveAttribute('href', '/check-cv');
+    const row = (await screen.findByRole('row', { name: /CV Checker/ })) as HTMLElement;
+    expect(within(row).getByRole('link', { name: 'CV Checker' })).toHaveAttribute('href', '/check-cv');
+    expect(within(row).getByRole('link', { name: /Run CV Checker/i })).toHaveAttribute('href', '/check-cv');
     expect(screen.getByRole('link', { name: 'Echo Demo (all steps succeed)' })).toHaveAttribute(
       'href',
       '/workflows/echo',
