@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { classifyPickedImages, MAX_IMAGES } from './adVideoUpload';
+import { describe, expect, it, vi } from 'vitest';
+import { classifyPickedImages, createMultiUpload, MAX_IMAGES } from './adVideoUpload';
 
 function makeFile(name: string, size = 1024, lastModified = 1000): File {
   const file = new File(['x'], name, { type: 'image/jpeg', lastModified });
@@ -49,5 +49,25 @@ describe('classifyPickedImages', () => {
       { fileName: 'doc.pdf', reason: 'invalid_type' },
       { fileName: 'mc-2.png', reason: 'limit_exceeded' },
     ]);
+  });
+});
+
+describe('createMultiUpload', () => {
+  it('requests the grant with the extension the image bytes really have', async () => {
+    const webp = new File(['RIFF1234WEBPVP8 '], 'shoe.png', { type: 'image/png' });
+    const requestUpload = vi.fn().mockResolvedValue({
+      uploadId: 'up-1',
+      url: 'http://localhost:9000/flowcortex-uploads/u/up-1',
+      method: 'PUT',
+      headers: { 'Content-Type': 'image/webp' },
+      expiresAt: '2026-12-24T10:15:00Z',
+      maxBytes: 10485760,
+    });
+    const uploadFile = vi.fn().mockResolvedValue(undefined);
+
+    const uploadIds = await createMultiUpload({ requestUpload, uploadFile })([webp], () => {});
+
+    expect(uploadIds).toEqual(['up-1']);
+    expect(requestUpload).toHaveBeenCalledWith({ fileName: 'shoe.webp', size: webp.size });
   });
 });
