@@ -1407,13 +1407,13 @@
 }
 
 .cv-check-run-status.is-running {
-  background: var(--accent-soft);
+  background: var(--primary-soft);
   color: var(--accent);
 }
 
 .cv-check-run-status.is-completed {
   background: var(--tone-green-bg);
-  color: var(--tone-green-text);
+  color: var(--green);
 }
 
 .cv-check-run-status.is-failed {
@@ -1434,8 +1434,8 @@
   gap: 0.35rem;
   padding: 0.4rem 0.75rem;
   border-radius: var(--radius-md);
-  border: 1px solid var(--border);
-  background: var(--surface);
+  border: 1px solid var(--card-border);
+  background: var(--paper-2);
   color: var(--ink);
   font-size: 0.85rem;
   font-weight: 600;
@@ -1452,7 +1452,7 @@
   display: flex;
   justify-content: space-between;
   font-size: 0.78rem;
-  color: var(--ink-muted);
+  color: var(--ink-3);
   font-weight: 600;
 }
 
@@ -1460,7 +1460,7 @@
   height: 5px;
   width: 100%;
   border-radius: var(--radius-pill);
-  background: var(--surface-subtle);
+  background: var(--paper-3);
   overflow: hidden;
 }
 
@@ -1472,7 +1472,7 @@
 }
 
 .cv-check-run-progress__fill.is-completed {
-  background: var(--success);
+  background: var(--green);
 }
 
 .cv-check-run-progress__fill.is-failed {
@@ -1487,8 +1487,8 @@
   gap: 0.75rem;
   padding: 0.8rem 1.1rem;
   border-radius: var(--radius-lg);
-  border: 1px solid var(--border);
-  background: var(--surface);
+  border: 1px solid var(--card-border);
+  background: var(--paper-2);
 }
 
 .cv-check-run-summary__file {
@@ -1633,8 +1633,8 @@
   gap: 0.75rem;
   padding: 1rem 1.25rem;
   border-radius: var(--radius-lg);
-  border: 1px solid var(--border);
-  background: var(--surface);
+  border: 1px solid var(--card-border);
+  background: var(--paper-2);
 }
 
 .cv-check-run-canvas__head {

@@ -75,6 +75,7 @@ const textPairs: [string, string][] = [
   ['primary-foreground', 'primary'],
   ['primary-foreground', 'primary-hover'],
   ['green', 'green-soft'],
+  ['warning', 'warning-soft'],
 ];
 
 // [text, translucent pill background, surface under it]: the info and muted pills.
