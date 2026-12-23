@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { WorkflowResponse } from '@flow-cortex/api-client';
-import { coverForWorkflow } from '../../app/home/workflowCover';
+import { WorkflowCoverMedia } from '../../app/home/WorkflowCoverMedia';
 import { PageContainer } from '../../app/layout/PageContainer';
 import { PageHeading } from '../../app/PageHeading';
 import { Skeleton } from '../../app/Skeleton';
@@ -16,8 +16,9 @@ import { formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { problemDetailOf } from '../../lib/problemMessage';
 import { useMeQuery } from '../auth/useAuth';
+import { isBuiltinCvCheckWorkflow } from '../dashboard/cvCheckCardFilter';
 import { iconForWorkflow } from '../dashboard/workflowIconKey';
-import { metaFor, type StatusTone } from '../dashboard/workflowMeta';
+import { isDemoWorkflow, metaFor, type StatusTone } from '../dashboard/workflowMeta';
 import { WorkflowIcon } from '../dashboard/WorkflowIcon';
 import { NewWorkflowButton } from '../workflowBuilder/NewWorkflowButton';
 import { isHiddenAdVideoWorkflow } from './ad-video/adVideoSchemas';
@@ -57,7 +58,17 @@ function statusFromMeta(workflow: WorkflowResponse, t: TFunction): RowStatus {
 }
 
 function safeName(workflow: WorkflowResponse, t: TFunction): string {
+  if (isBuiltinCvCheckWorkflow(workflow)) {
+    return t('cvCheck.card.title', 'CV Checker');
+  }
   return workflow.name ?? t('workflow.list.untitled');
+}
+
+function workflowHref(workflow: WorkflowResponse): string {
+  if (isBuiltinCvCheckWorkflow(workflow)) {
+    return '/check-cv';
+  }
+  return `/workflows/${workflow.id}`;
 }
 
 function stepCount(count: number, t: TFunction): string {
@@ -84,7 +95,9 @@ export function WorkflowsListPage() {
   const visible = useMemo(() => {
     if (capabilitiesQuery.isPending) return undefined;
     return (workflowsQuery.data ?? []).filter(
-      (workflow) => !isHiddenAdVideoWorkflow(workflow.id, capabilities),
+      (workflow) =>
+        !isHiddenAdVideoWorkflow(workflow.id, capabilities) &&
+        !isDemoWorkflow(workflow.name),
     );
   }, [capabilitiesQuery.isPending, workflowsQuery.data, capabilities]);
 
@@ -133,7 +146,10 @@ export function WorkflowsListPage() {
         }
         actions={
           <>
-            <Link to="/builder/dashboard" className="action-link">
+            <Link to="/check-cv" className="cortex-btn cortex-btn--ghost">
+              {t('cvCheck.pageTitle')}
+            </Link>
+            <Link to="/builder/dashboard" className="cortex-btn cortex-btn--ghost">
               {t('workflow.builderDashboard.linkLabel')}
             </Link>
             <NewWorkflowButton />
@@ -270,6 +286,7 @@ export function WorkflowsListPage() {
                     const status = statusFromMeta(workflow, t);
                     const steps = workflow.steps ?? [];
                     const label = safeName(workflow, t);
+                    const href = workflowHref(workflow);
                     return (
                       <tr key={workflow.id}>
                         <td data-label={t('workflow.list.column.name')}>
@@ -278,7 +295,7 @@ export function WorkflowsListPage() {
                               <WorkflowIcon icon={iconForWorkflow(label)} size={18} />
                             </span>
                             <div>
-                              <Link to={`/workflows/${workflow.id}`} className="wf-list__name-link">
+                              <Link to={href} className="wf-list__name-link">
                                 {label}
                               </Link>
                             </div>
@@ -308,7 +325,7 @@ export function WorkflowsListPage() {
                         <td data-label={t('workflow.list.column.actions')}>
                           <div className="wf-list__actions" aria-label={t('workflow.list.rowActions')}>
                             <Link
-                              to={`/workflows/${workflow.id}`}
+                              to={href}
                               className="cortex-btn cortex-btn--icon wf-list__run-btn"
                               title={t('workflow.list.runTitle')}
                               aria-label={t('workflow.list.runNamed', { name: label })}
@@ -329,53 +346,55 @@ export function WorkflowsListPage() {
                 const status = statusFromMeta(workflow, t);
                 const steps = workflow.steps ?? [];
                 const label = safeName(workflow, t);
+                const href = workflowHref(workflow);
                 const showcase = showcases.get(workflow.id ?? '');
                 return (
                   <li key={workflow.id} className="wf-list__grid-card">
                     <CardCover
                       showcase={showcase}
-                      fallback={coverForWorkflow(workflow)?.src}
+                      fallback={<WorkflowCoverMedia workflow={workflow} />}
                       className="wf-list__grid-cover"
                       imageClassName="wf-list__grid-cover-img"
                     />
-                    <div className="wf-list__name">
-                      <span className="wf-list__icon" aria-hidden="true">
-                        <WorkflowIcon icon={iconForWorkflow(label)} size={18} />
+                    <div className="wf-list__grid-head">
+                      <div className="wf-list__name">
+                        <span className="wf-list__icon" aria-hidden="true">
+                          <WorkflowIcon icon={iconForWorkflow(label)} size={18} />
+                        </span>
+                        <Link to={href} className="wf-list__name-link">
+                          {label}
+                        </Link>
+                      </div>
+                      <span className={`wf-list__status-pill wf-list__status-pill--${status.tone}`}>
+                        <span className="wf-list__status-dot" aria-hidden="true" />
+                        {status.label}
                       </span>
-                      <Link to={`/workflows/${workflow.id}`} className="wf-list__name-link">
-                        {label}
-                      </Link>
                     </div>
-                    <p className={`wf-list__status-pill wf-list__status-pill--${status.tone}`}>
-                      <span className="wf-list__status-dot" aria-hidden="true" />
-                      {status.label}
-                    </p>
                     <div className="wf-list__owner-wrap">
                       <OwnerCell workflow={workflow} />
-                      {workflow.id && (
-                        <BookmarkButton
-                          workflowId={workflow.id}
-                          name={label}
-                          bookmarked={workflow.bookmarked}
-                        />
-                      )}
                     </div>
                     <CardSample showcase={showcase} />
-                    <dl className="wf-list__grid-meta">
-                      <div>
-                        <dt>{t('workflow.list.column.steps')}</dt>
-                        <dd>{stepCount(steps.length, t)}</dd>
+                    <div className="wf-list__grid-foot">
+                      <span className="wf-list__steps-chip">{stepCount(steps.length, t)}</span>
+                      <div className="wf-list__grid-actions">
+                        {workflow.id && (
+                          <BookmarkButton
+                            workflowId={workflow.id}
+                            name={label}
+                            bookmarked={workflow.bookmarked}
+                            showLabel
+                          />
+                        )}
+                        <Link
+                          to={href}
+                          className="cortex-btn cortex-btn--ghost wf-list__run-btn"
+                          title={t('workflow.list.runTitle')}
+                          aria-label={t('workflow.list.runNamed', { name: label })}
+                        >
+                          <Play size={14} weight="regular" aria-hidden="true" />
+                          {t('workflow.list.runShort')}
+                        </Link>
                       </div>
-                    </dl>
-                    <div className="wf-list__actions">
-                      <Link
-                        to={`/workflows/${workflow.id}`}
-                        className="cortex-btn cortex-btn--icon wf-list__run-btn"
-                        title={t('workflow.list.runTitle')}
-                        aria-label={t('workflow.list.runNamed', { name: label })}
-                      >
-                        <Play size={14} weight="regular" aria-hidden="true" />
-                      </Link>
                     </div>
                   </li>
                 );

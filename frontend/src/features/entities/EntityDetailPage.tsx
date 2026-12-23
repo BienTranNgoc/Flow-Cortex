@@ -158,6 +158,10 @@ export function EntityDetailPage() {
 
       <div className="entities-detail__heading">
         <PageHeading
+          breadcrumbs={[
+            { label: t('common.nav.entities'), to: '/entities' },
+            { label: entity.name },
+          ]}
           title={entity.name}
           actions={
             <div className="entities-inline">

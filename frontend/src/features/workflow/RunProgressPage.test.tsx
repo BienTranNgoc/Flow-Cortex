@@ -259,6 +259,37 @@ describe('RunProgressPage', () => {
     expect(screen.queryByText('Charged 0 / estimate 25 credits')).not.toBeInTheDocument();
   });
 
+  it('sends a check recorded by the CV Checker page back to the run history', async () => {
+    stubApi({
+      'GET /api/v1/runs/r1': {
+        status: 200,
+        body: run([step({ id: 'r1', type: 'evaluate_cv', status: 'completed' })], {
+          status: 'completed',
+        }),
+      },
+    });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/workflows/w1/runs/r1']}>
+          <Routes>
+            <Route path="/workflows/:workflowId/runs/:runId" element={<RunProgressPage />} />
+            <Route path="/runs" element={<p>history</p>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('history')).toBeInTheDocument();
+  });
+
+  it("shows a run of a member's own workflow that only evaluates a CV", async () => {
+    renderRun(
+      run([step({ type: 'evaluate_cv', status: 'completed' })], { status: 'completed' }),
+    );
+
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
+  });
+
   it('shows placeholders in a busy region, with the loading label, while the run loads', () => {
     stubApi({ 'GET /api/v1/runs/r1': () => new Promise<FakeReply>(() => {}) });
     const { container } = renderRoute(
@@ -1821,7 +1852,9 @@ describe('RunProgressPage', () => {
 
       expect(await screen.findByRole('heading', { name: 'Run completed' })).toBeInTheDocument();
       expect(screen.queryByRole('region', { name: 'Steps' })).not.toBeInTheDocument();
-      expect(screen.queryByRole('list')).not.toBeInTheDocument();
+      // The breadcrumb is the page's only list: no step is listed.
+      const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
+      expect(screen.getAllByRole('list')).toEqual([within(breadcrumb).getByRole('list')]);
       expect(document.querySelector('.step-detail')).toBeNull();
     });
 
@@ -2694,12 +2727,22 @@ describe('RunProgressPage', () => {
         }
         return item;
       });
-      stubApi({ 'GET /api/v1/runs/r1': { status: 200, body: run(steps, { status: 'completed' }) } });
+      // On the canvas each completed video step asks for the link of its own preview.
+      const preview = {
+        status: 200,
+        body: { url: 'http://localhost:9000/out/clip.mp4', expiresAt: '2099-01-01T00:00:00Z' },
+      };
+      stubApi({
+        'GET /api/v1/runs/r1': { status: 200, body: run(steps, { status: 'completed' }) },
+        'GET /api/v1/runs/r1/steps/5/outputs/clip.mp4/url': preview,
+        'GET /api/v1/runs/r1/steps/6/outputs/clip.mp4/url': preview,
+        'GET /api/v1/runs/r1/steps/7/outputs/video.mp4/url': preview,
+      });
       renderRoute('/runs/:runId', '/runs/r1', <RunProgressPage />);
 
       const details = await screen.findByRole('button', { name: 'Run details' }, { timeout: 4000 });
       await user.click(details);
-      const script = await screen.findByRole('button', { name: /Draft script|Write script|Generate script/i });
+      const script =await screen.findByRole('button', { name: /Draft script|Write script|Generate script/i });
       expect(script).toHaveAttribute('aria-pressed', 'false');
       script.focus();
       await user.keyboard('{Enter}');

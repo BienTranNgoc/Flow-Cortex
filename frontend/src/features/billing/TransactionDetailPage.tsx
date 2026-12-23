@@ -38,6 +38,10 @@ export function TransactionDetailPage() {
         </Link>
       )}
       <PageHeading
+        breadcrumbs={[
+          { label: t('billing.detail.back'), to: HISTORY_PATH },
+          { label: t('billing.detail.title') },
+        ]}
         title={t('billing.detail.title')}
         actions={
           lookup.data?.kind === 'found' && <Status transaction={lookup.data.transaction} />
