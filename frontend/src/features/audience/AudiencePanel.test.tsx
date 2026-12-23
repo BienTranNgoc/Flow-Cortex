@@ -29,7 +29,8 @@ const LINES = ['Câu một', 'Câu hai', 'Câu ba', 'Câu bốn', 'Câu năm'];
 
 function task(lines: readonly string[] = LINES, extra: object = {}) {
   const segments = lines.map((vi, position) => ({
-    index: position,
+    // From 1, as real segments: a position sent instead must not pass.
+    index: position + 1,
     startMs: position * 3000,
     endMs: position * 3000 + 2500,
     zh: '大家好',
@@ -54,9 +55,9 @@ function viewer(
 }
 
 const VIEWERS = [
-  viewer('fast_scroller', 1, 'Mở đầu chưa nói clip về gì'),
-  viewer('story_follower', 4, 'Mạch bị đứt'),
-  viewer('detail_seeker', 4, null),
+  viewer('fast_scroller', 2, 'Mở đầu chưa nói clip về gì'),
+  viewer('story_follower', 5, 'Mạch bị đứt'),
+  viewer('detail_seeker', 5, null),
   viewer('ad_skipper', null),
   viewer('half_listener', null),
 ];
@@ -132,7 +133,10 @@ describe('AudiencePanel', () => {
     expect(await ready()).toHaveTextContent('Simulation ready. 2 of 5 watch to the end.');
     expect(simulations(calls)).toHaveLength(1);
     expect(simulations(calls)[0]?.body).toEqual({
-      lines: LINES.map((vi, index) => ({ index, vi: index === 2 ? 'Câu ba mới' : vi })),
+      lines: LINES.map((vi, position) => ({
+        index: position + 1,
+        vi: position === 2 ? 'Câu ba mới' : vi,
+      })),
     });
 
     const rows = itemsOf('What each viewer does');
@@ -247,6 +251,10 @@ describe('AudiencePanel', () => {
     expect(screen.getByText(OUTDATED)).toBeInTheDocument();
     expect(screen.getByText('2 of 5 watch to the end.')).toBeInTheDocument();
 
+    await user.type(box(2), '{Backspace}');
+    expect(button('Try again')).toHaveAttribute('aria-disabled', 'true');
+    await user.type(box(2), '!');
+
     await press('Try again');
     expect(await ready()).toHaveTextContent('All five watch to the end.');
     expect(screen.queryByText(FAILED)).not.toBeInTheDocument();
@@ -325,6 +333,29 @@ describe('AudiencePanel', () => {
     expect(screen.getByText(INTRO)).toBeInTheDocument();
     expect(button('Ask 5 virtual viewers')).toHaveAttribute('aria-disabled', 'false');
     expect(box(3)).toHaveFocus();
+  });
+
+  it('announces no result when an approval drops the second run', async () => {
+    const second = late();
+    const replies: Handler[] = [answer(), second.handler];
+    const { user } = await open(
+      () => {
+        const next = replies.shift() ?? refusal(500);
+        return typeof next === 'function' ? next() : next;
+      },
+      { [APPROVE]: refusal(500) },
+    );
+    await press();
+    await ready();
+    await user.type(box(2), '!');
+    await press('Run again');
+    await user.click(button('Approve'));
+
+    await waitFor(() => expect(button('Approve')).toHaveAttribute('aria-disabled', 'false'));
+    expect(screen.queryByText(/^Simulation ready/)).not.toBeInTheDocument();
+    expect(screen.getByText(OUTDATED)).toBeInTheDocument();
+    await second.send(answer(ALL_STAY));
+    expect(screen.queryByText('All five watch to the end.')).not.toBeInTheDocument();
   });
 
   it('is locked while the approval is being sent', async () => {

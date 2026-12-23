@@ -23,10 +23,12 @@ final class AudienceAnswer {
     private static final int MAX_REASON = 120;
     /** Number words such as "một" and "hai" are allowed: hiding every reason with them would leave few. */
     private static final Pattern AMOUNT = Pattern.compile("[\\p{N}\\p{Sc}%％]|" + DubRuleCheck.WORD_START
-            + "(?:nghìn|ngàn|triệu|tỷ|tỉ(?!\\s+mỉ)|trăm|chục|rưỡi|nửa giá|miễn phí)" + DubRuleCheck.WORD_END,
+            + "(?:nghìn|ngàn|triệu|(?:tỷ|tỉ)(?!\\s+(?:mỉ|lệ))|trăm|mươi|chục|rưỡi|nửa giá|miễn phí"
+            + "|(?:một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|mấy|vài)\\s+đồng)" + DubRuleCheck.WORD_END,
             DubRuleCheck.IGNORE_CASE);
-    private static final Pattern LINK = Pattern.compile("://|www\\.|[\\p{L}\\p{N}-]\\.[a-z]{2,}"
-            + DubRuleCheck.WORD_END, DubRuleCheck.IGNORE_CASE);
+    /** Known endings only: a full stop without a space after it is an ordinary slip. */
+    private static final Pattern LINK = Pattern.compile("://|www\\.|[\\p{L}\\p{N}-]\\."
+            + "(?:com|net|org|vn|shop|store|app|io|ly|link)" + DubRuleCheck.WORD_END, DubRuleCheck.IGNORE_CASE);
     /** Chinese or any other script, and invisible characters, which could split a refused word. */
     private static final Pattern UNREADABLE = Pattern.compile("[\\p{IsHan}\\p{Cf}]|[\\p{L}&&[^\\p{IsLatin}]]");
     private static final Pattern SWEARING = Pattern.compile(DubRuleCheck.WORD_START

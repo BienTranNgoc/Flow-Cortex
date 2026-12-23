@@ -111,6 +111,8 @@ class AudienceAnswerTest {
     @ValueSource(strings = {
         "nên giảm còn 99 nghìn",
         "giảm còn chín mươi chín nghìn",
+        "giảm còn chín mươi chín đồng",
+        "Bớt năm đồng cũng vẫn đắt",
         "Giá cả TRIỆU đồng nghe đã ngại",
         "Một nửa  giá thì nghe quá",
         "Thấy chữ miễn phí là biết quảng cáo",
@@ -137,6 +139,9 @@ class AudienceAnswerTest {
         "Hai câu liền nói cùng một ý...",
         "Chưa đủ rõ, người nguội dần",
         "Nói chưa tỉ mỉ nên vẫn mơ hồ",
+        "Kể không tỷ mỉ, tỷ lệ cũng khó hiểu",
+        "Năm ý dồn một câu, tôi không đồng ý",
+        "Câu này dài.Nghe mệt",
         "Lời chào hàng đến hơi sớm."})
     void anOrdinaryReasonIsShownComposed(String reason) {
         assertThat(shown(reason)).isEqualTo(reason);

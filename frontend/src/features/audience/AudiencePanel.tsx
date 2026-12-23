@@ -90,7 +90,7 @@ export function AudiencePanel({
   onGoToLine,
 }: Readonly<AudiencePanelProps>) {
   const titleId = useId();
-  const { verdicts, problem, running, outdated } = audience;
+  const { verdicts, problem, running, outdated, answered } = audience;
   const hasResult = verdicts.length > 0;
   const limit = scriptLimit(lines);
   const reload = !running && problem?.next === 'reload';
@@ -119,7 +119,7 @@ export function AudiencePanel({
       )}
       {/* One element through every state, so a screen reader hears the result arrive. */}
       <p role="status" className={message ? undefined : 'visually-hidden'}>
-        {message ?? (hasResult ? `Simulation ready. ${summary(verdicts)}` : '')}
+        {message ?? (hasResult && answered ? `Simulation ready. ${summary(verdicts)}` : '')}
       </p>
       <div aria-live="polite">
         {outdated && !running && (

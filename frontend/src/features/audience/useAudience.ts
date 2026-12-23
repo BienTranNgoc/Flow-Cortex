@@ -47,7 +47,9 @@ export function useAudience({ runId, taskId, segments, lines }: Readonly<Audienc
     running: simulate.isPending,
     outdated,
     /** False when these lines were answered, or refused in a way that asking again won't mend. */
-    canAsk: failure?.problem.next === 'retry' || !unchanged,
+    canAsk: !unchanged || (failure?.problem.next === 'retry' && (result === null || outdated)),
+    /** An answer has just arrived; false once a later run was dropped. */
+    answered: simulate.isSuccess,
     ask: () => {
       if (sending.current) return;
       sending.current = true;

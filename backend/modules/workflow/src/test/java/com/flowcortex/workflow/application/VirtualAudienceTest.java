@@ -160,6 +160,14 @@ class VirtualAudienceTest {
     }
 
     @Test
+    void twentyThousandCharactersAreStillRead() {
+        when(gemini.generateJsonOnce(anyString(), anyString(), anyString())).thenReturn(answer(3, "Hơi lan man"));
+        List<Line> lines = List.of(new Line(3, "ấ".repeat(20_000)), new Line(7, ""), new Line(8, ""));
+
+        assertThat(simulate(dub(), waitingTask(segments(3, 7, 8)), lines)).hasSize(5);
+    }
+
+    @Test
     void threeHundredLinesAreStillRead() {
         when(gemini.generateJsonOnce(anyString(), anyString(), anyString())).thenReturn(answer(300, "Hơi lan man"));
         int[] indexes = IntStream.rangeClosed(1, 300).toArray();

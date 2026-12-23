@@ -1,4 +1,5 @@
 import type { ViewerResponse, ViewerResponseViewer } from '@flow-cortex/api-client';
+import { lineLength } from '../workflow/dubSegments';
 
 interface Viewer {
   key: ViewerResponseViewer;
@@ -92,6 +93,6 @@ const MAX_CHARS = 20_000;
 /** Why these lines cannot be simulated; the server applies the same limits. */
 export function scriptLimit(lines: readonly string[]): 'empty' | 'too-long' | null {
   if (lines.every((line) => line.trim() === '')) return 'empty';
-  const chars = lines.reduce((total, line) => total + line.length, 0);
+  const chars = lines.reduce((total, line) => total + lineLength(line), 0);
   return lines.length > MAX_LINES || chars > MAX_CHARS ? 'too-long' : null;
 }

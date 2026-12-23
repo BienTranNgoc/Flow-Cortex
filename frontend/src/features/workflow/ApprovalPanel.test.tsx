@@ -1,7 +1,7 @@
 import { setToken } from '@flow-cortex/api-client';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { renderRoute, stubApi, type Handler } from '../../test/fakeApi';
+import { renderRoute, stubApi, type FakeReply, type Handler } from '../../test/fakeApi';
 import { ApprovalPanel } from './ApprovalPanel';
 
 const APPROVE = 'POST /api/v1/review-tasks/t1/approve';
@@ -492,5 +492,30 @@ describe('ApprovalPanel — a dub review', () => {
     await waitFor(() =>
       expect(calls.filter((call) => call.path.endsWith('/reject'))).toHaveLength(1),
     );
+  });
+
+  it('drops a simulation that answers after the video was cancelled', async () => {
+    const user = userEvent.setup();
+    let arrive: () => void = () => {};
+    renderDub({
+      [REJECT]: refusal(500, 'boom'),
+      'POST /api/v1/review-tasks/t1/audience-simulations': () =>
+        new Promise<FakeReply>((resolve) => {
+          arrive = () => resolve(refusal(500, 'boom'));
+        }),
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Ask 5 virtual viewers' }));
+    expect(await screen.findByText(/^Five virtual viewers are reading/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel this video' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm' }));
+    expect(await screen.findByText(/^Couldn't cancel this video/)).toBeInTheDocument();
+    expect(screen.queryByText(/^Five virtual viewers are reading/)).not.toBeInTheDocument();
+
+    await act(async () => {
+      arrive();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(screen.queryByText(/^The simulation didn't work/)).not.toBeInTheDocument();
   });
 });
