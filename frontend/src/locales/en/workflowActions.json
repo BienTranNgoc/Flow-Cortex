@@ -2,6 +2,8 @@
   "bookmark": {
     "save": "Save {{name}}",
     "unsave": "Remove {{name}} from saved",
+    "shortSave": "Save",
+    "shortSaved": "Saved",
     "filterSaved": "Saved only",
     "filterEmpty": "You have not saved any workflow yet.",
     "gone": "This workflow is no longer available.",

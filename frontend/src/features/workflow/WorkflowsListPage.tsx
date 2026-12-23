@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { WorkflowResponse } from '@flow-cortex/api-client';
-import { coverForWorkflow } from '../../app/home/workflowCover';
+import { WorkflowCoverMedia } from '../../app/home/WorkflowCoverMedia';
 import { PageContainer } from '../../app/layout/PageContainer';
 import { PageHeading } from '../../app/PageHeading';
 import { Skeleton } from '../../app/Skeleton';
@@ -130,7 +130,10 @@ export function WorkflowsListPage() {
         }
         actions={
           <>
-            <Link to="/builder/dashboard" className="action-link">
+            <Link to="/check-cv" className="cortex-btn cortex-btn--ghost">
+              {t('cvCheck.pageTitle')}
+            </Link>
+            <Link to="/builder/dashboard" className="cortex-btn cortex-btn--ghost">
               {t('workflow.builderDashboard.linkLabel')}
             </Link>
             <NewWorkflowButton />
@@ -326,56 +329,49 @@ export function WorkflowsListPage() {
                 const status = statusFromMeta(workflow, t);
                 const steps = workflow.steps ?? [];
                 const label = safeName(workflow, t);
-                const cover = coverForWorkflow(workflow);
                 return (
                   <li key={workflow.id} className="wf-list__grid-card">
-                    {cover && (
-                      <div className="wf-list__grid-cover" aria-hidden="true">
-                        <img
-                          src={cover.src}
-                          alt=""
-                          className="wf-list__grid-cover-img"
-                          loading="lazy"
-                        />
-                      </div>
-                    )}
-                    <div className="wf-list__name">
-                      <span className="wf-list__icon" aria-hidden="true">
-                        <WorkflowIcon icon={iconForWorkflow(label)} size={18} />
-                      </span>
-                      <Link to={`/workflows/${workflow.id}`} className="wf-list__name-link">
-                        {label}
-                      </Link>
+                    <div className="wf-list__grid-cover" aria-hidden="true">
+                      <WorkflowCoverMedia workflow={workflow} />
                     </div>
-                    <p className={`wf-list__status-pill wf-list__status-pill--${status.tone}`}>
-                      <span className="wf-list__status-dot" aria-hidden="true" />
-                      {status.label}
-                    </p>
+                    <div className="wf-list__grid-head">
+                      <div className="wf-list__name">
+                        <span className="wf-list__icon" aria-hidden="true">
+                          <WorkflowIcon icon={iconForWorkflow(label)} size={18} />
+                        </span>
+                        <Link to={`/workflows/${workflow.id}`} className="wf-list__name-link">
+                          {label}
+                        </Link>
+                      </div>
+                      <span className={`wf-list__status-pill wf-list__status-pill--${status.tone}`}>
+                        <span className="wf-list__status-dot" aria-hidden="true" />
+                        {status.label}
+                      </span>
+                    </div>
                     <div className="wf-list__owner-wrap">
                       <OwnerCell workflow={workflow} />
-                      {workflow.id && (
-                        <BookmarkButton
-                          workflowId={workflow.id}
-                          name={label}
-                          bookmarked={workflow.bookmarked}
-                        />
-                      )}
                     </div>
-                    <dl className="wf-list__grid-meta">
-                      <div>
-                        <dt>{t('workflow.list.column.steps')}</dt>
-                        <dd>{stepCount(steps.length, t)}</dd>
+                    <div className="wf-list__grid-foot">
+                      <span className="wf-list__steps-chip">{stepCount(steps.length, t)}</span>
+                      <div className="wf-list__grid-actions">
+                        {workflow.id && (
+                          <BookmarkButton
+                            workflowId={workflow.id}
+                            name={label}
+                            bookmarked={workflow.bookmarked}
+                            showLabel
+                          />
+                        )}
+                        <Link
+                          to={`/workflows/${workflow.id}`}
+                          className="cortex-btn cortex-btn--ghost wf-list__run-btn"
+                          title={t('workflow.list.runTitle')}
+                          aria-label={t('workflow.list.runNamed', { name: label })}
+                        >
+                          <Play size={14} weight="regular" aria-hidden="true" />
+                          {t('workflow.list.runShort')}
+                        </Link>
                       </div>
-                    </dl>
-                    <div className="wf-list__actions">
-                      <Link
-                        to={`/workflows/${workflow.id}`}
-                        className="cortex-btn cortex-btn--icon wf-list__run-btn"
-                        title={t('workflow.list.runTitle')}
-                        aria-label={t('workflow.list.runNamed', { name: label })}
-                      >
-                        <Play size={14} weight="regular" aria-hidden="true" />
-                      </Link>
                     </div>
                   </li>
                 );

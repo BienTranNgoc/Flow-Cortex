@@ -56,6 +56,7 @@ import { EntityDetailPage } from './features/entities/EntityDetailPage';
 import { EntityFormPage } from './features/entities/EntityFormPage';
 import { SchedulesFeatureGate } from './features/schedules/SchedulesFeatureGate';
 import { SchedulesPage } from './features/schedules/SchedulesPage';
+import { TrashPage } from './features/trash/TrashPage';
 import { NotificationPreferencesLayout } from './features/notifications/NotificationPreferencesLayout';
 import { NotificationPreferencesPage } from './features/notifications/NotificationPreferencesPage';
 import { NotificationsPage } from './features/notifications/NotificationsPage';
@@ -250,6 +251,7 @@ export function App() {
                   </DriveFeatureGate>
                 }
               />
+              <Route path="trash" element={<TrashPage />} />
               <Route path="docs" element={<DocsPage />} />
               <Route path="docs/api" element={<DocsPage initialTab="api" />} />
               <Route path="docs/guides" element={<DocsPage initialTab="guides" />} />

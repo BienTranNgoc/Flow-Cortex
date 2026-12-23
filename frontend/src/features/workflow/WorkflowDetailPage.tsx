@@ -240,6 +240,10 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
       {(!isAdVideo || workflowQuery.isError) && (
         <>
           <PageHeading
+            breadcrumbs={[
+              { label: t('common.nav.workflows'), to: '/workflows' },
+              { label: workflow?.name ?? t('workflow.detail.heading') },
+            ]}
             title={workflow?.name ?? t('workflow.detail.heading')}
             actions={
               workflow && !isAdVideo && (

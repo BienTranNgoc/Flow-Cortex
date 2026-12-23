@@ -43,6 +43,7 @@ describe('SidebarNav', () => {
       'Runs',
       'Assets',
       'Entities',
+      'Recently deleted',
       'Integrations',
     ]);
     expect(within(nav).getByRole('link', { name: 'Chat' })).toHaveAttribute('href', '/chat');
@@ -63,6 +64,7 @@ describe('SidebarNav', () => {
       'Assets',
       'Entities',
       'Drive',
+      'Recently deleted',
       'Integrations',
     ]);
     expect(within(nav).getByRole('link', { name: 'Drive' })).toHaveAttribute('href', '/drive');
@@ -85,6 +87,7 @@ describe('SidebarNav', () => {
       'Assets',
       'Entities',
       'Drive',
+      'Recently deleted',
       'Integrations',
     ]);
   });
@@ -102,6 +105,7 @@ describe('SidebarNav', () => {
       'Runs',
       'Assets',
       'Entities',
+      'Recently deleted',
       'Integrations',
     ]);
     expect(within(nav).getByRole('link', { name: 'Assets' })).toHaveAttribute('href', '/assets');

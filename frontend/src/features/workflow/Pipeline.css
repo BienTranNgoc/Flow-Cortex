@@ -145,6 +145,14 @@ button.pipeline-node:hover {
   font-weight: 700;
 }
 
+.run-canvas__node .pipeline-name {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.25;
+}
+
 .pipeline-glyph {
   flex: none;
 }

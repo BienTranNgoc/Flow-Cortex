@@ -97,7 +97,7 @@ export function RetryRunControl({ runId, workflowId, steps }: Readonly<RetryRunC
       </select>
       <button
         type="button"
-        className="btn-secondary run-resume-btn"
+        className="cortex-btn cortex-btn--secondary run-resume-btn"
         aria-busy={retry.isPending}
         disabled={retry.isPending}
         onClick={() => send(false)}

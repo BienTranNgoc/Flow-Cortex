@@ -9,6 +9,7 @@ import {
   Images,
   PlayCircle,
   PlugsConnected,
+  Trash,
 } from '@phosphor-icons/react';
 import { DOCS_ICON, primaryNavItems } from './navItems';
 
@@ -28,6 +29,7 @@ describe('primaryNavItems', () => {
       'Runs',
       'Assets',
       'Entities',
+      'Recently deleted',
       'Integrations',
     ]);
   });
@@ -45,6 +47,7 @@ describe('primaryNavItems', () => {
       ['Runs', PlayCircle],
       ['Assets', Images],
       ['Entities', IdentificationCard],
+      ['Recently deleted', Trash],
       ['Integrations', PlugsConnected],
     ]);
     expect(DOCS_ICON).toBe(BookOpen);
@@ -60,6 +63,7 @@ describe('primaryNavItems', () => {
       'Runs',
       'Assets',
       'Entities',
+      'Recently deleted',
       'Integrations',
     ]);
     expect(withChat.find((item) => item.label === 'Chat')?.to).toBe('/chat');

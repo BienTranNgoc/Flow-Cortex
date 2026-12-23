@@ -1,5 +1,6 @@
 .integrations {
-  max-width: 1120px;
+  max-width: var(--content-max);
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
@@ -121,11 +122,17 @@
 
 .integrations-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+@media (min-width: 640px) {
+  .integrations-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (min-width: 1200px) {
@@ -145,10 +152,24 @@
   border-radius: var(--radius-lg);
   background: var(--card-surface);
   box-shadow: var(--shadow-sm);
+  transition:
+    border-color var(--dur-quick) var(--ease-standard),
+    transform var(--dur-quick) var(--ease-standard);
 }
 
-.integrations-card:hover {
+.integrations-card:not(.integrations-card--coming_soon):hover {
   border-color: var(--card-edge-strong);
+  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .integrations-card {
+    transition: none;
+  }
+
+  .integrations-card:not(.integrations-card--coming_soon):hover {
+    transform: none;
+  }
 }
 
 .integrations-card--coming_soon {

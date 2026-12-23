@@ -32,6 +32,7 @@
   },
   "nav": {
     "homeLink": "FlowCortex home",
+    "breadcrumbs": "Breadcrumb",
     "label": "Main navigation",
     "home": "Home",
     "explore": "Explore",
@@ -42,6 +43,7 @@
     "assets": "Assets",
     "entities": "Entities",
     "drive": "Drive",
+    "trash": "Recently deleted",
     "integrations": "Integrations",
     "docs": "Docs",
     "docsGroup": "Docs sections",
@@ -155,6 +157,7 @@
     "recentRunsTitle": "Continue recent work",
     "viewAllHistory": "View all history",
     "emptyRecentRuns": "No recent runs yet. Pick a workflow above to get started.",
+    "recentCredits": "{{amount}} credits",
     "recentAction": {
       "review": "Review checkpoint now",
       "completed": "View & download output",
@@ -202,6 +205,47 @@
       "approveOnRuns": "<strong>Approve a step.</strong> When a run hits an approval checkpoint, it stays <em>Waiting for review</em> on the <runsLink>Runs</runsLink> page until you act.",
       "approveOnRun": "<strong>Approve a step.</strong> When a run hits an approval checkpoint, it stays <em>Waiting for review</em> on the run page until you act.",
       "byoProvider": "<strong>Bring your own AI provider.</strong> Add a key on the <integrationsLink>Integrations</integrationsLink> page; any workflow that needs that model will pick it up automatically."
+    }
+  },
+  "trash": {
+    "title": "Recently deleted",
+    "lede": "Deleted items stay here temporarily so you can restore them before automatic cleanup.",
+    "loading": "Loading recently deleted items…",
+    "empty": "No recently deleted items.",
+    "searchLabel": "Search recently deleted items",
+    "searchPlaceholder": "Search by name…",
+    "filterLabel": "Filter by item type",
+    "meta": "Deleted {{deletedAt}} · {{days}} days left",
+    "types": {
+      "all": "All",
+      "asset": "Assets",
+      "entity": "Entities",
+      "workflow": "Workflows",
+      "drive_item": "Drive"
+    },
+    "actions": {
+      "restore": "Restore",
+      "purge": "Delete forever",
+      "empty": "Empty all",
+      "cancel": "Cancel"
+    },
+    "confirm": {
+      "purgeTitle": "Delete this item forever?",
+      "purgeDesc": "\"{{name}}\" will be permanently deleted and cannot be restored.",
+      "emptyTitle": "Clear recently deleted items?",
+      "emptyDesc": "All matching items will be permanently deleted and cannot be restored."
+    },
+    "status": {
+      "restored": "Restored \"{{name}}\".",
+      "purged": "Permanently deleted \"{{name}}\".",
+      "emptied": "Cleared recently deleted items."
+    },
+    "errors": {
+      "loadFailed": "Could not load recently deleted items.",
+      "restoreFailed": "Could not restore this item. Try again.",
+      "restoreSkipped": "This item could not be restored due to a conflict or missing target.",
+      "purgeFailed": "Could not permanently delete this item. Try again.",
+      "emptyFailed": "Could not clear recently deleted items. Try again."
     }
   }
 }

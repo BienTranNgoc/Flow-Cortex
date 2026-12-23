@@ -1,7 +1,7 @@
 .drive-page {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 1.25rem;
   min-width: 0;
   /* Keeps the card grids to six columns on very wide screens. */
   max-width: 90rem;

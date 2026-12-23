@@ -799,6 +799,7 @@
     "stepCount_other": "{{n}} bước",
     "rowActions": "Thao tác trên dòng",
     "runTitle": "Chạy quy trình",
+    "runShort": "Chạy",
     "runNamed": "Chạy {{name}}",
     "showing_one": "Đang hiển thị {{shown}} trên {{total}} quy trình",
     "showing_other": "Đang hiển thị {{shown}} trên {{total}} quy trình"

@@ -90,8 +90,8 @@
 
 .wf-list__saved-btn {
   padding: 0.3rem 0.85rem;
-  min-height: var(--target-min);
-  min-width: var(--target-min);
+  min-height: var(--control-h);
+  min-width: var(--control-h);
   border-radius: var(--radius-pill);
   border: 1px solid var(--border-subtle);
   background: transparent;
@@ -203,8 +203,10 @@
 
 .wf-list__name {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.6rem;
+  min-width: 0;
+  flex: 1;
 }
 
 .wf-list__name div {
@@ -232,6 +234,7 @@
   font-weight: 600;
   color: var(--ink);
   text-decoration: none;
+  overflow-wrap: anywhere;
 }
 
 .wf-list__name-link:hover {
@@ -253,7 +256,10 @@
 .wf-list__status-pill {
   display: inline-flex;
   align-items: center;
+  align-self: flex-start;
+  flex-shrink: 0;
   gap: 0.4rem;
+  margin: 0;
   padding: 0.2rem 0.55rem;
   border-radius: 999px;
   font-size: 0.78rem;
@@ -270,18 +276,18 @@
 }
 
 .wf-list__status-pill--active {
-  background: color-mix(in srgb, var(--green-bright) 18%, transparent);
-  color: var(--green-bright);
+  background: var(--status-success-bg);
+  color: var(--status-success-fg);
 }
 
 .wf-list__status-pill--failed {
-  background: color-mix(in srgb, var(--red) 22%, transparent);
-  color: var(--red-light);
+  background: var(--status-danger-bg);
+  color: var(--status-danger-fg);
 }
 
 .wf-list__status-pill--attention {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
-  color: var(--accent);
+  background: var(--status-info-bg);
+  color: var(--status-info-fg);
 }
 
 .wf-list__actions {
@@ -323,14 +329,58 @@
 }
 
 .wf-list__run-btn {
+  gap: 0.35rem;
+  flex-shrink: 0;
+  white-space: nowrap;
+  min-height: var(--control-h);
+  padding: 0.3rem 0.75rem;
   color: var(--primary);
   border-color: var(--chrome-border);
+  font-size: 0.82rem;
+  font-weight: 600;
 }
 
 .wf-list__run-btn:hover {
   color: var(--primary-hover);
   background: var(--chrome-active);
   border-color: var(--primary);
+}
+
+.wf-list__grid-head {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.wf-list__grid-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: auto;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.wf-list__grid-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.wf-list__steps-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius-pill);
+  background: var(--paper-3);
+  color: var(--ink-3);
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .wf-list__actions-col {
@@ -382,7 +432,7 @@
 
 .wf-list__owner-avatar[data-tone='green'] {
   background: var(--tone-green-bg);
-  color: var(--green-bright);
+  color: var(--status-success-fg);
 }
 
 .wf-list__owner-avatar[data-tone='rose'] {

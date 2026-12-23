@@ -293,14 +293,12 @@ export function BatchDetailPage() {
   return (
     <div className="batch-detail">
       <PageHeading
+        breadcrumbs={[
+          { label: t('common.nav.runs'), to: '/runs' },
+          { label: t('batches.detail.back'), to: '/runs/batches' },
+          { label: name },
+        ]}
         title={name}
-        lede={
-          <>
-            <Link className="batch-link" to="/runs/batches">
-              {t('batches.detail.back')}
-            </Link>
-          </>
-        }
       />
       <div className="batch-detail__head">
         <BatchStatusPill status={batch.status} />

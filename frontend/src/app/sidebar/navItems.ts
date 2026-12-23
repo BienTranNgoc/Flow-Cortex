@@ -9,6 +9,7 @@ import {
   Images,
   PlayCircle,
   PlugsConnected,
+  Trash,
   type Icon,
 } from '@phosphor-icons/react';
 import type { TFunction } from 'i18next';
@@ -58,6 +59,7 @@ const DATA_ITEMS: readonly NavEntry[] = [
 ];
 
 const DRIVE_ENTRY: NavEntry = { to: '/drive', labelKey: 'common.nav.drive', icon: HardDrives };
+const TRASH_ENTRY: NavEntry = { to: '/trash', labelKey: 'common.nav.trash', icon: Trash };
 
 const SYSTEM_ITEMS: readonly NavEntry[] = [
   { to: '/integrations', labelKey: 'common.nav.integrations', icon: PlugsConnected },
@@ -88,7 +90,10 @@ export function primaryNavGroups(
     {
       id: 'data',
       label: t('common.nav.groups.data'),
-      items: toItems(options.drive ? [...DATA_ITEMS, DRIVE_ENTRY] : DATA_ITEMS, t),
+      items: toItems(
+        options.drive ? [...DATA_ITEMS, DRIVE_ENTRY, TRASH_ENTRY] : [...DATA_ITEMS, TRASH_ENTRY],
+        t,
+      ),
     },
     {
       id: 'system',

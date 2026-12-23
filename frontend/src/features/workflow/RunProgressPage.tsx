@@ -221,7 +221,14 @@ function RunHeader({
   }
   return (
     <>
-      <PageHeading ref={headingRef} title={runHeading(run.status, t)} />
+      <PageHeading
+        ref={headingRef}
+        breadcrumbs={[
+          { label: t('common.nav.runs'), to: '/runs' },
+          { label: runHeading(run.status, t) },
+        ]}
+        title={runHeading(run.status, t)}
+      />
       <RunMetaRow run={run} />
       {stopButton}
     </>

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { Item, MarketplaceItem } from '@flow-cortex/api-client';
-import { coverForWorkflow } from '../../app/home/workflowCover';
+import { WorkflowCoverMedia } from '../../app/home/WorkflowCoverMedia';
 import { formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { problemDetailOf } from '../../lib/problemMessage';
@@ -62,7 +62,6 @@ export function MarketplaceCard({ item, saved }: Readonly<MarketplaceCardProps>)
   const name = workflow.name ?? t('workflow.marketplace.card.untitled');
   const steps = workflow.steps?.length ?? 0;
   const locale = activeLocale();
-  const cover = coverForWorkflow(workflow);
 
   const press = () => {
     if (!workflow.id || toggle.isPending) return;
@@ -83,11 +82,9 @@ export function MarketplaceCard({ item, saved }: Readonly<MarketplaceCardProps>)
 
   return (
     <article className="mp-card">
-      {cover && (
-        <div className="mp-card__cover" aria-hidden="true">
-          <img src={cover.src} alt="" className="mp-card__cover-img" loading="lazy" />
-        </div>
-      )}
+      <div className="mp-card__cover" aria-hidden="true">
+        <WorkflowCoverMedia workflow={workflow} />
+      </div>
       <div className="mp-card__head">
         <span className="mp-card__icon" aria-hidden="true">
           <WorkflowIcon icon={iconForWorkflow(workflow.name)} size={18} />

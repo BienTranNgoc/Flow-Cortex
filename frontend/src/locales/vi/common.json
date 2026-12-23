@@ -32,6 +32,7 @@
   },
   "nav": {
     "homeLink": "Trang chủ FlowCortex",
+    "breadcrumbs": "Đường dẫn",
     "label": "Điều hướng chính",
     "home": "Trang chủ",
     "explore": "Khám phá",
@@ -41,7 +42,8 @@
     "runs": "Lượt chạy",
     "assets": "Thư viện",
     "entities": "Thực thể",
-    "drive": "Drive",
+    "drive": "Kho tài nguyên",
+    "trash": "Đã xóa gần đây",
     "integrations": "Tích hợp",
     "docs": "Tài liệu",
     "docsGroup": "Các mục tài liệu",
@@ -105,7 +107,7 @@
   "home": {
     "loading": "Đang tải…",
     "loadProfileError": "Không tải được hồ sơ của bạn.",
-    "lede": "Một cú nhấp khởi chạy quy trình sẵn sàng cho sản xuất: lấy nguồn, xử lý, duyệt, xuất.",
+    "lede": "Chạy nhanh các quy trình tự động từ bước nạp dữ liệu, xử lý đến duyệt và xuất kết quả.",
     "promptLabel": "Bạn muốn tạo gì?",
     "promptPlaceholder": "Mô tả video hoặc nội dung bạn muốn…",
     "promptSend": "Bắt đầu trò chuyện",
@@ -139,7 +141,7 @@
     "attentionTitle": "Cần bạn chú ý",
     "attentionEmpty": "Không có lượt chạy nào đang chờ duyệt hoặc xử lý.",
     "attentionDesc": "Theo dõi lượt chạy đang xử lý và các bước chờ bạn duyệt.",
-    "openRuns": "Mở Lượt chạy",
+    "openRuns": "Xem lượt chạy",
     "exploreTemplates": "Khám phá mẫu",
     "popularTitle": "Quy trình nổi bật",
     "tabs": {
@@ -155,6 +157,7 @@
     "recentRunsTitle": "Tiếp tục làm việc gần đây",
     "viewAllHistory": "Xem toàn bộ lịch sử",
     "emptyRecentRuns": "Chưa có lượt chạy nào gần đây. Hãy chọn một quy trình phía trên để bắt đầu.",
+    "recentCredits": "{{amount}} Credit",
     "recentAction": {
       "review": "Duyệt phân cảnh ngay",
       "completed": "Xem & tải kết quả",
@@ -202,6 +205,47 @@
       "approveOnRuns": "<strong>Duyệt một bước.</strong> Khi lượt chạy tới bước duyệt, nó ở trạng thái <em>Chờ duyệt</em> trên trang <runsLink>Lượt chạy</runsLink> cho tới khi bạn xử lý.",
       "approveOnRun": "<strong>Duyệt một bước.</strong> Khi lượt chạy tới bước duyệt, nó ở trạng thái <em>Chờ duyệt</em> trên trang lượt chạy cho tới khi bạn xử lý.",
       "byoProvider": "<strong>Dùng nhà cung cấp AI của riêng bạn.</strong> Thêm khóa trên trang <integrationsLink>Tích hợp</integrationsLink>; mọi quy trình cần mô hình đó sẽ tự động dùng nó."
+    }
+  },
+  "trash": {
+    "title": "Đã xóa gần đây",
+    "lede": "Các mục đã xóa được giữ tạm tại đây để bạn khôi phục trước khi hệ thống tự động dọn sạch.",
+    "loading": "Đang tải danh sách đã xóa gần đây…",
+    "empty": "Chưa có mục nào trong danh sách đã xóa gần đây.",
+    "searchLabel": "Tìm trong mục đã xóa gần đây",
+    "searchPlaceholder": "Tìm theo tên…",
+    "filterLabel": "Lọc theo loại mục",
+    "meta": "Đã xóa {{deletedAt}} · Còn {{days}} ngày",
+    "types": {
+      "all": "Tất cả",
+      "asset": "Thư viện",
+      "entity": "Thực thể",
+      "workflow": "Quy trình",
+      "drive_item": "Drive"
+    },
+    "actions": {
+      "restore": "Khôi phục",
+      "purge": "Xóa vĩnh viễn",
+      "empty": "Dọn sạch",
+      "cancel": "Hủy"
+    },
+    "confirm": {
+      "purgeTitle": "Xóa vĩnh viễn mục này?",
+      "purgeDesc": "\"{{name}}\" sẽ bị xóa vĩnh viễn và không thể khôi phục lại.",
+      "emptyTitle": "Dọn sạch mục đã xóa gần đây?",
+      "emptyDesc": "Tất cả mục đang hiển thị sẽ bị xóa vĩnh viễn và không thể khôi phục."
+    },
+    "status": {
+      "restored": "Đã khôi phục \"{{name}}\".",
+      "purged": "Đã xóa vĩnh viễn \"{{name}}\".",
+      "emptied": "Đã dọn sạch các mục đã xóa gần đây."
+    },
+    "errors": {
+      "loadFailed": "Không tải được danh sách đã xóa gần đây.",
+      "restoreFailed": "Không khôi phục được mục này. Hãy thử lại.",
+      "restoreSkipped": "Mục này chưa thể khôi phục vì xung đột hoặc không còn tồn tại.",
+      "purgeFailed": "Không xóa vĩnh viễn được mục này. Hãy thử lại.",
+      "emptyFailed": "Không dọn sạch được danh sách. Hãy thử lại."
     }
   }
 }

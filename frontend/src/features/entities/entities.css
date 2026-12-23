@@ -1,7 +1,7 @@
 .entities-page {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 1.25rem;
   min-width: 0;
   max-width: var(--content-max, 90rem);
   margin-inline: auto;
@@ -315,6 +315,24 @@
   border-radius: var(--radius-lg);
   background: var(--card-surface);
   box-shadow: var(--shadow-sm);
+  transition:
+    border-color var(--dur-quick) var(--ease-standard),
+    transform var(--dur-quick) var(--ease-standard);
+}
+
+.entities-card:hover {
+  border-color: var(--card-edge-strong);
+  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entities-card {
+    transition: none;
+  }
+
+  .entities-card:hover {
+    transform: none;
+  }
 }
 
 .entities-card:hover {

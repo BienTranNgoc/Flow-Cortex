@@ -2,6 +2,8 @@
   "bookmark": {
     "save": "Lưu {{name}}",
     "unsave": "Bỏ {{name}} khỏi mục đã lưu",
+    "shortSave": "Lưu",
+    "shortSaved": "Đã lưu",
     "filterSaved": "Chỉ mục đã lưu",
     "filterEmpty": "Bạn chưa lưu quy trình nào.",
     "gone": "Quy trình này không còn khả dụng.",

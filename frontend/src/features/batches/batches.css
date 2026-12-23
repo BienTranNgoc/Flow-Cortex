@@ -176,7 +176,7 @@
 
 .batch-error {
   margin: 0;
-  color: var(--pill-error-fg);
+  color: var(--status-danger-fg);
   font-size: 0.88rem;
 }
 
@@ -437,5 +437,5 @@
 }
 
 .batch-rows__error {
-  color: var(--pill-error-fg);
+  color: var(--status-danger-fg);
 }

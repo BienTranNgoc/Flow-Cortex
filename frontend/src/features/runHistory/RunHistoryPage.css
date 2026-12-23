@@ -97,6 +97,13 @@
   overflow: visible;
 }
 
+@media (min-width: 721px) {
+  .run-history__table th:last-child,
+  .run-history__table td:last-child {
+    padding-right: 4.5rem;
+  }
+}
+
 .run-history__table th,
 .run-history__table td {
   padding: 0.625rem 0.75rem;
@@ -129,6 +136,9 @@
 }
 
 .run-row__name {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
   color: var(--ink);
   font-weight: 600;
   text-decoration: none;
@@ -136,7 +146,7 @@
 }
 
 .run-row__name:hover {
-  color: var(--teal);
+  color: var(--primary);
   text-decoration: underline;
 }
 

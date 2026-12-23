@@ -4,6 +4,7 @@
 .page-container {
   width: 100%;
   margin-inline: auto;
+  padding-bottom: var(--support-launcher-clearance);
   min-width: 0;
 }
 
@@ -176,6 +177,14 @@
   align-items: center;
   gap: 0.75rem;
   margin-bottom: 1.25rem;
+}
+
+.page-toolbar--surface {
+  margin-bottom: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--card-surface);
 }
 
 .page-toolbar__search {
