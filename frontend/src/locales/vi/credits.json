@@ -6,6 +6,7 @@
   "chargedSoFarOther": "Đã tính cho lượt chạy này: {{amount}} Điểm",
   "wallet": {
     "aria": "{{amount}} Điểm, {{tier}}. Mở trang cá nhân",
+    "ariaTopup": "{{amount}} Điểm, {{tier}}. Mở trang nạp điểm",
     "used": "Đã dùng {{used}} / {{granted}} Điểm",
     "tier": {
       "ok": "số dư ổn",

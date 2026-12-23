@@ -14,6 +14,7 @@ import com.flowcortex.workflow.api.ReviewTaskView;
 import com.flowcortex.workflow.api.ScriptRevisionView;
 import com.flowcortex.workflow.application.QaQuestions.QaQuestion;
 import com.flowcortex.workflow.application.ReviewDecisionReplay.Kind;
+import com.flowcortex.workflow.application.provider.DubProperties;
 import com.flowcortex.workflow.domain.ReviewTask;
 import com.flowcortex.workflow.domain.RunStatus;
 import com.flowcortex.workflow.domain.ScriptRevision;
@@ -68,6 +69,7 @@ class ReviewTaskServiceImpl implements ReviewTaskService {
     private final ApplicationEventPublisher events;
     private final RunUpdates runUpdates;
     private final MessageSource messages;
+    private final DubProperties dub;
     private final Clock clock;
 
     @Autowired
@@ -78,10 +80,11 @@ class ReviewTaskServiceImpl implements ReviewTaskService {
         ScriptRevisionRepository scriptRevisionRepository,
         ApplicationEventPublisher events,
         RunUpdates runUpdates,
-        MessageSource messages
+        MessageSource messages,
+        DubProperties dub
     ) {
         this(reviewTaskRepository, runStepRepository, workflowRunRepository, scriptRevisionRepository,
-                events, runUpdates, messages, Clock.systemUTC());
+                events, runUpdates, messages, dub, Clock.systemUTC());
     }
 
     ReviewTaskServiceImpl(
@@ -92,6 +95,7 @@ class ReviewTaskServiceImpl implements ReviewTaskService {
         ApplicationEventPublisher events,
         RunUpdates runUpdates,
         MessageSource messages,
+        DubProperties dub,
         Clock clock
     ) {
         this.runUpdates = runUpdates;
@@ -101,6 +105,7 @@ class ReviewTaskServiceImpl implements ReviewTaskService {
         this.scriptRevisionRepository = scriptRevisionRepository;
         this.events = events;
         this.messages = messages;
+        this.dub = dub;
         this.clock = clock;
     }
 
@@ -149,8 +154,11 @@ class ReviewTaskServiceImpl implements ReviewTaskService {
                 throw new UnprocessableEntityException(EMPTY_CONTENT, null,
                         Map.of("reviewedPayload", EMPTY_CONTENT));
             }
-            task.approve(reviewerId, reviewedPayload, decisionKey, now);
-            payload = reviewedPayload != null ? reviewedPayload : task.getOriginalPayload();
+            String approved = reviewedPayload == null ? null : ReviewedSegments.of(task.getOriginalPayload())
+                    .map(segments -> segments.approved(reviewedPayload, dub.charsPerSecond()))
+                    .orElse(reviewedPayload);
+            task.approve(reviewerId, approved, decisionKey, now);
+            payload = approved != null ? approved : task.getOriginalPayload();
         }
         ReviewTaskView view = toView(saveDecision(task), locale);
         events.publishEvent(new ReviewTaskApprovedEvent(

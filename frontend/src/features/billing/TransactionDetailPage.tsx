@@ -9,8 +9,11 @@ import { formatDateTime, formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { RefundBlock } from './RefundBlock';
 import { StatusChip } from './StatusChip';
+import { TOPUPS_PATH } from './topups';
+import { useTopupsAvailable } from './useTopups';
 import { useTransaction } from './useTransactions';
 import './billing.css';
+import './topups.css';
 
 const HISTORY_PATH = '/billing/transactions';
 const CODED_EVENTS: ReadonlySet<string> = new Set(['payment_failed', 'payment_expired']);
@@ -37,7 +40,7 @@ export function TransactionDetailPage() {
         ]}
         title={t('billing.detail.title')}
         actions={
-          lookup.data?.kind === 'found' && <StatusChip status={lookup.data.transaction.status} />
+          lookup.data?.kind === 'found' && <Status transaction={lookup.data.transaction} />
         }
       />
 
@@ -65,25 +68,61 @@ export function TransactionDetailPage() {
   );
 }
 
+function Status({ transaction }: Readonly<{ transaction: TransactionDetailResponse }>) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <StatusChip status={transaction.status} late={transaction.late} />
+      {transaction.simulated && (
+        <span className="status-pill status-pill--draft">{t('billing.topup.test')}</span>
+      )}
+    </>
+  );
+}
+
 function TransactionDetails({ transaction }: Readonly<{ transaction: TransactionDetailResponse }>) {
   const { t } = useTranslation();
   const locale = activeLocale();
   const none = t('billing.none');
+  const { credits } = transaction;
+  const topups = useTopupsAvailable();
   const dateTime = (value: string) => (
     <time dateTime={value}>{formatDateTime(value, locale, EVENT_TIME_FORMAT)}</time>
   );
 
   const facts: readonly { key: string; value: ReactNode }[] = [
-    { key: 'description', value: transaction.description },
+    {
+      key: 'description',
+      value:
+        locale === 'en' && credits != null
+          ? t('billing.topup.orderName', { credits: formatNumber(credits, locale) })
+          : transaction.description,
+    },
     { key: 'kind', value: t(`billing.kind.${transaction.kind}`) },
     {
       key: 'amount',
       value: t('billing.amount', { amount: formatNumber(transaction.amountVnd, locale) }),
     },
-    { key: 'status', value: <StatusChip status={transaction.status} /> },
+    ...(credits != null
+      ? [
+          {
+            key: 'credits',
+            value:
+              transaction.status === 'succeeded'
+                ? t('billing.topup.plus', { credits: formatNumber(credits, locale) })
+                : formatNumber(0, locale),
+          },
+        ]
+      : []),
+    { key: 'status', value: <Status transaction={transaction} /> },
     { key: 'openedAt', value: dateTime(transaction.openedAt) },
     { key: 'paidAt', value: transaction.succeededAt ? dateTime(transaction.succeededAt) : none },
-    { key: 'payType', value: transaction.providerPayType ?? none },
+    {
+      key: 'payType',
+      value: transaction.simulated
+        ? t('billing.topup.payType')
+        : (transaction.providerPayType ?? none),
+    },
     { key: 'orderRef', value: transaction.orderRef },
     { key: 'providerTransactionId', value: transaction.providerTransactionId ?? none },
   ];
@@ -103,8 +142,18 @@ function TransactionDetails({ transaction }: Readonly<{ transaction: Transaction
               </div>
             ))}
           </dl>
+          {topups && transaction.simulated && transaction.status === 'pending' && (
+            <div className="topup-actions">
+              <Link
+                to={`${TOPUPS_PATH}/${transaction.id}`}
+                className="cortex-btn cortex-btn--primary"
+              >
+                {t('billing.topup.continuePayment')}
+              </Link>
+            </div>
+          )}
         </section>
-        <RefundBlock transactionId={transaction.id} />
+        {!transaction.simulated && <RefundBlock transactionId={transaction.id} />}
       </div>
 
       <section className="page-card billing-timeline" aria-labelledby="billing-timeline-title">

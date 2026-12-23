@@ -22,11 +22,15 @@ record TransactionListResponse(
             @Schema(requiredMode = RequiredMode.REQUIRED, allowableValues = {"pending", "succeeded", "failed",
                 "expired", "partially_refunded", "refunded", "disputed"}) String status,
             @Schema(requiredMode = RequiredMode.REQUIRED) Instant openedAt,
-            @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) Instant succeededAt) {
+            @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) Instant succeededAt,
+            @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) Long credits,
+            @Schema(requiredMode = RequiredMode.REQUIRED) boolean simulated,
+            @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) Instant expiresAt,
+            @Schema(requiredMode = RequiredMode.REQUIRED) boolean late) {
 
         static TransactionRow from(Row row) {
             return new TransactionRow(row.id(), row.kind(), row.description(), row.amountVnd(), row.status(),
-                    row.openedAt(), row.succeededAt());
+                    row.openedAt(), row.succeededAt(), row.credits(), row.simulated(), row.expiresAt(), row.late());
         }
     }
 

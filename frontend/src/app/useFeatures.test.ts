@@ -18,6 +18,7 @@ const ALL_OFF = {
   chat: false,
   drive: false,
   schedules: false,
+  simulatedTopups: false,
 };
 
 function setup() {

@@ -6082,6 +6082,101 @@ paths:
         "429":
           description: More than 10 requests or cancels in a minute; Retry-After gives
             the wait
+  /api/v1/billing/topups:
+    post:
+      tags:
+      - topup-orders-controller
+      summary: Open a top-up order for a package on sale
+      description: Returns the open order of the same package when there is one. An
+        open order of another package is replaced only when replaceOrderId names it.
+      operationId: openTopupOrder
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpenTopupRequest"
+        required: true
+      responses:
+        "200":
+          description: The open order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TopupOrderResponse"
+        "401":
+          description: Not signed in
+        "403":
+          description: Payments are not available in the caller's region
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: No such package on sale (code topup_package_not_found)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: "Another order is open (code open_order_exists, with orderId,\
+            \ description, amount and expiresAt)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "503":
+          description: Switched off
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/billing/topups/{orderId}/simulated-notices:
+    post:
+      tags:
+      - topup-orders-controller
+      summary: Send a simulated bank notice for the member's order
+      description: The notice takes the path of a real callback; outcome says what
+        it came to.
+      operationId: simulateTopupNotice
+      parameters:
+      - name: orderId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SimulateNoticeRequest"
+        required: true
+      responses:
+        "200":
+          description: "The order after the notice, with its outcome"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimulatedNoticeResponse"
+        "401":
+          description: Not signed in
+        "404":
+          description: Not the member's order (code topup_order_not_found)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Nothing to send again (code no_notice_to_resend)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "503":
+          description: Switched off
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/billing/profiles:
     get:
       tags:
@@ -12060,6 +12155,25 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MemoryTextResponse"
+  /api/v1/credits/topups/{paymentId}:
+    get:
+      tags:
+      - credits-controller
+      operationId: getTopupCredit
+      parameters:
+      - name: paymentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TopupCreditResponse"
   /api/v1/credits/balance:
     get:
       tags:
@@ -12852,6 +12966,39 @@ paths:
           description: Not signed in
         "404":
           description: Not the member's payment (code transaction_not_found)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/billing/topups/{orderId}:
+    get:
+      tags:
+      - topup-orders-controller
+      summary: Read one of the member's top-up orders
+      operationId: getTopupOrder
+      parameters:
+      - name: orderId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: The order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TopupOrderResponse"
+        "401":
+          description: Not signed in
+        "404":
+          description: Not the member's order (code topup_order_not_found)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "503":
+          description: Switched off
           content:
             application/problem+json:
               schema:
@@ -19574,6 +19721,177 @@ components:
       - rejectionReason
       - requestedAt
       - status
+    OpenTopupRequest:
+      type: object
+      properties:
+        packageId:
+          type: string
+          minLength: 1
+        replaceOrderId:
+          type:
+          - string
+          - "null"
+      required:
+      - packageId
+    Mismatch:
+      type: object
+      properties:
+        receivedVnd:
+          type: integer
+          format: int64
+        expectedVnd:
+          type: integer
+          format: int64
+      required:
+      - expectedVnd
+      - receivedVnd
+    TopupOrderResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        packageId:
+          type: string
+        description:
+          type: string
+        amount:
+          type: integer
+          format: int64
+        credits:
+          type: integer
+          format: int64
+        status:
+          type: string
+        serverTime:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        paidAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        late:
+          type: boolean
+        transferCode:
+          type: string
+        bankName:
+          type: string
+        accountNumber:
+          type: string
+        accountName:
+          type: string
+        qrDataUrl:
+          type: string
+        hasNotice:
+          type: boolean
+        mismatch:
+          type: "null"
+          $ref: "#/components/schemas/Mismatch"
+      required:
+      - accountName
+      - accountNumber
+      - amount
+      - bankName
+      - credits
+      - description
+      - expiresAt
+      - hasNotice
+      - id
+      - late
+      - packageId
+      - qrDataUrl
+      - serverTime
+      - status
+      - transferCode
+    SimulateNoticeRequest:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - exact
+          - short
+          - over
+          - wrong_content
+          - resend_last
+      required:
+      - kind
+    SimulatedNoticeResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        packageId:
+          type: string
+        description:
+          type: string
+        amount:
+          type: integer
+          format: int64
+        credits:
+          type: integer
+          format: int64
+        status:
+          type: string
+        serverTime:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        paidAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        late:
+          type: boolean
+        transferCode:
+          type: string
+        bankName:
+          type: string
+        accountNumber:
+          type: string
+        accountName:
+          type: string
+        qrDataUrl:
+          type: string
+        hasNotice:
+          type: boolean
+        mismatch:
+          type: "null"
+          $ref: "#/components/schemas/Mismatch"
+        outcome:
+          type: string
+          enum:
+          - paid
+          - amount_mismatch
+          - not_matched
+          - already_processed
+          - already_paid
+          - pending
+      required:
+      - accountName
+      - accountNumber
+      - amount
+      - bankName
+      - credits
+      - description
+      - expiresAt
+      - hasNotice
+      - id
+      - late
+      - outcome
+      - packageId
+      - qrDataUrl
+      - serverTime
+      - status
+      - transferCode
     BillingProfileRequest:
       type: object
       properties:
@@ -23452,6 +23770,8 @@ components:
           type: boolean
         schedules:
           type: boolean
+        simulatedTopups:
+          type: boolean
       required:
       - chat
       - credits
@@ -23463,6 +23783,7 @@ components:
       - phoneVerification
       - runCancellation
       - schedules
+      - simulatedTopups
       - supportAssistant
       - supportWidget
       - uploadContentCheck
@@ -23883,6 +24204,17 @@ components:
       - page
       - size
       - total
+    TopupCreditResponse:
+      type: object
+      properties:
+        credited:
+          type: boolean
+        amount:
+          type: integer
+          format: int64
+        balance:
+          type: integer
+          format: int64
     BalanceResponse:
       type: object
       properties:
@@ -24332,12 +24664,30 @@ components:
           - string
           - "null"
           format: date-time
+        credits:
+          type:
+          - integer
+          - "null"
+          format: int64
+        simulated:
+          type: boolean
+        expiresAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        late:
+          type: boolean
       required:
       - amountVnd
+      - credits
       - description
+      - expiresAt
       - id
       - kind
+      - late
       - openedAt
+      - simulated
       - status
       - succeededAt
     TransactionDetailResponse:
@@ -24401,18 +24751,36 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TransactionTimelineEvent"
+        credits:
+          type:
+          - integer
+          - "null"
+          format: int64
+        simulated:
+          type: boolean
+        expiresAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        late:
+          type: boolean
       required:
       - amountVnd
+      - credits
       - description
+      - expiresAt
       - id
       - instrument
       - kind
+      - late
       - openedAt
       - orderRef
       - outcomeCode
       - provider
       - providerPayType
       - providerTransactionId
+      - simulated
       - status
       - succeededAt
       - timeline
@@ -24516,6 +24884,7 @@ components:
           - string
           - "null"
           enum:
+          - simulated_payment
           - already_refunded
           - not_settled
           - previously_rejected
@@ -24627,6 +24996,27 @@ components:
           $ref: "#/components/schemas/BillingProfileResponse"
       required:
       - profile
+    PlanCampaign:
+      type: object
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+        nameEn:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+      required:
+      - endsAt
+      - name
+      - nameEn
+      - slug
+      - startsAt
     PlanCycle:
       type: object
       properties:
@@ -24641,10 +25031,16 @@ components:
         includedCreditsPerMonth:
           type: integer
           format: int64
+        sale:
+          type:
+          - object
+          - "null"
+          $ref: "#/components/schemas/PlanSale"
       required:
       - billingCycle
       - includedCreditsPerMonth
       - priceVnd
+      - sale
     PlanItem:
       type: object
       properties:
@@ -24704,6 +25100,21 @@ components:
       required:
       - en
       - vi
+    PlanSale:
+      type: object
+      properties:
+        priceVnd:
+          type: integer
+          format: int64
+        percent:
+          type: integer
+          format: int32
+        campaign:
+          $ref: "#/components/schemas/PlanCampaign"
+      required:
+      - campaign
+      - percent
+      - priceVnd
     ChangeOfMindResponse:
       type: object
       properties:
@@ -24764,6 +25175,7 @@ components:
           - string
           - "null"
           enum:
+          - simulated_payment
           - already_refunded
           - not_settled
           - previously_rejected

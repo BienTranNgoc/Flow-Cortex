@@ -73,7 +73,7 @@ final class DubSegments {
     }
 
     /** Vietnamese may arrive with its marks as separate code points; counted and voiced, a letter is one. */
-    private static String composed(String line) {
+    static String composed(String line) {
         return Normalizer.normalize(line, Normalizer.Form.NFC);
     }
 

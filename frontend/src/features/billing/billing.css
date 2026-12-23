@@ -155,6 +155,13 @@
   white-space: normal;
 }
 
+.billing-row__credits {
+  display: block;
+  color: var(--green);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
 @media (hover: hover) {
   .billing-row:hover td {
     background: var(--chrome-hover);

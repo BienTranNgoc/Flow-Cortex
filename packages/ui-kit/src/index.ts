@@ -1,3 +1,4 @@
+export { cn } from './lib/cn';
 export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog';
 export { ErrorBoundary, type ErrorBoundaryLabels } from './ErrorBoundary';
 export { NodiAvatar, type NodiAvatarMood, type NodiAvatarProps } from './NodiAvatar';

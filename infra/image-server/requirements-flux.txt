@@ -1,9 +1,10 @@
 # Flux mode on a GPU host (Colab T4). torch is not pinned: Colab ships a CUDA build that matches its driver.
 # diffusers >= 0.31 has diffusers.BitsAndBytesConfig and contains PR #9097 (the float16 NaN/black image
-# fix on T4 that diffusers 0.30.0 lacked). Not run on CI or a laptop: first run is the Colab notebook.
+# fix on T4 that diffusers 0.30.0 lacked). protobuf is not pinned: Colab's preinstalled TensorFlow needs its
+# own major version, and an older one breaks `import diffusers.FluxPipeline`.
+# Not run on CI or a laptop: verified on a Colab T4 (Python 3.13, torch 2.14.1+cu130) on 2026-12-23.
 diffusers==0.35.2
 transformers==4.57.1
 accelerate==1.10.1
 bitsandbytes==0.48.1
 sentencepiece==0.2.1
-protobuf==5.29.5
