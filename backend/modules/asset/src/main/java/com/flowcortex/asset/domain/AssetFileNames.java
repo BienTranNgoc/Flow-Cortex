@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
  * The file name a downloaded asset is saved under: its title plus the extension of its MIME type. A
@@ -26,9 +27,34 @@ public final class AssetFileNames {
             Map.entry("audio/mp4", List.of("m4a")),
             Map.entry("image/jpeg", List.of("jpg", "jpeg")),
             Map.entry("image/png", List.of("png")),
-            Map.entry("image/webp", List.of("webp")));
+            Map.entry("image/webp", List.of("webp")),
+            Map.entry("application/pdf", List.of("pdf")),
+            Map.entry("application/vnd.openxmlformats-officedocument.wordprocessingml.document", List.of("docx")),
+            Map.entry("application/vnd.openxmlformats-officedocument.presentationml.presentation", List.of("pptx")));
+
+    private static final Pattern WHITESPACE = Pattern.compile("[\\s\\p{Z}]+");
 
     private AssetFileNames() {}
+
+    /**
+     * The title of a direct upload: its file name without the extension of its type, normalised like an edited
+     * title and cut to the title limit. A name that is only the extension is kept whole. Control characters are
+     * dropped, so the answer is empty when the name holds nothing else.
+     */
+    public static String uploadTitle(String fileName, String mimeType) {
+        String name = WHITESPACE.matcher(Normalizer.normalize(fileName, Normalizer.Form.NFC)).replaceAll(" ")
+                .replaceAll("\\p{Cntrl}", "")
+                .strip();
+        String title = name;
+        for (String extension : EXTENSIONS.getOrDefault(baseMimeType(mimeType), List.of())) {
+            String dotted = "." + extension;
+            if (name.toLowerCase(Locale.ROOT).endsWith(dotted)) {
+                title = name.substring(0, name.length() - dotted.length()).strip();
+                break;
+            }
+        }
+        return cut(title.isEmpty() ? name : title);
+    }
 
     public static String fileName(UUID id, String title, String mimeType) {
         List<String> extensions = EXTENSIONS.getOrDefault(baseMimeType(mimeType), List.of());

@@ -500,6 +500,9 @@ flowcortex:
   drive:
     max-bytes-per-space: ${FLOWCORTEX_DRIVE_MAX_BYTES_PER_SPACE:5368709120}
     max-items-per-space: ${FLOWCORTEX_DRIVE_MAX_ITEMS_PER_SPACE:1000}
+  # Files uploaded straight into the asset library, per space; those in the Trash count until purged.
+  assets:
+    upload-max-bytes-per-space: ${FLOWCORTEX_ASSETS_UPLOAD_MAX_BYTES_PER_SPACE:5368709120}
   # Member onboarding journey: off means no entry is offered and progress writes answer 409; the quiz routes keep working.
   onboarding:
     enabled: ${FLOWCORTEX_ONBOARDING_ENABLED:false}
