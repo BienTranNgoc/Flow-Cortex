@@ -103,7 +103,8 @@ class WordingSuggesterTest {
     }
 
     private void suggest(ReviewTask task, DubProperties dub, Instant at) {
-        new WordingSuggester(reviewTasks, runs, rules, suggestions, llm, dub, Clock.fixed(at, ZoneOffset.UTC))
+        new WordingSuggester(reviewTasks, runs, rules, suggestions, llm, dub, Runnable::run,
+                Clock.fixed(at, ZoneOffset.UTC))
                 .on(new ReviewTaskApprovedEvent(task.getId(), runId, "unused", null));
     }
 

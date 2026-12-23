@@ -28,7 +28,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.scheduling.annotation.Async;
+import org.springframework.core.task.TaskRejectedException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 
@@ -61,27 +61,36 @@ class WordingSuggester {
     private final DubRuleSuggestionRepository suggestions;
     private final LlmSlots llm;
     private final DubProperties dub;
+    private final WordingPool pool;
     private final Clock clock;
 
     WordingSuggester(ReviewTaskRepository reviewTasks, WorkflowRunRepository runs, DubRuleRepository rules,
-            DubRuleSuggestionRepository suggestions, LlmSlots llm, DubProperties dub, Clock clock) {
+            DubRuleSuggestionRepository suggestions, LlmSlots llm, DubProperties dub,
+            WordingPool pool, Clock clock) {
         this.reviewTasks = reviewTasks;
         this.runs = runs;
         this.rules = rules;
         this.suggestions = suggestions;
         this.llm = llm;
         this.dub = dub;
+        this.pool = pool;
         this.clock = clock;
     }
 
     /**
-     * Not an {@code @ApplicationModuleListener}: that would hold a database transaction during the AI call.
-     * shortcut: the call holds a thread of the shared async pool, give it its own pool once many reviews are
-     * approved at the same moment.
+     * Not an {@code @ApplicationModuleListener}: that would hold a database transaction during the AI call. A
+     * full pool costs the member the suggestions, never the approval.
      */
-    @Async
     @TransactionalEventListener
     void on(ReviewTaskApprovedEvent event) {
+        try {
+            pool.execute(() -> suggestSafely(event));
+        } catch (TaskRejectedException e) {
+            LOG.warn("Wording suggestions: outcome=pool_full runId={}", event.runId());
+        }
+    }
+
+    private void suggestSafely(ReviewTaskApprovedEvent event) {
         try {
             suggest(event);
         } catch (RuntimeException e) {

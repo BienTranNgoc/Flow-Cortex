@@ -35,7 +35,7 @@ export function SegmentReview({ runId, task, payload }: Readonly<SegmentReviewPr
   const { t } = useTranslation();
   const baseId = useId();
   const { sales } = payload;
-  const [original] = useState(() => payload.segments.map((segment) => segment.vi ?? ''));
+  const [original] = useState(() => payload.segments.map((segment) => segment.vi));
   const [lines, setLines] = useState(original);
   const [confirming, setConfirming] = useState(false);
   const key = useDecisionKey();

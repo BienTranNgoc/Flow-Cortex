@@ -16,6 +16,7 @@ import { useDeleteRuleMutation, useDubRulesQuery, useRememberMutation } from './
 import './WordingCard.css';
 import './WordingMemoryPage.css';
 
+const SAVED_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: 'medium' };
 const deleteButtonId = (ruleId: string) => `delete-wording-${ruleId}`;
 
 interface AddWordingProps {
@@ -175,7 +176,7 @@ function RuleList({ label, rules, onDelete }: Readonly<RuleListProps>) {
               <dt>{t('wording.page.saved')}</dt>
               <dd>
                 <time dateTime={rule.createdAt}>
-                  {formatDateTime(rule.createdAt, locale, { dateStyle: 'medium' })}
+                  {formatDateTime(rule.createdAt, locale, SAVED_FORMAT)}
                 </time>
               </dd>
             </div>

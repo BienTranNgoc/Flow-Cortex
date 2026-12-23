@@ -31,5 +31,8 @@ export function audienceProblem(error: unknown, hasResult: boolean): AudiencePro
   if (error instanceof ApiError && error.status === 409) {
     return { messageKey: 'audience.problem.decided', next: 'reload' };
   }
+  if (error instanceof ApiError && error.status === 429) {
+    return { messageKey: 'audience.problem.tooOften', next: 'retry' };
+  }
   return { messageKey: 'audience.problem.failed', next: 'retry' };
 }

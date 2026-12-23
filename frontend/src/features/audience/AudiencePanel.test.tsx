@@ -22,6 +22,8 @@ const FAILED =
   "The simulation didn't work this time. Your lines are unchanged and you can still approve.";
 const UNUSABLE = "The AI's answer couldn't be used, so nothing is shown. You can still approve.";
 const QUOTA = 'The free AI limit is used up for now. You can still edit and approve.';
+const TOO_OFTEN =
+  'You have asked many times just now. Wait a few minutes and try again; you can still approve.';
 const TOO_LONG = 'This script is too long to simulate. You can still approve it.';
 const HIDDEN = "Reason hidden: it didn't pass our check.";
 
@@ -121,7 +123,9 @@ describe('AudiencePanel', () => {
 
     expect(panel()).toHaveTextContent(DISCLAIMER);
     expect(panel()).toHaveTextContent(INTRO);
-    expect(panel()).toHaveTextContent('Sends your current lines to Gemini.');
+    expect(panel()).toHaveTextContent(
+      'Sends your current lines to the AI service (Google Gemini by default).',
+    );
     expect(simulations(calls)).toHaveLength(0);
   });
 
@@ -264,6 +268,7 @@ describe('AudiencePanel', () => {
   it.each<[string, FakeReply, string]>([
     ['the AI fails', refusal(503, { code: 'provider_unavailable' }), FAILED],
     ['the answer is unusable', refusal(502, { code: 'answer_unusable' }), UNUSABLE],
+    ['it was asked too often', refusal(429), TOO_OFTEN],
     ['a viewer is missing', answer(VIEWERS.slice(1)), UNUSABLE],
     ['a line does not exist', answer([viewer('fast_scroller', 30), ...VIEWERS.slice(1)]), UNUSABLE],
   ])('shows no viewer and offers another try when %s', async (_, reply, message) => {

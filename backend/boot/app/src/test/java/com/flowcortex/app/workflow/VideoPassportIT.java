@@ -235,15 +235,16 @@ class VideoPassportIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
-    void deletingTheRunDeletesItsPassport() {
+    void deletingTheRunClosesItsPassport() {
         DubRun run = finishedDub("passport-run-deleted", PLAIN);
         OwnerPassportView passport = create(run, Map.of()).getBody();
-        assertThat(passports(run)).isOne();
+        assertThat(open(passport).getStatusCode()).isEqualTo(HttpStatus.OK);
 
-        jdbc.update("DELETE FROM run_step WHERE run_id = ?", run.id());
-        jdbc.update("DELETE FROM workflow_run WHERE id = ?", run.id());
+        HttpHeaders asOwner = new HttpHeaders();
+        asOwner.setBearerAuth(run.token());
+        assertThat(restTemplate.exchange("/api/v1/runs/" + run.id(), HttpMethod.DELETE, new HttpEntity<>(asOwner),
+                String.class).getStatusCode().is2xxSuccessful()).isTrue();
 
-        assertThat(passports(run)).isZero();
         assertThat(open(passport).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     }
 

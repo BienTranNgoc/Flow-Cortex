@@ -13,7 +13,10 @@ public interface VideoPassportRepository extends JpaRepository<VideoPassport, UU
 
     Optional<VideoPassport> findByRunId(UUID runId);
 
-    Optional<VideoPassport> findByCode(String code);
+    /** The passport anyone may ask for by its code; a soft-deleted run's is not found, as for its owner. */
+    @Query("SELECT p FROM VideoPassport p JOIN WorkflowRun r ON r.id = p.runId "
+            + "WHERE p.code = :code AND r.deletedAt IS NULL")
+    Optional<VideoPassport> findByCode(@Param("code") String code);
 
     /** Writes {@code p} unless its run already has a passport ({@code 0}); the caller then reads whichever row won. */
     @Modifying

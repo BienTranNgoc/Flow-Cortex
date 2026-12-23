@@ -83,6 +83,19 @@ describe('ApprovalPanel — a dub review', () => {
     expect(screen.queryByLabelText('Vietnamese line 1')).not.toBeInTheDocument();
   });
 
+  it('leaves lines without a translation to the plain form, where the Chinese can be corrected', async () => {
+    const segments = SEGMENTS.map(({ index, startMs, endMs, zh }) => ({
+      index,
+      startMs,
+      endMs,
+      zh,
+    }));
+    renderDub({}, { ...DUB_TASK, originalPayload: JSON.stringify({ segments }) });
+
+    expect(await screen.findByLabelText('Content to approve')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Vietnamese line 1')).not.toBeInTheDocument();
+  });
+
   it('shows what the member entered for a sales video, and says when no line has the price', async () => {
     const task = (priceMissing: boolean) => ({
       ...DUB_TASK,

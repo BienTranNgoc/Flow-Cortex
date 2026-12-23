@@ -45,7 +45,7 @@ const GRANT = {
 };
 
 const GEMINI =
-  'The speech in your video, and any sales details you fill in, are sent to Google Gemini to translate and voice it.';
+  'The speech in your video, and any sales details you fill in, are sent to the AI service (Google Gemini by default) to translate and voice it.';
 const PRICE_PROBLEM = 'Enter a price from 1.000 to 1.000.000.000 VND, for example 199.000.';
 const UP_TO_60 = 'Videos up to 60 seconds.';
 const SAVE_FIRST = 'Save the video to your phone or computer first, then upload it here.';

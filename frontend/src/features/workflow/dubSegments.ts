@@ -9,7 +9,8 @@ const segmentSchema = z
     startMs: z.number().int(),
     endMs: z.number().int(),
     zh: z.string(),
-    vi: z.string().optional(),
+    /** Lines without a translation yet are corrected in the plain form: here Chinese is read-only. */
+    vi: z.string(),
     /** Remembered wordings offered for this line; unreadable ones must not cost the whole review. */
     rules: z
       .array(z.object({ zh: z.string(), vi: z.string() }))

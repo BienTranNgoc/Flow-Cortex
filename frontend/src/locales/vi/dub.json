@@ -11,7 +11,7 @@
     "priceProblem": "Nhập giá từ 1.000 đến 1.000.000.000 VND, ví dụ 199.000.",
     "length": "Video dài tối đa 60 giây.",
     "saveFirst": "Hãy lưu video về điện thoại hoặc máy tính trước, rồi tải lên ở đây.",
-    "sentToGemini": "Lời nói trong video và thông tin bán hàng bạn điền sẽ được gửi tới Google Gemini để dịch và lồng tiếng.",
+    "sentToGemini": "Lời nói trong video và thông tin bán hàng bạn điền sẽ được gửi tới dịch vụ AI (mặc định là Google Gemini) để dịch và lồng tiếng.",
     "switchedOff": "Tính năng lồng tiếng Việt hiện đang tắt."
   },
   "review": {

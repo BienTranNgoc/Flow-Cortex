@@ -24,6 +24,7 @@ import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRe
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.annotation.DirtiesContext;
@@ -195,5 +196,21 @@ class VirtualAudienceIT extends AbstractWorkflowHttpIT {
 
         assertThat(post("/api/v1/review-tasks/" + run.taskId() + "/approve", run.token(), null, String.class)
                 .getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void askingTooOftenIsRefusedBeforeTheAiIsAsked() {
+        Waiting run = waitingRun("audience-often", threeSegments());
+        llm.answer = request -> answered("[]");
+        for (int i = 0; i < 12; i++) {
+            assertRefused(run, run.token(), LINES, HttpStatus.BAD_GATEWAY, "answer_unusable");
+        }
+
+        ResponseEntity<ProblemView> refused =
+                post(run.path(), run.token(), Map.of("lines", LINES), ProblemView.class);
+
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(refused.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isNotNull();
+        assertThat(llm.requests).hasSize(12);
     }
 }

@@ -2,7 +2,7 @@
   "title": "Khán giả ảo",
   "disclaimer": "Đây là mô phỏng của AI, không phải dự báo lượt xem.",
   "intro": "Xem năm kiểu người xem có thể dừng ở câu nào, và vì sao.",
-  "basis": "Chỉ dựa trên lời thoại và thời gian. Các câu hiện tại của bạn sẽ được gửi tới Gemini.",
+  "basis": "Chỉ dựa trên lời thoại và thời gian. Các câu hiện tại của bạn sẽ được gửi tới dịch vụ AI (mặc định là Google Gemini).",
   "reading": "Năm khán giả ảo đang đọc lời thoại… Bạn vẫn có thể sửa tiếp hoặc duyệt.",
   "readingAgain": "Đang chạy lại… Vẫn hiện kết quả trước.",
   "ready": "Đã mô phỏng xong. {{summary}}",
@@ -51,6 +51,7 @@
     "unusableAgain": "Không dùng được câu trả lời của AI nên vẫn giữ kết quả trước. Bạn vẫn có thể duyệt.",
     "quota": "Đã hết lượt AI miễn phí trong lúc này. Bạn vẫn có thể sửa và duyệt.",
     "decided": "Video này không còn chờ duyệt nữa.",
+    "tooOften": "Bạn vừa hỏi nhiều lần. Hãy đợi vài phút rồi thử lại, bạn vẫn có thể duyệt.",
     "failed": "Lần này chưa mô phỏng được. Lời thoại vẫn giữ nguyên và bạn vẫn có thể duyệt."
   }
 }
