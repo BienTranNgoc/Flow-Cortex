@@ -566,7 +566,7 @@ describe('HomeTab', () => {
       expect(tabNames()).toEqual(['Trang chủ', 'Trợ lý', 'Hướng dẫn', 'Yêu cầu']);
       expect(await within(panel).findByRole('list', { name: 'Bắt đầu' })).toBeInTheDocument();
       expect(
-        within(panel).getByRole('button', { name: 'Vì sao tôi bị báo thiếu credit?' }),
+        within(panel).getByRole('button', { name: 'Vì sao tôi bị báo thiếu điểm?' }),
       ).toBeInTheDocument();
       expect(within(panel).getByRole('button', { name: 'Gửi yêu cầu hỗ trợ' })).toBeInTheDocument();
     } finally {

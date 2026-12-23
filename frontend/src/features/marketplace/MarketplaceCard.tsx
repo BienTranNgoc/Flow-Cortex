@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { Item, MarketplaceItem, ShowcaseResponse } from '@flow-cortex/api-client';
-import { coverForWorkflow } from '../../app/home/workflowCover';
+import { WorkflowCoverMedia } from '../../app/home/WorkflowCoverMedia';
 import { formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { problemDetailOf } from '../../lib/problemMessage';
@@ -99,7 +99,7 @@ export function MarketplaceCard({
     <article className="mp-card">
       <CardCover
         showcase={showcase}
-        fallback={coverForWorkflow(workflow)?.src}
+        fallback={<WorkflowCoverMedia workflow={workflow} />}
         className="mp-card__cover"
         imageClassName="mp-card__cover-img"
       />

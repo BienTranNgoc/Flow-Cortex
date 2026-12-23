@@ -7,8 +7,10 @@ import static org.mockito.Mockito.when;
 
 import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.credit.application.CreditLedgerPages;
+import com.flowcortex.credit.application.PlanCredits;
 import com.flowcortex.credit.domain.LedgerEntryType;
 import com.flowcortex.credit.domain.LedgerLine;
+import com.flowcortex.credit.infrastructure.PlanCreditRepository.Wallet;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.user.api.CurrentUser;
 import com.flowcortex.user.api.UserDirectory;
@@ -26,7 +28,9 @@ class CreditsControllerTest {
     private final CreditAccounts creditAccounts = mock(CreditAccounts.class);
     private final UserDirectory userDirectory = mock(UserDirectory.class);
     private final CreditLedgerPages ledger = mock(CreditLedgerPages.class);
-    private final CreditsController controller = new CreditsController(creditAccounts, ledger, userDirectory);
+    private final PlanCredits planCredits = mock(PlanCredits.class);
+    private final CreditsController controller =
+            new CreditsController(creditAccounts, ledger, planCredits, userDirectory);
     private final UUID userId = UUID.randomUUID();
     private final Jwt jwt = mock(Jwt.class);
 
@@ -55,13 +59,13 @@ class CreditsControllerTest {
         when(jwt.getSubject()).thenReturn(userId.toString());
         CurrentUser user = new CurrentUser(userId, userId, "a@b.com", "Alice", "MEMBER", "ACTIVE", true, false);
         when(userDirectory.findById(userId)).thenReturn(Optional.of(user));
-        when(creditAccounts.balance(userId)).thenReturn(120L);
+        when(planCredits.wallet(userId)).thenReturn(new Wallet(120L, 80L));
         when(creditAccounts.granted(userId)).thenReturn(500L);
 
         var response = controller.balance(jwt);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody()).isEqualTo(new CreditsController.BalanceResponse(120L, 500L));
+        assertThat(response.getBody()).isEqualTo(new CreditsController.BalanceResponse(120L, 500L, 80L));
     }
 
     @Test

@@ -26,11 +26,13 @@ record TransactionListResponse(
             @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) Long credits,
             @Schema(requiredMode = RequiredMode.REQUIRED) boolean simulated,
             @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) Instant expiresAt,
-            @Schema(requiredMode = RequiredMode.REQUIRED) boolean late) {
+            @Schema(requiredMode = RequiredMode.REQUIRED) boolean late,
+            @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) String planId) {
 
         static TransactionRow from(Row row) {
             return new TransactionRow(row.id(), row.kind(), row.description(), row.amountVnd(), row.status(),
-                    row.openedAt(), row.succeededAt(), row.credits(), row.simulated(), row.expiresAt(), row.late());
+                    row.openedAt(), row.succeededAt(), row.credits(), row.simulated(), row.expiresAt(), row.late(),
+                    row.planId());
         }
     }
 

@@ -5,6 +5,7 @@ import { Route, useLocation } from 'react-router-dom';
 import i18n from '../../lib/i18n';
 import { renderRoute, stubApi, type Handler } from '../../test/fakeApi';
 import { stubModalDialog } from '../../test/modalDialog';
+import { RUNNING, runningPlan } from '../../test/planFixtures';
 import { FEATURES, PACKAGES, features, order, packages } from '../../test/topupFixtures';
 import { TopupPage } from './TopupPage';
 
@@ -16,7 +17,12 @@ function Where() {
 }
 
 function show(routes: Record<string, Handler> = {}, url = '/billing/topups') {
-  const calls = stubApi({ [FEATURES]: features(), [PACKAGES]: packages(), ...routes });
+  const calls = stubApi({
+    [FEATURES]: features(),
+    [PACKAGES]: packages(),
+    [RUNNING]: runningPlan('basic'),
+    ...routes,
+  });
   renderRoute(
     '/billing/topups',
     url,
@@ -60,17 +66,34 @@ describe('TopupPage', () => {
     expect(cards).toHaveLength(3);
     expect(within(cards[2]!).getByText('★ Best value')).toBeInTheDocument();
     expect(screen.getAllByText('★ Best value')).toHaveLength(1);
-    expect(within(cards[0]!).getByRole('button', { name: 'Choose Top up 10,000 credits' })).toBeEnabled();
+    expect(
+      within(cards[0]!).getByRole('button', { name: 'Choose Top up 10,000 credits' }),
+    ).toBeEnabled();
     expect(within(cards[0]!).getByText('About p1')).toBeInTheDocument();
     expect(screen.getByText('Test mode – no real money is transferred.')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/save \d|12 months|12 tháng|valid/i);
+  });
+
+  it('lets a member without a paid plan see the packages but choose none', async () => {
+    show({ [RUNNING]: runningPlan() }, '/billing/topups?returnTo=%2Fworkflows%2Fw1');
+
+    expect(await screen.findByText('This needs an active paid plan')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Upgrade to a paid plan' })).toHaveAttribute(
+      'href',
+      '/billing/plans?returnTo=%2Fworkflows%2Fw1',
+    );
+    const choose = screen.getAllByRole('button', { name: /^Choose / });
+    expect(choose).toHaveLength(3);
+    for (const button of choose) expect(button).toBeDisabled();
   });
 
   it('follows the active language for the package copy', async () => {
     await i18n.changeLanguage('vi');
     show();
 
-    expect(await screen.findByRole('button', { name: 'Chọn gói Nạp 50.000 credit' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Chọn gói Nạp 50.000 credit' }),
+    ).toBeInTheDocument();
     expect(screen.getByText('Mô tả p2')).toBeInTheDocument();
   });
 
@@ -114,15 +137,14 @@ describe('TopupPage', () => {
       .setup()
       .click(await screen.findByRole('button', { name: 'Choose Top up 50,000 credits' }));
 
-    expect(await screen.findByText('at /billing/topups/o1?returnTo=%2Fworkflows%2Fw1')).toBeInTheDocument();
+    expect(
+      await screen.findByText('at /billing/topups/o1?returnTo=%2Fworkflows%2Fw1'),
+    ).toBeInTheDocument();
     expect(calls.find((call) => call.method === 'POST')?.body).toEqual({ packageId: 'p2' });
   });
 
   it('drops a return address outside the app', async () => {
-    show(
-      { [OPEN]: { status: 200, body: order() } },
-      '/billing/topups?returnTo=%2F%2Fevil.example',
-    );
+    show({ [OPEN]: { status: 200, body: order() } }, '/billing/topups?returnTo=%2F%2Fevil.example');
     await userEvent
       .setup()
       .click(await screen.findByRole('button', { name: 'Choose Top up 50,000 credits' }));
@@ -132,14 +154,19 @@ describe('TopupPage', () => {
 
   it('asks to continue or replace when another package is open', async () => {
     let reply: unknown = conflict;
-    const calls = show({ [OPEN]: () => reply as typeof conflict }, '/billing/topups?returnTo=%2Fruns');
+    const calls = show(
+      { [OPEN]: () => reply as typeof conflict },
+      '/billing/topups?returnTo=%2Fruns',
+    );
     const user = userEvent.setup();
     const choose = await screen.findByRole('button', { name: 'Choose Top up 50,000 credits' });
     await user.click(choose);
 
     const dialog = await screen.findByRole('dialog', { name: 'You have an unfinished payment.' });
     expect(dialog).toHaveTextContent('Top up 10,000 credits, 60,000 ₫');
-    expect(within(dialog).getByRole('button', { name: 'Continue the waiting order' })).toHaveFocus();
+    expect(
+      within(dialog).getByRole('button', { name: 'Continue the waiting order' }),
+    ).toHaveFocus();
 
     await user.click(within(dialog).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());

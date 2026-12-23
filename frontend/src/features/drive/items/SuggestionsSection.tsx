@@ -96,7 +96,7 @@ export function SuggestionsSection({
                   // The same button turns into "Kept", so focus has somewhere to return to.
                   <button
                     type="button"
-                    className="drive-button drive-button--primary"
+                    className="drive-button"
                     aria-disabled={kept.has(candidate.id) || undefined}
                     aria-label={
                       kept.has(candidate.id)

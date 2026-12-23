@@ -15,6 +15,7 @@ import {
 } from './stepDisplay';
 import { outputFields, parseReport } from './stepOutputFields';
 import { StatusGlyph, TypeGlyph } from './stepGlyphs';
+import { StepNodeMediaPreview } from './StepNodeMediaPreview';
 
 export interface PipelineStep {
   id: string;
@@ -23,6 +24,8 @@ export interface PipelineStep {
   run?: RunStepResponse;
   /** The step's own order in its workflow, when known; display position otherwise. */
   order?: number | undefined;
+  /** Optional concise summary line shown inside the node when structured output fields are absent. */
+  summary?: string | undefined;
 }
 
 interface PipelineProps {
@@ -97,6 +100,7 @@ export interface PipelineNodeProps {
   /** Id of the element holding the name; the default is unique per step on a page. */
   nameId?: string | undefined;
   buttonRef?: ((button: HTMLButtonElement | null) => void) | undefined;
+  runId?: string | undefined;
 }
 
 export function PipelineNode({
@@ -110,6 +114,7 @@ export function PipelineNode({
   elapsed,
   nameId,
   buttonRef,
+  runId,
 }: Readonly<PipelineNodeProps>) {
   const { t } = useTranslation();
   const finished = step.run ? stepDuration(step.run, t, activeLocale()) : null;
@@ -159,7 +164,8 @@ export function PipelineNode({
           {duration}
         </span>
       )}
-      {step.run && <span className="pipeline-meta">{metaLine(step.run, t)}</span>}
+      {step.run && <span className="pipeline-meta">{metaLine(step.run, t) || step.summary}</span>}
+      {step.run && <StepNodeMediaPreview runId={runId} step={step.run} />}
       {credits && <span className="pipeline-credits">{credits}</span>}
     </>
   );

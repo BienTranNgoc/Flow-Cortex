@@ -183,6 +183,10 @@
       "balance": "New balance: {{balance}} credits",
       "view": "View transaction",
       "more": "Top up again"
+    },
+    "need": {
+      "title": "This needs an active paid plan",
+      "body": "Extra credit can only be bought while a paid plan is active. Credit you have already bought is still there and still spendable."
     }
   },
   "plans": {
@@ -193,7 +197,6 @@
     "paymentOff": "Payment is not open yet, so the monthly plans cannot be shown.",
     "heading": "Choose the plan that fits your needs",
     "subheading": "Explore a wide range of automation workflows. Upgrade anytime",
-    "soonNote": "Paid plans open soon. For now you can top up credits.",
     "popular": "Top pick",
     "planName": "{{name}} Plan",
     "was": "Regular price {{amount}}",
@@ -202,11 +205,55 @@
     "perMonth": "{{credits}} credits/month",
     "cheaper": "Lower cost per credit than the {{name}} plan",
     "current": "Current plan",
-    "soon": "Coming soon",
+    "upgradeTo": "Upgrade to {{name}}",
+    "choose": "Choose this plan",
+    "chooseNamed": "Choose this plan: {{name}}",
+    "orderName": "{{name}} plan (1 month)",
+    "running": {
+      "title": "Current plan",
+      "ends": "Period ends",
+      "endsValue": "{{date}} ({{days}} days left)",
+      "planLeft": "Plan credits left",
+      "otherLeft": "Bought and gift credits left",
+      "loadError": "Your current plan could not be loaded."
+    },
+    "lower": {
+      "title": "A smaller plan starts at your renewal",
+      "body": "The period you have paid for is still running, so a smaller plan cannot start now. From {{date}} you can choose the plan for your next cycle, smaller ones included. Nothing has been charged.",
+      "close": "Close"
+    },
+    "confirm": {
+      "title": "Confirm your upgrade",
+      "toPlans": "Back to monthly plans",
+      "from": "Upgrading from",
+      "to": "New plan",
+      "cost": "{{name}} plan (1 month)",
+      "period": "New period",
+      "periodValue": "Today, {{from}} to {{to}}",
+      "credits": "New plan credits",
+      "carry": "Credits carried over from the old plan",
+      "sum": "Plan credits after the upgrade",
+      "fullPrice": "You pay the full price of the new plan. The rest of your {{name}} period is not deducted.",
+      "newPeriod": "Your {{name}} period ends and a new one-month period starts when the order is paid.",
+      "carryRule": "Unused credits of the old plan carry over, up to {{credits}} credits.",
+      "boughtStay": "Credits you bought separately stay as they are.",
+      "pay": "Pay {{amount}} ₫",
+      "back": "Back"
+    },
+    "paid": {
+      "lede": "{{name}} plan, 1 month: {{credits}} credits",
+      "processing": "Money received and being processed.",
+      "active": "The {{name}} plan is active.",
+      "until": "This period runs until {{date}}.",
+      "ended": "This period ended on {{date}}.",
+      "carried": "{{credits}} unused credits of the old plan carried over.",
+      "held": "The money arrived. It is waiting for review; no plan or credits changed.",
+      "view": "View my plan"
+    },
     "trust": "Prices include 10% VAT, with no hidden fees. Plan credits are issued per billing cycle. Nodi charges once per plan and does not auto-renew.",
     "upgrade": "Upgrade",
     "upgradeSale": "Upgrade, up to {{percent}}% off for {{campaign}}",
-    "upgradePlan": "Upgrade plan",
+    "upgradePlan": "Upgrade to a paid plan",
     "strip": "{{campaign}}: up to {{percent}}% off monthly plans, until the end of {{date}}",
     "seePrices": "See prices",
     "closeStrip": "Close the offer notice"

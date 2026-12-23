@@ -48,7 +48,7 @@ const SPECIFIC_ERROR_COPY: Readonly<Record<string, { key: string; fallback: stri
   },
   'insufficient-credits': {
     key: 'cvCheck.error.insufficientCredits',
-    fallback: 'Số dư credit không đủ để thực hiện. Vui lòng nạp thêm credit rồi thử lại.',
+    fallback: 'Số dư điểm không đủ để thực hiện. Vui lòng nạp thêm điểm rồi thử lại.',
   },
   'cv-check-disabled': {
     key: 'cvCheck.error.disabled',

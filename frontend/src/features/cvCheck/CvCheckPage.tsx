@@ -1,4 +1,5 @@
 import {
+  ArrowSquareOut,
   Briefcase,
   FilePdf,
   Sparkle,
@@ -185,7 +186,7 @@ export function CvCheckPage() {
 
       <div className="cv-check-workspace">
         <section
-          className="cv-check-panel"
+          className={`cv-check-panel ${cvFile && cvPdfUrl ? 'cv-check-panel--preview' : ''}`}
           aria-label={t('cvCheck.form.dropzoneAria', 'Khung tải lên file CV PDF')}
         >
           <input
@@ -201,27 +202,39 @@ export function CvCheckPage() {
                 <div className="cv-check-pdf-info-bar">
                   <div className="cv-check-pdf-info-left">
                     <FilePdf size={20} weight="fill" aria-hidden="true" />
-                    <span title={cvFile.name}>{cvFile.name}</span>
+                    <span className="cv-check-pdf-name" title={cvFile.name}>
+                      {cvFile.name}
+                    </span>
                     <span className="cv-check-pdf-size">({formatFileSize(cvFile.size)})</span>
                   </div>
                   <div className="cv-check-panel__tools">
+                    <a
+                      href={cvPdfUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="cv-check-tool-btn"
+                      title={t('cvCheck.actions.openPdfNewTab', 'Mở trong tab mới')}
+                      aria-label={t('cvCheck.actions.openPdfNewTab', 'Mở trong tab mới')}
+                    >
+                      <ArrowSquareOut size={14} aria-hidden="true" />
+                    </a>
                     <label htmlFor={fileUploadId} className="cv-check-tool-btn">
                       <UploadSimple size={14} aria-hidden="true" />
-                      {t('cvCheck.actions.changePdf', 'Đổi PDF khác')}
+                      {t('cvCheck.actions.changePdf', 'Đổi file')}
                     </label>
                     <button
                       type="button"
-                      className="cv-check-tool-btn"
+                      className="cv-check-tool-btn cv-check-tool-btn--danger"
                       onClick={() => setPdfFile(null)}
                       title={t('cvCheck.actions.removePdf', 'Xóa file PDF')}
+                      aria-label={t('cvCheck.actions.removePdf', 'Xóa file PDF')}
                     >
                       <Trash size={14} aria-hidden="true" />
-                      {t('cvCheck.actions.removePdf', 'Xóa')}
                     </button>
                   </div>
                 </div>
                 <iframe
-                  src={cvPdfUrl}
+                  src={`${cvPdfUrl}#navpanes=0&toolbar=0&view=FitH`}
                   title={t('cvCheck.form.pdfPreviewTitle', 'Xem trước CV PDF')}
                   className="cv-check-pdf-frame"
                 />
@@ -242,12 +255,13 @@ export function CvCheckPage() {
                 onClick={() => document.getElementById(fileUploadId)?.click()}
                 aria-label={t('cvCheck.form.dropzoneAria', 'Khung tải lên file CV PDF')}
               >
-                <FilePdf
-                  size={64}
-                  weight="duotone"
-                  className="cv-check-pdf-dropzone__icon"
-                  aria-hidden="true"
-                />
+                <span className="cv-check-pdf-dropzone__icon-wrap" aria-hidden="true">
+                  <FilePdf
+                    size={36}
+                    weight="duotone"
+                    className="cv-check-pdf-dropzone__icon"
+                  />
+                </span>
                 <span className="cv-check-pdf-dropzone__title">
                   {t('cvCheck.form.dropzoneTitle', 'Kéo & thả file CV PDF vào đây')}
                 </span>
@@ -258,9 +272,20 @@ export function CvCheckPage() {
                   )}
                 </span>
                 <span className="cv-check-pdf-dropzone__actions">
-                  <span className="cortex-btn cortex-btn--primary">
+                  <span className="cortex-btn cortex-btn--secondary cv-check-browse-btn">
                     <UploadSimple size={16} aria-hidden="true" />
                     {t('cvCheck.actions.browsePdf', 'Chọn file PDF')}
+                  </span>
+                </span>
+                <span className="cv-check-pdf-dropzone__highlights" aria-hidden="true">
+                  <span className="cv-check-highlight-pill">
+                    {t('cvCheck.form.highlights.ats', 'Điểm chuẩn ATS')}
+                  </span>
+                  <span className="cv-check-highlight-pill">
+                    {t('cvCheck.form.highlights.skills', 'Kỹ năng cốt lõi')}
+                  </span>
+                  <span className="cv-check-highlight-pill">
+                    {t('cvCheck.form.highlights.star', 'Tối ưu STAR')}
                   </span>
                 </span>
               </button>
@@ -275,15 +300,22 @@ export function CvCheckPage() {
             onChange={setJobDescription}
             t={t}
           />
-          <button
-            type="button"
-            className="cortex-btn cortex-btn--primary cv-check-submit-btn"
-            disabled={!cvFile && !cvText.trim()}
-            onClick={handleStartEvaluation}
-          >
-            <Sparkle size={18} weight="fill" aria-hidden="true" />
-            {analyzeLabel}
-          </button>
+          <div className="cv-check-submit-wrap">
+            <button
+              type="button"
+              className="cortex-btn cortex-btn--primary cv-check-submit-btn"
+              disabled={!cvFile && !cvText.trim()}
+              onClick={handleStartEvaluation}
+            >
+              <Sparkle size={18} weight="fill" aria-hidden="true" />
+              {analyzeLabel}
+            </button>
+            {!cvFile && !cvText.trim() && (
+              <p className="cv-check-submit-hint">
+                {t('cvCheck.actions.needCvHint', 'Tải lên file CV PDF ở bên trái để bắt đầu đánh giá.')}
+              </p>
+            )}
+          </div>
         </aside>
       </div>
     </div>
