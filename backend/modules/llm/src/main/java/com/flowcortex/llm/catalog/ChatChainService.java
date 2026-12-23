@@ -44,7 +44,10 @@ public class ChatChainService {
         this.clock = clock;
     }
 
-    /** {@code models} is empty while no chain is set, and the chat then asks {@code defaultModel}. */
+    /**
+     * {@code models} is empty while no chain is set, and the chat then asks {@code defaultModel}, one id or a
+     * comma-separated chain.
+     */
     @Schema(name = "ChatChain")
     public record ChatChainView(
             @Schema(requiredMode = RequiredMode.REQUIRED) String slot,
