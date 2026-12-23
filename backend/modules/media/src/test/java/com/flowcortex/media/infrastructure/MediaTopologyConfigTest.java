@@ -96,7 +96,7 @@ class MediaTopologyConfigTest {
     void eachLaneCapabilityIsRoutedToItsOwnLaneAndEveryOtherOneToTheDefault() {
         for (MediaCapability capability : MediaCapability.values()) {
             String expected = switch (capability) {
-                case SEPARATE_AUDIO -> "audio.job";
+                case SEPARATE_AUDIO, TRANSCRIBE, COMPOSE_SALES_DUB -> "audio.job";
                 case FETCH_VIDEO -> "fetch.job";
                 case CLEAN_OVERLAY, DERIVE, REFRAME -> "overlay.job";
                 case RENDER_VIDEO, COMPOSE_DUB, STILL, FLIP, GRADE_MATCH, CONCAT_VIDEO, CAPTION_BURN -> "render.job";

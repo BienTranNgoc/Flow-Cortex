@@ -89,7 +89,12 @@ describe('stepLabel', () => {
   it.each<[string, number, string]>([
     ['probe', 1, 'Inspect the file'],
     ['extract_audio', 2, 'Extract source audio'],
+    ['transcribe', 3, 'Transcribe the speech'],
+    ['translate', 4, 'Write the Vietnamese lines'],
     ['APPROVAL_CHECKPOINT', 2, 'Review'],
+    ['separate_audio', 6, 'Separate the background sound'],
+    ['tts', 7, 'Voice the lines'],
+    ['compose_sales_dub', 8, 'Assemble the video'],
     ['qa.review', 2, 'QA review'],
     ['echo', 3, 'Step 3'],
   ])('names type %s at order %i "%s"', (type, stepOrder, label) => {

@@ -17,6 +17,8 @@ interface StoredOutputDownloadProps {
   allowDownload?: boolean | undefined;
   downloadLabel?: string | undefined;
   previewNote?: string | undefined;
+  /** The title of a video output, in place of the ad video one. */
+  videoTitle?: string | undefined;
 }
 
 function label(output: RunStepOutputResponse, t: TFunction): string {
@@ -55,6 +57,7 @@ export function StoredOutputDownload({
   allowDownload = true,
   downloadLabel,
   previewNote,
+  videoTitle,
 }: Readonly<StoredOutputDownloadProps>) {
   const { t } = useTranslation();
   const outputUrl = useOutputUrlMutation(runId, stepOrder, output.name);
@@ -186,7 +189,7 @@ export function StoredOutputDownload({
         <div className="video-artifact-header">
           <div className="video-artifact-title">
             <FilmStrip className="video-icon" size={18} weight="regular" aria-hidden="true" />
-            <span>{t('workflow.download.adVideo', { name: output.name })}</span>
+            <span>{videoTitle ?? t('workflow.download.adVideo', { name: output.name })}</span>
           </div>
         </div>
 

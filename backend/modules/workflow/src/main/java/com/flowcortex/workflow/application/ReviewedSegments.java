@@ -20,7 +20,7 @@ import java.util.Optional;
 final class ReviewedSegments {
 
     /** How many times its limit a changed line may run before the approval is refused. */
-    private static final int LIMIT_FACTOR = 2;
+    static final int LIMIT_FACTOR = 2;
 
     /** What identifies a line and may not change; {@code vi} is the member's and {@code edited} is computed. */
     private static final List<String> FIXED_FIELDS = List.of("index", "startMs", "endMs", "zh");
@@ -54,6 +54,11 @@ final class ReviewedSegments {
         } catch (JsonProcessingException | StepFailedException e) {
             return Optional.empty();
         }
+    }
+
+    /** The lines in the document's order, each with its Chinese and Vietnamese text. */
+    List<DubSegments.Segment> segments() {
+        return segments;
     }
 
     /**

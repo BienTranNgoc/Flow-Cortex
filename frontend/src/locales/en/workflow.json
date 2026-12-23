@@ -31,6 +31,10 @@
     "dub_disabled": "Dubbing is currently switched off.",
     "store_unavailable": "Couldn't save the step output because storage is temporarily unavailable. Try running again.",
     "translation_invalid": "Couldn't produce a valid translation for this step. Try running again.",
+    "no_speech_detected": "We couldn't hear any speech to dub in this video.",
+    "separation_failed": "We couldn't separate the music from the voice in this video.",
+    "compose_failed": "We couldn't build the final video. Try running again.",
+    "voice_alignment_failed": "We couldn't match the AI voice to the lines. Try running again.",
     "context": {
       "ai": {
         "run_timeout": "This step took too long and was stopped. Try running again.",
@@ -165,7 +169,12 @@
       "caption_burn": "Burn captions",
       "clean_overlay": "Remove overlay",
       "evaluate_cv": "Evaluate CV",
-      "recommend_jobs": "Recommend jobs"
+      "recommend_jobs": "Recommend jobs",
+      "transcribe": "Transcribe the speech",
+      "translate": "Write the Vietnamese lines",
+      "separate_audio": "Separate the background sound",
+      "tts": "Voice the lines",
+      "compose_sales_dub": "Assemble the video"
     },
     "fallback": "Step {{order}}",
     "progress": "Step {{order}} progress",
@@ -398,6 +407,7 @@
     "extractedAudio": "Download extracted audio (WAV)",
     "named": "Download {{name}}",
     "adVideo": "Ad video ({{name}})",
+    "video": "Video ({{name}})",
     "cannotPlay": "Your browser cannot play this video.",
     "playFailed": "Could not play the video. Download it instead.",
     "hideVideo": "Hide video",
@@ -1014,6 +1024,8 @@
       "align_audio": "Align audio",
       "render_video": "Final render",
       "separate_audio": "Separate audio",
+      "transcribe": "Transcribe speech",
+      "compose_sales_dub": "Compose sales dub",
       "translate": "Translate",
       "tts": "Text to speech",
       "fixed_text": "Fixed text",

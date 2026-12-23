@@ -1,7 +1,7 @@
 # Audio worker image: third-party components
 
 The `audio-runtime` image of `worker/Dockerfile` runs the `separate_audio`, `speakers` and `beats`
-engines. This file is copied into the image at `/app/licenses/`. Each package ships its own licence
+engines and the speech recogniser of `transcribe` and `compose_sales_dub`. This file is copied into the image at `/app/licenses/`. Each package ships its own licence
 text in its `dist-info`; the models ship no text, so their licence and origin are recorded here.
 
 | Component | Version | Licence | Origin |
@@ -16,6 +16,13 @@ text in its `dist-info`; the models ship no text, so their licence and origin ar
 | beat_this | 1.1.0 | MIT | https://github.com/CPJKU/beat_this |
 | beat_this checkpoint `final0.ckpt` | `final0` | MIT | https://cloud.cp.jku.at/public.php/dav/files/7ik4RrBKTS273gp/final0.ckpt |
 | librosa | 0.11.0 | ISC | https://github.com/librosa/librosa |
+| faster-whisper | 1.2.1 | MIT (its wheel carries Silero VAD `silero_vad_v6.onnx`, MIT) | https://github.com/SYSTRAN/faster-whisper |
+| faster-whisper `small` (OpenAI Whisper small converted to CTranslate2) | Hugging Face `Systran/faster-whisper-small` at revision `536b0662742c` | MIT | https://huggingface.co/Systran/faster-whisper-small/tree/536b0662742c02347bc0e980a01041f333bce120 |
+| ctranslate2 | 4.8.3 | MIT | https://github.com/OpenNMT/CTranslate2 |
+| onnxruntime | 1.31.0 | MIT | https://github.com/microsoft/onnxruntime |
+| tokenizers, huggingface-hub, flatbuffers | 0.23.3, 0.26.5, 25.12.19 | Apache-2.0 | https://pypi.org |
+| av (PyAV) | 19.1.0 | BSD-3-Clause (its wheel bundles FFmpeg libraries under FFmpeg's own terms) | https://github.com/PyAV-Org/PyAV |
+| DejaVu Sans (`fonts-dejavu-core`) | Debian package | Bitstream Vera licence (DejaVu changes in the public domain) | `/usr/share/doc/fonts-dejavu-core/copyright` |
 
 The speaker clustering code derives from 3D-Speaker (Apache-2.0); its notice is
 `/app/licenses/speakers-NOTICE.txt`.

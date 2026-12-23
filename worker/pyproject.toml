@@ -88,6 +88,7 @@ module = [
     "scipy.*",
     "librosa.*",
     "beat_this.*",
+    "faster_whisper.*",
     "transformers.*",
     "tokenizers.*",
     "safetensors.*",

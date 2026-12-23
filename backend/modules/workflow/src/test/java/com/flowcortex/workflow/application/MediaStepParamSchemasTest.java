@@ -17,7 +17,8 @@ class MediaStepParamSchemasTest {
 
     private static final List<String> OUTPUT_INPUT_TYPES = List.of("probe", "extract_audio", "align_audio",
             "render_video", "separate_audio", "compose_dub", "inspect", "contact_sheet", "detect_shots", "still",
-            "flip", "reframe", "derive", "grade_match", "concat_video", "caption_burn", "clean_overlay");
+            "flip", "reframe", "derive", "grade_match", "concat_video", "caption_burn", "clean_overlay",
+            "transcribe", "compose_sales_dub");
     private static final List<String> NO_CONFIG_TYPES = List.of("echo", "fail", "translate", "tts", "ingest_video",
             "ingest_image", "load_template", "APPROVAL_CHECKPOINT");
     private static final String ENTRY = "{\"stepOrder\":1,\"outputName\":\"video\",\"inputKey\":\"video\"}";
@@ -131,6 +132,17 @@ class MediaStepParamSchemasTest {
         assertThat(field("separate_audio", "stems").choices()).containsExactly("vocals", "no_vocals", "both");
         assertThat(field("separate_audio", "stems").defaultValue()).isEqualTo("no_vocals");
         refuses("separate_audio", "{\"stems\":\"drums\"}", "stems: NOT_IN_LIST (vocals, no_vocals, both)");
+    }
+
+    @Test
+    void transcribeReadsChineseOnlyAndComposeSalesDubTakesAShortLabel() {
+        assertThat(field("transcribe", "language").choices()).containsExactly("zh");
+        assertThat(field("transcribe", "language").defaultValue()).isEqualTo("zh");
+        refuses("transcribe", "{\"language\":\"en\"}", "language: NOT_IN_LIST (zh)");
+        assertThat(field("compose_sales_dub", "label").defaultValue()).isEqualTo("Lồng tiếng AI");
+        assertThat(field("compose_sales_dub", "label").maxLength()).isEqualTo(64);
+        accepts("compose_sales_dub", "{\"label\":\"" + "a".repeat(64) + "\"}");
+        assertThat(fault("compose_sales_dub", "{\"label\":\"" + "a".repeat(65) + "\"}")).startsWith("label: ");
     }
 
     @Test

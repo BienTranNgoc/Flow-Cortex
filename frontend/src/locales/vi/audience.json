@@ -1,0 +1,57 @@
+{
+  "title": "Khán giả ảo",
+  "disclaimer": "Đây là mô phỏng của AI, không phải dự báo lượt xem.",
+  "intro": "Xem năm kiểu người xem có thể dừng ở câu nào, và vì sao.",
+  "basis": "Chỉ dựa trên lời thoại và thời gian. Các câu hiện tại của bạn sẽ được gửi tới dịch vụ AI mà FlowCortex đang dùng.",
+  "reading": "Năm khán giả ảo đang đọc lời thoại… Bạn vẫn có thể sửa tiếp hoặc duyệt.",
+  "readingAgain": "Đang chạy lại… Vẫn hiện kết quả trước.",
+  "ready": "Đã mô phỏng xong. {{summary}}",
+  "outdated": "Bạn đã sửa lời thoại sau lần mô phỏng này nên kết quả có thể không còn đúng.",
+  "ask": "Hỏi 5 khán giả ảo",
+  "askAgain": "Chạy lại",
+  "tryAgain": "Thử lại",
+  "reload": "Tải lại",
+  "mayLeave": "Người xem thật vẫn có thể rời đi.",
+  "keepTrue": "Hãy giữ giá, ưu đãi và lời giới thiệu đúng sự thật.",
+  "counts": "Số khán giả còn xem",
+  "ofFive": "trên 5",
+  "each": "Từng khán giả làm gì",
+  "watchesToEnd": "Xem đến hết",
+  "leavesAt": "Rời đi ở",
+  "lineAt": "Câu {{number}} · {{time}}",
+  "goToLine": "Đến câu {{number}}, {{time}}. {{name}} rời đi ở đây.",
+  "reasonHidden": "Lý do đã ẩn vì không qua được bước kiểm tra.",
+  "leavesHere": "{{name}} rời đi ở đây",
+  "beforeEdits": "(trước khi bạn sửa)",
+  "back": "Quay lại khán giả",
+  "point": {
+    "start": "Bắt đầu",
+    "afterLine": "Sau câu {{number}}",
+    "end": "Kết thúc"
+  },
+  "summary": {
+    "allStay": "Cả năm xem đến hết.",
+    "allLeave": "Cả năm rời đi ở câu {{number}}.",
+    "some": "{{staying}} trên 5 xem đến hết."
+  },
+  "viewer": {
+    "fast_scroller": { "name": "Người lướt nhanh", "habit": "Quyết định ngay ở vài câu đầu." },
+    "story_follower": {
+      "name": "Người theo mạch chuyện",
+      "habit": "Ở lại khi câu này dẫn sang câu kia."
+    },
+    "detail_seeker": { "name": "Người tìm chi tiết", "habit": "Muốn thông tin cụ thể, có ích." },
+    "ad_skipper": { "name": "Người né quảng cáo", "habit": "Rời đi khi thấy giống quảng cáo." },
+    "half_listener": { "name": "Người vừa nghe vừa làm", "habit": "Xem trong lúc làm việc khác." }
+  },
+  "problem": {
+    "empty": "Hãy thêm chữ vào ít nhất một câu trước.",
+    "tooLong": "Lời thoại quá dài để mô phỏng. Bạn vẫn có thể duyệt.",
+    "unusable": "Không dùng được câu trả lời của AI nên chưa có gì để hiện. Bạn vẫn có thể duyệt.",
+    "unusableAgain": "Không dùng được câu trả lời của AI nên vẫn giữ kết quả trước. Bạn vẫn có thể duyệt.",
+    "quota": "Đã hết lượt AI miễn phí trong lúc này. Bạn vẫn có thể sửa và duyệt.",
+    "decided": "Video này không còn chờ duyệt nữa.",
+    "tooOften": "Bạn vừa hỏi nhiều lần. Hãy đợi vài phút rồi thử lại, bạn vẫn có thể duyệt.",
+    "failed": "Lần này chưa mô phỏng được. Lời thoại vẫn giữ nguyên và bạn vẫn có thể duyệt."
+  }
+}

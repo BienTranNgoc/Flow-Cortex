@@ -1982,9 +1982,28 @@ export const RunOptionsRequestVoice = {
   male: 'male',
 } as const;
 
+export interface SalesRequest {
+  /**
+   * @minLength 0
+   * @maxLength 80
+   */
+  product?: string;
+  /**
+   * @minimum 1000
+   * @maximum 1000000000
+   */
+  price?: number;
+  /**
+   * @minLength 0
+   * @maxLength 80
+   */
+  offer?: string;
+}
+
 export interface RunOptionsRequest {
   /** @pattern female|male */
   voice?: RunOptionsRequestVoice;
+  sales?: SalesRequest;
 }
 
 export type StartRunRequestValues = { [key: string]: unknown };
@@ -2466,6 +2485,21 @@ export interface RetryRunRequest {
   acknowledgeRepeat?: boolean;
 }
 
+export interface CreatePassportRequest {
+  showLines?: boolean;
+}
+
+export interface OwnerPassportResponse {
+  code: string;
+  /** @nullable */
+  url: string | null;
+  /** @nullable */
+  qr: string | null;
+  enabled: boolean;
+  showLines: boolean;
+  createdAt: string;
+}
+
 export interface CreateScriptRevisionRequest {
   /**
    * @minLength 0
@@ -2516,6 +2550,37 @@ export interface ReviewTaskResponse {
   questions?: ReviewQuestion[];
   questionsState?: string;
   answers?: ReviewTaskResponseAnswers;
+}
+
+export interface AudienceLineRequest {
+  index: number;
+  vi: string;
+}
+
+export interface SimulateAudienceRequest {
+  lines: AudienceLineRequest[];
+}
+
+export type ViewerResponseViewer = (typeof ViewerResponseViewer)[keyof typeof ViewerResponseViewer];
+
+export const ViewerResponseViewer = {
+  fast_scroller: 'fast_scroller',
+  story_follower: 'story_follower',
+  detail_seeker: 'detail_seeker',
+  ad_skipper: 'ad_skipper',
+  half_listener: 'half_listener',
+} as const;
+
+export interface ViewerResponse {
+  viewer: ViewerResponseViewer;
+  /** @nullable */
+  leavesAt: number | null;
+  /** @nullable */
+  reason: string | null;
+}
+
+export interface AudienceResponse {
+  viewers: ViewerResponse[];
 }
 
 export interface ApproveReviewTaskRequest {
@@ -3078,6 +3143,23 @@ export interface EmailLinkUnsubscribed {
 
 export interface EmailLinkOneClick {
   ok: boolean;
+}
+
+export interface SaveDubRuleRequest {
+  /** @minLength 1 */
+  zh: string;
+  /** @minLength 1 */
+  vi: string;
+  declined?: boolean;
+  replace?: boolean;
+}
+
+export interface DubRuleResponse {
+  id: string;
+  zh: string;
+  vi: string;
+  declined: boolean;
+  createdAt: string;
 }
 
 export interface DriveUploadRequest {
@@ -4803,6 +4885,11 @@ export interface RunHistoryRowResponse {
   creditsCharged?: number;
 }
 
+export interface UpdatePassportRequest {
+  showLines?: boolean;
+  enabled?: boolean;
+}
+
 export interface PatchBody {
   inApp?: boolean;
   careEmail?: boolean;
@@ -5836,6 +5923,29 @@ export interface PageViewRunHistoryRowResponse {
   total: number;
 }
 
+export interface WordingPairResponse {
+  zh: string;
+  vi: string;
+  /** @nullable */
+  current: string | null;
+  declined: boolean;
+}
+
+export type WordingSuggestionsResponseStatus =
+  (typeof WordingSuggestionsResponseStatus)[keyof typeof WordingSuggestionsResponseStatus];
+
+export const WordingSuggestionsResponseStatus = {
+  none: 'none',
+  looking: 'looking',
+  ready: 'ready',
+  failed: 'failed',
+} as const;
+
+export interface WordingSuggestionsResponse {
+  status: WordingSuggestionsResponseStatus;
+  pairs: WordingPairResponse[];
+}
+
 export interface OutputUrlResponse {
   url: string;
   expiresAt: string;
@@ -5943,6 +6053,54 @@ export interface RunTrayResponse {
 export interface CurrentImages {
   avatar?: ProfileImageView;
   cover?: ProfileImageView;
+}
+
+export interface PassportFileResponse {
+  sha256: string;
+  bytes: number;
+}
+
+export type PassportLineResponseClass =
+  (typeof PassportLineResponseClass)[keyof typeof PassportLineResponseClass];
+
+export const PassportLineResponseClass = {
+  kept: 'kept',
+  edited: 'edited',
+  shortened: 'shortened',
+} as const;
+
+export interface PassportLineResponse {
+  index: number;
+  startMs: number;
+  endMs: number;
+  zh: string;
+  draft: string;
+  approved: string;
+  /** @nullable */
+  voiced: string | null;
+  class: PassportLineResponseClass;
+}
+
+export type PublicPassportResponseVoice =
+  (typeof PublicPassportResponseVoice)[keyof typeof PublicPassportResponseVoice];
+
+export const PublicPassportResponseVoice = {
+  female: 'female',
+  male: 'male',
+} as const;
+
+export interface PublicPassportResponse {
+  total: number;
+  kept: number;
+  edited: number;
+  /** @nullable */
+  shortened: number | null;
+  voice: PublicPassportResponseVoice;
+  durationMs: number;
+  exportedAt: string;
+  file: PassportFileResponse;
+  linesPublic: boolean;
+  lines?: PassportLineResponse[];
 }
 
 export interface OnboardingSampleWorkflow {
@@ -17562,6 +17720,182 @@ export const retryRun = async (
   });
 };
 
+export type getRunPassportResponse200 = {
+  data: OwnerPassportResponse;
+  status: 200;
+};
+
+export type getRunPassportResponseSuccess = getRunPassportResponse200 & {
+  headers: Headers;
+};
+export type getRunPassportResponse = getRunPassportResponseSuccess;
+
+export const getGetRunPassportUrl = (id: string) => {
+  return `/api/v1/runs/${id}/passport`;
+};
+
+export const getRunPassport = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getRunPassportResponse> => {
+  return customFetch<getRunPassportResponse>(getGetRunPassportUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type createRunPassportResponse200 = {
+  data: OwnerPassportResponse;
+  status: 200;
+};
+
+export type createRunPassportResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type createRunPassportResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type createRunPassportResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type createRunPassportResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type createRunPassportResponseSuccess = createRunPassportResponse200 & {
+  headers: Headers;
+};
+export type createRunPassportResponseError = (
+  | createRunPassportResponse400
+  | createRunPassportResponse409
+  | createRunPassportResponse422
+  | createRunPassportResponse429
+) & {
+  headers: Headers;
+};
+
+export type createRunPassportResponse =
+  createRunPassportResponseSuccess | createRunPassportResponseError;
+
+export const getCreateRunPassportUrl = (id: string) => {
+  return `/api/v1/runs/${id}/passport`;
+};
+
+export const createRunPassport = async (
+  id: string,
+  createPassportRequest: CreatePassportRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createRunPassportResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<createRunPassportResponse>(getCreateRunPassportUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createPassportRequest),
+  });
+};
+
+export type updateRunPassportResponse200 = {
+  data: OwnerPassportResponse;
+  status: 200;
+};
+
+export type updateRunPassportResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type updateRunPassportResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type updateRunPassportResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type updateRunPassportResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type updateRunPassportResponseSuccess = updateRunPassportResponse200 & {
+  headers: Headers;
+};
+export type updateRunPassportResponseError = (
+  | updateRunPassportResponse400
+  | updateRunPassportResponse409
+  | updateRunPassportResponse422
+  | updateRunPassportResponse429
+) & {
+  headers: Headers;
+};
+
+export type updateRunPassportResponse =
+  updateRunPassportResponseSuccess | updateRunPassportResponseError;
+
+export const getUpdateRunPassportUrl = (id: string) => {
+  return `/api/v1/runs/${id}/passport`;
+};
+
+export const updateRunPassport = async (
+  id: string,
+  updatePassportRequest: UpdatePassportRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<updateRunPassportResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<updateRunPassportResponse>(getUpdateRunPassportUrl(id), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updatePassportRequest),
+  });
+};
+
 export type cancelRunResponse200 = {
   data: RunResponse;
   status: 200;
@@ -17767,6 +18101,82 @@ export const rejectTask = async (
   return customFetch<rejectTaskResponse>(getRejectTaskUrl(taskId), {
     ...options,
     method: 'POST',
+  });
+};
+
+export type simulateAudienceResponse200 = {
+  data: AudienceResponse;
+  status: 200;
+};
+
+export type simulateAudienceResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type simulateAudienceResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type simulateAudienceResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type simulateAudienceResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type simulateAudienceResponseSuccess = simulateAudienceResponse200 & {
+  headers: Headers;
+};
+export type simulateAudienceResponseError = (
+  | simulateAudienceResponse400
+  | simulateAudienceResponse409
+  | simulateAudienceResponse422
+  | simulateAudienceResponse429
+) & {
+  headers: Headers;
+};
+
+export type simulateAudienceResponse =
+  simulateAudienceResponseSuccess | simulateAudienceResponseError;
+
+export const getSimulateAudienceUrl = (taskId: string) => {
+  return `/api/v1/review-tasks/${taskId}/audience-simulations`;
+};
+
+export const simulateAudience = async (
+  taskId: string,
+  simulateAudienceRequest: SimulateAudienceRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<simulateAudienceResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<simulateAudienceResponse>(getSimulateAudienceUrl(taskId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(simulateAudienceRequest),
   });
 };
 
@@ -19696,6 +20106,74 @@ export const oneClickUnsubscribeEmailLink = async (
       method: 'POST',
     },
   );
+};
+
+export type listDubRulesResponse200 = {
+  data: DubRuleResponse[];
+  status: 200;
+};
+
+export type listDubRulesResponseSuccess = listDubRulesResponse200 & {
+  headers: Headers;
+};
+export type listDubRulesResponse = listDubRulesResponseSuccess;
+
+export const getListDubRulesUrl = () => {
+  return `/api/v1/dub-rules`;
+};
+
+export const listDubRules = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listDubRulesResponse> => {
+  return customFetch<listDubRulesResponse>(getListDubRulesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type saveDubRuleResponse200 = {
+  data: DubRuleResponse;
+  status: 200;
+};
+
+export type saveDubRuleResponseSuccess = saveDubRuleResponse200 & {
+  headers: Headers;
+};
+export type saveDubRuleResponse = saveDubRuleResponseSuccess;
+
+export const getSaveDubRuleUrl = () => {
+  return `/api/v1/dub-rules`;
+};
+
+export const saveDubRule = async (
+  saveDubRuleRequest: SaveDubRuleRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<saveDubRuleResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<saveDubRuleResponse>(getSaveDubRuleUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(saveDubRuleRequest),
+  });
 };
 
 export type requestDriveUploadResponse201 = {
@@ -29994,6 +30472,30 @@ export const getReviewTasks = async (
   });
 };
 
+export type getWordingSuggestionsResponse200 = {
+  data: WordingSuggestionsResponse;
+  status: 200;
+};
+
+export type getWordingSuggestionsResponseSuccess = getWordingSuggestionsResponse200 & {
+  headers: Headers;
+};
+export type getWordingSuggestionsResponse = getWordingSuggestionsResponseSuccess;
+
+export const getGetWordingSuggestionsUrl = (id: string) => {
+  return `/api/v1/runs/${id}/wording-suggestions`;
+};
+
+export const getWordingSuggestions = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getWordingSuggestionsResponse> => {
+  return customFetch<getWordingSuggestionsResponse>(getGetWordingSuggestionsUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
 export type getOutputUrlResponse200 = {
   data: OutputUrlResponse;
   status: 200;
@@ -30306,6 +30808,30 @@ export const getCurrentProfileImages = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<getCurrentProfileImagesResponse> => {
   return customFetch<getCurrentProfileImagesResponse>(getGetCurrentProfileImagesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getPublicPassportResponse200 = {
+  data: PublicPassportResponse;
+  status: 200;
+};
+
+export type getPublicPassportResponseSuccess = getPublicPassportResponse200 & {
+  headers: Headers;
+};
+export type getPublicPassportResponse = getPublicPassportResponseSuccess;
+
+export const getGetPublicPassportUrl = (code: string) => {
+  return `/api/v1/passports/${code}`;
+};
+
+export const getPublicPassport = async (
+  code: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getPublicPassportResponse> => {
+  return customFetch<getPublicPassportResponse>(getGetPublicPassportUrl(code), {
     ...options,
     method: 'GET',
   });
@@ -35386,6 +35912,30 @@ export const revoke = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<revokeResponse> => {
   return customFetch<revokeResponse>(getRevokeUrl(id), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type deleteDubRuleResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteDubRuleResponseSuccess = deleteDubRuleResponse204 & {
+  headers: Headers;
+};
+export type deleteDubRuleResponse = deleteDubRuleResponseSuccess;
+
+export const getDeleteDubRuleUrl = (id: string) => {
+  return `/api/v1/dub-rules/${id}`;
+};
+
+export const deleteDubRule = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteDubRuleResponse> => {
+  return customFetch<deleteDubRuleResponse>(getDeleteDubRuleUrl(id), {
     ...options,
     method: 'DELETE',
   });

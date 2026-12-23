@@ -34,7 +34,8 @@ class StepParamSchemasTest {
             "connector.call", "drive.read", "iterate", "image.gen", "llm.text", "evaluate_cv", "recommend_jobs",
             "fixed.text", "text.validate", "save_template", "data_store.set", "document.read", "xlsx.export",
             "docx.export", "pdf.export", "csv.export", "telegram.deliver", "email.deliver", "slack.deliver",
-            "table.compute", "table.chart", "APPROVAL_CHECKPOINT", "qa.review");
+            "table.compute", "table.chart", "APPROVAL_CHECKPOINT", "qa.review",
+            "transcribe", "compose_sales_dub");
 
     private static boolean ruleAccepts(String type, String config) {
         String fault = HumanSteps.QA_REVIEW.equals(type)
@@ -339,7 +340,7 @@ class StepParamSchemasTest {
                 .knownTypes());
         holdable.addAll(HumanSteps.TYPES);
 
-        assertThat(ALL_TYPES).hasSize(55);
+        assertThat(ALL_TYPES).hasSize(57);
         assertThat(ALL_TYPES).containsAll(holdable);
         for (String type : ALL_TYPES) {
             assertThat(StepParamSchemas.schemaOf(type).declared()).as(type).isTrue();

@@ -26,6 +26,7 @@ from flowcortex_worker.handlers import (
     caption_burn,
     clean_overlay,
     compose_dub,
+    compose_sales_dub,
     concat_video,
     contact_sheet,
     derive,
@@ -39,6 +40,7 @@ from flowcortex_worker.handlers import (
     render_video,
     separate_audio,
     still,
+    transcribe,
 )
 from flowcortex_worker.runtime import ProcessRunner
 
@@ -63,13 +65,24 @@ HANDLERS: dict[str, Any] = {
     "separate_audio": separate_audio,
     "compose_dub": compose_dub,
     "render_video": render_video,
+    "transcribe": transcribe,
+    "compose_sales_dub": compose_sales_dub,
 }
 
 # Params a handler needs before it reads its inputs, beside those of test_step_param_schemas.
 PARAMS: dict[str, dict[str, Any]] = {**VALID, "flip": {}, "extract_audio": {}}
 
 # These read the bound `media` by name and ignore any other key: they do not refuse an unknown one.
-IGNORES_UNKNOWN_KEYS = {"probe", "extract_audio", "separate_audio"}
+IGNORES_UNKNOWN_KEYS = {
+    "probe",
+    "extract_audio",
+    "separate_audio",
+    "transcribe",
+    "compose_sales_dub",
+}
+
+# compose_sales_dub reads the voice manifest before its first tool, so that file must be one.
+CONTENT = {"manifest": b'{"segments": []}'}
 
 
 class Reached(Exception):
@@ -98,8 +111,8 @@ def _keys(slot: dict[str, Any], *, bound: bool) -> list[str]:
 def _drive(step_type: str, keys: list[str], tmp_path: Path) -> str | None:
     """The `contract_violation` the handler raises for these keys, or None when it passed them."""
     files = {key: tmp_path / key for key in keys}
-    for path in files.values():
-        path.write_bytes(b"x")
+    for key, path in files.items():
+        path.write_bytes(CONTENT.get(key, b"x"))
     job = MediaJob.model_validate(
         job_body(
             params=dict(PARAMS[step_type]),

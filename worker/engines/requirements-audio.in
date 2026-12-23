@@ -11,3 +11,11 @@ sherpa-onnx==1.13.8
 beat-this==1.1.0
 rotary-embedding-torch==0.9.1
 librosa==0.11.0
+# Speech recognition (transcribe, compose_sales_dub); huggingface-hub stays at the trend image's
+# version, which needs no HTTP stack beyond the locked requests. av 19.0.1 is yanked on PyPI.
+faster-whisper==1.2.1
+ctranslate2==4.8.3
+onnxruntime==1.31.0
+tokenizers==0.23.3
+av==19.1.0
+huggingface-hub==0.26.5
