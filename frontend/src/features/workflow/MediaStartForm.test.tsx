@@ -166,12 +166,14 @@ describe('MediaStartForm — the dub workflow', () => {
       const calls = renderForm(DUB);
 
       const field = await screen.findByLabelText('Price (VND)');
+      expect(field.closest('details')).not.toHaveAttribute('open');
       await user.type(field, price);
       await user.upload(screen.getByLabelText('Media file'), clip());
       await user.click(screen.getByRole('button', { name: 'Start run' }));
 
       expect(field).toBeInvalid();
       expect(field).toHaveAccessibleDescription(PRICE_PROBLEM);
+      expect(field.closest('details')).toHaveAttribute('open');
       expect(calls.filter((call) => call.method === 'POST')).toEqual([]);
 
       await user.type(field, '0');
@@ -196,6 +198,7 @@ describe('MediaStartForm — the dub workflow', () => {
     act(() => FakeXhr.instances[0]!.respond(200));
 
     await waitFor(() => expect(offer).toHaveAccessibleDescription(message));
+    expect(offer.closest('details')).toHaveAttribute('open');
     expect(offer).toBeEnabled();
     expect(offer).toHaveValue('mua 1 tặng 1');
   });

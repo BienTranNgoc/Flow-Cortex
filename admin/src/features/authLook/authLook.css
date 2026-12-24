@@ -1,0 +1,205 @@
+.auth-look-muted {
+  max-width: 70ch;
+  margin: 0.5rem 0;
+  color: var(--admin-ink-4);
+  font-size: 0.9rem;
+}
+
+.auth-look-saved {
+  display: block;
+  margin-bottom: 0.75rem;
+  font-weight: 600;
+}
+
+.auth-look-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.auth-look-now dl {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+.auth-look-now dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.auth-look-now dt {
+  color: var(--admin-ink-3);
+}
+
+.auth-look-now dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.auth-look-section {
+  min-width: 0;
+  margin-top: 1.75rem;
+}
+
+.auth-look-section h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.1rem;
+}
+
+.auth-look-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.auth-look-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.auth-look-card[data-live] {
+  border-color: var(--admin-primary);
+}
+
+.auth-look-card img {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--admin-card-edge);
+  border-radius: var(--radius-md);
+  background: var(--admin-paper-3);
+}
+
+.auth-look-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.auth-look-card h3,
+.auth-look-card p {
+  margin: 0;
+}
+
+.auth-look-card p {
+  flex: 1;
+  color: var(--admin-ink-3);
+  font-size: 0.9rem;
+}
+
+.auth-look-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* The shared dialog class is `position: relative`, which lets a modal drift with the page scroll. */
+.cortex-admin-account-dialog.auth-look-dialog[open] {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+}
+
+.auth-look-dialog__form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: calc(100dvh - 2rem);
+}
+
+.auth-look-dialog__body {
+  min-height: 0;
+  padding: 1.25rem 1.25rem 0.75rem;
+  overflow-y: auto;
+}
+
+.auth-look-dialog__body h2 {
+  margin: 0 0 0.75rem;
+}
+
+.auth-look-label {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.auth-look-warning,
+.auth-look-summary {
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-md);
+}
+
+.auth-look-warning {
+  background: var(--admin-warning-soft);
+  color: var(--admin-warning);
+}
+
+.auth-look-summary {
+  background: var(--admin-primary-soft);
+  color: var(--admin-ink);
+}
+
+.auth-look-failure .cortex-admin-btn {
+  margin-top: 0.25rem;
+}
+
+.auth-look-dialog__actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem 1.25rem;
+  border-top: 1px solid var(--admin-card-edge);
+}
+
+.cortex-admin-account-dialog.auth-look-preview {
+  width: min(68rem, calc(100vw - 2rem));
+}
+
+.auth-look-preview__bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--admin-card-edge);
+}
+
+.auth-look-preview__bar h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.auth-look-preview__bar [role='group'] {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.auth-look-preview__bar [aria-pressed='true'] {
+  border-color: var(--admin-primary);
+  background: var(--admin-chrome-active);
+  color: var(--admin-primary);
+}
+
+.auth-look-preview__close {
+  margin-left: auto;
+}
+
+.auth-look-preview__body {
+  background: var(--admin-paper-3);
+  text-align: center;
+}
+
+.auth-look-preview__body img {
+  max-width: 100%;
+  height: auto;
+}

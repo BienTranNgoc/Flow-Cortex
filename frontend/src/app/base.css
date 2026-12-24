@@ -364,9 +364,19 @@
   transform: none;
 }
 
-/* A page that fills the width (the chat page) lifts the cap on its own shell. */
-.app-content:has(> .chat-page) {
-  max-width: none;
+/* The chat page fills the window under the topbar: its panes scroll, not the page, and no footer follows. */
+.app-column:has(> .app-main > .chat-page) {
+  height: 100dvh;
+}
+
+.app-column:has(> .app-main > .chat-page) > .cortex-footer {
+  display: none;
+}
+
+.app-main:has(> .chat-page) {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
 }
 
 /* A link that is a page's next action gets the same 44px target as a button. */

@@ -19,7 +19,7 @@
   position: relative;
   box-sizing: border-box;
   width: 100%;
-  height: 24rem;
+  height: max(24rem, 60dvh);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   background: var(--card-surface);

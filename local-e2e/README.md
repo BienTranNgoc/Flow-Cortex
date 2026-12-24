@@ -161,3 +161,21 @@ Trên Windows PowerShell, thay `"$PWD/perf:/scripts"` bằng `"${PWD}/perf:/scri
      -v "${PWD}/perf:/scripts" `
      grafana/k6 run /scripts/cv-check-load.js
    ```
+
+---
+
+## 8. Chụp màn hình trước / sau trên CI (`capture/`)
+
+Workflow `ui-capture` chụp mọi màn hình member và admin ở 3 độ rộng (1440, 768, 390), giao diện sáng và tối, hai lần trên cùng một backend và cùng dữ liệu mẫu: giao diện của commit gốc (`before`) và của nhánh được chọn (`after`). Không cần chạy ứng dụng trên máy cá nhân.
+
+```bash
+# Bắt đầu một lượt chụp; commit gốc là điểm tách nhánh (merge base) với nhánh `base`
+gh workflow run ui-capture.yml --ref <branch> -f base=development
+
+# Lấy mã lượt chạy rồi tải hai bộ ảnh về (được giữ 14 ngày)
+gh run list --workflow ui-capture.yml --branch <branch>
+gh run download <run-id> -n ui-capture-before -D ui-capture/before
+gh run download <run-id> -n ui-capture-after -D ui-capture/after
+```
+
+Bảng so sánh (tràn ngang, nhãn bị cắt, tương phản thấp, lỗi trang) nằm ở phần tóm tắt của lượt chạy; chi tiết từng màn hình ở `results.json` trong mỗi bộ ảnh. Repository công khai nên ảnh cũng công khai: chỉ dùng dữ liệu mẫu.
