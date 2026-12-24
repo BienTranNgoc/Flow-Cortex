@@ -111,6 +111,25 @@ class RunRequestConstraintMessagesTest {
                 .containsOnly(Map.entry("uploadIds", "Ad Video takes 1 to 3 product images"));
     }
 
+    @Test
+    void aFilmRequestNamesWhatItsTemplateRefuses() {
+        List<String> scenes = List.of("The lamp on a desk", " The lamp lights up ", "A hand turns it off");
+
+        assertThat(englishErrors(filmRequest("16:9", null, scenes))).isEmpty();
+        assertThat(englishErrors(filmRequest("9:16", UUID.randomUUID(), scenes.subList(0, 2))))
+                .containsOnlyKeys("aspectRatioOfTemplate", "onlyFilmOptions", "sceneTexts")
+                .containsEntry("aspectRatioOfTemplate",
+                        "film-v1 takes aspectRatio 16:9 and the other templates take 9:16");
+        assertThat(englishErrors(filmRequest("16:9", null, List.of("short", scenes.get(1), scenes.get(2)))))
+                .containsOnlyKeys("sceneTexts[0]");
+    }
+
+    private static AdVideoRunRequest filmRequest(String aspectRatio, UUID mcUploadId, List<String> scenes) {
+        return new AdVideoRunRequest("Lamp", "A desk lamp", null, null, null, List.of(UUID.randomUUID()),
+                new AdVideoRunRequest.VideoConfig(aspectRatio), null, "film-v1", null, null, mcUploadId, null, null,
+                null, null, null, scenes);
+    }
+
     /** Binds under the object name Spring MVC gives a {@code @RequestBody} of the same type. */
     private static Map<String, String> englishErrors(Object request) {
         BeanPropertyBindingResult result = new BeanPropertyBindingResult(request, Conventions.getVariableName(request));

@@ -33,6 +33,7 @@ import { Toast } from '../../../app/Toast';
 import { AssetPickerField, type AssetMode } from './AssetPickerField';
 import { ProductImageDropzone, type ImageError } from './ProductImageDropzone';
 import { validateAdVideoForm, type AdVideoFieldErrors } from './adVideoValidation';
+import { FilmSceneFields } from './FilmSceneFields';
 import { TemplateChoiceStep } from './TemplateChoiceStep';
 import {
   backgroundPresetLabel,
@@ -54,6 +55,7 @@ import {
 } from './adVideoUpload';
 import {
   readInitialDraft,
+  readInitialScenes,
   TEXT_FIELDS,
   useProductDraftImages,
   type TextFieldName,
@@ -108,7 +110,7 @@ function resolveBgLabel(
   return presetLabel;
 }
 
-/** Two-step Ad-Video creation wizard: Step 1 choose Showroom/MC, Step 2 product setup & preview. */
+/** Two-step Ad-Video creation wizard: Step 1 choose a template, Step 2 product setup & preview. */
 export function AdVideoStartForm({
   title,
   headerActions,
@@ -159,6 +161,8 @@ export function AdVideoStartForm({
   const [bgPresetId, setBgPresetId] = useState<string | null>(null);
   const [bgFile, setBgFile] = useState<File | null>(null);
   const [sceneNote, setSceneNote] = useState('');
+  const [sceneTexts, setSceneTexts] = useState<string[]>(() => readInitialScenes(location.state));
+  const isFilm = templateId === 'film-v1';
 
   const [text, setText] = useState<Record<TextFieldName, string>>(() =>
     readInitialDraft(location.state),
@@ -210,6 +214,7 @@ export function AdVideoStartForm({
     bgPresetId,
     bgFile,
     sceneNote,
+    sceneTexts,
     text,
     files,
     step,
@@ -320,6 +325,19 @@ export function AdVideoStartForm({
       delete next[name];
       return next;
     });
+    setValidationToastKeys(null);
+  };
+
+  const onSceneChange = (index: number, value: string) => {
+    setSceneTexts((current) => current.map((scene, i) => (i === index ? value : scene)));
+    setFieldErrors((current) =>
+      current.sceneTexts?.[index]
+        ? {
+            ...current,
+            sceneTexts: current.sceneTexts.map((problem, i) => (i === index ? null : problem)),
+          }
+        : current,
+    );
     setValidationToastKeys(null);
   };
 
@@ -455,7 +473,7 @@ export function AdVideoStartForm({
         }
         mcUploadId = mcIds[0];
       }
-      if (bgMode === 'upload' && bgFile) {
+      if (!isFilm && bgMode === 'upload' && bgFile) {
         const bgIds = await uploadAll([bgFile], setPhase, uploaded.current);
         if (bgIds === null || isStale()) {
           setPhase(null);
@@ -470,6 +488,22 @@ export function AdVideoStartForm({
     }
     if (isStale()) {
       setPhase(null);
+      return;
+    }
+    if (isFilm) {
+      setPhase(null);
+      await checkAndStart(
+        {
+          productName: text.productName.trim(),
+          description: text.description.trim(),
+          uploadIds,
+          video: { aspectRatio: '16:9' },
+          templateId,
+          sceneTexts: sceneTexts.map((scene) => scene.trim()),
+        },
+        seq,
+        mayReupload,
+      );
       return;
     }
     const payload: AdVideoRunRequest = {
@@ -535,6 +569,7 @@ export function AdVideoStartForm({
       templateId,
       mcMode,
       mcFile,
+      sceneTexts,
     });
     if (!validation.valid) {
       setFieldErrors(validation.fieldErrors);
@@ -686,87 +721,96 @@ export function AdVideoStartForm({
 
               <hr className="pv-section-rule" />
 
-              <section className="pv-section">
-                <h2 className="pv-section-title">
-                  {templateId === 'mc-v1'
-                    ? t('workflow.adVideo.wizard.mcStyleSection')
-                    : t('workflow.adVideo.wizard.showroomStyleSection')}
-                </h2>
-                {templateId === 'mc-v1' && (
-                  <AssetPickerField
-                    id="pv-mc"
-                    label={t('workflow.adVideo.mcLabel')}
-                    presets={(catalog?.mcPresets ?? []).map((p) => ({
-                      id: p.id,
-                      label: mcPresetLabel(t, p.id),
-                      imageUrl: p.imageUrl,
-                      badge:
-                        p.voiceGender === 'female'
-                          ? t('workflow.adVideo.voiceFemale')
-                          : t('workflow.adVideo.voiceMale'),
-                    }))}
-                    mode={mcMode}
-                    onModeChange={(nextMode) => {
-                      setMcMode(nextMode);
-                      setFieldErrors((current) => {
-                        if (!current.mcUpload) return current;
-                        const next = { ...current };
-                        delete next.mcUpload;
-                        return next;
-                      });
-                    }}
-                    selectedPresetId={mcPresetId}
-                    onSelectPreset={onSelectMcPreset}
-                    uploadedFile={mcFile}
-                    onUploadFile={(nextFile) => {
-                      setMcFile(nextFile);
-                      if (nextFile) {
+              {isFilm ? (
+                <FilmSceneFields
+                  values={sceneTexts}
+                  problems={fieldErrors.sceneTexts ?? []}
+                  disabled={phase !== null}
+                  onChange={onSceneChange}
+                />
+              ) : (
+                <section className="pv-section">
+                  <h2 className="pv-section-title">
+                    {templateId === 'mc-v1'
+                      ? t('workflow.adVideo.wizard.mcStyleSection')
+                      : t('workflow.adVideo.wizard.showroomStyleSection')}
+                  </h2>
+                  {templateId === 'mc-v1' && (
+                    <AssetPickerField
+                      id="pv-mc"
+                      label={t('workflow.adVideo.mcLabel')}
+                      presets={(catalog?.mcPresets ?? []).map((p) => ({
+                        id: p.id,
+                        label: mcPresetLabel(t, p.id),
+                        imageUrl: p.imageUrl,
+                        badge:
+                          p.voiceGender === 'female'
+                            ? t('workflow.adVideo.voiceFemale')
+                            : t('workflow.adVideo.voiceMale'),
+                      }))}
+                      mode={mcMode}
+                      onModeChange={(nextMode) => {
+                        setMcMode(nextMode);
                         setFieldErrors((current) => {
                           if (!current.mcUpload) return current;
                           const next = { ...current };
                           delete next.mcUpload;
                           return next;
                         });
-                        setValidationToastKeys(null);
-                      }
-                    }}
-                    allowUpload={mcUploadAllowed}
-                    errorMessage={fieldErrors.mcUpload ? t(fieldErrors.mcUpload) : null}
+                      }}
+                      selectedPresetId={mcPresetId}
+                      onSelectPreset={onSelectMcPreset}
+                      uploadedFile={mcFile}
+                      onUploadFile={(nextFile) => {
+                        setMcFile(nextFile);
+                        if (nextFile) {
+                          setFieldErrors((current) => {
+                            if (!current.mcUpload) return current;
+                            const next = { ...current };
+                            delete next.mcUpload;
+                            return next;
+                          });
+                          setValidationToastKeys(null);
+                        }
+                      }}
+                      allowUpload={mcUploadAllowed}
+                      errorMessage={fieldErrors.mcUpload ? t(fieldErrors.mcUpload) : null}
+                      disabled={phase !== null}
+                    />
+                  )}
+                  <AssetPickerField
+                    id="pv-bg"
+                    label={t('workflow.adVideo.bgLabel')}
+                    presets={(catalog?.backgroundPresets ?? []).map((p) => ({
+                      id: p.id,
+                      label: backgroundPresetLabel(t, p.id),
+                      imageUrl: p.imageUrl,
+                    }))}
+                    mode={bgMode}
+                    onModeChange={setBgMode}
+                    selectedPresetId={bgPresetId}
+                    onSelectPreset={onSelectBgPreset}
+                    uploadedFile={bgFile}
+                    onUploadFile={setBgFile}
+                    allowNote
+                    noteValue={sceneNote}
+                    onNoteChange={setSceneNote}
+                    collapsible
+                    collapsedSummary={bgLabel}
                     disabled={phase !== null}
                   />
-                )}
-                <AssetPickerField
-                  id="pv-bg"
-                  label={t('workflow.adVideo.bgLabel')}
-                  presets={(catalog?.backgroundPresets ?? []).map((p) => ({
-                    id: p.id,
-                    label: backgroundPresetLabel(t, p.id),
-                    imageUrl: p.imageUrl,
-                  }))}
-                  mode={bgMode}
-                  onModeChange={setBgMode}
-                  selectedPresetId={bgPresetId}
-                  onSelectPreset={onSelectBgPreset}
-                  uploadedFile={bgFile}
-                  onUploadFile={setBgFile}
-                  allowNote
-                  noteValue={sceneNote}
-                  onNoteChange={setSceneNote}
-                  collapsible
-                  collapsedSummary={bgLabel}
-                  disabled={phase !== null}
-                />
-                <AdVideoAudioVoiceFields
-                  templateId={templateId}
-                  audioMode={audioMode}
-                  voiceGender={voiceGender}
-                  autoApprove={autoApprove}
-                  disabled={phase !== null}
-                  onAudioModeChange={setAudioMode}
-                  onVoiceGenderChange={setVoiceGender}
-                  onAutoApproveChange={setAutoApprove}
-                />
-              </section>
+                  <AdVideoAudioVoiceFields
+                    templateId={templateId}
+                    audioMode={audioMode}
+                    voiceGender={voiceGender}
+                    autoApprove={autoApprove}
+                    disabled={phase !== null}
+                    onAudioModeChange={setAudioMode}
+                    onVoiceGenderChange={setVoiceGender}
+                    onAutoApproveChange={setAutoApprove}
+                  />
+                </section>
+              )}
 
               {uploadPercent !== null && (
                 <progress

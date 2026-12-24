@@ -22,7 +22,7 @@ class AdVideoPresetCatalogTest {
     @Test
     void templatesAndPresetsAreExposed() {
         assertThat(catalog.templates()).extracting(AdVideoPresetCatalog.TemplateSpec::id)
-                .containsExactly("showroom-v1", "mc-v1");
+                .containsExactly("showroom-v1", "mc-v1", "film-v1");
         assertThat(catalog.mcPresets()).extracting(AdVideoPresetCatalog.McPreset::id)
                 .containsExactly("mc-nu-tre", "mc-nu-thanh-lich", "mc-nam-nang-dong");
         assertThat(catalog.backgroundPresets()).extracting(AdVideoPresetCatalog.BackgroundPreset::id)
@@ -43,6 +43,39 @@ class AdVideoPresetCatalogTest {
                 .singleElement()
                 .extracting(AdVideoPresetCatalog.TemplateSpec::available)
                 .isEqualTo(true);
+    }
+
+    @Test
+    void theFilmIsAvailableOnlyWithItsSwitchAndItsWorkflow() {
+        WorkflowStepRepository installed = mock(WorkflowStepRepository.class);
+        List<WorkflowStep> film = List.of(filmStep(1, "generate_video"), filmStep(2, "generate_video"),
+                filmStep(3, "generate_video"), filmStep(4, "concat_video"));
+        when(installed.findByWorkflowIdOrderByStepOrderAsc(AdVideoWorkflow.FILM_ID)).thenReturn(film);
+        WorkflowStepRepository missing = mock(WorkflowStepRepository.class);
+
+        assertThat(filmAvailable(new AdVideoPresetCatalog(installed, false, true))).isTrue();
+        assertThat(filmAvailable(new AdVideoPresetCatalog(installed, true, false))).isFalse();
+        assertThat(filmAvailable(new AdVideoPresetCatalog(missing, false, true))).isFalse();
+    }
+
+    @Test
+    void theFilmIsPricedAsThreeClipsAndOneJoin() {
+        CreditAccounts credits = mock(CreditAccounts.class);
+        when(credits.enabled()).thenReturn(true);
+        when(credits.estimate(List.of("generate_video", "generate_video", "generate_video", "concat_video")))
+                .thenReturn(650L);
+
+        assertThat(catalog.templates(credits)).filteredOn(t -> "film-v1".equals(t.id())).singleElement()
+                .extracting(AdVideoPresetCatalog.TemplateSpec::estimatedCredits).isEqualTo(650L);
+    }
+
+    private static boolean filmAvailable(AdVideoPresetCatalog catalog) {
+        return catalog.templates().stream().filter(t -> "film-v1".equals(t.id())).findFirst().orElseThrow()
+                .available();
+    }
+
+    private static WorkflowStep filmStep(int order, String type) {
+        return new WorkflowStep(UUID.randomUUID(), AdVideoWorkflow.FILM_ID, (short) order, "s" + order, type, null);
     }
 
     @Test

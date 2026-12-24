@@ -2,7 +2,7 @@ import { FilmSlate, ImageSquare } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { formatCredits } from '../../credits/formatCredits';
 import { activeLocale } from '../../../lib/i18n';
-import type { AdVideoTemplateId, VoiceGender } from './adVideoPresets';
+import { templateName, type AdVideoTemplateId, type VoiceGender } from './adVideoPresets';
 
 interface AdVideoPreviewPanelProps {
   productName: string;
@@ -26,7 +26,7 @@ interface AdVideoPreviewPanelProps {
   submitNote?: { id: string; text: string } | null;
 }
 
-/** Sticky 9:16 live preview, dynamic summary, and primary CTA footer. */
+/** Sticky live preview in the template's ratio, dynamic summary, and primary CTA footer. */
 export function AdVideoPreviewPanel({
   productName,
   description,
@@ -48,6 +48,7 @@ export function AdVideoPreviewPanel({
 }: Readonly<AdVideoPreviewPanelProps>) {
   const { t } = useTranslation();
   const isMc = templateId === 'mc-v1';
+  const isFilm = templateId === 'film-v1';
   const musicOnly = !isMc && audioMode === 'music_only';
   let audioLabel: string;
   if (musicOnly) {
@@ -63,11 +64,13 @@ export function AdVideoPreviewPanel({
       <section className="pv-studio-card" aria-label={t('workflow.adVideo.previewHeading')}>
         <div className="pv-panel-heading">
           <h2>{t('workflow.adVideo.previewHeading')}</h2>
-          <span className="pv-pill pv-pill--accent">{t('workflow.adVideo.previewBadge')}</span>
+          <span className="pv-pill pv-pill--accent">
+            {t(isFilm ? 'workflow.adVideo.film.aspect' : 'workflow.adVideo.previewBadge')}
+          </span>
         </div>
 
         <div className="pv-phone-stage">
-          <div className="pv-phone-frame">
+          <div className={isFilm ? 'pv-phone-frame pv-phone-frame--wide' : 'pv-phone-frame'}>
             <div className="pv-phone-media">
               {previewUrl ? (
                 <img
@@ -87,7 +90,12 @@ export function AdVideoPreviewPanel({
                 {productName.trim() || t('workflow.adVideo.previewPlaceholderTitle')}
               </p>
               <p className="pv-phone-desc">
-                {description.trim() || t('workflow.adVideo.previewPlaceholderDesc')}
+                {description.trim() ||
+                  t(
+                    isFilm
+                      ? 'workflow.adVideo.film.previewDesc'
+                      : 'workflow.adVideo.previewPlaceholderDesc',
+                  )}
               </p>
             </div>
           </div>
@@ -97,9 +105,11 @@ export function AdVideoPreviewPanel({
           <div className="pv-preview-row">
             <dt>{t('workflow.adVideo.previewMetaTemplate')}</dt>
             <dd>
-              {isMc
-                ? t('workflow.adVideo.previewMetaTemplateMc')
-                : t('workflow.adVideo.previewMetaTemplateShowroom')}
+              {isFilm
+                ? templateName(t, templateId)
+                : isMc
+                  ? t('workflow.adVideo.previewMetaTemplateMc')
+                  : t('workflow.adVideo.previewMetaTemplateShowroom')}
             </dd>
           </div>
           <div className="pv-preview-row">
@@ -112,26 +122,41 @@ export function AdVideoPreviewPanel({
               <dd>{mcLabel}</dd>
             </div>
           )}
-          <div className="pv-preview-row">
-            <dt>{t('workflow.adVideo.previewMetaBg')}</dt>
-            <dd>{backgroundLabel || t('workflow.adVideo.bgAuto')}</dd>
-          </div>
-          <div className="pv-preview-row">
-            <dt>
-              {musicOnly
-                ? t('workflow.adVideo.previewMetaAudio')
-                : t('workflow.adVideo.previewMetaVoice')}
-            </dt>
-            <dd>{audioLabel}</dd>
-          </div>
-          <div className="pv-preview-row">
-            <dt>{t('workflow.adVideo.previewMetaApproval')}</dt>
-            <dd>
-              {autoApprove
-                ? t(isMc ? 'workflow.adVideo.approvalAutoMc' : 'workflow.adVideo.approvalAuto')
-                : t('workflow.adVideo.approvalManual')}
-            </dd>
-          </div>
+          {isFilm ? (
+            <>
+              <div className="pv-preview-row">
+                <dt>{t('workflow.adVideo.film.previewDuration')}</dt>
+                <dd>{t('workflow.adVideo.film.duration')}</dd>
+              </div>
+              <div className="pv-preview-row">
+                <dt>{t('workflow.adVideo.previewMetaAudio')}</dt>
+                <dd>{t('workflow.adVideo.film.audio')}</dd>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="pv-preview-row">
+                <dt>{t('workflow.adVideo.previewMetaBg')}</dt>
+                <dd>{backgroundLabel || t('workflow.adVideo.bgAuto')}</dd>
+              </div>
+              <div className="pv-preview-row">
+                <dt>
+                  {musicOnly
+                    ? t('workflow.adVideo.previewMetaAudio')
+                    : t('workflow.adVideo.previewMetaVoice')}
+                </dt>
+                <dd>{audioLabel}</dd>
+              </div>
+              <div className="pv-preview-row">
+                <dt>{t('workflow.adVideo.previewMetaApproval')}</dt>
+                <dd>
+                  {autoApprove
+                    ? t(isMc ? 'workflow.adVideo.approvalAutoMc' : 'workflow.adVideo.approvalAuto')
+                    : t('workflow.adVideo.approvalManual')}
+                </dd>
+              </div>
+            </>
+          )}
         </dl>
 
         {formId && submitLabel && (

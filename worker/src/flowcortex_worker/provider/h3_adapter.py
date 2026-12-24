@@ -144,7 +144,7 @@ class H3Adapter:
                 "model": self.config.model,
                 "content": [{"type": "text", "text": request.prompt}, *_image_content(request)],
                 "resolution": resolution,
-                "ratio": self.config.ratio,
+                "ratio": request.aspect_ratio or self.config.ratio,
                 "duration": duration,
                 "generate_audio": False,
             }
@@ -328,7 +328,7 @@ def _image_content(request: VideoRequest) -> list[dict[str, Any]]:
     if not references and request.reference_image_url:
         references = (request.reference_image_url,)
     first_frame = request.first_frame_image_url
-    if first_frame is None and references:
+    if first_frame is None and references and not request.references_only:
         first_frame, references = references[0], references[1:]
     if len(references) > _MAX_REFERENCE_IMAGES:
         raise PermanentError(

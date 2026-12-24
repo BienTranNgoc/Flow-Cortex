@@ -76,8 +76,8 @@ final class ReadTools {
                     + "attached in chat: the member starts this workflow from its own page.");
             case "ad_video" -> {
                 input(inputs, "images", "image", true, "1 to " + ChatTools.MAX_AD_VIDEO_IMAGES
-                        + (AdVideoWorkflow.MC_ID.equals(workflow.get().id())
-                                ? " product images. MC videos cannot be started from chat yet: the member starts this "
+                        + (AdVideoWorkflow.startsOnOwnPageOnly(workflow.get().id())
+                                ? " product images. This video cannot be started from chat yet: the member starts this "
                                         + "workflow from its own page."
                                 : " product images; the latest ones the member attached in the conversation are used "
                                         + "automatically."));

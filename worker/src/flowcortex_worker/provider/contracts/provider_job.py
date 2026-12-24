@@ -99,6 +99,8 @@ class VideoPayload(BaseModel):
     durationSeconds: Annotated[StrictInt | None, Field(ge=4, le=10)] = None
     resolution: Literal["480p", "720p", "768p"] | None = None
     firstFrameKey: Annotated[StrictStr | None, Field(max_length=64, min_length=1)] = None
+    aspectRatio: Literal["16:9"] | None = None
+    imageUse: Literal["reference"] | None = None
 
 
 class LipsyncPayload(BaseModel):

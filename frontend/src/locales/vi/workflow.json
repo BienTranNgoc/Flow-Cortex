@@ -201,6 +201,8 @@
         "generate_speech": "Đang tạo tệp giọng đọc…",
         "generate_keyframe": "Đang tạo ảnh khung hình 9:16…",
         "generate_video": "Đang tạo cảnh video 9:16…",
+        "generate_video_film": "Đang tạo cảnh video 16:9…",
+        "concat_video": "Đang ghép các cảnh và thêm nhạc nền…",
         "lipsync_video": "Đang đồng bộ khẩu hình MC…",
         "render_video": "Đang ghép cảnh và giọng đọc…",
         "fallback": "Đang xử lý bước này…"
@@ -651,7 +653,30 @@
       "mc-v1": {
         "name": "MC giới thiệu sản phẩm",
         "summary": "5s MC cầm sản phẩm nói trực diện + 5s cận cảnh sản phẩm, 480P 9:16"
+      },
+      "film-v1": {
+        "name": "Phim sản phẩm",
+        "summary": "Ngang 16:9, khoảng 30 giây, có nhạc nền, không có giọng đọc"
       }
+    },
+    "film": {
+      "scenesSection": "Ba cảnh của phim",
+      "scenesHint": "Mỗi cảnh thành một đoạn 10 giây, ghép theo đúng thứ tự bạn viết.",
+      "scene1": "Cảnh 1",
+      "scene2": "Cảnh 2",
+      "scene3": "Cảnh 3",
+      "scene1Placeholder": "VD: Chai nước hoa đứng trên bàn gỗ, máy quay tiến lại gần",
+      "scene2Placeholder": "VD: Ánh nắng sớm lướt qua thân chai",
+      "scene3Placeholder": "VD: Một bàn tay nhẹ nhàng cầm chai lên",
+      "sceneTooShort": "{{field}} cần ít nhất {{min}} ký tự.",
+      "waitNote": "Thường mất 15–25 phút. Bạn có thể đóng trang, lượt chạy vẫn tiếp tục.",
+      "noSpeechNote": "Phim chỉ có nhạc nền, không có giọng đọc.",
+      "detailNote": "Chi tiết nhỏ trên sản phẩm như chữ hoặc logo có thể hiện sai.",
+      "aspect": "16:9",
+      "duration": "~30s",
+      "audio": "Nhạc nền, không có giọng đọc",
+      "previewDuration": "Thời lượng:",
+      "previewDesc": "Mô tả sản phẩm của bạn."
     },
     "mcPreset": {
       "mc-nu-tre": "MC Nữ trẻ trung",

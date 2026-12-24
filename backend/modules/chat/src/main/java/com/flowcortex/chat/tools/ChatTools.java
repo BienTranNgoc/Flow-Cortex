@@ -137,9 +137,9 @@ public class ChatTools {
             return refused("workflow_not_visible", "No such workflow is available to this member.", List.of());
         }
         ChatWorkflowView workflow = chosen.get();
-        if (AdVideoWorkflow.MC_ID.equals(workflow.id())) {
-            return refused("own_page", "MC videos cannot be started from chat yet. Say so plainly and tell the member "
-                    + "to start it from the workflow's own page.", List.of());
+        if (AdVideoWorkflow.startsOnOwnPageOnly(workflow.id())) {
+            return refused("own_page", "MC videos and product films cannot be started from chat yet. Say so plainly "
+                    + "and tell the member to start it from the workflow's own page.", List.of());
         }
         List<Attachment> uploads = List.of();
         ObjectNode adVideo = null;

@@ -9,12 +9,69 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class WorkflowApiTypesTest {
+
+    private static final List<String> SCENES = List.of("The lamp on a desk", "The lamp lights up", "A hand turns it off");
+
+    @Test
+    void theFilmIsAnAdVideoThatStartsOnItsOwnPageLikeMc() {
+        assertThat(AdVideoWorkflow.isAdVideo(AdVideoWorkflow.FILM_ID)).isTrue();
+        assertThat(AdVideoWorkflow.startsOnOwnPageOnly(AdVideoWorkflow.FILM_ID)).isTrue();
+        assertThat(AdVideoWorkflow.startsOnOwnPageOnly(AdVideoWorkflow.MC_ID)).isTrue();
+        assertThat(AdVideoWorkflow.startsOnOwnPageOnly(AdVideoWorkflow.ID)).isFalse();
+        assertThat(AdVideoWorkflow.isAdVideo(UUID.randomUUID())).isFalse();
+    }
+
+    @Test
+    void aFilmDraftNeedsThreeTrimmedScenesAndLandscape() {
+        AdVideoDraft film = draft("film-v1", "16:9", List.of("  The lamp on a desk ", SCENES.get(1), SCENES.get(2)));
+        assertThat(film.sceneTexts()).isEqualTo(SCENES);
+
+        assertThat(brokenFields("film-v1", "9:16", SCENES)).containsExactly("aspectRatioOfTemplate");
+        assertThat(brokenFields("showroom-v1", "16:9", null)).containsExactly("aspectRatioOfTemplate");
+        assertThat(brokenFields("mc-v1", "9:16", SCENES)).containsExactly("sceneTextsOfTemplate");
+        assertThat(brokenFields("film-v1", "16:9", null)).containsExactly("sceneTextsOfTemplate");
+        assertThat(brokenFields("film-v1", "16:9", SCENES.subList(0, 2))).containsExactly("sceneTexts");
+        assertThat(brokenFields("film-v1", "16:9", List.of(SCENES.get(0), "   short   ", SCENES.get(2)))).singleElement()
+                .asString().startsWith("sceneTexts[1]");
+        assertThat(brokenFields("film-v1", "16:9", List.of(SCENES.get(0), SCENES.get(1), "x".repeat(501))))
+                .singleElement().asString().startsWith("sceneTexts[2]");
+    }
+
+    @Test
+    void aFilmDraftTakesNoVoiceMcBackgroundOrSceneNote() {
+        for (List<String> extra : List.of(
+                Arrays.asList("male", null, null, null, null),
+                Arrays.asList(null, "mc-nu-tre", null, null, null),
+                Arrays.asList(null, null, "bg-warm-wood", null, null),
+                Arrays.asList(null, null, null, "warm light", null),
+                Arrays.asList(null, null, null, null, "music_only"))) {
+            assertThatThrownBy(() -> AdVideoDraft.of("Lamp", "Desc", null, null, null, "16:9", "film-v1", extra.get(0),
+                    extra.get(1), extra.get(2), extra.get(3), extra.get(4), false, SCENES))
+                    .isInstanceOf(ConstraintViolationException.class);
+        }
+    }
+
+    private static AdVideoDraft draft(String template, String aspectRatio, List<String> scenes) {
+        return AdVideoDraft.of("Lamp", "Desc", null, null, null, aspectRatio, template, null, null, null, null, null,
+                false, scenes);
+    }
+
+    private static List<String> brokenFields(String template, String aspectRatio, List<String> scenes) {
+        try {
+            draft(template, aspectRatio, scenes);
+            return List.of();
+        } catch (ConstraintViolationException e) {
+            return e.getConstraintViolations().stream().map(violation -> violation.getPropertyPath().toString())
+                    .toList();
+        }
+    }
 
     @Test
     void adVideoDraftConstructorsValidationAndUploads() {

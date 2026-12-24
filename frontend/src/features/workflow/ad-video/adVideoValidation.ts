@@ -1,12 +1,15 @@
 import type { AdVideoTemplateId } from './adVideoPresets';
 import { firstImageProblem, type ImageProblem } from './adVideoUpload';
 import type { AssetMode } from './AssetPickerField';
+import { FILM_SCENES, filmSceneProblem, type FilmSceneProblem } from './filmScenes';
 import { TEXT_FIELDS, type TextFieldName } from './useProductDraftImages';
 
 export interface AdVideoFieldErrors {
   productName?: string;
   description?: string;
   mcUpload?: string;
+  /** One entry per film scene, null where the text can be sent. */
+  sceneTexts?: (FilmSceneProblem | null)[];
 }
 
 export interface AdVideoValidationInput {
@@ -15,6 +18,7 @@ export interface AdVideoValidationInput {
   templateId: AdVideoTemplateId;
   mcMode: AssetMode;
   mcFile: File | null;
+  sceneTexts?: readonly string[];
 }
 
 export interface AdVideoValidationResult {
@@ -49,6 +53,16 @@ export function validateAdVideoForm(input: AdVideoValidationInput): AdVideoValid
     fieldErrors.mcUpload = 'workflow.adVideo.mcUploadRequired';
     missingFieldLabelKeys.push('workflow.adVideo.field.mcImage');
     firstErrorId ??= 'pv-mc-upload-trigger';
+  }
+
+  if (input.templateId === 'film-v1') {
+    const problems = FILM_SCENES.map((_, index) => filmSceneProblem(input.sceneTexts?.[index]));
+    FILM_SCENES.forEach((scene, index) => {
+      if (!problems[index]) return;
+      fieldErrors.sceneTexts = problems;
+      missingFieldLabelKeys.push(scene.labelKey);
+      firstErrorId ??= scene.id;
+    });
   }
 
   const valid =

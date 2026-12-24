@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
@@ -123,6 +124,21 @@ def test_only_a_multi_image_h3_ask_without_a_first_frame_carries_the_marker() ->
     assert not marked(with_images(b"one"), H3_IDENTITY)
     assert not marked(with_images(b"one", b"two", first_frame=b"kf"), H3_IDENTITY)
     assert not marked(with_images(b"one", b"two"), MINIMAX_IDENTITY)
+
+
+def test_fingerprint_separates_shape_and_image_use() -> None:
+    portrait = with_images(b"one", b"two")
+    references = replace(portrait, references_only=True)
+    landscape = replace(H3_IDENTITY, aspect_ratio="16:9")
+
+    values = {
+        fingerprint(portrait, H3_IDENTITY),
+        fingerprint(references, H3_IDENTITY),
+        fingerprint(portrait, landscape),
+        fingerprint(references, landscape),
+    }
+
+    assert len(values) == 4
 
 
 def test_canonical_json_ignores_key_order() -> None:

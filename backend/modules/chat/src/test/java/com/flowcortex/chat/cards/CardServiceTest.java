@@ -151,6 +151,15 @@ class CardServiceTest {
     }
 
     @Test
+    void aStoredFilmCardIsRefusedAndNothingStarts() {
+        storedCard(adVideoCard(AdVideoWorkflow.FILM_ID, "\"state\":\"pending\""));
+
+        assertThat(refusal().code()).isEqualTo("chat-card-expired");
+        assertNoRunStarted();
+        verify(adVideoRuns, never()).start(any(), any(), any(), anyBoolean(), any());
+    }
+
+    @Test
     void anMcVideoCardThatAlreadyStartedStillAnswersItsRun() {
         storedCard(adVideoCard(AdVideoWorkflow.MC_ID, "\"state\":\"started\",\"runId\":\"" + runId + "\""));
 

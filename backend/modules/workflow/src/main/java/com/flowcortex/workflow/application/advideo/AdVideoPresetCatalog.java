@@ -3,6 +3,7 @@ package com.flowcortex.workflow.application.advideo;
 import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.NotFoundException;
+import com.flowcortex.workflow.api.AdVideoDraft;
 import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.domain.WorkflowStep;
 import com.flowcortex.workflow.infrastructure.WorkflowStepRepository;
@@ -47,6 +48,7 @@ public class AdVideoPresetCatalog {
     }
 
     private final boolean mcEnabled;
+    private final boolean filmEnabled;
     private final WorkflowStepRepository workflowSteps;
 
     public AdVideoPresetCatalog() {
@@ -54,15 +56,17 @@ public class AdVideoPresetCatalog {
     }
 
     public AdVideoPresetCatalog(boolean mcEnabled, WorkflowStepRepository workflowSteps) {
-        this.mcEnabled = mcEnabled;
-        this.workflowSteps = workflowSteps;
+        this(workflowSteps, mcEnabled, false);
     }
 
     @Autowired
     public AdVideoPresetCatalog(
             WorkflowStepRepository workflowSteps,
-            @Value("${flowcortex.ad-video.mc-enabled:false}") boolean mcEnabled) {
-        this(mcEnabled, workflowSteps);
+            @Value("${flowcortex.ad-video.mc-enabled:false}") boolean mcEnabled,
+            @Value("${flowcortex.ad-video.film-enabled:false}") boolean filmEnabled) {
+        this.mcEnabled = mcEnabled;
+        this.filmEnabled = filmEnabled;
+        this.workflowSteps = workflowSteps;
     }
 
     private static final List<String> SHOWROOM_DEFAULT_STEPS = List.of(
@@ -73,7 +77,8 @@ public class AdVideoPresetCatalog {
             "generate_script", "generate_storyboard", "generate_speech",
             "generate_keyframe", "generate_video", "generate_video", "lipsync_video", "render_video");
 
-    private static List<TemplateSpec> buildTemplates(boolean mcAvailable, Long showroomCredits, Long mcCredits) {
+    private static List<TemplateSpec> buildTemplates(boolean mcAvailable, boolean filmAvailable,
+            Long showroomCredits, Long mcCredits, Long filmCredits) {
         return List.of(
                 new TemplateSpec(
                         "showroom-v1",
@@ -90,7 +95,15 @@ public class AdVideoPresetCatalog {
                         3,
                         List.of("product", "mc"),
                         List.of("background"),
-                        mcAvailable));
+                        mcAvailable),
+                new TemplateSpec(
+                        AdVideoDraft.FILM_TEMPLATE,
+                        1,
+                        filmCredits,
+                        3,
+                        List.of("product"),
+                        List.of(),
+                        filmAvailable));
     }
 
     private static final List<McPreset> MC_PRESETS = List.of(
@@ -136,8 +149,11 @@ public class AdVideoPresetCatalog {
                 ? workflowSteps.findByWorkflowIdOrderByStepOrderAsc(AdVideoWorkflow.MC_ID)
                 : List.of();
         boolean mcAvailable = mcEnabled && AdVideoService.hasMcSteps(mcDefinitions);
+        boolean filmAvailable = filmEnabled && workflowSteps != null && AdVideoService.hasFilmSteps(
+                workflowSteps.findByWorkflowIdOrderByStepOrderAsc(AdVideoWorkflow.FILM_ID));
         Long showroomCredits = null;
         Long mcCredits = null;
+        Long filmCredits = null;
         if (credits != null && credits.enabled()) {
             List<String> showroomSteps = showroomDefinitions.isEmpty()
                     ? SHOWROOM_DEFAULT_STEPS
@@ -147,8 +163,9 @@ public class AdVideoPresetCatalog {
                     : mcDefinitions.stream().map(WorkflowStep::getType).toList();
             showroomCredits = credits.estimate(showroomSteps);
             mcCredits = credits.estimate(mcSteps);
+            filmCredits = credits.estimate(AdVideoService.FILM_STEPS);
         }
-        return buildTemplates(mcAvailable, showroomCredits, mcCredits);
+        return buildTemplates(mcAvailable, filmAvailable, showroomCredits, mcCredits, filmCredits);
     }
 
     public List<McPreset> mcPresets() {

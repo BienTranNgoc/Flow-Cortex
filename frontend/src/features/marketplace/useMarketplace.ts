@@ -32,7 +32,7 @@ import { useCapabilitiesQuery } from '../workflow/useCapabilities';
 export const MARKETPLACE_PAGE_SIZE = 20;
 export const ROW_SIZE = 4;
 export const SIMILAR_LIMIT = 8;
-const HIDDEN_AD_VIDEO_BUFFER = 2;
+const HIDDEN_AD_VIDEO_BUFFER = 3;
 
 const MARKETPLACE_KEY = ['marketplace'] as const;
 const COUNTS_KEY = ['workflows', 'counts'] as const;

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { linkNeedsRenewal } from '../../../lib/signedLinks';
+import { templateName } from './adVideoPresets';
 import type { ProductBrief } from './adVideoSchemas';
 import { MAX_IMAGES } from './adVideoUpload';
 import { useRunInputsQuery } from '../useWorkflows';
@@ -12,6 +13,7 @@ interface ProductBriefBannerProps {
   brief: ProductBrief;
   workflowId?: string | undefined;
   isMcTemplate?: boolean | undefined;
+  isFilm?: boolean | undefined;
   showRetryAction?: boolean | undefined;
 }
 
@@ -30,6 +32,7 @@ export function ProductBriefBanner({
   brief,
   workflowId,
   isMcTemplate,
+  isFilm = false,
   showRetryAction,
 }: Readonly<ProductBriefBannerProps>) {
   const { t } = useTranslation();
@@ -76,13 +79,19 @@ export function ProductBriefBanner({
         <div className="pv-brief-specs">
           {isMcTemplate !== undefined && (
             <span className="pv-spec-chip">
-              {isMcTemplate
-                ? t('workflow.adVideo.previewMetaTemplateMc')
-                : t('workflow.adVideo.previewMetaTemplateShowroom')}
+              {isFilm
+                ? templateName(t, 'film-v1')
+                : isMcTemplate
+                  ? t('workflow.adVideo.previewMetaTemplateMc')
+                  : t('workflow.adVideo.previewMetaTemplateShowroom')}
             </span>
           )}
-          <span className="pv-spec-chip">{t('workflow.adVideo.specAspectShort')}</span>
-          <span className="pv-spec-chip">{t('workflow.adVideo.specDurationShort')}</span>
+          <span className="pv-spec-chip">
+            {t(isFilm ? 'workflow.adVideo.film.aspect' : 'workflow.adVideo.specAspectShort')}
+          </span>
+          <span className="pv-spec-chip">
+            {t(isFilm ? 'workflow.adVideo.film.duration' : 'workflow.adVideo.specDurationShort')}
+          </span>
           <span className="pv-spec-chip">{t('workflow.adVideo.specFormatShort')}</span>
         </div>
         {showRetryAction && workflowId && (
@@ -94,6 +103,7 @@ export function ProductBriefBanner({
                 productName: brief.productName,
                 description: brief.description,
                 ...(draftImages.length > 0 ? { images: draftImages } : {}),
+                ...(brief.sceneTexts ? { sceneTexts: brief.sceneTexts } : {}),
               },
             }}
           >

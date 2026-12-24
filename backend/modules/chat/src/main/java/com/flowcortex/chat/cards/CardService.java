@@ -83,8 +83,8 @@ public class CardService {
     /**
      * @throws ChatProblemException 404 for a conversation or card that is not the member's, 400
      *         {@code chat-card-invalid} for refused edits, 409 {@code chat-card-images-expired} when an upload is
-     *         gone or is not the member's, 409 {@code chat-card-expired} past the card's expiry or for an MC video, 409
-     *         {@code chat-card-estimate-changed} when the workflow's price is not the card's any more
+     *         gone or is not the member's, 409 {@code chat-card-expired} past the card's expiry or for an MC video or film,
+     *         409 {@code chat-card-estimate-changed} when the workflow's price is not the card's any more
      */
     public Confirmation confirm(UUID ownerId, UUID conversationId, UUID messageId, Edits edits) {
         if (!cards.conversationOwned(ownerId, conversationId)) {
@@ -161,9 +161,11 @@ public class CardService {
      * start of the run still guards the balance.
      */
     private void refuseExpiredOrRepriced(UUID ownerId, UUID conversationId, UUID messageId, JsonNode card) {
-        // An MC card would start a showroom run. Expired swaps Run for "Ask again", and the chat then names the
-        // workflow's own page.
-        if (AdVideoWorkflow.MC_ID.toString().equals(card.path("workflowId").asString(""))) {
+        // An MC or film card would start a showroom run. Expired swaps Run for "Ask again", and the chat then names
+        // the workflow's own page.
+        String workflowId = card.path("workflowId").asString("");
+        if (AdVideoWorkflow.MC_ID.toString().equals(workflowId)
+                || AdVideoWorkflow.FILM_ID.toString().equals(workflowId)) {
             throw ChatProblemException.cardExpired();
         }
         Optional<Instant> expiresAt = CardEstimate.expiresAt(card);

@@ -505,6 +505,71 @@ def test_every_argv_carries_the_whitelist_once_per_input(tmp_path: Path, build: 
         assert_whitelisted(call)
 
 
+# --- built-in music and the AI note -------------------------------------------------------
+
+
+def test_music_replaces_the_sound_of_the_clips(tmp_path: Path, build: Build) -> None:
+    inputs = staged(tmp_path, *clip_keys(3))
+    runner = build(clips_for(inputs, **{k: Clip(1.0) for k in inputs}))
+
+    concat_video.handle(job_with(backgroundMusic=True), inputs, runner)
+
+    assert all("-an" in argv for argv in [*runner.normalised(), *runner.joins()])
+    (finish,) = runner.overlays()
+    scratch = runner.scratch_dir()
+    assert listed(finish) == [str(scratch / "joined.mp4"), str(scratch / "music.wav")]
+    assert "-map 0:v:0 -map 1:a:0" in " ".join(finish)
+    assert "-c:v copy" in " ".join(finish)
+    assert flag_value(finish, "-t") == "3.000"
+    assert_whitelisted(finish)
+
+
+def test_music_and_a_narration_are_refused_before_any_process(tmp_path: Path, build: Build) -> None:
+    failure = refused(tmp_path, build, ["clip_1", "clip_2", "narration"], backgroundMusic=True)
+
+    assert "backgroundMusic" in failure.message
+    assert "narration" in failure.message
+
+
+@pytest.mark.parametrize("name", ["backgroundMusic", "aiNote"])
+def test_a_finishing_flag_that_is_not_a_boolean_is_refused_by_name(
+    tmp_path: Path, build: Build, name: str
+) -> None:
+    assert name in refused(tmp_path, build, clip_keys(2), **{name: "true"}).message
+
+
+def test_the_note_is_drawn_for_the_whole_film_and_keeps_the_sound(
+    tmp_path: Path, build: Build
+) -> None:
+    inputs = staged(tmp_path, *clip_keys(2))
+    runner = build(clips_for(inputs))
+
+    concat_video.handle(job_with(aiNote=True), inputs, runner)
+
+    (finish,) = runner.overlays()
+    note = runner.scratch_dir() / "note.ass"
+    assert flag_value(finish, "-vf") == f"ass={note}"
+    assert "libx264" in finish
+    assert "-c:a copy -map 0:v:0 -map 0:a:0?" in " ".join(finish)
+    script = note.read_text(encoding="utf-8")
+    assert "PlayResX: 1280\nPlayResY: 720" in script
+    assert "Style: K,DejaVu Sans,22," in script
+    assert script.endswith("Dialogue: 0,0:00:00.00,0:00:12.00,K,Video được tạo bằng AI")
+
+
+def test_the_note_follows_the_held_frame_of_a_longer_narration(
+    tmp_path: Path, build: Build
+) -> None:
+    inputs = staged(tmp_path, "clip_1", "clip_2", "narration")
+    runner = build(clips_for(inputs, narration=Clip(20.0, video=False)))
+
+    concat_video.handle(job_with(aiNote=True), inputs, runner)
+
+    held, note = flag_value(runner.overlays()[0], "-vf").split(",")
+    assert held.startswith("tpad=")
+    assert note.startswith("ass=")
+
+
 # --- failures -----------------------------------------------------------------------------
 
 
@@ -675,6 +740,25 @@ def test_a_narration_longer_than_the_film_holds_the_last_frame(tmp_path: Path) -
 
     assert length == pytest.approx(3.5, abs=0.1)
     assert video == pytest.approx(3.5, abs=0.15)
+
+
+@needs_ffmpeg
+def test_a_film_with_music_and_the_note_has_one_picture_and_one_sound(tmp_path: Path) -> None:
+    inputs = {
+        "clip_1": clip(tmp_path / "a.mp4", "854x480", 1.0, 24000),
+        "clip_2": clip(tmp_path / "b.mp4", "854x480", 1.0, None),
+    }
+    output, runner = joined(inputs, backgroundMusic=True, aiNote=True)
+    try:
+        streams = ffprobe(output, "-show_entries", "stream=codec_type").splitlines()
+        frame = ffprobe(output, "-select_streams", "v:0", "-show_entries", "stream=width,height")
+        length = float(ffprobe(output, "-show_entries", "format=duration"))
+    finally:
+        runner.close()
+
+    assert sorted(streams) == ["audio", "video"]
+    assert frame == "1280,720"
+    assert length == pytest.approx(2.0, abs=0.15)
 
 
 @needs_ffmpeg

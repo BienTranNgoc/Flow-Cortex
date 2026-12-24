@@ -26,10 +26,28 @@ class AdVideoInputChecksTest {
         MediaJobs media = mock(MediaJobs.class);
         ImageInspection inspection = mock(ImageInspection.class);
         when(media.isEnabled()).thenReturn(true);
-        var checks = new AdVideoInputChecks(media, inspection, true, true, true, false);
+        var checks = new AdVideoInputChecks(media, inspection, true, true, true, false, false);
 
         assertThatThrownBy(() -> checks.check(UUID.randomUUID(), mock(AdVideoDraft.class),
                 List.of(UUID.randomUUID()), UUID.randomUUID(), null))
+                .isInstanceOf(LocalizedStatusException.class)
+                .satisfies(error -> assertThat(((LocalizedStatusException) error).getStatusCode().value())
+                        .isEqualTo(400));
+
+        verify(media, never()).inspectRunImage(any(), any());
+        verifyNoInteractions(inspection);
+    }
+
+    @Test
+    void aFilmIsRefusedWhileItsSwitchIsOffBeforeAnyImageIsRead() {
+        MediaJobs media = mock(MediaJobs.class);
+        ImageInspection inspection = mock(ImageInspection.class);
+        when(media.isEnabled()).thenReturn(true);
+        var checks = new AdVideoInputChecks(media, inspection, true, true, true, true, false);
+        AdVideoDraft film = AdVideoDraft.of("Lamp", "A desk lamp", null, null, null, "16:9", "film-v1", null, null,
+                null, null, null, false, List.of("The lamp on a desk", "The lamp lights up", "A hand turns it off"));
+
+        assertThatThrownBy(() -> checks.check(UUID.randomUUID(), film, List.of(UUID.randomUUID()), null, null))
                 .isInstanceOf(LocalizedStatusException.class)
                 .satisfies(error -> assertThat(((LocalizedStatusException) error).getStatusCode().value())
                         .isEqualTo(400));

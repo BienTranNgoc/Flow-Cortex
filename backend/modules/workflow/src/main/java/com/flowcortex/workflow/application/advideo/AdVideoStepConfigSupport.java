@@ -13,6 +13,7 @@ import com.flowcortex.workflow.domain.RunStep;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 final class AdVideoStepConfigSupport {
 
@@ -24,6 +25,7 @@ final class AdVideoStepConfigSupport {
     static final String STEP_GENERATE_VIDEO = "generate_video";
     static final String STEP_LIPSYNC_VIDEO = "lipsync_video";
     static final String STEP_RENDER_VIDEO = "render_video";
+    static final String STEP_CONCAT_VIDEO = "concat_video";
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() { };
@@ -72,6 +74,11 @@ final class AdVideoStepConfigSupport {
         }
         if (draft.sceneNote() != null) {
             payload.put("sceneNote", draft.sceneNote());
+        }
+        if (draft.sceneTexts() != null) {
+            payload.put("sceneTexts", draft.sceneTexts());
+            // No script step makes the revision a clip job must name.
+            payload.put("sourceRevisionId", UUID.randomUUID().toString());
         }
         return json(payload);
     }

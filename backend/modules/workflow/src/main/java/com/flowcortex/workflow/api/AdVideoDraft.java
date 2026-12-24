@@ -23,14 +23,28 @@ public record AdVideoDraft(
         @Size(max = 500) String cta,
         @Size(max = 200) String price,
         @Size(max = 500) String promotion,
-        @NotNull @Pattern(regexp = "9:16") String aspectRatio,
-        @Pattern(regexp = "showroom-v1|mc-v1") String templateId,
+        @NotNull @Pattern(regexp = "9:16|16:9") String aspectRatio,
+        @Pattern(regexp = "showroom-v1|mc-v1|film-v1") String templateId,
         @Pattern(regexp = "male|female") String voiceGender,
         @Size(max = 64) String mcPresetId,
         @Size(max = 64) String backgroundPresetId,
         @Size(max = 500) String sceneNote,
         @Pattern(regexp = "voice_bgm|music_only") String audioMode,
-        boolean autoApprove) {
+        boolean autoApprove,
+        @Size(min = 3, max = 3) List<@NotNull @Size(min = 10, max = 500) String> sceneTexts) {
+
+    public static final String FILM_TEMPLATE = "film-v1";
+
+    public AdVideoDraft {
+        sceneTexts = trimmed(sceneTexts);
+    }
+
+    public AdVideoDraft(String productName, String description, String cta, String price,
+            String promotion, String aspectRatio, String templateId, String voiceGender, String mcPresetId,
+            String backgroundPresetId, String sceneNote, String audioMode, boolean autoApprove) {
+        this(productName, description, cta, price, promotion, aspectRatio, templateId, voiceGender, mcPresetId,
+                backgroundPresetId, sceneNote, audioMode, autoApprove, null);
+    }
 
     public AdVideoDraft(String productName, String description, String cta, String price,
             String promotion, String aspectRatio) {
@@ -56,7 +70,7 @@ public record AdVideoDraft(
 
     /**
      * @throws ConstraintViolationException (a 400 with field errors) if a value is blank, over its length, or the
-     *         aspect ratio is not {@code 9:16}; an optional field is either omitted or holds text
+     *         aspect ratio is not the one of the template; an optional field is either omitted or holds text
      */
     public static AdVideoDraft of(String productName, String description, String cta, String price,
             String promotion, String aspectRatio) {
@@ -81,19 +95,32 @@ public record AdVideoDraft(
     public static AdVideoDraft of(String productName, String description, String cta, String price,
             String promotion, String aspectRatio, String templateId, String voiceGender, String mcPresetId,
             String backgroundPresetId, String sceneNote, String audioMode, boolean autoApprove) {
+        return of(productName, description, cta, price, promotion, aspectRatio, templateId, voiceGender, mcPresetId,
+                backgroundPresetId, sceneNote, audioMode, autoApprove, null);
+    }
+
+    public static AdVideoDraft of(String productName, String description, String cta, String price,
+            String promotion, String aspectRatio, String templateId, String voiceGender, String mcPresetId,
+            String backgroundPresetId, String sceneNote, String audioMode, boolean autoApprove,
+            List<String> sceneTexts) {
         String resolvedTemplate = templateId == null || templateId.isBlank() ? "showroom-v1" : templateId.trim();
         String resolvedVoice = voiceGender == null || voiceGender.isBlank() ? null : voiceGender.trim();
         String resolvedAudioMode = audioMode == null || audioMode.isBlank() ? null : audioMode.trim();
         AdVideoDraft raw = new AdVideoDraft(productName, description, cta, price, promotion, aspectRatio,
                 resolvedTemplate, resolvedVoice, trimToNull(mcPresetId), trimToNull(backgroundPresetId),
-                trimToNull(sceneNote), resolvedAudioMode, autoApprove);
+                trimToNull(sceneNote), resolvedAudioMode, autoApprove, sceneTexts);
         Set<ConstraintViolation<AdVideoDraft>> violations = VALIDATOR.validate(raw);
         if (!violations.isEmpty()) {
             throw new ConstraintViolationException(violations);
         }
         return new AdVideoDraft(productName.trim(), description.trim(), trimToNull(cta), trimToNull(price),
                 trimToNull(promotion), aspectRatio, resolvedTemplate, resolvedVoice, trimToNull(mcPresetId),
-                trimToNull(backgroundPresetId), trimToNull(sceneNote), resolvedAudioMode, autoApprove);
+                trimToNull(backgroundPresetId), trimToNull(sceneNote), resolvedAudioMode, autoApprove, sceneTexts);
+    }
+
+    /** Each scene text without the blanks around it; a missing one stays missing for the length rule to refuse. */
+    public static List<String> trimmed(List<String> sceneTexts) {
+        return sceneTexts == null ? null : sceneTexts.stream().map(AdVideoDraft::trimToNull).toList();
     }
 
     /** Ad Video takes 1 to 3 product images, and the same upload is never named twice. */
@@ -112,6 +139,22 @@ public record AdVideoDraft(
     @AssertTrue(message = "audioMode music_only is only supported for showroom-v1")
     boolean hasSupportedAudioModeForTemplate() {
         return !"music_only".equals(audioMode) || !"mc-v1".equals(templateId);
+    }
+
+    @AssertTrue(message = "film-v1 takes aspectRatio 16:9 and the other templates take 9:16")
+    boolean hasAspectRatioOfTemplate() {
+        return aspectRatio == null || FILM_TEMPLATE.equals(templateId) == "16:9".equals(aspectRatio);
+    }
+
+    @AssertTrue(message = "film-v1 needs three sceneTexts and the other templates take none")
+    boolean hasSceneTextsOfTemplate() {
+        return FILM_TEMPLATE.equals(templateId) == (sceneTexts != null);
+    }
+
+    @AssertTrue(message = "film-v1 takes no voice, MC, background, sceneNote or audioMode")
+    boolean hasOnlyFilmOptions() {
+        return !FILM_TEMPLATE.equals(templateId) || voiceGender == null && mcPresetId == null
+                && backgroundPresetId == null && sceneNote == null && audioMode == null;
     }
 
     private static boolean notBlankWhenPresent(String value) {

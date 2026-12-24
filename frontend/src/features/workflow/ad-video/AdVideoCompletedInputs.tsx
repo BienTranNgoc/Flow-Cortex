@@ -11,14 +11,16 @@ import { useTranslation } from 'react-i18next';
 import { linkNeedsRenewal } from '../../../lib/signedLinks';
 import { RunInputs } from '../RunInputs';
 import { useRunInputsQuery } from '../useWorkflows';
-import { backgroundPresetLabel } from './adVideoPresets';
+import { backgroundPresetLabel, templateName } from './adVideoPresets';
 import { parseSpeechOutput, type ProductBrief } from './adVideoSchemas';
 import { MAX_IMAGES } from './adVideoUpload';
+import { FILM_SCENES } from './filmScenes';
 
 interface AdVideoCompletedInputsProps {
   runId: string;
   brief: ProductBrief | null;
   isMcTemplate: boolean;
+  isFilm?: boolean;
   steps: readonly RunStepResponse[];
   fileName?: string | undefined;
 }
@@ -105,15 +107,22 @@ function closeNativeDialog(dialog: HTMLDialogElement) {
 interface BriefMetaListProps {
   brief: ProductBrief;
   isMcTemplate: boolean;
+  isFilm: boolean;
   steps: readonly RunStepResponse[];
   bgSummary: string | null;
 }
 
-function BriefMetaList({ brief, isMcTemplate, steps, bgSummary }: Readonly<BriefMetaListProps>) {
+function BriefMetaList({
+  brief,
+  isMcTemplate,
+  isFilm,
+  steps,
+  bgSummary,
+}: Readonly<BriefMetaListProps>) {
   const { t } = useTranslation();
   const formatSummary = [
-    t('workflow.adVideo.specAspectShort'),
-    t('workflow.adVideo.specDurationShort'),
+    t(isFilm ? 'workflow.adVideo.film.aspect' : 'workflow.adVideo.specAspectShort'),
+    t(isFilm ? 'workflow.adVideo.film.duration' : 'workflow.adVideo.specDurationShort'),
     t('workflow.adVideo.specFormatShort'),
   ].join(' · ');
 
@@ -127,9 +136,11 @@ function BriefMetaList({ brief, isMcTemplate, steps, bgSummary }: Readonly<Brief
         <div className="pv-completed-inputs-meta-item">
           <dt>{t('workflow.adVideo.completedInputs.template')}</dt>
           <dd>
-            {isMcTemplate
-              ? t('workflow.adVideo.previewMetaTemplateMc')
-              : t('workflow.adVideo.previewMetaTemplateShowroom')}
+            {isFilm
+              ? templateName(t, 'film-v1')
+              : isMcTemplate
+                ? t('workflow.adVideo.previewMetaTemplateMc')
+                : t('workflow.adVideo.previewMetaTemplateShowroom')}
           </dd>
         </div>
         <div className="pv-completed-inputs-meta-item">
@@ -152,6 +163,16 @@ function BriefMetaList({ brief, isMcTemplate, steps, bgSummary }: Readonly<Brief
             <dd>{brief.sceneNote}</dd>
           </div>
         )}
+        {isFilm &&
+          FILM_SCENES.map((scene, index) => (
+            <div
+              key={scene.id}
+              className="pv-completed-inputs-meta-item pv-completed-inputs-meta-item--full"
+            >
+              <dt>{t(scene.labelKey)}</dt>
+              <dd>{brief.sceneTexts?.[index]}</dd>
+            </div>
+          ))}
       </dl>
     </div>
   );
@@ -470,6 +491,7 @@ export function AdVideoCompletedInputs({
   runId,
   brief,
   isMcTemplate,
+  isFilm = false,
   steps,
   fileName,
 }: Readonly<AdVideoCompletedInputsProps>) {
@@ -554,6 +576,7 @@ export function AdVideoCompletedInputs({
                 <BriefMetaList
                   brief={brief}
                   isMcTemplate={isMcTemplate}
+                  isFilm={isFilm}
                   steps={steps}
                   bgSummary={bgSummary}
                 />

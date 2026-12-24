@@ -1,6 +1,9 @@
 package com.flowcortex.workflow.application.advideo;
 
+import static com.flowcortex.workflow.api.AdVideoDraft.FILM_TEMPLATE;
+import static com.flowcortex.workflow.application.advideo.AdVideoStepConfigSupport.STEP_CONCAT_VIDEO;
 import static com.flowcortex.workflow.application.advideo.AdVideoStepConfigSupport.STEP_GENERATE_KEYFRAME;
+import static com.flowcortex.workflow.application.advideo.AdVideoStepConfigSupport.STEP_GENERATE_VIDEO;
 import static com.flowcortex.workflow.application.advideo.AdVideoStepConfigSupport.STEP_LIPSYNC_VIDEO;
 import static com.flowcortex.workflow.application.advideo.AdVideoStepConfigSupport.STEP_RENDER_VIDEO;
 import static com.flowcortex.workflow.application.advideo.AdVideoStepConfigSupport.TEMPLATE_MC;
@@ -41,7 +44,9 @@ import io.micrometer.tracing.Tracer;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
@@ -55,6 +60,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 /** Starts the seeded Ad Video workflow with an immutable product/asset snapshot. */
 @Service
 public class AdVideoService implements AdVideoRuns {
+
+    /** The steps of a film: one clip per scene, then the join. */
+    static final List<String> FILM_STEPS = List.of(
+            STEP_GENERATE_VIDEO, STEP_GENERATE_VIDEO, STEP_GENERATE_VIDEO, STEP_CONCAT_VIDEO);
 
     private final WorkflowRepository workflows;
     private final WorkflowStepRepository workflowSteps;
@@ -73,6 +82,7 @@ public class AdVideoService implements AdVideoRuns {
     private final boolean workflowEnabled;
     private final boolean mcEnabled;
     private final boolean mcUploadEnabled;
+    private final boolean filmEnabled;
     private final RunUpdates runUpdates;
     private final Tracer tracer;
     private final RunViewFactsFactory viewFacts;
@@ -87,11 +97,12 @@ public class AdVideoService implements AdVideoRuns {
             @Value("${flowcortex.ad-video.enabled:false}") boolean enabled,
             @Value("${flowcortex.workflow.enabled:true}") boolean workflowEnabled,
             @Value("${flowcortex.ad-video.mc-enabled:false}") boolean mcEnabled,
-            @Value("${flowcortex.ad-video.mc-upload-enabled:false}") boolean mcUploadEnabled) {
+            @Value("${flowcortex.ad-video.mc-upload-enabled:false}") boolean mcUploadEnabled,
+            @Value("${flowcortex.ad-video.film-enabled:false}") boolean filmEnabled) {
         this(workflows, workflowSteps, runs, runSteps, productInputs, presetCatalog, mediaJobs,
                 registry, events, runUpdates, transactions, runStartGuards, reviewActions, redoService,
                 tracer.getIfAvailable(() -> Tracer.NOOP), viewFacts, enabled, workflowEnabled, mcEnabled,
-                mcUploadEnabled);
+                mcUploadEnabled, filmEnabled);
     }
 
     AdVideoService(WorkflowRepository workflows, WorkflowStepRepository workflowSteps,
@@ -151,7 +162,7 @@ public class AdVideoService implements AdVideoRuns {
                 new AdVideoRedoService(workflows, runs, runSteps, productInputs,
                         mediaJobs, registry, events, runUpdates, transactions, runStartGuards,
                         tracer, viewFacts, enabled, workflowEnabled),
-                tracer, viewFacts, enabled, workflowEnabled, mcEnabled, mcUploadEnabled);
+                tracer, viewFacts, enabled, workflowEnabled, mcEnabled, mcUploadEnabled, false);
     }
 
     private AdVideoService(WorkflowRepository workflows, WorkflowStepRepository workflowSteps,
@@ -160,8 +171,10 @@ public class AdVideoService implements AdVideoRuns {
             ApplicationEventPublisher events, RunUpdates runUpdates, TransactionTemplate transactions,
             RunStartGuards runStartGuards, AdVideoReviewActions reviewActions,
             AdVideoRedoService redoService, Tracer tracer, RunViewFactsFactory viewFacts,
-            boolean enabled, boolean workflowEnabled, boolean mcEnabled, boolean mcUploadEnabled) {
+            boolean enabled, boolean workflowEnabled, boolean mcEnabled, boolean mcUploadEnabled,
+            boolean filmEnabled) {
         this.mcUploadEnabled = mcUploadEnabled;
+        this.filmEnabled = filmEnabled;
         this.tracer = tracer;
         this.viewFacts = viewFacts;
         this.runUpdates = runUpdates;
@@ -202,7 +215,7 @@ public class AdVideoService implements AdVideoRuns {
         AdVideoDraft validated = AdVideoDraft.of(draft.productName(), draft.description(), draft.cta(),
                 draft.price(), draft.promotion(), draft.aspectRatio(), draft.templateId(), draft.voiceGender(),
                 draft.mcPresetId(), draft.backgroundPresetId(), draft.sceneNote(), draft.audioMode(),
-                draft.autoApprove());
+                draft.autoApprove(), draft.sceneTexts());
         AdVideoDraft.requireUploads(uploadIds);
         return startRun(ownerId, validated, uploadIds, mcUploadId, backgroundUploadId, acknowledgeCost, requestKey);
     }
@@ -222,7 +235,7 @@ public class AdVideoService implements AdVideoRuns {
     }
 
     static void requireAvailable(boolean enabled, boolean workflowEnabled, boolean mediaEnabled,
-            boolean mcEnabled, String templateId) {
+            boolean mcEnabled, boolean filmEnabled, String templateId) {
         if (!enabled || !workflowEnabled) {
             throw new LocalizedStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     new LocalizedMessage("workflow.adVideo.disabled"));
@@ -233,6 +246,10 @@ public class AdVideoService implements AdVideoRuns {
         if (TEMPLATE_MC.equals(templateId) && !mcEnabled) {
             throw new LocalizedStatusException(HttpStatus.BAD_REQUEST,
                     new LocalizedMessage("workflow.adVideo.mcDisabled"));
+        }
+        if (FILM_TEMPLATE.equals(templateId) && !filmEnabled) {
+            throw new LocalizedStatusException(HttpStatus.BAD_REQUEST,
+                    new LocalizedMessage("workflow.adVideo.filmDisabled"));
         }
     }
 
@@ -245,7 +262,7 @@ public class AdVideoService implements AdVideoRuns {
 
     private RunView startRun(UUID ownerId, AdVideoDraft draft, List<UUID> uploadIds,
             UUID mcUploadId, UUID backgroundUploadId, boolean acknowledgeCost, String requestKey) {
-        requireAvailable(enabled, workflowEnabled, mediaJobs.isEnabled(), mcEnabled, draft.templateId());
+        requireAvailable(enabled, workflowEnabled, mediaJobs.isEnabled(), mcEnabled, filmEnabled, draft.templateId());
         requireMcUploadAllowed(mcUploadEnabled, mcUploadId);
         boolean isMc = TEMPLATE_MC.equals(draft.templateId());
         if (isMc && mcUploadId == null && draft.mcPresetId() == null) {
@@ -260,7 +277,7 @@ public class AdVideoService implements AdVideoRuns {
             throw new LocalizedStatusException(HttpStatus.BAD_REQUEST,
                     new LocalizedMessage("workflow.adVideo.invalidPreset"));
         }
-        UUID targetWorkflowId = isMc ? AdVideoWorkflow.MC_ID : AdVideoWorkflow.ID;
+        UUID targetWorkflowId = workflowOf(draft.templateId());
         Workflow workflow = workflows.findVisibleTo(targetWorkflowId, ownerId)
                 .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.adVideo.notInstalled")));
         // A retried start answers with its run before any cost guard or object copy runs again.
@@ -275,6 +292,13 @@ public class AdVideoService implements AdVideoRuns {
                 runs, runSteps, registry, mediaJobs::isDownloadable, viewFacts, ownerId, requestKey);
     }
 
+    private static UUID workflowOf(String templateId) {
+        if (TEMPLATE_MC.equals(templateId)) {
+            return AdVideoWorkflow.MC_ID;
+        }
+        return FILM_TEMPLATE.equals(templateId) ? AdVideoWorkflow.FILM_ID : AdVideoWorkflow.ID;
+    }
+
     private RunView startNew(UUID ownerId, Workflow workflow, AdVideoDraft draft, List<UUID> uploadIds,
             UUID mcUploadId, UUID backgroundUploadId, boolean acknowledgeCost, String requestKey) {
         UUID targetWorkflowId = workflow.getId();
@@ -282,6 +306,10 @@ public class AdVideoService implements AdVideoRuns {
         if (TEMPLATE_MC.equals(draft.templateId()) && !hasMcSteps(definitions)) {
             throw new LocalizedStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     new LocalizedMessage("workflow.adVideo.mcNotConfigured"));
+        }
+        if (FILM_TEMPLATE.equals(draft.templateId()) && !hasFilmSteps(definitions)) {
+            throw new LocalizedStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    new LocalizedMessage("workflow.adVideo.filmNotConfigured"));
         }
         runStartGuards.check(ownerId, targetWorkflowId, definitions, new StartContext(acknowledgeCost));
         List<MediaAssetInput> assets = new ArrayList<>(
@@ -328,6 +356,7 @@ public class AdVideoService implements AdVideoRuns {
                 mediaJobs.replaceRunInputBinding(run.getId(), ownerId, preset.input(), preset.bytes());
             }
             List<RunStep> steps = new ArrayList<>();
+            Iterator<String> filmPrompts = AdVideoFilmPrompts.of(draft).iterator();
             for (WorkflowStep definition : definitions) {
                 String storedInput = null;
                 if (registry.snapshotsRunInputs(definition.getType())
@@ -336,6 +365,10 @@ public class AdVideoService implements AdVideoRuns {
                 }
                 String stepConfig = AdVideoStepConfigSupport.enrichStepConfig(
                         definition.getType(), definition.getConfig(), draft);
+                if (STEP_GENERATE_VIDEO.equals(definition.getType()) && filmPrompts.hasNext()) {
+                    stepConfig = AdVideoStepConfigSupport.mergePayloadDefaults(stepConfig,
+                            Map.of("prompt", filmPrompts.next()));
+                }
                 steps.add(new RunStep(UUID.randomUUID(), run.getId(), definition.getStepOrder(),
                         definition.getType(), storedInput, stepConfig, definition.getInputRef()));
             }
@@ -348,6 +381,10 @@ public class AdVideoService implements AdVideoRuns {
     }
 
     private record StagedPresetImage(MediaJobInput input, long bytes) {
+    }
+
+    static boolean hasFilmSteps(List<WorkflowStep> definitions) {
+        return definitions.stream().map(WorkflowStep::getType).toList().equals(FILM_STEPS);
     }
 
     static boolean hasMcSteps(List<WorkflowStep> definitions) {

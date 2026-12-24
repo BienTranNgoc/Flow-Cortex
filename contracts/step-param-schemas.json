@@ -773,6 +773,30 @@
         "closed" : null,
         "fields" : [ ]
       }, {
+        "key" : "backgroundMusic",
+        "kind" : "boolean",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : null,
+        "maxItems" : null,
+        "default" : false,
+        "closed" : null,
+        "fields" : [ ]
+      }, {
+        "key" : "aiNote",
+        "kind" : "boolean",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : null,
+        "maxItems" : null,
+        "default" : false,
+        "closed" : null,
+        "fields" : [ ]
+      }, {
         "key" : "durationPolicy",
         "kind" : "choice",
         "required" : false,

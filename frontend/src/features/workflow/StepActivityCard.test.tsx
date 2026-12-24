@@ -108,6 +108,14 @@ describe('StepActivityCard clip waiting line', () => {
     expect(container.querySelector('.pv-indeterminate-bar')).not.toBeNull();
   });
 
+  it('names the ratio of the clip that is made', () => {
+    const { rerender } = renderCard(clip());
+    expect(screen.getByText('Generating 9:16 video clip…')).toBeInTheDocument();
+
+    rerender(<StepActivityCard step={clip()} stepTitle="Video clip" isFilm />);
+    expect(screen.getByText('Generating 16:9 video clip…')).toBeInTheDocument();
+  });
+
   it('keeps the live region mounted so the first vendorWait text is announced as an update', () => {
     const { container, rerender } = renderCard(clip());
     const region = container.querySelector('[aria-live="polite"]');

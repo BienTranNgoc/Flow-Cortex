@@ -475,6 +475,19 @@ def test_video_job_with_six_candidates_fails() -> None:
         ProviderJob.model_validate(video_job(6))
 
 
+def test_a_clip_takes_landscape_and_reference_pictures_and_no_other_value() -> None:
+    def with_options(**options: str) -> dict[str, Any]:
+        message = video_job(None)
+        message["params"]["payload"] |= options
+        return message
+
+    ProviderJob.model_validate(with_options(aspectRatio="16:9", imageUse="reference"))
+    for bad in ({"aspectRatio": "1:1"}, {"imageUse": "first_frame"}):
+        with pytest.raises(ValidationError):
+            ProviderJob.model_validate(with_options(**bad))
+    ProviderVideoData.model_validate(video_data() | {"aspectRatio": "16:9"})
+
+
 def test_vendor_task_progress_validates_and_a_report_with_a_bad_status_fails() -> None:
     MediaProgress.model_validate(vendor_task_progress())
     bad = vendor_task_progress()

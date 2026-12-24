@@ -109,6 +109,9 @@ class VideoRequest:
     resolution: str | None = None
     first_frame_image_bytes: bytes | None = None
     first_frame_image_url: str | None = None
+    aspect_ratio: str | None = None
+    # Every picture is a reference; none of them opens the clip.
+    references_only: bool = False
 
 
 @dataclass(frozen=True)

@@ -372,6 +372,18 @@
   object-fit: contain;
 }
 
+.pv-showcase--wide .pv-showcase-video,
+.pv-showcase--wide .pv-showcase-placeholder {
+  max-width: 40rem;
+  aspect-ratio: 16 / 9;
+}
+
+@media (min-width: 768px) {
+  .pv-showcase--wide .pv-showcase-grid {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
 .pv-showcase-placeholder {
   display: flex;
   flex-direction: column;

@@ -182,6 +182,8 @@ final class MediaStepParamSchemas {
         return StepParamSchema.open(
                 ParamField.choice("aspectRatio", List.of("16:9", "9:16", "1:1")).withDefault("16:9"),
                 ParamField.bool("dropAudio").withDefault(false),
+                ParamField.bool("backgroundMusic").withDefault(false),
+                ParamField.bool("aiNote").withDefault(false),
                 ParamField.choice("durationPolicy", DURATION_POLICIES).withDefault("match_audio"),
                 outputInputs());
     }
