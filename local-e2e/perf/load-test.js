@@ -110,7 +110,7 @@ export default function (data) {
 
   const bearer = { Authorization: `Bearer ${data.accessToken}` };
 
-  group('Assets, Entities & Drive', () => {
+  group('Library & Entities', () => {
     const assetsRes = http.get(`${BASE_URL}/api/v1/assets`, {
       headers: bearer,
       tags: { name: 'GET /api/v1/assets' },
@@ -123,11 +123,11 @@ export default function (data) {
     });
     check(entitiesRes, { 'entities status is 200': (r) => r.status === 200 });
 
-    const driveRes = http.get(`${BASE_URL}/api/v1/drive/items`, {
+    const historyRes = http.get(`${BASE_URL}/api/v1/drive/memory`, {
       headers: bearer,
-      tags: { name: 'GET /api/v1/drive/items' },
+      tags: { name: 'GET /api/v1/drive/memory' },
     });
-    check(driveRes, { 'drive items status is 200': (r) => r.status === 200 });
+    check(historyRes, { 'result history status is 200': (r) => r.status === 200 });
   });
 
   group('Credits, Billing & Notifications', () => {

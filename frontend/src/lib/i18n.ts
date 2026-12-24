@@ -8,7 +8,6 @@ import enCommunity from '../locales/en/community.json';
 import enCredits from '../locales/en/credits.json';
 import enDashboard from '../locales/en/dashboard.json';
 import enDrive from '../locales/en/drive.json';
-import enDriveItems from '../locales/en/driveItems.json';
 import enDriveMemory from '../locales/en/driveMemory.json';
 import enEntities from '../locales/en/entities.json';
 import enIntegrations from '../locales/en/integrations.json';
@@ -44,7 +43,6 @@ import viCredits from '../locales/vi/credits.json';
 import viCvCheck from '../locales/vi/cvCheck.json';
 import viDashboard from '../locales/vi/dashboard.json';
 import viDrive from '../locales/vi/drive.json';
-import viDriveItems from '../locales/vi/driveItems.json';
 import viDriveMemory from '../locales/vi/driveMemory.json';
 import viEntities from '../locales/vi/entities.json';
 import viIntegrations from '../locales/vi/integrations.json';
@@ -85,7 +83,6 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
     chat: viChat,
     notifications: viNotifications,
     drive: viDrive,
-    driveItems: viDriveItems,
     driveMemory: viDriveMemory,
     integrations: viIntegrations,
     billing: viBilling,
@@ -122,7 +119,6 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
     chat: enChat,
     notifications: enNotifications,
     drive: enDrive,
-    driveItems: enDriveItems,
     driveMemory: enDriveMemory,
     integrations: enIntegrations,
     billing: enBilling,

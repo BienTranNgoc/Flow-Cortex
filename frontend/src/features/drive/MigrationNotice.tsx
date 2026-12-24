@@ -13,7 +13,7 @@ const browserStorage: NoticeStorage = {
   setItem: (key, value) => window.localStorage.setItem(key, value),
 };
 
-/** Tells a member once, per device, that earlier runs and results were moved into Drive. */
+/** Tells a member once, per device, that earlier runs and results were moved into the result history. */
 export function MigrationNotice() {
   const { t } = useTranslation();
   const migration = useDriveMigration();

@@ -41,9 +41,8 @@
     "chat": "Trò chuyện",
     "community": "Cộng đồng",
     "runs": "Lượt chạy",
-    "assets": "Thư viện",
+    "assets": "Kho",
     "entities": "Thực thể",
-    "drive": "Kho tài nguyên",
     "trash": "Thùng rác",
     "mySpace": "Không gian của tôi",
     "settings": "Cài đặt",
@@ -213,16 +212,12 @@
           "desc": "Dùng ngay mẫu quy trình có sẵn từ thư viện"
         },
         "assets": {
-          "title": "Tài sản media",
+          "title": "Kho",
           "desc": "Quản lý video, ảnh và tệp đầu ra của bạn"
         },
         "entities": {
           "title": "Hồ sơ thực thể",
           "desc": "Lưu nhân vật, thương hiệu và tài sản dùng lại"
-        },
-        "drive": {
-          "title": "Drive",
-          "desc": "Tệp nguồn, đoạn văn bản và tư liệu dùng chung"
         },
         "schedules": {
           "title": "Lịch chạy",

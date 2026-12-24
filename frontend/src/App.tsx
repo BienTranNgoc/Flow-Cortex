@@ -43,8 +43,7 @@ import { MemoryPage } from './features/chat/memory/MemoryPage';
 import { CreditLedgerPage } from './features/credits/CreditLedgerPage';
 import { MemberProfilePage } from './features/chat/profile/MemberProfilePage';
 import { DocsPage } from './features/docs/DocsPage';
-import { DriveFeatureGate } from './features/drive/DriveFeatureGate';
-import { DrivePage } from './features/drive/DrivePage';
+import { DriveRedirect } from './features/assets/DriveRedirect';
 import { IntegrationsPage } from './features/integrations/IntegrationsPage';
 import { ExplorePage } from './features/marketplace/ExplorePage';
 import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage';
@@ -271,14 +270,6 @@ export function App() {
                       </TrashFeatureGate>
                     }
                   />
-                  <Route
-                    path="drive"
-                    element={
-                      <DriveFeatureGate>
-                        <DrivePage />
-                      </DriveFeatureGate>
-                    }
-                  />
                 </Route>
               </Route>
               <Route element={<SectionFrame section="settings" />}>
@@ -326,6 +317,7 @@ export function App() {
               <Route path="chat/memory" element={memoryPage} />
               <Route path="chat/profile" element={memberProfilePage} />
               <Route path="chat/:conversationId" element={chatPage} />
+              <Route path="drive" element={<DriveRedirect />} />
               <Route
                 path="community"
                 element={

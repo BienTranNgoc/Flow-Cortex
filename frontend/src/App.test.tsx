@@ -292,7 +292,7 @@ describe('App', () => {
 
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
     const tabs = screen.getByRole('navigation', { name: 'My space' });
-    expect(within(tabs).getByRole('link', { name: 'Assets' })).toHaveAttribute('href', '/assets');
+    expect(within(tabs).getByRole('link', { name: 'Library' })).toHaveAttribute('href', '/assets');
 
     setToken(null);
     vi.unstubAllGlobals();
@@ -375,7 +375,7 @@ describe('App', () => {
         'aria-current',
         'page',
       );
-      expect(within(tabs).getByRole('link', { name: 'Assets' })).toHaveAttribute('href', '/assets');
+      expect(within(tabs).getByRole('link', { name: 'Library' })).toHaveAttribute('href', '/assets');
       expect(nav.closest('aside')).not.toBeNull();
     } finally {
       setToken(null);

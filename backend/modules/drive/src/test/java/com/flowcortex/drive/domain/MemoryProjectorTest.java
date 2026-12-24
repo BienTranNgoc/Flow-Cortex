@@ -2,7 +2,6 @@ package com.flowcortex.drive.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.flowcortex.drive.domain.DriveRoles.ContentType;
 import com.flowcortex.drive.domain.MemoryProjector.Entry;
 import com.flowcortex.workflow.api.RunResultView;
 import com.flowcortex.workflow.api.RunResultView.Output;

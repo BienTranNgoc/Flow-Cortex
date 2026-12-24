@@ -107,15 +107,6 @@ const entities = await many('entities', 40, (i) =>
   }),
 );
 
-await many('drive items', 50, (i) =>
-  call('POST', '/drive/items', {
-    name: i % 10 === 0 ? LONG_NAME : `Ghi chú ${i + 1}`,
-    contentType: 'text',
-    semanticRole: 'brand_voice_text',
-    textValue: 'Xưởng gốm mở cửa từ tám giờ sáng. '.repeat(1 + (i % 12)),
-  }),
-);
-
 const isFailing = (i) => i % 5 === 0;
 const runs = await many('runs', 60, (i) =>
   call('POST', `/workflows/${isFailing(i) ? failing : echo}/runs`, {

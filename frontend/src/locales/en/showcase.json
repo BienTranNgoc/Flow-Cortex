@@ -25,9 +25,9 @@
     "search": "Search your images",
     "loading": "Loading your images",
     "failed": "Could not load your images.",
-    "empty": "You have no images in your library yet.",
+    "empty": "You have no images in your Library yet.",
     "noMatch": "No image matches your search.",
-    "openLibrary": "Open the library",
+    "openLibrary": "Open the Library",
     "more": "Show more",
     "cancel": "Cancel"
   },
