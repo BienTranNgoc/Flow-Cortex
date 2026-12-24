@@ -920,6 +920,13 @@ flowcortex:
           retry-waits: 5s
           call-timeout: ${FLOWCORTEX_CHAT_MEMORY_CALL_TIMEOUT:60s}
           thinking: "off"
+        # The chat's video script writer. The turn gives one draft, repair included, 120 s in all; a second
+        # model is the fallback.
+        chat-script:
+          models: ${FLOWCORTEX_CHAT_SCRIPT_MODELS:${flowcortex.llm.local-model}}
+          attempts: 2
+          retry-waits: 2s
+          call-timeout: ${FLOWCORTEX_CHAT_SCRIPT_CALL_TIMEOUT:40s}
   # CV checker. Off answers both endpoints with 503 before any model, job feed or charge is touched; the
   # limits are per member, and each call is also charged in credits (evaluate_cv, recommend_jobs).
   cvcheck:

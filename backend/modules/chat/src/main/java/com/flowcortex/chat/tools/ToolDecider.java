@@ -40,7 +40,7 @@ public final class ToolDecider {
         if (!tool.modelCallable()) {
             return new ToolDecision.Refuse(RefuseReason.SERVER_ONLY);
         }
-        if (!profiles.profile(surface).tools().contains(name)) {
+        if (!profiles.offers(surface, name)) {
             return new ToolDecision.Refuse(RefuseReason.NOT_ALLOWED);
         }
         if (invalidCallsSoFar >= MAX_INVALID_CALLS) {

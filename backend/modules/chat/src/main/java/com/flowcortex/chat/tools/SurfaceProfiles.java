@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /** The profile of every surface, checked against the registry once at construction. */
 public final class SurfaceProfiles {
@@ -13,7 +14,15 @@ public final class SurfaceProfiles {
     private final ToolRegistry registry;
     private final Map<ChatSurface, SurfaceProfile> bySurface = new EnumMap<>(ChatSurface.class);
 
+    private final Predicate<String> available;
+
     public SurfaceProfiles(ToolRegistry registry, List<SurfaceProfile> profiles) {
+        this(registry, profiles, name -> true);
+    }
+
+    /** @param available whether a tool of a profile can be used now; asked on every use */
+    SurfaceProfiles(ToolRegistry registry, List<SurfaceProfile> profiles, Predicate<String> available) {
+        this.available = available;
         this.registry = registry;
         for (SurfaceProfile profile : profiles) {
             if (bySurface.putIfAbsent(profile.surface(), profile) != null) {
@@ -44,9 +53,14 @@ public final class SurfaceProfiles {
         return bySurface.get(surface);
     }
 
+    /** Whether the model may use the tool on this surface now. */
+    boolean offers(ChatSurface surface, String name) {
+        return bySurface.get(surface).tools().contains(name) && available.test(name);
+    }
+
     /** The tools offered to the model on this surface, in profile order. */
     public List<LlmTool> declarations(ChatSurface surface) {
-        return bySurface.get(surface).tools().stream()
+        return bySurface.get(surface).tools().stream().filter(available)
                 .map(name -> registry.find(name).orElseThrow().declaration()).toList();
     }
 }

@@ -284,6 +284,7 @@ class TurnServiceTest {
 
         InOrder order = inOrder(store, quota, runner);
         order.verify(store).supersedeFrom(conversation, 3);
+        order.verify(store).reopenScript(conversation);
         order.verify(store).insertUserMessage(any(), eq(conversation), eq(7), eq("new text"), any(), any());
         order.verify(store).insertAssistant(eq(started.assistantMessageId()), eq(conversation), eq(8), any(), any());
         order.verify(quota).charge(owner);
