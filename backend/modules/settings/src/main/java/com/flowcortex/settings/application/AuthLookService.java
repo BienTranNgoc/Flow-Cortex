@@ -101,7 +101,7 @@ public class AuthLookService {
             requireEnd(endsAt);
             Instant start = startsAt == null ? now : micros(startsAt);
             if (start.isBefore(now)) {
-                throw refusal("auth_look_start_past", "startsAt", "authLook.start.past");
+                throw refusal("auth_look_start_past", "startsAt", new LocalizedMessage("authLook.start.past"));
             }
             Instant end = micros(endsAt);
             requireAfter(end, now, start);
@@ -200,7 +200,8 @@ public class AuthLookService {
         Period period = periods.find(id)
                 .orElseThrow(() -> new NotFoundException(new LocalizedMessage("authLook.notFound")));
         if (period.version() != version) {
-            throw new AuthLookConflictException(AuthLookConflictException.STALE, "authLook.stale", period, now);
+            throw new AuthLookConflictException(AuthLookConflictException.STALE,
+                    new LocalizedMessage("authLook.stale"), period, now);
         }
         return period;
     }
@@ -237,30 +238,31 @@ public class AuthLookService {
 
     private static void requireEnd(Instant endsAt) {
         if (endsAt == null) {
-            throw refusal("auth_look_end_required", "endsAt", "authLook.end.required");
+            throw refusal("auth_look_end_required", "endsAt", new LocalizedMessage("authLook.end.required"));
         }
     }
 
     private static void requireAfter(Instant end, Instant now, Instant start) {
         if (!end.isAfter(now)) {
-            throw refusal("auth_look_end_past", "endsAt", "authLook.end.past");
+            throw refusal("auth_look_end_past", "endsAt", new LocalizedMessage("authLook.end.past"));
         }
         if (!end.isAfter(start)) {
-            throw refusal("auth_look_end_before_start", "endsAt", "authLook.end.beforeStart");
+            throw refusal("auth_look_end_before_start", "endsAt", new LocalizedMessage("authLook.end.beforeStart"));
         }
     }
 
-    private static UnprocessableEntityException refusal(String code, String field, String messageKey) {
+    private static UnprocessableEntityException refusal(String code, String field, LocalizedMessage reason) {
         return new UnprocessableEntityException(new LocalizedMessage("authLook.invalid"), code,
-                Map.of(field, new LocalizedMessage(messageKey)));
+                Map.of(field, reason));
     }
 
     private static AuthLookConflictException overlap(Period other, Instant now) {
-        return new AuthLookConflictException(AuthLookConflictException.OVERLAP, "authLook.overlap", other, now);
+        return new AuthLookConflictException(AuthLookConflictException.OVERLAP,
+                new LocalizedMessage("authLook.overlap"), other, now);
     }
 
     private static AuthLookConflictException notEditable(Period period, Instant now) {
-        return new AuthLookConflictException(AuthLookConflictException.NOT_EDITABLE, "authLook.notEditable", period,
-                now);
+        return new AuthLookConflictException(AuthLookConflictException.NOT_EDITABLE,
+                new LocalizedMessage("authLook.notEditable"), period, now);
     }
 }

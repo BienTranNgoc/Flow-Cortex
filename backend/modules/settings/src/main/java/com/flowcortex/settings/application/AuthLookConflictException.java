@@ -15,8 +15,8 @@ public class AuthLookConflictException extends ConflictException {
     private final transient Period period;
     private final Instant at;
 
-    public AuthLookConflictException(String code, String messageKey, Period period, Instant at) {
-        super(new LocalizedMessage(messageKey), code);
+    public AuthLookConflictException(String code, LocalizedMessage message, Period period, Instant at) {
+        super(message, code);
         this.period = period;
         this.at = at;
     }

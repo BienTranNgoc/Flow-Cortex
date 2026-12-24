@@ -8,6 +8,7 @@ import java.net.URI;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.MessageSource;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -24,11 +25,13 @@ class AuthLookProblemHandler {
 
     private static final URI CONFLICT_TYPE = URI.create("https://flow-cortex.dev/problems/conflict");
 
-    private final SettingActors actors;
+    /** Looked up when needed: a web test slice loads this advice without the module that owns accounts. */
+    private final ObjectProvider<SettingActors> actors;
     private final MessageSource messages;
     private final LocaleResolver localeResolver;
 
-    AuthLookProblemHandler(SettingActors actors, MessageSource messages, LocaleResolver localeResolver) {
+    AuthLookProblemHandler(ObjectProvider<SettingActors> actors, MessageSource messages,
+            LocaleResolver localeResolver) {
         this.actors = actors;
         this.messages = messages;
         this.localeResolver = localeResolver;
@@ -42,8 +45,8 @@ class AuthLookProblemHandler {
         detail.setProperty("code", e.getCode());
         Period period = e.period();
         if (period != null) {
-            Map<UUID, String> emails =
-                    period.updatedBy() == null ? Map.of() : actors.emailsOf(List.of(period.updatedBy()));
+            Map<UUID, String> emails = period.updatedBy() == null ? Map.of()
+                    : actors.getObject().emailsOf(List.of(period.updatedBy()));
             detail.setProperty("period", AuthLookPeriodResponse.of(period, e.at(), emails));
         }
         return detail;

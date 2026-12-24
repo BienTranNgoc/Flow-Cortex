@@ -13,6 +13,7 @@ import com.flowcortex.settings.application.AuthLookService.HistoryEntry;
 import com.flowcortex.settings.application.AuthLookService.Schedule;
 import com.flowcortex.settings.application.AuthLookService.Values;
 import com.flowcortex.settings.infrastructure.AuthLookStore.Period;
+import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.PageView;
 import jakarta.servlet.http.HttpServletRequest;
 import java.security.Principal;
@@ -24,6 +25,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.context.MessageSource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.servlet.LocaleResolver;
@@ -117,15 +119,17 @@ class AuthLookControllerTest {
         when(locales.resolveLocale(any())).thenReturn(Locale.ENGLISH);
         when(messages.getMessage(any(), any(Locale.class))).thenReturn("refused");
         when(actors.emailsOf(List.of(actor))).thenReturn(Map.of(actor, "admin@example.com"));
-        AuthLookProblemHandler handler = new AuthLookProblemHandler(actors, messages, locales);
+        StaticListableBeanFactory beans = new StaticListableBeanFactory(Map.of("actors", actors));
+        AuthLookProblemHandler handler =
+                new AuthLookProblemHandler(beans.getBeanProvider(SettingActors.class), messages, locales);
         HttpServletRequest request = mock(HttpServletRequest.class);
 
-        var stale = handler.conflict(
-                new AuthLookConflictException("auth_look_stale", "authLook.stale", live, NOW), request);
-        var unowned = handler.conflict(
-                new AuthLookConflictException("auth_look_overlap", "authLook.overlap", coming, NOW), request);
-        var unseen = handler.conflict(
-                new AuthLookConflictException("auth_look_overlap", "authLook.overlap", null, NOW), request);
+        var stale = handler.conflict(new AuthLookConflictException("auth_look_stale",
+                new LocalizedMessage("authLook.stale"), live, NOW), request);
+        var unowned = handler.conflict(new AuthLookConflictException("auth_look_overlap",
+                new LocalizedMessage("authLook.overlap"), coming, NOW), request);
+        var unseen = handler.conflict(new AuthLookConflictException("auth_look_overlap",
+                new LocalizedMessage("authLook.overlap"), null, NOW), request);
 
         assertThat(stale.getStatus()).isEqualTo(409);
         assertThat(stale.getProperties()).containsEntry("code", "auth_look_stale")
