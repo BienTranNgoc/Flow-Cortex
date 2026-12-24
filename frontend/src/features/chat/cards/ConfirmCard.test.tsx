@@ -255,6 +255,24 @@ describe('ConfirmCard', () => {
     expect(calls.filter((call) => call.path.endsWith('/confirm'))).toHaveLength(2);
   });
 
+  it('shows why an image was refused, not that it expired, and leaves Run on', async () => {
+    const reason = "This file isn't a valid image file. Accepted: .jpg, .jpeg, .png, .webp.";
+    stubApi({
+      [CONFIRM]: {
+        status: 400,
+        body: { status: 400, code: 'chat-card-invalid', detail: 'Check the card.', errors: { attachments: reason } },
+      },
+    });
+    const { queryClient } = renderCard(IMAGE_CARD);
+    await settled(queryClient);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Run' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(reason);
+    expect(screen.queryByText(/Image expired/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Run' })).toBeEnabled();
+  });
+
   it('asks for new images when the stored ones expired and keeps Run off until one is ready', async () => {
     stubApi({});
     const { queryClient } = renderCard({ ...IMAGE_CARD, state: 'images-expired' });

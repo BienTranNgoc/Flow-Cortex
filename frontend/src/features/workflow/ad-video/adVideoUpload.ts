@@ -1,4 +1,5 @@
 import type { UploadRequest, UploadResponse } from '@flow-cortex/api-client';
+import { imageUploadName } from '../imageUploadName';
 import { extensionOf, IMAGE, sizeProblem, type FileProblem } from '../startRunSchema';
 
 export interface MultiUploadDeps {
@@ -167,7 +168,10 @@ export function createMultiUpload(deps: MultiUploadDeps) {
         let grant: UploadResponse;
         try {
           onPhase({ kind: 'requesting' });
-          grant = await deps.requestUpload({ fileName: file.name, size: file.size });
+          grant = await deps.requestUpload({
+            fileName: await imageUploadName(file),
+            size: file.size,
+          });
         } catch (cause) {
           throw new MultiUploadError('request', index, cause);
         }
