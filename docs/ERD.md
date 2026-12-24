@@ -579,6 +579,25 @@ erDiagram
 
 `app_setting_change` là lịch sử chỉ thêm. Giao dịch lưu hoặc đặt lại giá trị ghi một hàng khi giá trị thay đổi.
 
+## Giao diện đăng nhập theo mùa (`V2026.12.24.110`)
+
+```mermaid
+erDiagram
+  auth_look_period {
+    uuid id PK
+    text look "christmas | tet; Mặc định không được lưu"
+    timestamptz starts_at "khoảng nửa mở [starts_at, ends_at)"
+    timestamptz ends_at "CHECK ends_at > starts_at"
+    integer version "chặn ghi đè từ bản đọc cũ"
+    uuid created_by "no FK"
+    timestamptz created_at
+    uuid updated_by "no FK"
+    timestamptz updated_at
+  }
+```
+
+Ràng buộc `auth_look_period_no_overlap` (`EXCLUDE USING gist` trên `tstzrange(starts_at, ends_at)`) không cho hai đợt chồng nhau; đợt sau được bắt đầu đúng lúc đợt trước kết thúc. Lịch sử thay đổi nằm trong `app_setting_change` với khóa `auth.look.schedule`: `previous_value` và `new_value` là JSON `{look, startsAt, endsAt}`, `previous_value` NULL là đợt mới, `new_value` NULL là đợt bị xóa.
+
 ## Batch runs (`V2026.11.26.505`)
 
 ```mermaid

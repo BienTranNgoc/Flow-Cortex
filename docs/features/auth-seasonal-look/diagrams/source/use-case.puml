@@ -1,0 +1,19 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+left to right direction
+actor "Khách" as Visitor
+actor "Quản trị viên\ncó quyền xem" as Viewer
+actor "Quản trị viên\ncó quyền thay đổi" as Editor
+Editor -up-|> Viewer
+rectangle "Giao diện đăng nhập theo mùa" {
+  usecase "UC-ALOOK-01\nThấy giao diện đang chạy" as See
+  usecase "UC-ALOOK-02\nXem lịch, lịch sử và xem thử" as View
+  usecase "UC-ALOOK-03\nBật ngay hoặc hẹn giờ" as Schedule
+  usecase "UC-ALOOK-04\nĐổi giờ kết thúc,\nvề Mặc định ngay, xóa đợt" as Change
+}
+Visitor -- See
+Viewer -- View
+Editor -- Schedule
+Editor -- Change
+@enduml
