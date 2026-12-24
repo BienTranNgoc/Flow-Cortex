@@ -3,7 +3,6 @@ import {
   ChatsCircle,
   Compass,
   FlowArrow,
-  HardDrives,
   House,
   IdentificationCard,
   Images,
@@ -19,21 +18,21 @@ describe('primaryNavItems', () => {
     vi.unstubAllEnvs();
   });
 
-  it('lists Home, Explore, Workflows, Runs, Assets, Entities and Integrations while the demo pages flag is off', () => {
+  it('lists Home, Explore, Workflows, Runs, Library, Entities and Integrations while the demo pages flag is off', () => {
     vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'false');
     expect(labels()).toEqual([
       'Home',
       'Explore',
       'Workflows',
       'Runs',
-      'Assets',
+      'Library',
       'Entities',
       'Integrations',
     ]);
   });
 
-  it('points Assets at /assets and Entities at /entities', () => {
-    expect(primaryNavItems().find((item) => item.label === 'Assets')?.to).toBe('/assets');
+  it('points Library at /assets and Entities at /entities', () => {
+    expect(primaryNavItems().find((item) => item.label === 'Library')?.to).toBe('/assets');
     expect(primaryNavItems().find((item) => item.label === 'Entities')?.to).toBe('/entities');
   });
 
@@ -43,7 +42,7 @@ describe('primaryNavItems', () => {
       ['Explore', Compass],
       ['Workflows', FlowArrow],
       ['Runs', PlayCircle],
-      ['Assets', Images],
+      ['Library', Images],
       ['Entities', IdentificationCard],
       ['Integrations', PlugsConnected],
     ]);
@@ -58,7 +57,7 @@ describe('primaryNavItems', () => {
       'Chat',
       'Workflows',
       'Runs',
-      'Assets',
+      'Library',
       'Entities',
       'Integrations',
     ]);
@@ -77,35 +76,12 @@ describe('primaryNavItems', () => {
     expect(labels()).not.toContain('Community');
   });
 
-  it('adds Drive in the Data group after Entities when the drive switch is on', () => {
-    const labelsOf = (options: { chat?: boolean; drive?: boolean }) =>
-      primaryNavItems(undefined, options).map((item) => item.label);
-
-    const both = labelsOf({ chat: true, drive: true });
-    expect(both[both.indexOf('Explore') + 1]).toBe('Chat');
-    expect(both[both.indexOf('Entities') + 1]).toBe('Drive');
-
-    const driveOnly = labelsOf({ drive: true });
-    expect(driveOnly[driveOnly.indexOf('Entities') + 1]).toBe('Drive');
-    expect(driveOnly.indexOf('Drive')).toBeLessThan(driveOnly.indexOf('Integrations'));
-    expect(both.indexOf('Drive')).toBeLessThan(both.indexOf('Integrations'));
-
-    expect(labelsOf({ drive: false })).not.toContain('Drive');
-    expect(labelsOf({})).not.toContain('Drive');
-
-    const drive = primaryNavItems(undefined, { drive: true }).find((item) => item.label === 'Drive');
-    expect(drive?.to).toBe('/drive');
-    expect(drive?.icon).toBe(HardDrives);
-  });
-
   it('ends the data entries with Trash only while its option is on', () => {
-    const on = primaryNavItems(undefined, { drive: true, trash: true });
+    const on = primaryNavItems(undefined, { trash: true });
     const at = on.findIndex((item) => item.to === '/trash');
 
     expect(on[at]?.label).toBe('Trash');
-    expect(on[at - 1]?.to).toBe('/drive');
-    expect(primaryNavItems(undefined, { drive: true }).some((item) => item.to === '/trash')).toBe(
-      false,
-    );
+    expect(on[at - 1]?.to).toBe('/entities');
+    expect(primaryNavItems().some((item) => item.to === '/trash')).toBe(false);
   });
 });

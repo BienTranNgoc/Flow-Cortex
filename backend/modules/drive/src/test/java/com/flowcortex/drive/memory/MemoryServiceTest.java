@@ -7,7 +7,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.flowcortex.drive.domain.DriveRoles.ContentType;
+import com.flowcortex.drive.domain.ContentType;
 import com.flowcortex.drive.domain.MemoryFilter;
 import com.flowcortex.drive.domain.MemoryFilter.SizeBucket;
 import com.flowcortex.drive.memory.MemoryResultRepository.Flag;

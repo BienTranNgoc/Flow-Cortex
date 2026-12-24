@@ -371,7 +371,7 @@ erDiagram
     timestamptz last_resubmission_date
   }
   drive_item {
-    uuid id PK
+    uuid id PK "retired table (ADR-0046): nothing reads or writes it, kept so an older version can still run"
     uuid space_id "personal space of the owner, no FK; INDEX (space_id, created_at DESC, id DESC)"
     uuid owner_id "no FK"
     varchar name "1-160 chars, sent by the client"

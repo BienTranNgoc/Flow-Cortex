@@ -459,7 +459,7 @@ test.describe('Flow-Cortex Full UI Audit (Member & Admin)', () => {
         { name: 'Chat', route: '/chat' },
         { name: 'Chat History', route: '/chat/history' },
         { name: 'Chat Memory', route: '/chat/memory' },
-        { name: 'Drive', route: '/drive' },
+        { name: 'Result history', route: '/assets?tab=history' },
         { name: 'Billing Profiles', route: '/billing/profiles' },
         { name: 'Payment History', route: '/billing/transactions' },
         { name: 'Builder Dashboard', route: '/builder/dashboard' },

@@ -133,11 +133,6 @@
   overflow-wrap: anywhere;
 }
 
-.drive-preview__empty {
-  margin: 0;
-  color: var(--ink-3);
-}
-
 .drive-media {
   display: block;
   max-width: 100%;

@@ -41,7 +41,7 @@ describe('AssetsPage states', () => {
     const { container } = show();
 
     expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument();
-    expect(screen.getAllByText('Loading your assets').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Loading your Library').length).toBeGreaterThan(0);
   });
 
   it('shows an error block whose Retry sends the same request again', async () => {
@@ -55,7 +55,7 @@ describe('AssetsPage states', () => {
     const user = userEvent.setup();
     show('/assets?kind=image');
 
-    expect(await screen.findByText('Could not load your assets. Try again.')).toBeInTheDocument();
+    expect(await screen.findByText('Could not load your Library. Try again.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Retry' }));
 
     expect(await screen.findByRole('link', { name: 'Asset 1' })).toBeInTheDocument();
@@ -407,7 +407,7 @@ describe('AssetsPage single actions', () => {
     const dialog = screen.getByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Move to Trash' }));
 
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('stays in the library');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('stays in the Library');
     expect(screen.getByRole('link', { name: 'Asset 1' })).toBeInTheDocument();
   });
 

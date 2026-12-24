@@ -41,14 +41,14 @@ describe('SidebarNav', () => {
       'Chat',
       'Workflows',
       'Runs',
-      'Assets',
+      'Library',
       'Entities',
       'Integrations',
     ]);
     expect(within(nav).getByRole('link', { name: 'Chat' })).toHaveAttribute('href', '/chat');
   });
 
-  it('lists Drive after Entities while the drive switch is on', () => {
+  it('keeps one library entry while the results switch is on', () => {
     vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'false');
     features.drive = true;
 
@@ -60,36 +60,14 @@ describe('SidebarNav', () => {
       'Explore',
       'Workflows',
       'Runs',
-      'Assets',
+      'Library',
       'Entities',
-      'Drive',
       'Integrations',
     ]);
-    expect(within(nav).getByRole('link', { name: 'Drive' })).toHaveAttribute('href', '/drive');
+    expect(within(nav).getByRole('link', { name: 'Library' })).toHaveAttribute('href', '/assets');
   });
 
-  it('lists Chat in Workspace and Drive in Data while both switches are on', () => {
-    vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'false');
-    features.chat = true;
-    features.drive = true;
-
-    renderNav('/');
-
-    const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-    expect(names(nav)).toEqual([
-      'Home',
-      'Explore',
-      'Chat',
-      'Workflows',
-      'Runs',
-      'Assets',
-      'Entities',
-      'Drive',
-      'Integrations',
-    ]);
-  });
-
-  it('lists Home, Explore, Workflows, Runs, Assets, Entities, Integrations and the Docs group while the demo pages flag is off', () => {
+  it('lists Home, Explore, Workflows, Runs, Library, Entities, Integrations and the Docs group while the demo pages flag is off', () => {
     vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'false');
 
     renderNav('/');
@@ -100,12 +78,15 @@ describe('SidebarNav', () => {
       'Explore',
       'Workflows',
       'Runs',
-      'Assets',
+      'Library',
       'Entities',
       'Integrations',
     ]);
-    expect(within(nav).getByRole('link', { name: 'Assets' })).toHaveAttribute('href', '/assets');
-    expect(within(nav).getByRole('link', { name: 'Entities' })).toHaveAttribute('href', '/entities');
+    expect(within(nav).getByRole('link', { name: 'Library' })).toHaveAttribute('href', '/assets');
+    expect(within(nav).getByRole('link', { name: 'Entities' })).toHaveAttribute(
+      'href',
+      '/entities',
+    );
     expect(within(nav).getByRole('button', { name: 'Docs' })).toHaveAttribute(
       'aria-expanded',
       'false',

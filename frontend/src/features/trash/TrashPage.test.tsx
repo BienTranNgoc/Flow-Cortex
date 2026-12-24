@@ -79,7 +79,7 @@ describe('TrashPage', () => {
     open({ [`GET ${TRASH}`]: listOf([ASSET]) });
 
     expect(
-      await screen.findByText(/files you uploaded to the library still count towards your storage/),
+      await screen.findByText(/files you uploaded to the Library still count towards your storage/),
     ).toBeInTheDocument();
   });
 

@@ -3,7 +3,6 @@ import {
   ChatsCircle,
   Compass,
   FlowArrow,
-  HardDrives,
   House,
   IdentificationCard,
   Images,
@@ -65,8 +64,6 @@ const DATA_ITEMS: readonly NavEntry[] = [
   { to: '/entities', labelKey: 'common.nav.entities', icon: IdentificationCard },
 ];
 
-const DRIVE_ENTRY: NavEntry = { to: '/drive', labelKey: 'common.nav.drive', icon: HardDrives };
-
 const TRASH_ENTRY: NavEntry = { to: '/trash', labelKey: 'common.nav.trash', icon: Trash };
 
 const SYSTEM_ITEMS: readonly NavEntry[] = [
@@ -79,7 +76,6 @@ const toItems = (entries: readonly NavEntry[], t: TFunction): readonly PrimaryNa
 /** The switches that add an entry. */
 interface NavOptions {
   readonly chat?: boolean;
-  readonly drive?: boolean;
   readonly trash?: boolean;
   readonly community?: boolean;
 }
@@ -110,14 +106,7 @@ export function primaryNavGroups(
     {
       id: 'data',
       label: t('common.nav.groups.data'),
-      items: toItems(
-        [
-          ...DATA_ITEMS,
-          ...(options.drive ? [DRIVE_ENTRY] : []),
-          ...(options.trash ? [TRASH_ENTRY] : []),
-        ],
-        t,
-      ),
+      items: toItems([...DATA_ITEMS, ...(options.trash ? [TRASH_ENTRY] : [])], t),
     },
     {
       id: 'system',
