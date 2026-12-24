@@ -1,0 +1,178 @@
+{
+  "eyebrow": "Quản trị",
+  "title": "Giao diện đăng nhập",
+  "description": "Chọn giao diện cho đăng nhập, đăng ký và các trang công khai dùng chung khung. Hết giờ, trang tự về Mặc định.",
+  "readOnly": "Bạn chỉ xem được, không đổi được giao diện.",
+  "retry": "Thử lại",
+  "load": {
+    "loading": "Đang tải giao diện đang dùng…",
+    "failedTitle": "Không tải được giao diện đang dùng",
+    "failedBody": "Trang khách vẫn chạy bình thường. Thử lại để xem giao diện nào đang hiển thị.",
+    "forbiddenTitle": "Bạn không có quyền đổi giao diện",
+    "forbiddenBody": "Nhờ quản trị viên chính cấp quyền nếu bạn cần đổi. Giao diện hiện tại không thay đổi."
+  },
+  "now": {
+    "label": "Trạng thái",
+    "showing": "Đang hiển thị:",
+    "next": "Tiếp theo:",
+    "until": "{{look}}, đến {{time}}",
+    "from": "{{look}}, từ {{time}}",
+    "none": "chưa có lịch",
+    "guest": "Mở trang như khách",
+    "off": "Về Mặc định ngay",
+    "hint": "Khách thấy thay đổi chậm nhất 60 giây sau khi lưu. Tài khoản đang đăng nhập sẽ vào thẳng ứng dụng, nên hãy mở bằng cửa sổ ẩn danh để xem như khách."
+  },
+  "looks": {
+    "title": "Chọn giao diện",
+    "preview": "Xem thử",
+    "turnOn": "Bật ngay",
+    "schedule": "Hẹn giờ",
+    "previewLabel": "Xem thử {{look}}",
+    "turnOnLabel": "Bật ngay {{look}}",
+    "scheduleLabel": "Hẹn giờ {{look}}",
+    "default": {
+      "name": "Mặc định",
+      "text": "Nền biển xanh quen thuộc của Nodi. Trang tự về đây khi hết đợt."
+    },
+    "christmas": {
+      "name": "Giáng sinh",
+      "text": "Nodi đội mũ Noel, dây đèn trên mép thẻ, tuyết rơi chậm."
+    },
+    "tet": {
+      "name": "Tết",
+      "text": "Nodi đội khăn đóng cầm bao lì xì, hoa mai, hoa đào và đèn lồng."
+    }
+  },
+  "state": {
+    "LIVE": "Đang hiển thị",
+    "UPCOMING": "Sắp tới",
+    "ENDED": "Đã kết thúc {{time}}"
+  },
+  "periods": {
+    "title": "Các đợt",
+    "columns": {
+      "look": "Giao diện",
+      "start": "Bắt đầu",
+      "end": "Kết thúc",
+      "state": "Trạng thái",
+      "actions": "Thao tác"
+    },
+    "changeEnd": "Đổi giờ kết thúc",
+    "changeEndLabel": "Đổi giờ kết thúc {{look}}",
+    "delete": "Xóa lịch",
+    "deleteLabel": "Xóa lịch {{look}}",
+    "empty": "Chưa có lịch. Bấm Bật ngay hoặc Hẹn giờ ở một giao diện phía trên.",
+    "emptyReadOnly": "Chưa có lịch.",
+    "zone": "Mọi giờ trên trang này là giờ Việt Nam (UTC+7)."
+  },
+  "history": {
+    "title": "Lịch sử thay đổi",
+    "loading": "Đang tải lịch sử…",
+    "loadFailed": "Không tải được lịch sử.",
+    "empty": "Chưa có thay đổi nào.",
+    "columns": {
+      "time": "Lúc",
+      "actor": "Người đổi",
+      "action": "Việc",
+      "before": "Trước",
+      "after": "Sau"
+    },
+    "actions": {
+      "turnedOn": "Bật ngay {{look}}",
+      "scheduled": "Hẹn giờ {{look}}",
+      "endChanged": "Đổi giờ kết thúc {{look}}",
+      "endedNow": "Kết thúc {{look}} ngay",
+      "deleted": "Xóa lịch {{look}}"
+    },
+    "until": "{{look}} đến {{end}}",
+    "range": "{{start}} đến {{end}}",
+    "noSchedule": "chưa có lịch",
+    "removed": "không còn lịch",
+    "deletedAccount": "Tài khoản đã xóa",
+    "noun_one": "thay đổi",
+    "noun_other": "thay đổi"
+  },
+  "form": {
+    "title": {
+      "now": "Bật {{look}} ngay",
+      "plan": "Hẹn giờ {{look}}",
+      "end": "Đổi giờ kết thúc {{look}}"
+    },
+    "replaces": "{{look}} đang hiển thị và sẽ kết thúc ngay khi bạn lưu.",
+    "start": "Bắt đầu",
+    "end": "Kết thúc",
+    "startNow": "Bây giờ ({{time}}, giờ Việt Nam)",
+    "startFixed": "{{time}}, giờ Việt Nam",
+    "zone": "Giờ Việt Nam (UTC+7)",
+    "reading": "Đọc là {{time}} ngày {{date}}, giờ Việt Nam",
+    "summary": "{{look}} hiện từ {{from}} {{until}} (giờ Việt Nam), sau đó tự về Mặc định.",
+    "fromNow": "bây giờ",
+    "untilDay": "đến hết {{value}}",
+    "untilTime": "đến {{value}}",
+    "cancel": "Hủy",
+    "save": "Lưu",
+    "saving": "Đang lưu…"
+  },
+  "errors": {
+    "startRequired": "Cần giờ bắt đầu.",
+    "startPast": "Giờ bắt đầu đã qua. Chọn giờ sau {{time}}.",
+    "endRequired": "Cần giờ kết thúc để trang tự về Mặc định.",
+    "endPast": "Giờ kết thúc đã qua. Chọn giờ sau {{time}}.",
+    "endBeforeStart": "Giờ kết thúc phải sau giờ bắt đầu.",
+    "overlap": "Trùng với {{look}} (đến {{end}}).",
+    "overlapFrom": "Trùng với {{look}} (từ {{start}} đến {{end}})."
+  },
+  "failure": {
+    "someone": "Người khác",
+    "stale": "{{who}} vừa đổi lịch này lúc {{time}}.",
+    "staleEnd": "Giờ kết thúc mới là {{end}}. Thay đổi của bạn chưa được lưu.",
+    "take": "Tải giá trị mới",
+    "reload": "Tải lại trạng thái",
+    "notSaved": "Chưa lưu.",
+    "tryAgain": "Thử lại sau.",
+    "changed": {
+      "title": "Chưa lưu.",
+      "body": "Đợt này vừa thay đổi nên không làm được thao tác đó nữa."
+    },
+    "session": {
+      "title": "Chưa lưu.",
+      "body": "Phiên đăng nhập đã hết hạn. Lưu lại lần nữa; giờ bạn chọn vẫn còn ở đây.",
+      "confirmBody": "Phiên đăng nhập đã hết hạn. Hãy làm lại thao tác vừa rồi."
+    },
+    "forbidden": {
+      "title": "Chưa lưu.",
+      "body": "Bạn không có quyền đổi giao diện."
+    },
+    "unconfirmed": {
+      "title": "Chưa xác nhận được đã lưu.",
+      "body": "Mất kết nối giữa chừng. Tải lại trạng thái để biết lịch đang dùng."
+    }
+  },
+  "saved": {
+    "now": "Đã lưu. {{look}} đang hiển thị, đến {{end}}.",
+    "plan": "Đã lưu. {{look}} sẽ hiện từ {{start}}.",
+    "end": "Đã lưu. {{look}} kết thúc {{end}}.",
+    "off": "Đã lưu. Trang đang hiển thị Mặc định.",
+    "delete": "Đã xóa lịch."
+  },
+  "confirm": {
+    "off": {
+      "title": "Về Mặc định ngay?",
+      "body": "{{look}} sẽ tắt ngay bây giờ, sớm hơn giờ đã hẹn là {{end}}. Khách tải lại trang sẽ thấy Mặc định.",
+      "yes": "Tắt {{look}}"
+    },
+    "delete": {
+      "title": "Xóa lịch {{look}}?",
+      "body": "Đợt từ {{start}} đến {{end}} sẽ không chạy nữa. Trang khách hiện tại không đổi.",
+      "yes": "Xóa lịch"
+    }
+  },
+  "preview": {
+    "badge": "Xem thử, khách chưa thấy",
+    "sizeLabel": "Cỡ màn hình",
+    "desktop": "Máy tính",
+    "phone": "Điện thoại",
+    "close": "Đóng",
+    "alt": "Trang đăng nhập với giao diện {{look}}, cỡ {{size}}"
+  }
+}

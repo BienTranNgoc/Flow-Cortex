@@ -172,9 +172,9 @@ erDiagram
     uuid id PK
     uuid space_id "owning space, no FK"
     uuid owner_id "no FK"
-    uuid media_asset_id UK "the stored file; an upload asset points at the run's copy, no FK"
-    varchar source "run | upload"
-    varchar kind "video | image | audio"
+    uuid media_asset_id UK "the stored file; an upload asset points at the run's copy, a library asset is its upload id, no FK"
+    varchar source "run | upload | library (index on space_id where library serves the storage sum)"
+    varchar kind "video | image | audio | document"
     text title "1-200 code points"
     text title_base "run titles: the name before the (N) and index suffixes"
     integer title_version "N of the (N) suffix, 1 = none"
@@ -182,7 +182,7 @@ erDiagram
     varchar object_key
     varchar mime_type
     bigint bytes
-    uuid run_id "producing run, or the run that bound the upload"
+    uuid run_id "producing run, or the run that bound the upload; NULL exactly when source = library"
     uuid run_step_id "NOT NULL exactly when source = run"
     uuid workflow_id
     text workflow_name "copied at registration"
@@ -578,6 +578,25 @@ erDiagram
 ```
 
 `app_setting_change` là lịch sử chỉ thêm. Giao dịch lưu hoặc đặt lại giá trị ghi một hàng khi giá trị thay đổi.
+
+## Giao diện đăng nhập theo mùa (`V2026.12.24.110`)
+
+```mermaid
+erDiagram
+  auth_look_period {
+    uuid id PK
+    text look "christmas | tet; Mặc định không được lưu"
+    timestamptz starts_at "khoảng nửa mở [starts_at, ends_at)"
+    timestamptz ends_at "CHECK ends_at > starts_at"
+    integer version "chặn ghi đè từ bản đọc cũ"
+    uuid created_by "no FK"
+    timestamptz created_at
+    uuid updated_by "no FK"
+    timestamptz updated_at
+  }
+```
+
+Ràng buộc `auth_look_period_no_overlap` (`EXCLUDE USING gist` trên `tstzrange(starts_at, ends_at)`) không cho hai đợt chồng nhau; đợt sau được bắt đầu đúng lúc đợt trước kết thúc. Lịch sử thay đổi nằm trong `app_setting_change` với khóa `auth.look.schedule`: `previous_value` và `new_value` là JSON `{look, startsAt, endsAt}`, `previous_value` NULL là đợt mới, `new_value` NULL là đợt bị xóa.
 
 ## Batch runs (`V2026.11.26.505`)
 

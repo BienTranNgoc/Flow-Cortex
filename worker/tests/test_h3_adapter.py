@@ -15,13 +15,17 @@ import pytest
 
 from flowcortex_worker.contracts.media_progress import VendorWait
 from flowcortex_worker.errors import PermanentError
-from flowcortex_worker.provider import h3_adapter
+from flowcortex_worker.provider import capabilities, h3_adapter
 from flowcortex_worker.provider.__main__ import (
     _build_adapter,
     _build_video_adapter,
     _resolve_video_credentials,
 )
 from flowcortex_worker.provider.adapter import VideoRequest, WaitReportingAbort
+from flowcortex_worker.provider.capabilities import ExecutionContext, execute
+from flowcortex_worker.provider.capabilities.types import ProviderOutcome
+from flowcortex_worker.provider.contracts.provider_job import ProviderJob
+from flowcortex_worker.provider.contracts.provider_video_result import ProviderVideoData
 from flowcortex_worker.provider.vendor_jobs import (
     VendorJobEnded,
     VendorJobTimeout,
@@ -129,6 +133,186 @@ def test_submit_without_image_sends_text_only(monkeypatch: pytest.MonkeyPatch) -
     calls = _fake_http(monkeypatch, [{"id": "task-2"}])
     _h3().submit_video(VideoRequest("prompt", REVISION_ID, duration_seconds=10))
     assert calls[0]["body"]["content"] == [{"type": "text", "text": "prompt"}]
+
+
+def _image(url: str, role: str) -> dict[str, Any]:
+    return {"type": "image_url", "image_url": {"url": url}, "role": role}
+
+
+def _urls(count: int) -> tuple[str, ...]:
+    return tuple(f"https://media.example.com/{index}.jpg" for index in range(1, count + 1))
+
+
+def test_submit_sends_every_image_with_the_first_as_first_frame(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = _fake_http(monkeypatch, [{"id": "task-3"}])
+    one, two, three = _urls(3)
+
+    _h3().submit_video(
+        VideoRequest(
+            "p", REVISION_ID, reference_image_url=one, reference_image_urls=(one, two, three)
+        )
+    )
+
+    assert calls[0]["body"]["content"] == [
+        {"type": "text", "text": "p"},
+        _image(two, "reference_image"),
+        _image(three, "reference_image"),
+        _image(one, "first_frame"),
+    ]
+
+
+def test_submit_sends_an_explicit_first_frame_beside_every_reference(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = _fake_http(monkeypatch, [{"id": "task-4"}])
+    one, two = _urls(2)
+    keyframe = "https://media.example.com/keyframe.jpg"
+
+    _h3().submit_video(
+        VideoRequest(
+            "p",
+            REVISION_ID,
+            reference_image_url=one,
+            reference_image_urls=(one, two),
+            first_frame_image_url=keyframe,
+        )
+    )
+
+    assert calls[0]["body"]["content"] == [
+        {"type": "text", "text": "p"},
+        _image(one, "reference_image"),
+        _image(two, "reference_image"),
+        _image(keyframe, "first_frame"),
+    ]
+
+
+def test_submit_accepts_nine_references(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = _fake_http(monkeypatch, [{"id": "task-5"}])
+    _h3().submit_video(VideoRequest("p", REVISION_ID, reference_image_urls=_urls(10)))
+    roles = [entry.get("role") for entry in calls[0]["body"]["content"]]
+    assert roles == [None, *["reference_image"] * 9, "first_frame"]
+
+
+@pytest.mark.parametrize(("count", "first_frame"), [(11, None), (10, IMAGE_URL)])
+def test_submit_refuses_a_tenth_reference(
+    monkeypatch: pytest.MonkeyPatch, count: int, first_frame: str | None
+) -> None:
+    calls = _fake_http(monkeypatch, [])
+    with pytest.raises(PermanentError) as info:
+        _h3().submit_video(
+            VideoRequest(
+                "p",
+                REVISION_ID,
+                reference_image_urls=_urls(count),
+                first_frame_image_url=first_frame,
+            )
+        )
+    assert info.value.code == "contract_violation"
+    assert calls == []
+
+
+@pytest.mark.parametrize(
+    ("configured", "requested", "duration"),
+    [("480p", "720p", 8), ("480p", "1080p", 8), ("720p", "480p", 15)],
+)
+def test_submit_uses_the_requested_resolution_and_its_duration_cap(
+    monkeypatch: pytest.MonkeyPatch, configured: str, requested: str, duration: int
+) -> None:
+    calls = _fake_http(monkeypatch, [{"id": "task-6"}])
+    _h3(resolution=configured).submit_video(
+        VideoRequest("p", REVISION_ID, duration_seconds=duration, resolution=requested)
+    )
+    assert calls[0]["body"]["resolution"] == requested
+    assert calls[0]["body"]["duration"] == duration
+
+
+@pytest.mark.parametrize(("resolution", "duration"), [("768p", 5), ("720p", 9), ("1080p", 9)])
+def test_submit_refuses_what_the_requested_resolution_does_not_allow(
+    monkeypatch: pytest.MonkeyPatch, resolution: str, duration: int
+) -> None:
+    calls = _fake_http(monkeypatch, [])
+    with pytest.raises(PermanentError) as info:
+        _h3().submit_video(
+            VideoRequest("p", REVISION_ID, duration_seconds=duration, resolution=resolution)
+        )
+    assert info.value.code == "contract_violation"
+    assert calls == []
+
+
+def _execute_clip(monkeypatch: pytest.MonkeyPatch, **payload: Any) -> ProviderOutcome:
+    monkeypatch.setattr(capabilities, "_normalize_video", lambda body, context, **kw: body)
+    storage = MagicMock()
+    storage.head_object.return_value = None
+    storage.fetch_bytes.side_effect = lambda bucket, key, abort: (
+        b"\xff\xd8\xff\xe0" + key.encode() + b"\0" * 16
+    )
+    storage.presigned_get_url.side_effect = lambda bucket, key, **_: (
+        f"https://media.example.com/{key}"
+    )
+    prefix = f"runs/{REVISION_ID}/steps/6/attempts/1/"
+    job = ProviderJob.model_validate(
+        {
+            "schemaVersion": "1",
+            "jobId": str(REVISION_ID),
+            "runId": str(REVISION_ID),
+            "correlationId": str(REVISION_ID),
+            "stepOrder": 6,
+            "capability": "generate_video",
+            "params": {
+                "profile": "vertical_ad_clip_v2",
+                "payload": {"prompt": "p", "sourceRevisionId": str(REVISION_ID)} | payload,
+            },
+            "inputs": [
+                {"key": key, "bucket": "b", "objectKey": f"{key}.jpg"}
+                for key in ("product_1", "keyframe", "product_2")
+            ],
+            "outputPrefix": prefix,
+            "attempt": 1,
+            "maxRuntimeSeconds": 480,
+            "issuedAt": "2026-11-23T00:00:00Z",
+        }
+    )
+    return execute(job, _h3(), ExecutionContext(storage, "b", prefix, MagicMock()))
+
+
+@pytest.mark.parametrize(
+    ("payload", "references", "first_frame"),
+    [
+        ({"firstFrameKey": "keyframe"}, ["product_1", "product_2"], "keyframe"),
+        ({}, ["keyframe", "product_2"], "product_1"),
+    ],
+)
+def test_a_clip_job_sends_signed_links_of_every_input(
+    monkeypatch: pytest.MonkeyPatch,
+    payload: dict[str, Any],
+    references: list[str],
+    first_frame: str,
+) -> None:
+    calls = _fake_http(monkeypatch, [{"id": "task-7"}, *_DONE, _mp4()])
+
+    outcome = _execute_clip(monkeypatch, resolution="720p", durationSeconds=8, **payload)
+
+    body = calls[0]["body"]
+    assert body["content"] == [
+        {"type": "text", "text": "p"},
+        *[_image(f"https://media.example.com/{key}.jpg", "reference_image") for key in references],
+        _image(f"https://media.example.com/{first_frame}.jpg", "first_frame"),
+    ]
+    assert (body["resolution"], body["duration"]) == ("720p", 8)
+    data = ProviderVideoData.model_validate(outcome.data)
+    assert (data.provider, data.resolution, data.durationSeconds) == ("h3", "720p", 8)
+
+
+def test_a_clip_job_at_768p_is_refused_before_any_http_call(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = _fake_http(monkeypatch, [])
+    with pytest.raises(PermanentError) as info:
+        _execute_clip(monkeypatch, resolution="768p", firstFrameKey="keyframe")
+    assert info.value.code == "contract_violation"
+    assert calls == []
 
 
 @pytest.mark.parametrize("duration", [1, 16])

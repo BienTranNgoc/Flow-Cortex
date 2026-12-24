@@ -52,6 +52,8 @@ _MIN_DURATION_SECONDS = 2
 _MAX_DURATION_SECONDS = 15
 # Above 480p the service stops at 8 s.
 _HIGH_RES_MAX_DURATION_SECONDS = 8
+_VALID_RESOLUTIONS = frozenset({"480p", "720p", "1080p"})
+_MAX_REFERENCE_IMAGES = 9
 _WAITING = {"queued", "running"}
 _FAILED = {"failed", "cancelled"}
 _WAIT_PHASES = frozenset({"in_queue", "starting_machine", "no_capacity", "rendering"})
@@ -124,30 +126,24 @@ class H3Adapter:
 
     def submit_video(self, request: VideoRequest) -> str:
         duration = request.duration_seconds or _DEFAULT_DURATION_SECONDS
+        resolution = request.resolution or self.config.resolution
+        if resolution not in _VALID_RESOLUTIONS:
+            raise PermanentError(
+                "contract_violation", f"H3 does not support resolution={resolution}"
+            )
         max_duration = (
-            _MAX_DURATION_SECONDS
-            if self.config.resolution == "480p"
-            else _HIGH_RES_MAX_DURATION_SECONDS
+            _MAX_DURATION_SECONDS if resolution == "480p" else _HIGH_RES_MAX_DURATION_SECONDS
         )
         if not _MIN_DURATION_SECONDS <= duration <= max_duration:
             raise PermanentError(
                 "contract_violation",
-                f"H3 does not support durationSeconds={duration} at {self.config.resolution}",
-            )
-        content: list[dict[str, Any]] = [{"type": "text", "text": request.prompt}]
-        if request.reference_image_url:
-            content.append(
-                {
-                    "type": "image_url",
-                    "image_url": {"url": request.reference_image_url},
-                    "role": "first_frame",
-                }
+                f"H3 does not support durationSeconds={duration} at {resolution}",
             )
         body = json.dumps(
             {
                 "model": self.config.model,
-                "content": content,
-                "resolution": self.config.resolution,
+                "content": [{"type": "text", "text": request.prompt}, *_image_content(request)],
+                "resolution": resolution,
                 "ratio": self.config.ratio,
                 "duration": duration,
                 "generate_audio": False,
@@ -325,6 +321,25 @@ class H3Adapter:
         if len(body) < 12 or body[4:8] != b"ftyp":
             raise PermanentError("provider_response_invalid", "H3 output is not an MP4 file")
         return bytes(body)
+
+
+def _image_content(request: VideoRequest) -> list[dict[str, Any]]:
+    references = request.reference_image_urls
+    if not references and request.reference_image_url:
+        references = (request.reference_image_url,)
+    first_frame = request.first_frame_image_url
+    if first_frame is None and references:
+        first_frame, references = references[0], references[1:]
+    if len(references) > _MAX_REFERENCE_IMAGES:
+        raise PermanentError(
+            "contract_violation",
+            f"H3 accepts at most {_MAX_REFERENCE_IMAGES} reference images, got {len(references)}",
+        )
+    # The service takes the reference images before the first frame.
+    images = [(url, "reference_image") for url in references]
+    if first_frame:
+        images.append((first_frame, "first_frame"))
+    return [{"type": "image_url", "image_url": {"url": url}, "role": role} for url, role in images]
 
 
 def _host_matches(host: str, suffix: str) -> bool:

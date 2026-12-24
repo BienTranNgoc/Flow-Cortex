@@ -745,10 +745,33 @@ def test_video_capability_signs_a_reference_url_only_for_a_url_provider(by_url: 
     storage.fetch_bytes.assert_called_once_with("flowcortex-uploads", "refs/cap.png", context.abort)
     if by_url:
         assert image_urls == ("https://signed.example/refs/cap.png",)
-        storage.presigned_get_url.assert_called_once_with("flowcortex-uploads", "refs/cap.png")
+        storage.presigned_get_url.assert_called_once_with(
+            "flowcortex-uploads", "refs/cap.png", expires_seconds=600
+        )
     else:
         assert image_urls == ()
         storage.presigned_get_url.assert_not_called()
+
+
+def test_video_reference_url_lives_as_long_as_the_job_may_run() -> None:
+    from flowcortex_worker.provider.capabilities import _resolve_reference_images
+    from flowcortex_worker.provider.contracts.provider_job import GenerateVideoJob
+
+    job = _video_job_dict()
+    job["maxRuntimeSeconds"] = 1800
+    job["inputs"] = [
+        {"key": "reference", "bucket": "flowcortex-uploads", "objectKey": "refs/cap.png"}
+    ]
+    parsed = cast(GenerateVideoJob, ProviderJob.model_validate(job).root)
+    storage = _make_storage_with_png(_png_header(b"reference-bytes"))
+    context = MagicMock()
+    context.storage = storage
+
+    _resolve_reference_images(parsed, context, by_url=True)
+
+    storage.presigned_get_url.assert_called_once_with(
+        "flowcortex-uploads", "refs/cap.png", expires_seconds=1800
+    )
 
 
 @pytest.mark.parametrize(
@@ -790,7 +813,7 @@ def test_video_job_with_a_product_image_sends_bytes_to_veo_and_wan_and_a_url_to_
     storage.fetch_bytes.assert_any_call(BUCKET, image_key, context.abort)
     if sends_url:
         assert request.reference_image_url == "https://signed.example/refs/cap.png"
-        storage.presigned_get_url.assert_called_once_with(BUCKET, image_key)
+        storage.presigned_get_url.assert_called_once_with(BUCKET, image_key, expires_seconds=600)
     else:
         assert request.reference_image_url is None
         storage.presigned_get_url.assert_not_called()

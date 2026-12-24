@@ -1,7 +1,10 @@
+import { Images, UploadSimple } from '@phosphor-icons/react';
+import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BusyRegion } from '../../../app/BusyRegion';
 import { Skeleton } from '../../../app/Skeleton';
 import { StatusBlock } from '../../../app/StatusBlock';
+import './library.css';
 
 /** Placeholder tiles in a busy region while the first page loads. */
 export function GridLoading() {
@@ -25,26 +28,40 @@ export function GridFailed({ onRetry }: Readonly<{ onRetry: () => void }>) {
   );
 }
 
-interface LibraryEmptyProps {
-  /** Filters are active, so an empty answer means "no match", not "no assets yet". */
-  readonly filtered: boolean;
-  readonly onClear: () => void;
-}
-
-/** Nothing to show: "no assets yet" with a way to make some, or "no match" with Clear filters. */
-export function LibraryEmpty({ filtered, onClear }: Readonly<LibraryEmptyProps>) {
+/** Nothing matches the filters: say so, with Clear filters. */
+export function LibraryNoMatch({ onClear }: Readonly<{ onClear: () => void }>) {
   const { t } = useTranslation();
-  return filtered ? (
+  return (
     <StatusBlock
       kind="empty"
       message={t('assets.list.noMatch')}
       action={{ label: t('assets.list.noMatchAction'), onClick: onClear }}
     />
-  ) : (
-    <StatusBlock
-      kind="empty"
-      message={t('assets.list.emptyTitle')}
-      action={{ label: t('assets.list.emptyAction'), to: '/workflows' }}
-    />
+  );
+}
+
+interface LibraryEmptyProps {
+  readonly onUpload: () => void;
+  readonly buttonRef: RefObject<HTMLButtonElement>;
+}
+
+/** No files yet: what to put here, and the way to do it. */
+export function LibraryEmpty({ onUpload, buttonRef }: Readonly<LibraryEmptyProps>) {
+  const { t } = useTranslation();
+  return (
+    <div className="library-empty">
+      <Images aria-hidden="true" className="library-empty__icon" weight="duotone" />
+      <h2>{t('assets.list.emptyTitle')}</h2>
+      <p>{t('assets.list.emptyBody')}</p>
+      <button
+        ref={buttonRef}
+        type="button"
+        className="assets-button assets-button--primary"
+        onClick={onUpload}
+      >
+        <UploadSimple aria-hidden="true" />
+        {t('assets.list.emptyAction')}
+      </button>
+    </div>
   );
 }
