@@ -23,6 +23,7 @@ import com.flowcortex.asset.infrastructure.AssetLibraryQueries.Counts;
 import com.flowcortex.asset.infrastructure.AssetLibraryQueries.GroupRow;
 import com.flowcortex.asset.infrastructure.AssetLibraryQueries.KindUsage;
 import com.flowcortex.asset.infrastructure.AssetLibraryQueries.TagCount;
+import com.flowcortex.asset.infrastructure.SpaceAssetStore;
 import com.flowcortex.media.api.AssetFileLink;
 import com.flowcortex.media.api.AssetFiles;
 import com.flowcortex.media.api.AssetFiles.Disposition;
@@ -45,7 +46,9 @@ class SpaceAssetLibraryTest {
     private final AssetFiles files = mock(AssetFiles.class);
     private final AssetViews views = new AssetViews(files);
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
-    private final SpaceAssetLibrary library = new SpaceAssetLibrary(queries, views, clock);
+    private final SpaceAssetStore store = mock(SpaceAssetStore.class);
+    private final SpaceAssetLibrary library = new SpaceAssetLibrary(queries, views, clock, store,
+            new AssetLibraryProperties(1_000L));
     private final UUID spaceId = UUID.randomUUID();
 
     private static AssetRow row(UUID id, String kind, Instant missingAt) {
@@ -61,7 +64,7 @@ class SpaceAssetLibraryTest {
         AssetRow first = row(firstId, "image", null);
         AssetRow second = row(secondId, "video", null);
         when(queries.counts(eq(spaceId), any(), eq(NOW_MICROS)))
-                .thenReturn(new Counts(10, 4, 5, 1, 2, 10));
+                .thenReturn(new Counts(10, 4, 5, 1, 0, 2, 10));
         when(queries.page(eq(spaceId), any(ListQuery.class), isNull(), eq(NOW_MICROS)))
                 .thenReturn(List.of(first, second));
         when(queries.tagsOf(spaceId, List.of(firstId))).thenReturn(Map.of(firstId, List.of("Hero")));
@@ -89,7 +92,7 @@ class SpaceAssetLibraryTest {
         UUID id = UUID.randomUUID();
         AssetRow asset = row(id, "video", null);
         when(queries.counts(eq(spaceId), any(), eq(explicitMark)))
-                .thenReturn(new Counts(1, 1, 0, 0, 0, 1));
+                .thenReturn(new Counts(1, 1, 0, 0, 0, 0, 1));
         when(queries.page(eq(spaceId), any(ListQuery.class), isNull(), eq(explicitMark)))
                 .thenReturn(List.of(asset));
         when(queries.tagsOf(spaceId, List.of(id))).thenReturn(Map.of());
@@ -110,7 +113,7 @@ class SpaceAssetLibraryTest {
         String token = AssetCursor.after(baseQuery, cursorMark, Instant.parse("2026-11-08T06:00:00Z"),
                 UUID.randomUUID(), 500L).encode();
         when(queries.counts(eq(spaceId), any(), eq(cursorMark)))
-                .thenReturn(new Counts(0, 0, 0, 0, 0, 0));
+                .thenReturn(new Counts(0, 0, 0, 0, 0, 0, 0));
         when(queries.page(eq(spaceId), any(ListQuery.class), any(AssetCursor.class), eq(cursorMark)))
                 .thenReturn(List.of());
         when(queries.tagsOf(spaceId, List.of())).thenReturn(Map.of());
@@ -178,6 +181,18 @@ class SpaceAssetLibraryTest {
         assertThat(usage.image().bytes()).isEqualTo(500);
         assertThat(usage.audio().count()).isEqualTo(0);
         assertThat(usage.audio().bytes()).isEqualTo(0);
+        assertThat(usage.document().count()).isEqualTo(0);
+    }
+
+    @Test
+    void usageReportsTheUploadStorageBesideTheKinds() {
+        when(queries.usage(spaceId)).thenReturn(List.of(new KindUsage("document", 1, 40)));
+        when(store.uploadedBytes(spaceId)).thenReturn(15L);
+
+        SpaceUsage usage = library.usage(spaceId);
+
+        assertThat(usage.document()).isEqualTo(new AssetViews.Usage(1, 40));
+        assertThat(usage.uploads()).isEqualTo(new AssetViews.Uploads(15L, 1_000L));
     }
 
     @Test

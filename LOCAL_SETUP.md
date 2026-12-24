@@ -341,10 +341,11 @@ apply a change with `docker compose up -d backend`.
 - `FLOWCORTEX_SPACES_ENABLED=false` (the default outside compose): the session space
   answers 503 "This feature is turned off"; personal spaces are still provisioned when
   an account is activated, so nothing is lost when it is turned on.
-- `FLOWCORTEX_TRASH_ENABLED=false` (the default, in compose too): every `/api/v1/trash`
-  route answers 503 "This feature is turned off" and the expiry sweep and reminder jobs
-  do nothing; deletes are still recorded, so nothing is lost when it is turned on.
-  Turning it on also needs `FLOWCORTEX_APP_PUBLIC_URL`, or the backend refuses to start.
+- `FLOWCORTEX_TRASH_ENABLED=false` (the default outside compose; compose turns it on):
+  every `/api/v1/trash` route answers 503 "This feature is turned off" and the expiry sweep
+  and reminder jobs do nothing; deletes are still recorded, so nothing is lost when it is
+  turned on. Turning it on also needs `FLOWCORTEX_APP_PUBLIC_URL`, or the backend refuses
+  to start.
 
 **Demo switches.** Compose turns all five on; `application.yml` keeps the first four
 off for a bare `bootRun` and any environment that does not set them. Same mechanism
@@ -553,7 +554,8 @@ and `FLOWCORTEX_MEDIA_MAX_RUNTIME_FETCH_VIDEO`.
 
 **Upgrading to clips made from the product photo.** Both clip steps now send the run's
 first product photo (`image_1`) to the video provider: Veo receives the bytes, Seedance
-and Wan a 10-minute presigned URL. The provider store user may now read
+and Wan a presigned URL that lives as long as the clip job may run (at most one hour). The
+provider store user may now read
 `runs/*/inputs/image_1` and no other run input, and writes only below a step attempt
 (`runs/*/steps/*/attempts/*`), so it cannot replace a run input it sends to a vendor.
 Re-run `minio-init` so the store applies that policy, or clip jobs fail reading the photo:

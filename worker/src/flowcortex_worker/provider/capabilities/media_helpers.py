@@ -33,7 +33,9 @@ def _resolve_reference_images(
     if not by_url or not job.inputs:
         return images, ()
     urls = tuple(
-        context.storage.presigned_get_url(ref.bucket, ref.objectKey)
+        context.storage.presigned_get_url(
+            ref.bucket, ref.objectKey, expires_seconds=job.maxRuntimeSeconds
+        )
         for ref in job.inputs
     )
     return images, urls

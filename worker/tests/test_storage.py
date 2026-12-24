@@ -473,6 +473,11 @@ def test_a_url_for_a_provider_is_signed_for_the_public_store_never_the_internal_
     assert (url.scheme, url.netloc) == ("https", "media.example.com")
     assert url.path == f"/{MEDIA_BUCKET}/runs/r/inputs/image_1"
     assert "X-Amz-Expires=600" in url.query
+    for asked, signed in ((1800, 1800), (7200, 3600)):
+        longer = storage.presigned_get_url(
+            MEDIA_BUCKET, "runs/r/inputs/image_1", expires_seconds=asked
+        )
+        assert f"X-Amz-Expires={signed}&" in urlparse(longer).query + "&"
 
 
 def test_a_worker_without_a_public_store_signs_no_url() -> None:

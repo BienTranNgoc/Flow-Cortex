@@ -109,6 +109,7 @@ export function FiltersBar({
             <option value="all">{t('assets.filters.sourceAll')}</option>
             <option value="run">{t('assets.filters.sourceRun')}</option>
             <option value="upload">{t('assets.filters.sourceUpload')}</option>
+            <option value="library">{t('assets.filters.sourceLibrary')}</option>
           </select>
         </div>
         <div className="assets-field">

@@ -5,12 +5,11 @@ import type { useAssetGroups } from '../hooks/useAssetGroups';
 import { AssetGrid } from './AssetGrid';
 import type { TileAction } from './AssetTile';
 import { groupLabel } from './groupLabel';
-import { GridFailed, GridLoading, LibraryEmpty } from './LibraryStates';
+import { GridFailed, GridLoading, LibraryNoMatch } from './LibraryStates';
 
 interface GroupedViewProps {
   readonly query: ReturnType<typeof useAssetGroups>;
   readonly selected: ReadonlySet<string>;
-  readonly filtered: boolean;
   readonly onClearFilters: () => void;
   readonly onToggleSelect: (id: string, range: boolean) => void;
   readonly onFavorite: (asset: AssetItemResponse) => void;
@@ -23,7 +22,6 @@ interface GroupedViewProps {
 export function GroupedView({
   query,
   selected,
-  filtered,
   onClearFilters,
   onToggleSelect,
   onFavorite,
@@ -36,8 +34,7 @@ export function GroupedView({
   if (query.isPending) return <GridLoading />;
   if (query.isError && query.groups.length === 0)
     return <GridFailed onRetry={() => void query.refetch()} />;
-  if (query.groups.length === 0)
-    return <LibraryEmpty filtered={filtered} onClear={onClearFilters} />;
+  if (query.groups.length === 0) return <LibraryNoMatch onClear={onClearFilters} />;
 
   return (
     <div aria-busy={query.isFetching && !query.isFetchingNextPage}>
