@@ -111,7 +111,7 @@ describe('HomePage — Studio Launchpad', () => {
     renderHome();
 
     const heading = await screen.findByRole('heading', { level: 1 });
-    expect(heading).toHaveTextContent(/^Hello$/);
+    expect(heading).toHaveTextContent(/^Hello, what do you want to make today\?$/);
   });
 
   it('renders live active runs in the Needs your attention box and Continue recent work section', async () => {
@@ -350,6 +350,7 @@ describe('HomePage — Studio Launchpad', () => {
     const toolsBtn = screen.getByRole('button', { name: 'Tools' });
     expect(agentsBtn).toHaveAttribute('aria-pressed', 'true');
     expect(toolsBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByRole('link', { name: 'Start a workflow' })).not.toBeInTheDocument();
 
     const input = screen.getByRole('textbox', { name: 'Message' });
     await user.type(input, 'Build an ad video for my coffee mug');

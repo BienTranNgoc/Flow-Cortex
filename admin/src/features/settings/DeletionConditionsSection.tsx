@@ -78,7 +78,7 @@ function ConditionRow({ condition, canUpdate }: Readonly<ConditionRowProps>) {
 
   return (
     <li data-condition={condition.key}>
-      <form className="cortex-admin-panel" onSubmit={submit} noValidate>
+      <form className="settings-condition" onSubmit={submit} noValidate>
         <div className="settings-item-head">
           <div>
             <p className="settings-item-label">
@@ -94,7 +94,6 @@ function ConditionRow({ condition, canUpdate }: Readonly<ConditionRowProps>) {
             </label>
             <input
               id={switchId}
-              className="settings-switch"
               type="checkbox"
               role="switch"
               checked={enabled}

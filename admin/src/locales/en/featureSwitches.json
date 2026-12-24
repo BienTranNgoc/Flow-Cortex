@@ -1,5 +1,4 @@
 {
-  "eyebrow": "Administration",
   "title": "Feature Switches",
   "description": "Every member-facing feature switch. Runtime switches take effect from the next request; the rest follow the server configuration.",
   "envOnly": "Changes need a server restart",

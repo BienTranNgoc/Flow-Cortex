@@ -61,19 +61,22 @@ export function RbacRuntimeSwitch({ runtime }: Readonly<RbacRuntimeSwitchProps>)
             {change && <span className="roles-runtime__change">{change}</span>}
           </p>
         </div>
-        <button
-          ref={toggleRef}
-          type="button"
-          role="switch"
-          aria-checked={state.mutationsEnabled}
-          aria-labelledby={labelId}
-          className="roles-runtime__toggle"
-          disabled={vetoed}
-          aria-describedby={vetoed ? vetoId : undefined}
-          onClick={() => setTarget(!state.mutationsEnabled)}
-        >
-          {t(state.mutationsEnabled ? 'roles.runtime.on' : 'roles.runtime.off')}
-        </button>
+        <span className="roles-runtime__state">
+          <span aria-hidden="true">
+            {t(state.mutationsEnabled ? 'roles.runtime.on' : 'roles.runtime.off')}
+          </span>
+          <button
+            ref={toggleRef}
+            type="button"
+            role="switch"
+            aria-checked={state.mutationsEnabled}
+            aria-labelledby={labelId}
+            className="cortex-admin-switch"
+            disabled={vetoed}
+            aria-describedby={vetoed ? vetoId : undefined}
+            onClick={() => setTarget(!state.mutationsEnabled)}
+          />
+        </span>
       </div>
       {vetoed && (
         <p id={vetoId} className="roles-runtime__veto">

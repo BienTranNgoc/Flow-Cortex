@@ -34,6 +34,5 @@
     "completed": "Hoàn tất",
     "error": "Lỗi"
   },
-  "eyebrow": "Hệ thống · Worker",
   "description": "Theo dõi hàng đợi xử lý video và audio, số lần thử lại và thời hạn lease của worker."
 }

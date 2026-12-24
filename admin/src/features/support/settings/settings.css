@@ -14,19 +14,6 @@
   font-weight: 600;
 }
 
-.support-switch input {
-  width: 1.5rem;
-  height: 1.5rem;
-  margin: 0;
-  accent-color: var(--admin-primary);
-  cursor: pointer;
-}
-
-.support-switch input[aria-disabled='true'] {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-
 .support-settings-change {
   margin: 0;
   color: var(--admin-ink-4);

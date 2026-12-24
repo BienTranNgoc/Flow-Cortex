@@ -38,7 +38,7 @@
     "explore": "Khám phá",
     "workflows": "Quy trình",
     "cvCheck": "Kiểm tra CV",
-    "chat": "Trò chuyện",
+    "chat": "Trợ lý",
     "community": "Cộng đồng",
     "runs": "Lượt chạy",
     "assets": "Kho",
@@ -117,7 +117,6 @@
   "home": {
     "loading": "Đang tải…",
     "loadProfileError": "Không tải được hồ sơ của bạn.",
-    "lede": "Chạy nhanh các quy trình tự động từ bước nạp dữ liệu, xử lý đến duyệt và xuất kết quả.",
     "promptLabel": "Bạn muốn tạo gì?",
     "promptPlaceholder": "Mô tả video hoặc nội dung bạn muốn…",
     "promptSend": "Bắt đầu trò chuyện",
@@ -144,10 +143,9 @@
         "body": "Tải xuống kết quả hoàn chỉnh khi nó vẫn còn trong thời hạn lưu giữ tệp."
       }
     },
-    "greeting": "Xin chào, {{name}}",
-    "greetingNoName": "Xin chào",
+    "greeting": "Xin chào {{name}}, hôm nay bạn muốn tạo gì?",
+    "greetingNoName": "Xin chào, hôm nay bạn muốn tạo gì?",
     "start": "Bắt đầu quy trình mới",
-    "openAssistant": "Mở Trợ lý Nodi",
     "attentionTitle": "Cần bạn chú ý",
     "attentionEmpty": "Không có lượt chạy nào đang chờ duyệt hoặc xử lý.",
     "attentionDesc": "Theo dõi lượt chạy đang xử lý và các bước chờ bạn duyệt.",

@@ -1,6 +1,5 @@
 {
   "title": "Users",
-  "eyebrow": "Administration",
   "description": "Manage account access and roles. Account history is preserved when access is suspended.",
   "addUser": "Add user",
   "cancel": "Cancel",
@@ -136,7 +135,6 @@
     "retry": "Retry",
     "allUsers": "All users",
     "openCredits": "Credit wallet",
-    "eyebrow": "User account",
     "userFallback": "User",
     "accountInfo": "Account information",
     "accountInfoHint": "Identity and access details.",

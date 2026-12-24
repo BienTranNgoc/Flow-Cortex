@@ -131,7 +131,6 @@ export function TopicGroupsPage() {
     <main>
       <div className="cortex-admin-page-heading">
         <div>
-          <p className="cortex-admin-eyebrow">{t('support.groups.eyebrow')}</p>
           <h1 id={headingId} tabIndex={-1}>
             {t('support.groups.title')}
           </h1>

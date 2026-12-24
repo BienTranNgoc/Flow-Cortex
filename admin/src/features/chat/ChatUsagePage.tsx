@@ -266,11 +266,7 @@ export function ChatUsagePage() {
 
   return (
     <main>
-      <PageHeading
-        eyebrow={t('chat.usage.eyebrow')}
-        title={t('chat.usage.title')}
-        description={t('chat.usage.description')}
-      />
+      <PageHeading title={t('chat.usage.title')} description={t('chat.usage.description')} />
       <div className="cortex-admin-toolbar">
         <div className="cortex-admin-field">
           <label htmlFor={fromId}>{t('chat.usage.from')}</label>

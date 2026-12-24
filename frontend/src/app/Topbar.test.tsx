@@ -55,20 +55,47 @@ describe('Topbar', () => {
     vi.unstubAllGlobals();
   });
 
-  it('holds the theme toggle beside the account menu, with language inside the menu', async () => {
+  it('holds the language and theme toggles in the wide header, and no second language choice in the menu', async () => {
     const user = userEvent.setup();
     stubApi({});
 
     renderTopbar();
 
     const banner = screen.getByRole('banner');
-    expect(within(banner).queryByRole('group', { name: 'Language' })).not.toBeInTheDocument();
+    expect(within(banner).getByRole('group', { name: 'Language' })).toBeInTheDocument();
     expect(
       within(banner).getByRole('button', { name: /^Switch to (dark|light) theme$/ }),
     ).toBeInTheDocument();
     const menuTrigger = within(banner).getByRole('button', { name: /open account menu/i });
     await user.click(menuTrigger);
-    expect(within(banner).getByRole('group', { name: 'Language' })).toBeInTheDocument();
+    expect(within(banner).getAllByRole('group', { name: 'Language' })).toHaveLength(1);
+  });
+
+  it('keeps the language choice in the account menu where the header is narrow', async () => {
+    const user = userEvent.setup();
+    stubApi({});
+
+    renderTopbar({ showMenuButton: true });
+
+    expect(screen.queryByRole('group', { name: 'Language' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /open account menu/i }));
+    expect(screen.getByRole('group', { name: 'Language' })).toBeInTheDocument();
+  });
+
+  it('switches the language from the header and saves it to the account', async () => {
+    const user = userEvent.setup();
+    setToken('t', true);
+    const calls = stubWithMe({});
+
+    renderTopbar();
+    await user.click(screen.getByRole('button', { name: 'VI Tiếng Việt' }));
+
+    expect(screen.getByRole('group', { name: 'Ngôn ngữ' })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(calls.map((call) => call.path)).toContain('/api/v1/auth/profile/preferences/locale'),
+    );
+    await act(() => i18n.changeLanguage('en'));
+    setToken(null);
   });
 
   describe('in Vietnamese', () => {
@@ -79,7 +106,7 @@ describe('Topbar', () => {
       await i18n.changeLanguage('en');
     });
 
-    it('labels the theme switch, the account menu and the language group inside it', async () => {
+    it('labels the theme switch, the account menu and the language group', async () => {
       const user = userEvent.setup();
       stubApi({});
 

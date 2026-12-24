@@ -64,7 +64,6 @@ export function DocumentEditorPage() {
       </Link>
       <header className="cortex-admin-page-heading content-editor-page__heading">
         <div>
-          <p className="cortex-admin-eyebrow">{t('content.eyebrow')}</p>
           <h1>{title}</h1>
           <p className="cortex-admin-page-description">{slug}</p>
         </div>
