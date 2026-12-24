@@ -222,6 +222,9 @@ class AdVideoReviewActions {
             reviewTasks.save(scriptTask);
 
             boolean isMcRun = AdVideoWorkflow.MC_ID.equals(run.getWorkflowId());
+            // A claim overwrites a step's stored input with the resolved one, so it is rebuilt, never kept.
+            List<MediaJobInput> boundInputs = restoreRunInputs(runId, null);
+            String restoredInput = boundInputs.isEmpty() ? null : AdVideoStepConfigSupport.json(boundInputs);
             for (RunStep step : allSteps) {
                 if (step.getStepOrder() >= checkpointStep.getStepOrder()
                         && (step.getStatus() == RunStepStatus.COMPLETED
@@ -230,7 +233,8 @@ class AdVideoReviewActions {
                             ? AdVideoStepConfigSupport.mergePayloadDefaults(
                                     step.getConfig(), Map.of("templateId", TEMPLATE_MC))
                             : null;
-                    step.resetToPendingForReopen(updatedConfig);
+                    step.resetToPendingForReopen(updatedConfig,
+                            registry.snapshotsRunInputs(step.getType()) ? restoredInput : null);
                     runSteps.save(step);
                 }
             }

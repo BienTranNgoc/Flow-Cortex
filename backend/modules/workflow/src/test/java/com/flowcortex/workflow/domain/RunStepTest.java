@@ -321,7 +321,7 @@ class RunStepTest {
 
         step.markRunning(now.plusSeconds(30));
         step.markError("updated-in", "err", now.plusSeconds(35));
-        step.resetToPendingForReopen("{\"k\":3}");
+        step.resetToPendingForReopen("{\"k\":3}", null);
         assertThat(step.getStatus()).isEqualTo(RunStepStatus.PENDING);
         assertThat(step.getConfig()).isEqualTo("{\"k\":3}");
 
