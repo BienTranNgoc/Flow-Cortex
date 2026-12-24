@@ -734,6 +734,7 @@ flowcortex:
   ad-video:
     enabled: ${FLOWCORTEX_AD_VIDEO_ENABLED:false}
     parallel-clips-enabled: ${AD_VIDEO_PARALLEL_CLIPS_ENABLED:false}
+    mc-upload-enabled: ${FLOWCORTEX_AD_VIDEO_MC_UPLOAD_ENABLED:false}
   # Videos made from an approved scene plan. Off by default; turning it off blocks only new runs. image-model draws
   # the scenes without a photo and must draw 9:16: startup fails on any other while the switch is on.
   composed-video:

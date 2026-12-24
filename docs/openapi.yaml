@@ -31388,6 +31388,8 @@ components:
             $ref: "#/components/schemas/BackgroundPreset"
         clipAvailability:
           $ref: "#/components/schemas/ClipAvailability"
+        mcUploadEnabled:
+          type: boolean
     Metadata:
       type: object
       properties:

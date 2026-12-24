@@ -1,7 +1,11 @@
 package com.flowcortex.workflow.application.advideo;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -10,12 +14,30 @@ import com.flowcortex.media.api.CheckedUploadImage;
 import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.media.api.UploadRejectedException;
 import com.flowcortex.shared.web.LocalizedMessage;
+import com.flowcortex.shared.web.LocalizedStatusException;
 import com.flowcortex.workflow.api.AdVideoDraft;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class AdVideoInputChecksTest {
+    @Test
+    void anUploadedMcPhotoIsRefusedWhileUploadIsOffBeforeAnyImageIsRead() {
+        MediaJobs media = mock(MediaJobs.class);
+        ImageInspection inspection = mock(ImageInspection.class);
+        when(media.isEnabled()).thenReturn(true);
+        var checks = new AdVideoInputChecks(media, inspection, true, true, true, false);
+
+        assertThatThrownBy(() -> checks.check(UUID.randomUUID(), mock(AdVideoDraft.class),
+                List.of(UUID.randomUUID()), UUID.randomUUID(), null))
+                .isInstanceOf(LocalizedStatusException.class)
+                .satisfies(error -> assertThat(((LocalizedStatusException) error).getStatusCode().value())
+                        .isEqualTo(400));
+
+        verify(media, never()).inspectRunImage(any(), any());
+        verifyNoInteractions(inspection);
+    }
+
     @Test
     void sameBytesInDifferentRolesBlockBeforeCallingAi() {
         MediaJobs media = mock(MediaJobs.class);

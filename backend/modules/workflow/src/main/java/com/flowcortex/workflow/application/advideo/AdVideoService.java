@@ -72,6 +72,7 @@ public class AdVideoService implements AdVideoRuns {
     private final boolean enabled;
     private final boolean workflowEnabled;
     private final boolean mcEnabled;
+    private final boolean mcUploadEnabled;
     private final RunUpdates runUpdates;
     private final Tracer tracer;
     private final RunViewFactsFactory viewFacts;
@@ -85,10 +86,12 @@ public class AdVideoService implements AdVideoRuns {
             AdVideoRedoService redoService, ObjectProvider<Tracer> tracer, RunViewFactsFactory viewFacts,
             @Value("${flowcortex.ad-video.enabled:false}") boolean enabled,
             @Value("${flowcortex.workflow.enabled:true}") boolean workflowEnabled,
-            @Value("${flowcortex.ad-video.mc-enabled:false}") boolean mcEnabled) {
+            @Value("${flowcortex.ad-video.mc-enabled:false}") boolean mcEnabled,
+            @Value("${flowcortex.ad-video.mc-upload-enabled:false}") boolean mcUploadEnabled) {
         this(workflows, workflowSteps, runs, runSteps, productInputs, presetCatalog, mediaJobs,
                 registry, events, runUpdates, transactions, runStartGuards, reviewActions, redoService,
-                tracer.getIfAvailable(() -> Tracer.NOOP), viewFacts, enabled, workflowEnabled, mcEnabled);
+                tracer.getIfAvailable(() -> Tracer.NOOP), viewFacts, enabled, workflowEnabled, mcEnabled,
+                mcUploadEnabled);
     }
 
     AdVideoService(WorkflowRepository workflows, WorkflowStepRepository workflowSteps,
@@ -106,9 +109,20 @@ public class AdVideoService implements AdVideoRuns {
             MediaJobs mediaJobs, StepExecutorRegistry registry, ApplicationEventPublisher events,
             RunUpdates runUpdates, TransactionTemplate transactions, RunStartGuards runStartGuards, Tracer tracer,
             RunViewFactsFactory viewFacts, boolean enabled, boolean workflowEnabled, boolean mcEnabled) {
+        this(workflows, workflowSteps, runs, runSteps, productInputs, mediaJobs, registry, events, runUpdates,
+                transactions, runStartGuards, tracer, viewFacts, enabled, workflowEnabled, mcEnabled, false);
+    }
+
+    AdVideoService(WorkflowRepository workflows, WorkflowStepRepository workflowSteps,
+            WorkflowRunRepository runs, RunStepRepository runSteps, AdVideoInputRepository productInputs,
+            MediaJobs mediaJobs, StepExecutorRegistry registry, ApplicationEventPublisher events,
+            RunUpdates runUpdates, TransactionTemplate transactions, RunStartGuards runStartGuards, Tracer tracer,
+            RunViewFactsFactory viewFacts, boolean enabled, boolean workflowEnabled, boolean mcEnabled,
+            boolean mcUploadEnabled) {
         this(workflows, workflowSteps, runs, runSteps, productInputs, null,
                 new AdVideoPresetCatalog(mcEnabled, workflowSteps), mediaJobs, registry, events, runUpdates,
-                transactions, runStartGuards, tracer, viewFacts, enabled, workflowEnabled, mcEnabled);
+                transactions, runStartGuards, tracer, viewFacts, new ReviewSettings(Duration.ofDays(7), false),
+                enabled, workflowEnabled, mcEnabled, mcUploadEnabled);
     }
 
     AdVideoService(WorkflowRepository workflows, WorkflowStepRepository workflowSteps,
@@ -119,7 +133,7 @@ public class AdVideoService implements AdVideoRuns {
             RunViewFactsFactory viewFacts, boolean enabled, boolean workflowEnabled, boolean mcEnabled) {
         this(workflows, workflowSteps, runs, runSteps, productInputs, reviewTasks, presetCatalog,
                 mediaJobs, registry, events, runUpdates, transactions, runStartGuards, tracer, viewFacts,
-                new ReviewSettings(Duration.ofDays(7), false), enabled, workflowEnabled, mcEnabled);
+                new ReviewSettings(Duration.ofDays(7), false), enabled, workflowEnabled, mcEnabled, false);
     }
 
     AdVideoService(WorkflowRepository workflows, WorkflowStepRepository workflowSteps,
@@ -127,7 +141,8 @@ public class AdVideoService implements AdVideoRuns {
             ReviewTaskRepository reviewTasks, AdVideoPresetCatalog presetCatalog,
             MediaJobs mediaJobs, StepExecutorRegistry registry, ApplicationEventPublisher events,
             RunUpdates runUpdates, TransactionTemplate transactions, RunStartGuards runStartGuards, Tracer tracer,
-            RunViewFactsFactory viewFacts, ReviewSettings reviewSettings, boolean enabled, boolean workflowEnabled, boolean mcEnabled) {
+            RunViewFactsFactory viewFacts, ReviewSettings reviewSettings, boolean enabled, boolean workflowEnabled,
+            boolean mcEnabled, boolean mcUploadEnabled) {
         this(workflows, workflowSteps, runs, runSteps, productInputs, presetCatalog, mediaJobs, registry,
                 events, runUpdates, transactions, runStartGuards,
                 new AdVideoReviewActions(workflowSteps, runs, runSteps, reviewTasks, presetCatalog,
@@ -136,7 +151,7 @@ public class AdVideoService implements AdVideoRuns {
                 new AdVideoRedoService(workflows, runs, runSteps, productInputs,
                         mediaJobs, registry, events, runUpdates, transactions, runStartGuards,
                         tracer, viewFacts, enabled, workflowEnabled),
-                tracer, viewFacts, enabled, workflowEnabled, mcEnabled);
+                tracer, viewFacts, enabled, workflowEnabled, mcEnabled, mcUploadEnabled);
     }
 
     private AdVideoService(WorkflowRepository workflows, WorkflowStepRepository workflowSteps,
@@ -145,7 +160,8 @@ public class AdVideoService implements AdVideoRuns {
             ApplicationEventPublisher events, RunUpdates runUpdates, TransactionTemplate transactions,
             RunStartGuards runStartGuards, AdVideoReviewActions reviewActions,
             AdVideoRedoService redoService, Tracer tracer, RunViewFactsFactory viewFacts,
-            boolean enabled, boolean workflowEnabled, boolean mcEnabled) {
+            boolean enabled, boolean workflowEnabled, boolean mcEnabled, boolean mcUploadEnabled) {
+        this.mcUploadEnabled = mcUploadEnabled;
         this.tracer = tracer;
         this.viewFacts = viewFacts;
         this.runUpdates = runUpdates;
@@ -220,9 +236,17 @@ public class AdVideoService implements AdVideoRuns {
         }
     }
 
+    static void requireMcUploadAllowed(boolean mcUploadEnabled, UUID mcUploadId) {
+        if (mcUploadId != null && !mcUploadEnabled) {
+            throw new LocalizedStatusException(HttpStatus.BAD_REQUEST,
+                    new LocalizedMessage("workflow.adVideo.mcUploadDisabled"));
+        }
+    }
+
     private RunView startRun(UUID ownerId, AdVideoDraft draft, List<UUID> uploadIds,
             UUID mcUploadId, UUID backgroundUploadId, boolean acknowledgeCost, String requestKey) {
         requireAvailable(enabled, workflowEnabled, mediaJobs.isEnabled(), mcEnabled, draft.templateId());
+        requireMcUploadAllowed(mcUploadEnabled, mcUploadId);
         boolean isMc = TEMPLATE_MC.equals(draft.templateId());
         if (isMc && mcUploadId == null && draft.mcPresetId() == null) {
             throw new LocalizedStatusException(HttpStatus.BAD_REQUEST,
