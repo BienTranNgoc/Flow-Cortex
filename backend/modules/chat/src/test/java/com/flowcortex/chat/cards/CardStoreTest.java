@@ -90,7 +90,7 @@ class CardStoreTest {
         assertThat(store.markImagesExpired(messageId)).isEqualTo(1);
 
         when(jdbc.update(anyString(), eq("{}"), eq(CardStore.STARTED), eq(runId.toString()), eq(messageId),
-                eq(CardStore.PENDING), eq(CardStore.IMAGES_EXPIRED))).thenReturn(1);
+                eq(CardStore.PENDING), eq(CardStore.IMAGES_EXPIRED), eq(CardStore.STARTING))).thenReturn(1);
         assertThat(store.markStarted(messageId, runId, "{}")).isEqualTo(1);
     }
 }
