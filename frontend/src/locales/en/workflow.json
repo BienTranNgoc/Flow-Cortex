@@ -229,7 +229,10 @@
       "speechSpeed": "Speed",
       "aspectRatio": "Aspect ratio",
       "resolution": "Resolution",
-      "format": "Format"
+      "format": "Format",
+      "voicedLines": "Lines voiced",
+      "spedUpLines": "Lines sped up",
+      "cutLines": "Lines cut short"
     },
     "showRaw": "Show raw",
     "hideRaw": "Hide raw"
@@ -393,6 +396,7 @@
   "file": "File: {{name}}",
   "inputs": {
     "heading": "Inputs",
+    "previewToggle": "Preview",
     "imageAlt": "Input image {{number}}",
     "document": "Open the uploaded document",
     "loading": "Loading inputs…",
@@ -855,6 +859,23 @@
     "noWorkflow": "No workflow selected.",
     "heading": "Workflow",
     "shared": "Shared with every member.",
+    "privateBadge": "Private",
+    "startHeading": "Start a new run",
+    "stepsHeading": "Workflow steps",
+    "stepNeedsReview": "Needs review",
+    "reviewPauseNote": "The run pauses at the review step so you can check and approve before it continues.",
+    "currentBalance": "Current balance: {{amount}}",
+    "ratingBadge": "★ {{average}} ({{count}})",
+    "dropzonePrompt": "Drag and drop your file here",
+    "dropzoneAction": "Choose file",
+    "changeFile": "Change file",
+    "salesSummaryHint": "Product, price, offer",
+    "tabs": {
+      "label": "Workflow sections",
+      "overview": "Overview & Reviews",
+      "automation": "Automation & Batches",
+      "versions": "Versions & Data"
+    },
     "loadError": "Could not load this workflow. Try again, or pick another one.",
     "loading": "Loading workflow…",
     "notFound": "This workflow does not exist or is no longer available.",
@@ -966,8 +987,12 @@
       "placeholder": "Search by name…"
     },
     "filters": {
-      "legend": "Filter by step type",
-      "chip": "{{label}} ({{count}})"
+      "legend": "Filter by what you want to make",
+      "all": "All",
+      "video": "Video",
+      "audio": "Audio",
+      "documents": "Documents",
+      "text": "Text"
     },
     "sort": {
       "label": "Order",

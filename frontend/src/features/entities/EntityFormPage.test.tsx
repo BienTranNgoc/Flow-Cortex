@@ -174,7 +174,7 @@ describe('EntityFormPage create flow and AssetPicker', () => {
     const picker = screen.getByRole('dialog', { name: 'Choose an asset' });
     expect(within(picker).getByText('Showing audio assets.')).toBeInTheDocument();
     expect(await within(picker).findByText('No matching assets found.')).toBeInTheDocument();
-    expect(within(picker).getByRole('link', { name: 'Go to Assets' })).toHaveAttribute(
+    expect(within(picker).getByRole('link', { name: 'Go to Library' })).toHaveAttribute(
       'href',
       '/assets',
     );

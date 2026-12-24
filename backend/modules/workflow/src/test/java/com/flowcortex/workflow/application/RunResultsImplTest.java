@@ -1,7 +1,6 @@
 package com.flowcortex.workflow.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -22,7 +21,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
-import org.springframework.data.domain.PageRequest;
 
 /** What the member-result read port returns for completed runs: shape, scoping and the output filter. */
 class RunResultsImplTest {
@@ -90,21 +88,6 @@ class RunResultsImplTest {
     }
 
     @Test
-    void recentCompletedRunsAreNewestFinishedFirstAndOwnerScoped() {
-        CompletedRun newer = completedRun("b", "echo");
-        CompletedRun older = completedRun("a", "echo");
-        when(workflowRunRepository.findCompletedByOwnerNewestFirst(ownerId, PageRequest.of(0, 2)))
-                .thenReturn(List.of(newer.withName(), older.withName()));
-
-        List<RunResultView> recent = results.recentCompletedRuns(ownerId, 2);
-
-        assertThat(recent).extracting(RunResultView::runId)
-                .containsExactly(newer.run().getId(), older.run().getId());
-        assertThat(recent).extracting(RunResultView::ownerId).containsOnly(ownerId);
-        assertThatThrownBy(() -> results.recentCompletedRuns(ownerId, 0)).isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @Test
     void stepOutputOfAnotherOwnersRunIsEmpty() {
         CompletedRun mine = completedRun("x", "echo", "echo");
         UUID stranger = UUID.randomUUID();
@@ -141,8 +124,5 @@ class RunResultsImplTest {
     }
 
     private record CompletedRun(WorkflowRun run) {
-        RunWithWorkflowName withName() {
-            return new RunWithWorkflowName(run, "Demo");
-        }
     }
 }

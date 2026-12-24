@@ -1,6 +1,6 @@
 package com.flowcortex.drive.memory;
 
-import com.flowcortex.drive.domain.DriveRoles.ContentType;
+import com.flowcortex.drive.domain.ContentType;
 import com.flowcortex.drive.domain.MemoryFilter;
 import com.flowcortex.drive.domain.MemoryFilter.SizeBucket;
 import com.flowcortex.drive.memory.MemoryResultRepository.Flag;

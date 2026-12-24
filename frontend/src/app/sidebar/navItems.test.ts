@@ -2,110 +2,79 @@ import {
   BookOpen,
   ChatsCircle,
   Compass,
-  FlowArrow,
-  HardDrives,
+  Folders,
+  GearSix,
   House,
-  IdentificationCard,
-  Images,
-  PlayCircle,
-  PlugsConnected,
+  UsersThree,
 } from '@phosphor-icons/react';
-import { DOCS_ICON, primaryNavItems } from './navItems';
-
-const labels = () => primaryNavItems().map((item) => item.label);
+import { DOCS_ICON, matchesPath, primaryNavItems, sectionTabs } from './navItems';
 
 describe('primaryNavItems', () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
+  it('lists every entry with its icon and address while all switches are on', () => {
+    const items = primaryNavItems(undefined, { chat: true, community: true });
 
-  it('lists Home, Explore, Workflows, Runs, Assets, Entities and Integrations while the demo pages flag is off', () => {
-    vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'false');
-    expect(labels()).toEqual([
-      'Home',
-      'Explore',
-      'Workflows',
-      'Runs',
-      'Assets',
-      'Entities',
-      'Integrations',
-    ]);
-  });
-
-  it('points Assets at /assets and Entities at /entities', () => {
-    expect(primaryNavItems().find((item) => item.label === 'Assets')?.to).toBe('/assets');
-    expect(primaryNavItems().find((item) => item.label === 'Entities')?.to).toBe('/entities');
-  });
-
-  it('gives every entry its icon, and Docs the shared docs icon', () => {
-    expect(primaryNavItems().map((item) => [item.label, item.icon])).toEqual([
-      ['Home', House],
-      ['Explore', Compass],
-      ['Workflows', FlowArrow],
-      ['Runs', PlayCircle],
-      ['Assets', Images],
-      ['Entities', IdentificationCard],
-      ['Integrations', PlugsConnected],
+    expect(items.map((item) => [item.label, item.to, item.icon])).toEqual([
+      ['Home', '/', House],
+      ['Explore', '/explore', Compass],
+      ['Chat', '/chat', ChatsCircle],
+      ['My space', '/workflows', Folders],
+      ['Community', '/community', UsersThree],
+      ['Settings', '/profile', GearSix],
     ]);
     expect(DOCS_ICON).toBe(BookOpen);
   });
 
-  it('adds Chat in the Workspace group only while the chat switch is on', () => {
-    const withChat = primaryNavItems(undefined, { chat: true });
-    expect(withChat.map((item) => item.label)).toEqual([
+  it('leaves Chat and Community out while their switches are off', () => {
+    expect(primaryNavItems().map((item) => item.label)).toEqual([
       'Home',
       'Explore',
-      'Chat',
-      'Workflows',
-      'Runs',
-      'Assets',
-      'Entities',
-      'Integrations',
+      'My space',
+      'Settings',
     ]);
-    expect(withChat.find((item) => item.label === 'Chat')?.to).toBe('/chat');
-    expect(withChat.find((item) => item.label === 'Chat')?.icon).toBe(ChatsCircle);
-    expect(primaryNavItems(undefined, { chat: false }).map((item) => item.label)).not.toContain(
-      'Chat',
+  });
+
+  it.each([
+    ['/runs/r1', 'My space'],
+    ['/workflows/w1/edit', 'My space'],
+    ['/trash', 'My space'],
+    ['/billing/return', 'Settings'],
+    ['/notifications/preferences', 'Settings'],
+    ['/', 'Home'],
+  ])('has one current entry on %s: %s', (pathname, label) => {
+    const items = primaryNavItems(undefined, { chat: true, community: true });
+
+    expect(
+      items.filter((item) => matchesPath(pathname, item.paths)).map((item) => item.label),
+    ).toEqual([label]);
+  });
+});
+
+describe('sectionTabs', () => {
+  it('shows Trash only while its switch is on', () => {
+    const all = ['/workflows', '/assets', '/entities', '/runs', '/trash'];
+
+    expect(sectionTabs('mySpace', { trash: true }).map((tab) => tab.to)).toEqual(all);
+    expect(sectionTabs('mySpace').map((tab) => tab.to)).toEqual(
+      all.filter((to) => to !== '/trash'),
     );
   });
 
-  it('adds Community in the Workspace group only while the community switch is on', () => {
-    const on = primaryNavItems(undefined, { chat: true, community: true });
-    const names = on.map((item) => item.label);
-    expect(names[names.indexOf('Chat') + 1]).toBe('Community');
-    expect(on.find((item) => item.label === 'Community')?.to).toBe('/community');
-    expect(labels()).not.toContain('Community');
+  it('lists the settings pages', () => {
+    expect(sectionTabs('settings').map((tab) => tab.to)).toEqual([
+      '/profile',
+      '/integrations',
+      '/billing/transactions',
+      '/notifications/preferences',
+      '/wording-memory',
+    ]);
   });
+});
 
-  it('adds Drive in the Data group after Entities when the drive switch is on', () => {
-    const labelsOf = (options: { chat?: boolean; drive?: boolean }) =>
-      primaryNavItems(undefined, options).map((item) => item.label);
-
-    const both = labelsOf({ chat: true, drive: true });
-    expect(both[both.indexOf('Explore') + 1]).toBe('Chat');
-    expect(both[both.indexOf('Entities') + 1]).toBe('Drive');
-
-    const driveOnly = labelsOf({ drive: true });
-    expect(driveOnly[driveOnly.indexOf('Entities') + 1]).toBe('Drive');
-    expect(driveOnly.indexOf('Drive')).toBeLessThan(driveOnly.indexOf('Integrations'));
-    expect(both.indexOf('Drive')).toBeLessThan(both.indexOf('Integrations'));
-
-    expect(labelsOf({ drive: false })).not.toContain('Drive');
-    expect(labelsOf({})).not.toContain('Drive');
-
-    const drive = primaryNavItems(undefined, { drive: true }).find((item) => item.label === 'Drive');
-    expect(drive?.to).toBe('/drive');
-    expect(drive?.icon).toBe(HardDrives);
-  });
-
-  it('ends the data entries with Trash only while its option is on', () => {
-    const on = primaryNavItems(undefined, { drive: true, trash: true });
-    const at = on.findIndex((item) => item.to === '/trash');
-
-    expect(on[at]?.label).toBe('Trash');
-    expect(on[at - 1]?.to).toBe('/drive');
-    expect(primaryNavItems(undefined, { drive: true }).some((item) => item.to === '/trash')).toBe(
-      false,
-    );
+describe('matchesPath', () => {
+  it('matches a path and what lies below it, not a longer name', () => {
+    expect(matchesPath('/runs', ['/runs'])).toBe(true);
+    expect(matchesPath('/runs/r1', ['/runs'])).toBe(true);
+    expect(matchesPath('/runs-old', ['/runs'])).toBe(false);
+    expect(matchesPath('/explore', ['/'])).toBe(false);
   });
 });

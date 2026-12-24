@@ -6,7 +6,6 @@ import {
   FileText,
   FlowArrow,
   FolderSimple,
-  HardDrives,
   PlugsConnected,
   UsersThree,
   type Icon,
@@ -65,15 +64,6 @@ const ALL_HOME_TOOLS: readonly HomeToolItem[] = [
     titleKey: 'common.home.toolsPanel.items.entities.title',
     descKey: 'common.home.toolsPanel.items.entities.desc',
     icon: UsersThree,
-  },
-  {
-    id: 'drive',
-    to: '/drive',
-    category: 'workspace',
-    titleKey: 'common.home.toolsPanel.items.drive.title',
-    descKey: 'common.home.toolsPanel.items.drive.desc',
-    icon: HardDrives,
-    feature: 'drive',
   },
   {
     id: 'schedules',

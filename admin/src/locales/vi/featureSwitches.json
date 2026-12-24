@@ -38,8 +38,8 @@
       "help": "Thành viên có thể dùng trang Trò chuyện."
     },
     "drive": {
-      "label": "Ổ đĩa",
-      "help": "Thành viên có thể dùng trang Ổ đĩa và không gian cá nhân."
+      "label": "Lịch sử kết quả",
+      "help": "Thành viên có thể dùng Lịch sử kết quả trong Kho và không gian cá nhân."
     },
     "schedules": {
       "label": "Lịch chạy",
@@ -48,14 +48,6 @@
     "community": {
       "label": "Cộng đồng",
       "help": "Thành viên có thể bật trang hồ sơ, theo dõi và chặn nhau."
-    },
-    "checkout": {
-      "label": "Nạp credit",
-      "help": "Thành viên có thể mua gói credit tại trang Nạp credit."
-    },
-    "testPayments": {
-      "label": "Cổng thanh toán thử",
-      "help": "Đơn hàng được thanh toán thử, không có tiền thật. Không thể bật ở môi trường production."
     },
     "trash": {
       "label": "Thùng rác",

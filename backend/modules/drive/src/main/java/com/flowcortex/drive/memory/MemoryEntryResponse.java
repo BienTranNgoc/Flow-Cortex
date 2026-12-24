@@ -1,6 +1,6 @@
 package com.flowcortex.drive.memory;
 
-import com.flowcortex.drive.domain.DriveRoles.ContentType;
+import com.flowcortex.drive.domain.ContentType;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import java.time.Instant;

@@ -13,7 +13,7 @@ function pack(id: string, credits: number, priceVnd: number, sortOrder: number) 
   const en = new Intl.NumberFormat('en-US').format(credits);
   return {
     id,
-    name: `Nạp ${vi} credit`,
+    name: `Nạp ${vi} Điểm`,
     nameEn: `Top up ${en} credits`,
     description: `Mô tả ${id}`,
     descriptionEn: `About ${id}`,
@@ -38,7 +38,7 @@ export function order(overrides: Record<string, unknown> = {}) {
   return {
     id: 'o1',
     packageId: 'p2',
-    description: 'Nạp 50.000 credit',
+    description: 'Nạp 50.000 Điểm',
     amount: 300000,
     credits: 50000,
     status: 'pending',

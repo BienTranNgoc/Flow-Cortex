@@ -62,6 +62,8 @@
 
   /* Status */
   --red: #b8264b;
+  --red-foreground: #ffffff;
+  --red-hover: #8f1c3b;
   --red-soft: #fde0e6;
   --red-strong: #d12d57;
   --red-light: #b8264b;
@@ -83,6 +85,7 @@
   --shadow-sm: 0 1px 2px color-mix(in srgb, var(--shadow-color) 6%, transparent);
   --shadow: 0 8px 24px color-mix(in srgb, var(--shadow-color) 8%, transparent);
   --shadow-lg: 0 20px 40px color-mix(in srgb, var(--shadow-color) 12%, transparent);
+  --scrim: color-mix(in srgb, var(--shadow-color) 50%, transparent);
   --focus-ring: 0 0 0 2px var(--primary);
   --shadow-ring-soft: 0 0 0 3px var(--primary-soft);
 
@@ -102,6 +105,7 @@
   --sp-7: 3rem;
   --target-min: 44px;
   --control-h: 2.25rem;
+  --control-h-sm: 2rem;
   --hit-min: 2.75rem;
   --topbar-h: 54px;
   --sidebar-w: 260px;
@@ -170,6 +174,7 @@
   --fs-lg: 1.125rem;
   --fs-xl: 1.5rem;
   --fs-2xl: 1.75rem;
+  --fs-input: var(--fs-md);
   --text-body: var(--fs-md);
   --text-section: var(--fs-lg);
   --text-card-title: 1rem;
@@ -228,6 +233,8 @@
   --tone-rose-bg: #2a0e16;
 
   --red: #ff9a9a;
+  --red-foreground: #2a0a10;
+  --red-hover: #ffbcbc;
   --red-soft: #3b1518;
   --red-strong: #ff7a7a;
   --red-light: #ffb8b8;
@@ -247,6 +254,7 @@
   --shadow-sm: 0 1px 2px color-mix(in srgb, var(--shadow-color) 40%, transparent);
   --shadow: 0 8px 24px color-mix(in srgb, var(--shadow-color) 45%, transparent);
   --shadow-lg: 0 20px 40px color-mix(in srgb, var(--shadow-color) 55%, transparent);
+  --scrim: color-mix(in srgb, var(--shadow-color) 50%, transparent);
 
   --nav-active-bg: color-mix(in srgb, var(--primary) 12%, transparent);
   --nav-active-fg: var(--ink);
@@ -276,5 +284,7 @@
 @media (any-pointer: coarse), (max-width: 1023px) {
   :root {
     --control-h: var(--hit-min);
+    --control-h-sm: var(--hit-min);
+    --fs-input: var(--fs-base);
   }
 }

@@ -242,8 +242,12 @@ class SchedulesBatchMarketplaceReviewsTest {
                 .hasSize(1);
 
         when(reviewService.summary(userId, wfId))
-                .thenReturn(new RatingSummary(new BigDecimal("4.50"), 2, Map.of("5", 1L, "4", 1L)));
-        assertThat(revController.getReviewSummary(jwt, wfId).getBody().total()).isEqualTo(2);
+                .thenReturn(new ReviewViews.ReviewSummaryView(
+                        new RatingSummary(new BigDecimal("4.50"), 2, Map.of("5", 1L, "4", 1L)), true));
+        WorkflowReviewsController.ReviewSummaryResponse summaryBody = revController.getReviewSummary(jwt, wfId)
+                .getBody();
+        assertThat(summaryBody.total()).isEqualTo(2);
+        assertThat(summaryBody.canReview()).isTrue();
 
         when(reviewService.setHelpful(userId, wfId, reviewId, true)).thenReturn(new ReviewViews.HelpfulResult(true, 3));
         assertThat(revController.setReviewHelpful(jwt, wfId, reviewId,
