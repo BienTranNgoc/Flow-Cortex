@@ -21,14 +21,13 @@ import org.springframework.stereotype.Component;
 /**
  * {@code translate} — turns the transcript's segments into one Vietnamese line each, every line within
  * the characters its slot can be read in. An answer with a wrong line count or a line over its limit
- * is asked for once more, naming the offending lines; a second such answer fails the step
- * {@code translation_invalid}.
+ * is asked for once more, naming the offending lines. The second answer may run up to what a reviewer may
+ * approve (the limit times {@link ReviewedSegments#LIMIT_FACTOR}), and a first answer that fits so is kept when
+ * the second is not usable; otherwise the step fails {@code translation_invalid}.
  *
  * <p>With sales facts on the run the lines are a selling script instead. Naming an amount of money nobody
  * entered then counts as a wrong line on both answers; a price no line says is asked for once more and
- * otherwise flagged for the reviewer. The second answer may run up to what a reviewer may approve (the limit
- * times {@link ReviewedSegments#LIMIT_FACTOR}), and a first answer that fits so is kept when the second is not
- * usable.
+ * otherwise flagged for the reviewer.
  *
  * <p>Wordings the run's owner remembered go into the request when their Chinese phrase occurs, and each line they
  * match names them as {@code rules}, whether or not the answer used them.
@@ -128,12 +127,11 @@ class TranslateStepExecutor implements StepExecutor {
         LOG.info("Translation answer not accepted, asking once more: {}", problems);
         Map<Integer, String> second = ask(prompt + "\n\nYour previous answer was not accepted:\n"
                 + String.join("\n", problems) + "\nAnswer again with every line.");
-        int factor = sales == null ? 1 : ReviewedSegments.LIMIT_FACTOR;
-        problems = problems(segments, second, sales, factor);
+        problems = problems(segments, second, sales, ReviewedSegments.LIMIT_FACTOR);
         if (problems.isEmpty()) {
             return second;
         }
-        if (sales != null && problems(segments, first, sales, factor).isEmpty()) {
+        if (problems(segments, first, sales, ReviewedSegments.LIMIT_FACTOR).isEmpty()) {
             LOG.info("The second translation answer is not usable, keeping the first: {}", problems);
             return first;
         }
