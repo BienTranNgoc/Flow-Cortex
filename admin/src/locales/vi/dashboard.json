@@ -1,6 +1,5 @@
 {
   "title": "Bảng điều khiển vận hành",
-  "eyebrow": "Tổng quan hệ thống",
   "description": "Theo dõi lượt chạy, hàng đợi media, cảnh báo SLA và lỗi gần đây.",
   "refresh": "Làm mới",
   "refreshing": "Đang làm mới…",

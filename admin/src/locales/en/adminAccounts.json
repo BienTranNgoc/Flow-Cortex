@@ -1,6 +1,5 @@
 {
   "title": "Admin accounts",
-  "eyebrow": "Administration",
   "description": "Staff and super admins. Change an account's role or switch its admin access off and on.",
   "noun_one": "admin account",
   "noun_other": "admin accounts",

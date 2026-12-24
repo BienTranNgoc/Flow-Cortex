@@ -1,6 +1,5 @@
 {
   "title": "Roles & permissions",
-  "eyebrow": "System",
   "description": "Create staff roles and choose which actions each role may use in the admin console.",
   "runtime": {
     "label": "Role and permission changes",

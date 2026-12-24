@@ -40,14 +40,21 @@ describe('SidebarNav', () => {
     expect(within(nav).getByRole('link', { name: 'My space' })).not.toHaveAttribute('aria-current');
   });
 
-  it('stays at seven entries, Docs included, while Chat and Community are on', () => {
+  it('stays at seven entries, Docs included, while the assistant and Community are on', () => {
     features.chat = true;
     features.community = true;
 
     renderNav('/');
 
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-    expect(names(nav)).toEqual(['Home', 'Explore', 'Chat', 'My space', 'Community', 'Settings']);
+    expect(names(nav)).toEqual([
+      'Home',
+      'Assistant',
+      'Explore',
+      'My space',
+      'Community',
+      'Settings',
+    ]);
   });
 
   it.each([

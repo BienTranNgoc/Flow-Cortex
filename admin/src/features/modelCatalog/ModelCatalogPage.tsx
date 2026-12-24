@@ -186,11 +186,7 @@ export function ModelCatalogPage() {
 
   return (
     <div className="model-catalog-page">
-      <PageHeading
-        eyebrow={t('modelCatalog.eyebrow')}
-        title={t('modelCatalog.title')}
-        description={t('modelCatalog.description')}
-      />
+      <PageHeading title={t('modelCatalog.title')} description={t('modelCatalog.description')} />
       <div className="model-catalog-tabs" role="tablist" aria-label={t('modelCatalog.tabs.label')}>
         {TABS.map((tab, index) => (
           <button

@@ -110,7 +110,6 @@ export function RunDetailPage() {
     <div className="run-detail">
       {back}
       <PageHeading
-        eyebrow={t('runs.eyebrow')}
         title={run.workflowName}
         description={run.id}
         actions={

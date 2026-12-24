@@ -8,6 +8,7 @@ import { useBalance } from '../features/credits/useBalance';
 import { WalletBadge } from '../features/credits/WalletBadge';
 import { NotificationBell } from '../features/notifications/NotificationBell';
 import { RunTray } from '../features/runHistory/RunTray';
+import { AppLanguageToggle } from '../lib/AppLanguageToggle';
 import type { Theme } from './useTheme';
 import { UserMenu } from './user-menu/UserMenu';
 import './Topbar.css';
@@ -55,6 +56,8 @@ export function Topbar({
         <RunTray />
         <NotificationBell />
         <span className="topbar__divider" aria-hidden="true" />
+        {/* Below 1024px the header has no room; the account menu holds the language choice instead. */}
+        {!showMenuButton && <AppLanguageToggle onSwitch={saveLocale.mutate} />}
         <ThemeToggle
           theme={theme}
           onToggle={onToggleTheme}
@@ -70,6 +73,7 @@ export function Topbar({
           name={meQuery.data?.name}
           email={meQuery.data?.email}
           onSwitchLocale={saveLocale.mutate}
+          showLanguage={showMenuButton}
         />
       </div>
     </header>

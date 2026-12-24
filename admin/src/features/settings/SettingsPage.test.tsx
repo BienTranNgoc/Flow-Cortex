@@ -55,7 +55,7 @@ afterEach(() => {
 });
 
 describe('SettingsPage', () => {
-  it('lists keys by group with source, bounds and last change, and explains a veto', async () => {
+  it('lists keys by group with the last change, and names a source only when it is not the configured one', async () => {
     stubApi({
       [`GET ${ME}`]: { status: 200, body: ADMIN_ME },
       [`GET ${LIST}`]: { status: 200, body: { items: [ASSISTANT, MEMBER_QUOTA] } },
@@ -65,11 +65,22 @@ describe('SettingsPage', () => {
     expect(await screen.findByRole('heading', { name: 'Help Center' })).toBeInTheDocument();
     const quota = screen.getByRole('textbox', { name: 'Questions per member per day' });
     expect(quota).toHaveValue('20');
-    expect(screen.getByText('From server configuration')).toBeInTheDocument();
-    expect(screen.getByText('From 1 to 2147483647')).toBeInTheDocument();
+    expect(screen.queryByText('From server configuration')).not.toBeInTheDocument();
+    expect(screen.queryByText(/2147483647/)).not.toBeInTheDocument();
+    expect(screen.getByText('Turned off by the server configuration')).toBeInTheDocument();
     expect(screen.getByText('Changed by admin@nodi.vn at 10/19/2026, 13:00')).toBeInTheDocument();
     expect(screen.getByText(/^Turned off by the server configuration;/)).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'AI assistant' })).toBeChecked();
+  });
+
+  it('shows the range of a value that has an upper limit', async () => {
+    stubApi({
+      [`GET ${ME}`]: { status: 200, body: ADMIN_ME },
+      [`GET ${LIST}`]: { status: 200, body: { items: [{ ...MEMBER_QUOTA, max: 200 }] } },
+    });
+    renderSettings();
+
+    expect(await screen.findByText('From 1 to 200.')).toBeInTheDocument();
   });
 
   it('refuses an out-of-bounds entry without calling the server, then saves a valid one', async () => {
@@ -149,8 +160,9 @@ describe('SettingsPage', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Reset to configured value' }));
 
-    expect(await screen.findByText('From server configuration')).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Questions per member per day' })).toHaveValue('20');
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Questions per member per day' })).toHaveValue('20'),
+    );
     expect(calls.some((call) => call.method === 'DELETE')).toBe(true);
     expect(
       screen.queryByRole('button', { name: 'Reset to configured value' }),
@@ -339,8 +351,7 @@ describe('SettingsPage', () => {
 
       await user.click(screen.getByRole('button', { name: 'Lower and save' }));
 
-      expect(await screen.findByText('From server configuration')).toBeInTheDocument();
-      expect(sent(calls, 'DELETE')).toHaveLength(1);
+      await waitFor(() => expect(sent(calls, 'DELETE')).toHaveLength(1));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 

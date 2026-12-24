@@ -157,7 +157,6 @@ describe('DashboardPage', () => {
 
       expect(await screen.findByText(viDashboard.failures.empty)).toBeInTheDocument();
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(viDashboard.title);
-      expect(screen.getByText(viDashboard.eyebrow)).toBeInTheDocument();
       expect(screen.getByText(viDashboard.failures.emptyHint)).toBeInTheDocument();
       expect(screen.getByText(viDashboard.metrics.totalRuns)).toBeInTheDocument();
       expect(screen.getByText(viDashboard.metrics.newUsersHint)).toBeInTheDocument();

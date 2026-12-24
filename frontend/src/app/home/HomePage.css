@@ -41,26 +41,21 @@
 }
 
 .home-hero__title {
-  margin: 0 0 0.5rem;
+  max-width: 24ch;
+  margin: 0 0 1.25rem;
   color: var(--ink);
   font-size: 1.5rem;
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.2;
+  text-wrap: balance;
 }
 
 @media (min-width: 768px) {
   .home-hero__title {
+    max-width: none;
     font-size: 2.0625rem;
   }
-}
-
-.home-hero__lede {
-  margin: 0 0 1.25rem;
-  max-width: 54ch;
-  color: var(--ink-4);
-  font-size: 0.9375rem;
-  line-height: 1.5;
 }
 
 /* Agents | Tools segmented switch */
@@ -163,19 +158,6 @@
 .home-hero__composer .chat-composer__input {
   min-height: 68px;
   resize: none;
-}
-
-.home-hero__quick-links {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.625rem;
-}
-
-.home-hero__quick-links .cortex-btn {
-  gap: 0.45rem;
-  min-height: var(--target-min);
 }
 
 /* Tools Panel */

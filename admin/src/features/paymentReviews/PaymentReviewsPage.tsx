@@ -36,7 +36,6 @@ export function PaymentReviewsPage() {
   return (
     <div>
       <PageHeading
-        eyebrow={t('paymentReviews.eyebrow')}
         title={t('paymentReviews.title')}
         description={t('paymentReviews.description')}
       />
