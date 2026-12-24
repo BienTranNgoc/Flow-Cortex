@@ -38,6 +38,19 @@ export function assetItem(n: number, over: Partial<AssetItemResponse> = {}): Ass
   };
 }
 
+/** A document uploaded straight into the library: it has no run and no workflow. */
+export function uploadedDocument(n: number): AssetItemResponse {
+  const item = assetItem(n, {
+    kind: 'document',
+    source: 'library',
+    mimeType: 'application/pdf',
+  });
+  delete item.runId;
+  delete item.workflowId;
+  delete item.workflowName;
+  return item;
+}
+
 export function listBody(
   items: AssetItemResponse[],
   meta: Partial<AssetPageResponse['meta']> = {},
@@ -46,7 +59,14 @@ export function listBody(
     items,
     meta: {
       total: items.length,
-      counts: { all: items.length, video: 1, image: items.length, audio: 0, favorite: 2 },
+      counts: {
+        all: items.length,
+        video: 1,
+        image: items.length,
+        audio: 0,
+        document: 0,
+        favorite: 2,
+      },
       mark: 'M1',
       ...meta,
     },
@@ -66,7 +86,9 @@ export const USAGE: AssetUsageResponse = {
     video: { count: 1, bytes: 2 * 1024 * 1024 },
     image: { count: 2, bytes: 1024 * 1024 },
     audio: { count: 0, bytes: 0 },
+    document: { count: 0, bytes: 0 },
   },
+  uploads: { usedBytes: 0, maxBytes: 5 * 1024 * 1024 * 1024 },
 };
 
 export const ok = (body: unknown): FakeReply => ({ status: 200, body });

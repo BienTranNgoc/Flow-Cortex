@@ -24,6 +24,8 @@ function Probe({ onReady }: { readonly onReady: (api: ThemeApi) => void }) {
 }
 
 beforeEach(() => {
+  // The configured default applies only where the browser reports no system theme.
+  vi.stubGlobal('matchMedia', undefined);
   document.documentElement.removeAttribute('data-theme');
   document
     .querySelector('meta[name="color-scheme"]')
@@ -33,6 +35,10 @@ beforeEach(() => {
   } catch {
     // localStorage may be unavailable in jsdom; nothing to do.
   }
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 describe('createUseTheme', () => {

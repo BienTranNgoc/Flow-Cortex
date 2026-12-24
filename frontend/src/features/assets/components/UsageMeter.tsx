@@ -1,22 +1,25 @@
+import { Trash } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { BusyRegion } from '../../../app/BusyRegion';
 import { Skeleton } from '../../../app/Skeleton';
 import { StatusBlock } from '../../../app/StatusBlock';
+import { useFeatures } from '../../../app/useFeatures';
 import { activeLocale } from '../../../lib/i18n';
 import { formatBytes } from '../assetFormat';
 import { useAssetUsage } from '../hooks/useAssetQueries';
+import './library.css';
 
-const KINDS = ['video', 'image', 'audio'] as const;
-
-/** Storage used by the space: the total, and the share of each kind, in tabular figures. */
+/** How much of the upload storage is used, what counts towards it, and what a full one means. */
 export function UsageMeter() {
   const { t } = useTranslation();
   const locale = activeLocale();
   const usage = useAssetUsage();
+  const { trash } = useFeatures();
 
   if (usage.isPending) {
     return (
-      <BusyRegion label={t('assets.usage.loading')} className="assets-usage">
+      <BusyRegion label={t('assets.usage.loading')}>
         <Skeleton shape="row" />
       </BusyRegion>
     );
@@ -31,27 +34,44 @@ export function UsageMeter() {
     );
   }
 
-  const { total, byKind } = usage.data;
+  const { usedBytes, maxBytes } = usage.data.uploads;
+  const full = usedBytes >= maxBytes;
+  const percent = full ? 100 : Math.floor((usedBytes / maxBytes) * 100);
+  const used = t('assets.usage.used', {
+    size: formatBytes(usedBytes, locale),
+    max: formatBytes(maxBytes, locale),
+  });
   return (
-    <section className="assets-usage" aria-label={t('assets.usage.label')}>
-      <p className="assets-usage__total">
-        <span className="assets-num">
-          {t('assets.usage.used', { size: formatBytes(total.bytes, locale) })}
-        </span>
-        <span className="assets-usage__files assets-num">
-          {t('assets.usage.files', { count: total.count })}
-        </span>
-      </p>
-      <ul className="assets-usage__kinds">
-        {KINDS.map((kind) => (
-          <li key={kind} className="assets-num">
-            {t('assets.usage.kindLine', {
-              kind: t(`assets.kind.${kind}`),
-              size: formatBytes(byKind[kind].bytes, locale),
-            })}
-          </li>
-        ))}
-      </ul>
-    </section>
+    <>
+      <section
+        className={full ? 'storage-bar storage-bar--full' : 'storage-bar'}
+        aria-label={t('assets.usage.label')}
+      >
+        <span className="assets-num">{used}</span>
+        <div
+          className="upload-bar storage-bar__track"
+          role="meter"
+          aria-label={t('assets.usage.meterLabel')}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+          aria-valuetext={used}
+        >
+          <span style={{ width: `${percent}%` }} />
+        </div>
+        {trash && (
+          <Link to="/trash" className="action-link">
+            <Trash aria-hidden="true" />
+            {t('assets.usage.trash')}
+          </Link>
+        )}
+        <span className="storage-bar__note">{t('assets.usage.note')}</span>
+      </section>
+      {full && (
+        <p role="alert" className="storage-full">
+          {t('assets.usage.full')}
+        </p>
+      )}
+    </>
   );
 }

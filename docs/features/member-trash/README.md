@@ -1,6 +1,8 @@
 # Thùng rác của thành viên
 
-Thành viên xem lại quy trình và tài sản đã xóa, khôi phục hoặc xóa vĩnh viễn. Cờ `FLOWCORTEX_TRASH_ENABLED` (mặc định tắt) mở trang `/trash`, mục **Thùng rác** ở thanh bên và các API `/api/v1/trash`. Mục bị xóa được giữ 30 ngày.
+Thành viên xem lại quy trình và tài sản đã xóa, khôi phục hoặc xóa vĩnh viễn. Cờ `FLOWCORTEX_TRASH_ENABLED` mở trang `/trash`, mục **Thùng rác** ở thanh bên và các API `/api/v1/trash`. Cờ bật sẵn trong `docker-compose.yml` (`compose.aws.yaml` kế thừa); `application.yml` vẫn để tắt khi chạy ngoài Compose. Mục bị xóa được giữ 30 ngày.
+
+**Kiểm tra khi triển khai** — Máy chủ AWS có thể tự đặt `FLOWCORTEX_TRASH_ENABLED=false` trong tệp môi trường: xem giá trị đang chạy sau mỗi lần triển khai. Khi cờ tắt, tệp tải thẳng vào thư viện không xóa vĩnh viễn được và dung lượng tải lên không bao giờ được trả lại. Lần quét đầu sau khi bật sẽ xóa vĩnh viễn mọi mục đã ở Thùng rác quá 30 ngày.
 
 Việc xóa luôn được ghi vào Thùng rác, kể cả khi cờ tắt. Khi bật cờ, những mục còn trong hạn sẽ hiện ra. Khi cờ tắt, xóa quy trình vẫn tạm dừng lịch và chặn đường dẫn chia sẻ.
 

@@ -134,6 +134,24 @@ describe('ConfirmCard', () => {
     });
   });
 
+  it.each([
+    [0, false],
+    [1, true],
+    [2, true],
+    [3, true],
+    [4, false],
+  ])('an Ad Video card with %i images has Run enabled: %s', async (count, enabled) => {
+    stubApi({});
+    const uploads = Array.from({ length: count }, (_, i) => ({ uploadId: `u${i}`, fileName: `cup-${i}.png` }));
+    const product = { ...VIDEO_CARD.product, description: 'Slow-drip Vietnamese coffee' };
+    const { queryClient } = renderCard({ ...VIDEO_CARD, uploads, product });
+    await settled(queryClient);
+
+    const run = screen.getByRole('button', { name: 'Run' });
+    if (enabled) expect(run).toBeEnabled();
+    else expect(run).toBeDisabled();
+  });
+
   it('shows the total and what each step costs for a priced card', async () => {
     stubApi({});
     const { queryClient } = renderCard(PRICED_CARD);
@@ -235,6 +253,24 @@ describe('ConfirmCard', () => {
 
     expect(await screen.findByText('Run started')).toBeInTheDocument();
     expect(calls.filter((call) => call.path.endsWith('/confirm'))).toHaveLength(2);
+  });
+
+  it('shows why an image was refused, not that it expired, and leaves Run on', async () => {
+    const reason = "This file isn't a valid image file. Accepted: .jpg, .jpeg, .png, .webp.";
+    stubApi({
+      [CONFIRM]: {
+        status: 400,
+        body: { status: 400, code: 'chat-card-invalid', detail: 'Check the card.', errors: { attachments: reason } },
+      },
+    });
+    const { queryClient } = renderCard(IMAGE_CARD);
+    await settled(queryClient);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Run' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(reason);
+    expect(screen.queryByText(/Image expired/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Run' })).toBeEnabled();
   });
 
   it('asks for new images when the stored ones expired and keeps Run off until one is ready', async () => {

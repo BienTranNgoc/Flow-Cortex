@@ -53,6 +53,27 @@ class AssetFileNamesTest {
     }
 
     @Test
+    void documentsAreSavedUnderTheirAccentedTitleAndExtension() {
+        assertThat(AssetFileNames.fileName(ID, "Báo giá Tết", "application/pdf")).isEqualTo("Báo giá Tết.pdf");
+        assertThat(AssetFileNames.fileName(ID, "Báo giá Tết.pdf", "application/pdf")).isEqualTo("Báo giá Tết.pdf");
+        assertThat(AssetFileNames.fileName(ID, "Hợp đồng",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document")).isEqualTo("Hợp đồng.docx");
+        assertThat(AssetFileNames.fileName(ID, "Giới thiệu",
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation"))
+                .isEqualTo("Giới thiệu.pptx");
+    }
+
+    @Test
+    void anUploadTitleIsTheFileNameWithoutTheExtensionOfItsType() {
+        assertThat(AssetFileNames.uploadTitle("Báo giá Tết.pdf", "application/pdf")).isEqualTo("Báo giá Tết");
+        assertThat(AssetFileNames.uploadTitle("  Ảnh   bìa.JPEG ", "image/jpeg")).isEqualTo("Ảnh bìa");
+        assertThat(AssetFileNames.uploadTitle("anh.png", "application/pdf")).isEqualTo("anh.png");
+        assertThat(AssetFileNames.uploadTitle(".pdf", "application/pdf")).isEqualTo(".pdf");
+        assertThat(AssetFileNames.uploadTitle("a\u0000b.pdf", "application/pdf")).isEqualTo("ab");
+        assertThat(AssetFileNames.uploadTitle("a".repeat(250) + ".pdf", "application/pdf")).isEqualTo("a".repeat(200));
+    }
+
+    @Test
     void unknownMimeHasNoExtension() {
         assertThat(AssetFileNames.fileName(ID, "Report", "application/x-unknown")).isEqualTo("Report");
         assertThat(AssetFileNames.fileName(ID, "Report", null)).isEqualTo("Report");

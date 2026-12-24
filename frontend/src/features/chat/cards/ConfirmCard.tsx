@@ -23,6 +23,7 @@ import { cardProblem } from './cardProblem';
 import { useConfirmCard } from './useConfirmCard';
 
 const MAX_IMAGES = 10;
+const MAX_AD_VIDEO_IMAGES = 3;
 const FIELD_MAX: Record<keyof ProductFields, number> = {
   productName: 200,
   description: 4000,
@@ -175,7 +176,7 @@ export function ConfirmCard({ conversationId, messageId, card }: Readonly<Confir
   const confirm = useConfirmCard(conversationId, messageId);
   const isVideo = card.kind === 'ad_video';
   const hasImages = isVideo || card.uploads.length > 0;
-  const attachments = useAttachments(isVideo ? 3 : MAX_IMAGES);
+  const attachments = useAttachments(isVideo ? MAX_AD_VIDEO_IMAGES : MAX_IMAGES);
   const [draft, setDraft] = useState<ProductFields>(card.product);
   const pressed = useRef(false);
 
@@ -199,7 +200,8 @@ export function ConfirmCard({ conversationId, messageId, card }: Readonly<Confir
 
   const incomplete =
     (isVideo && (draft.productName.trim() === '' || draft.description.trim() === '')) ||
-    (hasImages && (isVideo ? imageCount !== 1 : imageCount < 1));
+    (hasImages && imageCount < 1) ||
+    (isVideo && imageCount > MAX_AD_VIDEO_IMAGES);
   const canRun = !started && !confirm.isPending && !attachments.uploading && !incomplete;
 
   const send = (acknowledgeCost: boolean) => {
@@ -285,7 +287,7 @@ export function ConfirmCard({ conversationId, messageId, card }: Readonly<Confir
       {hasImages && editable && (
         <AttachmentPicker
           attachments={attachments}
-          max={isVideo ? 3 : MAX_IMAGES}
+          max={isVideo ? MAX_AD_VIDEO_IMAGES : MAX_IMAGES}
           label={
             card.state === 'images-expired'
               ? t('chat.card.attachAgain')

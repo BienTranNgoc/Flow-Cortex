@@ -3,7 +3,15 @@ import userEvent from '@testing-library/user-event';
 import { Route } from 'react-router-dom';
 import { stubModalDialog } from '../../test/modalDialog';
 import { AssetDetailPage } from './AssetDetailPage';
-import { assetItem, callsTo, failure, ok, renderAt, stubAssetApi } from './assetFixtures';
+import {
+  assetItem,
+  callsTo,
+  failure,
+  ok,
+  renderAt,
+  stubAssetApi,
+  uploadedDocument,
+} from './assetFixtures';
 
 vi.mock('./assetDownload', () => ({ startDownload: vi.fn() }));
 
@@ -64,6 +72,21 @@ describe('AssetDetailPage viewer', () => {
     await waitFor(() => expect(container.querySelector('audio')).toBeInTheDocument());
     expect(container.querySelector('audio')).toHaveAttribute('controls');
     expect(container.querySelector('video')).not.toBeInTheDocument();
+  });
+
+  it('shows a document with no player, no view link and no run link', async () => {
+    const calls = stubAssetApi({
+      'GET /api/v1/assets/a1': ok(uploadedDocument(1)),
+    });
+    const { container } = show();
+
+    expect(await screen.findByText('This file type has no preview')).toBeInTheDocument();
+    expect(container.querySelector('img, video, audio')).not.toBeInTheDocument();
+    expect(screen.getByText('Document')).toBeInTheDocument();
+    expect(screen.getByText('Uploaded')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Download' })).toBeEnabled();
+    expect(screen.queryByRole('link', { name: 'Open the run' })).not.toBeInTheDocument();
+    expect(callsTo(calls, 'GET', '/api/v1/assets/a1/view-url')).toHaveLength(0);
   });
 
   it('asks for a fresh link once when the media fails, then shows the failure with Retry', async () => {
