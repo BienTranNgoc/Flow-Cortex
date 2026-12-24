@@ -9,6 +9,29 @@ import { CvCheckRunPage } from './CvCheckRunPage';
 import { clearCvCheckSession } from './cvCheckSession';
 import type { CvCheckReport } from './cvCheckTypes';
 
+vi.mock('pdfjs-dist', () => ({
+  GlobalWorkerOptions: { workerSrc: '' },
+  getDocument: () => ({
+    promise: Promise.resolve({
+      numPages: 1,
+      getPage: async () => ({
+        getViewport: ({ scale }: { scale: number }) => ({
+          width: 595 * scale,
+          height: 842 * scale,
+        }),
+        render: () => ({ promise: Promise.resolve(), cancel: vi.fn() }),
+      }),
+    }),
+    destroy: vi.fn().mockResolvedValue(undefined),
+  }),
+}));
+
+vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?worker', () => ({
+  default: class MockPdfWorker {
+    terminate = vi.fn();
+  },
+}));
+
 function renderCvFlow() {
   return renderRoute(
     '/check-cv',
@@ -140,7 +163,9 @@ describe('CvCheckPage', () => {
     });
     await user.upload(input, pdfFile);
 
-    expect(await screen.findByTitle(/Xem trước CV PDF|PDF CV Preview/i)).toBeInTheDocument();
+    expect(
+      await screen.findByRole('region', { name: /Xem trước CV PDF|PDF CV Preview/i }),
+    ).toBeInTheDocument();
     expect(screen.getByText(/CV_Nguyen_Van_An_Backend_Java.pdf/i)).toBeInTheDocument();
   });
 
@@ -393,6 +418,27 @@ describe('CvCheckPage', () => {
     await user.click(screen.getByRole('button', { name: /Back to edit|Quay lại chỉnh sửa/i }));
     expect(screen.getByRole('textbox', { name: /Job Description|Bản mô tả công việc/i })).toHaveValue(
       'random joke text',
+    );
+  });
+
+  it('starts with an empty form when reopening /check-cv directly after a previous session', async () => {
+    const { saveCvCheckSession } = await import('./cvCheckSession');
+    saveCvCheckSession({
+      cvFile: new File(['%PDF-1.4 old'], 'old-resume.pdf', { type: 'application/pdf' }),
+      cvText: '',
+      jobDescription: 'Old JD text',
+    });
+
+    stubApi(ROUTES);
+    const { queryClient } = renderCvFlow();
+    await settled(queryClient);
+
+    expect(
+      screen.getByRole('button', { name: /Khung tải lên file CV PDF|PDF CV upload frame/i }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('old-resume.pdf')).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /Job Description|Bản mô tả công việc/i })).toHaveValue(
+      '',
     );
   });
 });

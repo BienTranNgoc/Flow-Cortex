@@ -5319,6 +5319,7 @@ export interface ReviewSummaryResponse {
   average?: number | null;
   total: number;
   distribution: ReviewSummaryResponseDistribution;
+  canReview: boolean;
 }
 
 export type FaultKind = (typeof FaultKind)[keyof typeof FaultKind];
