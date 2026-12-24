@@ -3186,6 +3186,137 @@ export interface AccountDeletionCancelled {
   cancelledAt: string;
 }
 
+export interface FilmStart {
+  requestKey?: string;
+  story?: string;
+  note?: string;
+  style?: string;
+  frame?: string;
+  wishedSecondsMin?: number;
+  wishedSecondsMax?: number;
+  ceilingCredits?: number;
+}
+
+export interface FilmCreated {
+  id: string;
+}
+
+export interface FilmAgreement {
+  credits: number;
+}
+
+export type FilmStatus = (typeof FilmStatus)[keyof typeof FilmStatus];
+
+export const FilmStatus = {
+  DRAFTING: 'DRAFTING',
+  STORYBOARD: 'STORYBOARD',
+  SHOOTING: 'SHOOTING',
+  FINISHING: 'FINISHING',
+  DONE: 'DONE',
+  FAILED: 'FAILED',
+} as const;
+
+export type FilmItemState = (typeof FilmItemState)[keyof typeof FilmItemState];
+
+export const FilmItemState = {
+  PENDING: 'PENDING',
+  RUNNING: 'RUNNING',
+  DONE: 'DONE',
+  FAILED: 'FAILED',
+} as const;
+
+export interface FilmItem {
+  state: FilmItemState;
+  url?: string;
+  failureCode?: string;
+}
+
+export interface FilmEntry {
+  id: string;
+  name: string;
+  picture: FilmItem;
+}
+
+export interface FilmLine {
+  id: string;
+  speakerId?: string;
+  voice: string;
+  words: string;
+  sound: FilmItem;
+  durationMs?: number;
+}
+
+export type FilmSceneLineFit = (typeof FilmSceneLineFit)[keyof typeof FilmSceneLineFit];
+
+export const FilmSceneLineFit = {
+  FITS: 'FITS',
+  FASTER: 'FASTER',
+  CUT_WORDS: 'CUT_WORDS',
+} as const;
+
+export interface FilmScene {
+  id: string;
+  position: number;
+  seconds: number;
+  summary: string;
+  timeOfDay: string;
+  placeId: string;
+  characterIds: string[];
+  picture: FilmItem;
+  clip: FilmItem;
+  lines: FilmLine[];
+  lineFit?: FilmSceneLineFit;
+}
+
+export interface FilmProgress {
+  storyboardDone: number;
+  storyboardTotal: number;
+  clipsDone: number;
+  clipsTotal: number;
+}
+
+export type FilmOfferAction = (typeof FilmOfferAction)[keyof typeof FilmOfferAction];
+
+export const FilmOfferAction = {
+  STORYBOARD: 'STORYBOARD',
+  SHOOT: 'SHOOT',
+  RESUME: 'RESUME',
+} as const;
+
+export interface FilmOffer {
+  action: FilmOfferAction;
+  credits?: number;
+}
+
+export interface FilmFinished {
+  playUrl: string;
+  downloadUrl?: string;
+  durationMs?: number;
+}
+
+export interface Film {
+  id: string;
+  title?: string;
+  status: FilmStatus;
+  failureCode?: string;
+  style: string;
+  frame: string;
+  leftOut: string[];
+  seconds: number;
+  characters: FilmEntry[];
+  places: FilmEntry[];
+  scenes: FilmScene[];
+  progress: FilmProgress;
+  storyboardCredits?: number;
+  shootCredits?: number;
+  shootClipCredits?: number;
+  shootFinishCredits?: number;
+  ceilingCredits?: number;
+  spentCredits: number;
+  offers: FilmOffer[];
+  film?: FilmFinished;
+}
+
 export type CreateEntityRequestKind =
   (typeof CreateEntityRequestKind)[keyof typeof CreateEntityRequestKind];
 
@@ -6528,141 +6659,10 @@ export interface HealthResponse {
   service?: string;
 }
 
-export interface FilmStart {
-  requestKey?: string;
-  story?: string;
-  note?: string;
-  style?: string;
-  frame?: string;
-  wishedSecondsMin?: number;
-  wishedSecondsMax?: number;
-  ceilingCredits?: number;
-}
-
-export interface FilmCreated {
-  id: string;
-}
-
-export interface FilmAgreement {
-  credits: number;
-}
-
 export interface FilmEstimate {
   expectedCredits?: number;
   highestCredits?: number;
   shootSecondCredits?: number;
-}
-
-export type FilmStatus = (typeof FilmStatus)[keyof typeof FilmStatus];
-
-export const FilmStatus = {
-  DRAFTING: 'DRAFTING',
-  STORYBOARD: 'STORYBOARD',
-  SHOOTING: 'SHOOTING',
-  FINISHING: 'FINISHING',
-  DONE: 'DONE',
-  FAILED: 'FAILED',
-} as const;
-
-export type FilmItemState = (typeof FilmItemState)[keyof typeof FilmItemState];
-
-export const FilmItemState = {
-  PENDING: 'PENDING',
-  RUNNING: 'RUNNING',
-  DONE: 'DONE',
-  FAILED: 'FAILED',
-} as const;
-
-export interface FilmItem {
-  state: FilmItemState;
-  url?: string;
-  failureCode?: string;
-}
-
-export interface FilmEntry {
-  id: string;
-  name: string;
-  picture: FilmItem;
-}
-
-export interface FilmLine {
-  id: string;
-  speakerId?: string;
-  voice: string;
-  words: string;
-  sound: FilmItem;
-  durationMs?: number;
-}
-
-export type FilmSceneLineFit = (typeof FilmSceneLineFit)[keyof typeof FilmSceneLineFit];
-
-export const FilmSceneLineFit = {
-  FITS: 'FITS',
-  FASTER: 'FASTER',
-  CUT_WORDS: 'CUT_WORDS',
-} as const;
-
-export interface FilmScene {
-  id: string;
-  position: number;
-  seconds: number;
-  summary: string;
-  timeOfDay: string;
-  placeId: string;
-  characterIds: string[];
-  picture: FilmItem;
-  clip: FilmItem;
-  lines: FilmLine[];
-  lineFit?: FilmSceneLineFit;
-}
-
-export interface FilmProgress {
-  storyboardDone: number;
-  storyboardTotal: number;
-  clipsDone: number;
-  clipsTotal: number;
-}
-
-export type FilmOfferAction = (typeof FilmOfferAction)[keyof typeof FilmOfferAction];
-
-export const FilmOfferAction = {
-  STORYBOARD: 'STORYBOARD',
-  SHOOT: 'SHOOT',
-  RESUME: 'RESUME',
-} as const;
-
-export interface FilmOffer {
-  action: FilmOfferAction;
-  credits?: number;
-}
-
-export interface FilmFinished {
-  playUrl: string;
-  downloadUrl?: string;
-  durationMs?: number;
-}
-
-export interface Film {
-  id: string;
-  title?: string;
-  status: FilmStatus;
-  failureCode?: string;
-  style: string;
-  frame: string;
-  leftOut: string[];
-  seconds: number;
-  characters: FilmEntry[];
-  places: FilmEntry[];
-  scenes: FilmScene[];
-  progress: FilmProgress;
-  storyboardCredits?: number;
-  shootCredits?: number;
-  shootClipCredits?: number;
-  shootFinishCredits?: number;
-  ceilingCredits?: number;
-  spentCredits: number;
-  offers: FilmOffer[];
-  film?: FilmFinished;
 }
 
 export interface FeaturesResponse {
@@ -20489,6 +20489,189 @@ export const cancelAccountDeletion = async (
   });
 };
 
+export type createFilmResponse201 = {
+  data: FilmCreated;
+  status: 201;
+};
+
+export type createFilmResponseSuccess = createFilmResponse201 & {
+  headers: Headers;
+};
+export type createFilmResponse = createFilmResponseSuccess;
+
+export const getCreateFilmUrl = () => {
+  return `/api/v1/films`;
+};
+
+export const createFilm = async (
+  filmStart: FilmStart,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createFilmResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<createFilmResponse>(getCreateFilmUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(filmStart),
+  });
+};
+
+export type startFilmStoryboardResponse202 = {
+  data: Film;
+  status: 202;
+};
+
+export type startFilmStoryboardResponseSuccess = startFilmStoryboardResponse202 & {
+  headers: Headers;
+};
+export type startFilmStoryboardResponse = startFilmStoryboardResponseSuccess;
+
+export const getStartFilmStoryboardUrl = (id: string) => {
+  return `/api/v1/films/${id}/storyboard`;
+};
+
+export const startFilmStoryboard = async (
+  id: string,
+  filmAgreement: FilmAgreement,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<startFilmStoryboardResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<startFilmStoryboardResponse>(getStartFilmStoryboardUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(filmAgreement),
+  });
+};
+
+export type shootFilmResponse202 = {
+  data: Film;
+  status: 202;
+};
+
+export type shootFilmResponseSuccess = shootFilmResponse202 & {
+  headers: Headers;
+};
+export type shootFilmResponse = shootFilmResponseSuccess;
+
+export const getShootFilmUrl = (id: string) => {
+  return `/api/v1/films/${id}/shoot`;
+};
+
+export const shootFilm = async (
+  id: string,
+  filmAgreement: FilmAgreement,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<shootFilmResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<shootFilmResponse>(getShootFilmUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(filmAgreement),
+  });
+};
+
+export type resumeFilmResponse202 = {
+  data: Film;
+  status: 202;
+};
+
+export type resumeFilmResponseSuccess = resumeFilmResponse202 & {
+  headers: Headers;
+};
+export type resumeFilmResponse = resumeFilmResponseSuccess;
+
+export const getResumeFilmUrl = (id: string) => {
+  return `/api/v1/films/${id}/resume`;
+};
+
+export const resumeFilm = async (
+  id: string,
+  filmAgreement: FilmAgreement,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<resumeFilmResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<resumeFilmResponse>(getResumeFilmUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(filmAgreement),
+  });
+};
+
 export type listEntitiesResponse200 = {
   data: EntityListResponse;
   status: 200;
@@ -32105,189 +32288,6 @@ export const health = async (
   return customFetch<healthResponse>(getHealthUrl(), {
     ...options,
     method: 'GET',
-  });
-};
-
-export type createFilmResponse201 = {
-  data: FilmCreated;
-  status: 201;
-};
-
-export type createFilmResponseSuccess = createFilmResponse201 & {
-  headers: Headers;
-};
-export type createFilmResponse = createFilmResponseSuccess;
-
-export const getCreateFilmUrl = () => {
-  return `/api/v1/films`;
-};
-
-export const createFilm = async (
-  filmStart: FilmStart,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<createFilmResponse> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-  return customFetch<createFilmResponse>(getCreateFilmUrl(), {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(filmStart),
-  });
-};
-
-export type startFilmStoryboardResponse202 = {
-  data: Film;
-  status: 202;
-};
-
-export type startFilmStoryboardResponseSuccess = startFilmStoryboardResponse202 & {
-  headers: Headers;
-};
-export type startFilmStoryboardResponse = startFilmStoryboardResponseSuccess;
-
-export const getStartFilmStoryboardUrl = (id: string) => {
-  return `/api/v1/films/${id}/storyboard`;
-};
-
-export const startFilmStoryboard = async (
-  id: string,
-  filmAgreement: FilmAgreement,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<startFilmStoryboardResponse> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-  return customFetch<startFilmStoryboardResponse>(getStartFilmStoryboardUrl(id), {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(filmAgreement),
-  });
-};
-
-export type shootFilmResponse202 = {
-  data: Film;
-  status: 202;
-};
-
-export type shootFilmResponseSuccess = shootFilmResponse202 & {
-  headers: Headers;
-};
-export type shootFilmResponse = shootFilmResponseSuccess;
-
-export const getShootFilmUrl = (id: string) => {
-  return `/api/v1/films/${id}/shoot`;
-};
-
-export const shootFilm = async (
-  id: string,
-  filmAgreement: FilmAgreement,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<shootFilmResponse> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-  return customFetch<shootFilmResponse>(getShootFilmUrl(id), {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(filmAgreement),
-  });
-};
-
-export type resumeFilmResponse202 = {
-  data: Film;
-  status: 202;
-};
-
-export type resumeFilmResponseSuccess = resumeFilmResponse202 & {
-  headers: Headers;
-};
-export type resumeFilmResponse = resumeFilmResponseSuccess;
-
-export const getResumeFilmUrl = (id: string) => {
-  return `/api/v1/films/${id}/resume`;
-};
-
-export const resumeFilm = async (
-  id: string,
-  filmAgreement: FilmAgreement,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<resumeFilmResponse> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-  return customFetch<resumeFilmResponse>(getResumeFilmUrl(id), {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(filmAgreement),
   });
 };
 

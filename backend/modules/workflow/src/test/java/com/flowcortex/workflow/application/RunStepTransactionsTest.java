@@ -230,6 +230,7 @@ class RunStepTransactionsTest {
         WorkflowRun film = new WorkflowRun(runId, com.flowcortex.workflow.api.FilmWorkflow.ID, UUID.randomUUID(),
                 "in", NOW);
         when(runStepRepository.failIfRunning(stepId, runId, (short) 1, code, "no", NOW)).thenReturn(1);
+        when(workflowRunRepository.findWorkflowIdById(runId)).thenReturn(Optional.of(film.getWorkflowId()));
         when(workflowRunRepository.findById(runId)).thenReturn(Optional.of(film));
 
         assertThat(transactions.fail(runId, stepId, (short) 1, code, "no", NOW)).isTrue();
@@ -244,6 +245,7 @@ class RunStepTransactionsTest {
                 "in", NOW);
         when(runStepRepository.failIfRunning(stepId, runId, (short) 1, "INSUFFICIENT_CREDITS", "no", NOW))
                 .thenReturn(1);
+        when(workflowRunRepository.findWorkflowIdById(runId)).thenReturn(Optional.of(film.getWorkflowId()));
         when(workflowRunRepository.findById(runId)).thenReturn(Optional.of(film));
 
         transactions.fail(runId, stepId, (short) 1, "INSUFFICIENT_CREDITS", "no", NOW);

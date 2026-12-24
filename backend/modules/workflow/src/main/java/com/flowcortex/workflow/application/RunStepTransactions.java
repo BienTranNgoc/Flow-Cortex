@@ -319,9 +319,7 @@ class RunStepTransactions {
      * the member's: no code but their own lack of credits keeps the charge. {@code null} always refunds.
      */
     private String refundCode(UUID runId, String code) {
-        boolean film = workflowRunRepository.findById(runId)
-                .map(run -> FilmWorkflow.ID.equals(run.getWorkflowId()))
-                .orElse(false);
+        boolean film = workflowRunRepository.findWorkflowIdById(runId).filter(FilmWorkflow.ID::equals).isPresent();
         return film && !"INSUFFICIENT_CREDITS".equals(code) ? null : code;
     }
 

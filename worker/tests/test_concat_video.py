@@ -592,9 +592,15 @@ def test_each_clip_is_brought_to_its_asked_length(tmp_path: Path, build: Build) 
 
 
 def test_the_ten_minute_limit_counts_the_asked_lengths(tmp_path: Path, build: Build) -> None:
-    failure = refused(tmp_path, build, clip_keys(2), code="duration_exceeded", clipSeconds=[600, 1])
+    inputs = staged(tmp_path, *clip_keys(2))
+    runner = build(clips_for(inputs))
 
-    assert "600" in failure.message
+    with pytest.raises(PermanentError) as failure:
+        concat_video.handle(job_with(clipSeconds=[600, 1]), inputs, runner)
+
+    assert failure.value.code == "duration_exceeded"
+    assert "600" in failure.value.message
+    assert runner.normalised() == []
 
 
 # --- failures -----------------------------------------------------------------------------

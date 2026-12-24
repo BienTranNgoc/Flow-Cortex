@@ -162,9 +162,8 @@ class RunHistoryServiceImplTest {
     @Test
     void aFilmRunCannotBeDeletedFromTheHistory() {
         UUID runId = UUID.randomUUID();
-        WorkflowRun film = mock(WorkflowRun.class);
-        when(film.getWorkflowId()).thenReturn(com.flowcortex.workflow.api.FilmWorkflow.ID);
-        when(runs.findByIdAndOwnerId(runId, userId)).thenReturn(Optional.of(film));
+        when(runs.findWorkflowIdByIdAndOwnerId(runId, userId))
+                .thenReturn(Optional.of(com.flowcortex.workflow.api.FilmWorkflow.ID));
 
         assertThatThrownBy(() -> service.delete(userId, runId))
                 .isInstanceOf(com.flowcortex.shared.web.LocalizedStatusException.class);

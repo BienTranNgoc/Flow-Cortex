@@ -260,4 +260,16 @@ public interface WorkflowRunRepository extends JpaRepository<WorkflowRun, UUID> 
     /** The step that started this run, or empty for a run no step started. */
     @Query("SELECT r.parentStepId FROM WorkflowRun r WHERE r.id = :runId AND r.parentStepId IS NOT NULL")
     Optional<UUID> findParentStepIdById(@Param("runId") UUID runId);
+
+    /**
+     * The run's workflow without loading the run: a caller that updates the run next by query would read its old
+     * state again from the persistence context.
+     */
+    @Query("SELECT r.workflowId FROM WorkflowRun r WHERE r.id = :runId")
+    Optional<UUID> findWorkflowIdById(@Param("runId") UUID runId);
+
+    /** {@link #findWorkflowIdById} for the owner's run; empty for a deleted one and for another owner's. */
+    @Query("SELECT r.workflowId FROM WorkflowRun r WHERE r.id = :runId AND r.ownerId = :ownerId "
+            + "AND r.deletedAt IS NULL")
+    Optional<UUID> findWorkflowIdByIdAndOwnerId(@Param("runId") UUID runId, @Param("ownerId") UUID ownerId);
 }

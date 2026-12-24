@@ -64,9 +64,8 @@ class RunCancellationTest {
 
     @Test
     void aMemberCannotStopAFilmRun() {
-        when(runs.findByIdAndOwnerId(runId, ownerId)).thenReturn(Optional.of(
-                new com.flowcortex.workflow.domain.WorkflowRun(runId,
-                        com.flowcortex.workflow.api.FilmWorkflow.ID, ownerId, "in", java.time.Instant.EPOCH)));
+        when(runs.findWorkflowIdByIdAndOwnerId(runId, ownerId))
+                .thenReturn(Optional.of(com.flowcortex.workflow.api.FilmWorkflow.ID));
 
         assertThatThrownBy(() -> cancellation.cancelRun(ownerId, runId))
                 .isInstanceOf(LocalizedStatusException.class);
