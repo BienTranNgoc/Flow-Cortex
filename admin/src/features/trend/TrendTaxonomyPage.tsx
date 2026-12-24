@@ -254,7 +254,6 @@ export function TrendTaxonomyPage() {
   return (
     <div className="trend-page">
       <PageHeading
-        eyebrow={t('trend.eyebrow')}
         title={t('trend.title')}
         description={t('trend.description')}
       />

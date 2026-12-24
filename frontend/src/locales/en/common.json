@@ -38,7 +38,7 @@
     "explore": "Explore",
     "workflows": "Workflows",
     "cvCheck": "Check CV",
-    "chat": "Chat",
+    "chat": "Assistant",
     "community": "Community",
     "runs": "Runs",
     "assets": "Assets",
@@ -118,7 +118,6 @@
   "home": {
     "loading": "Loading…",
     "loadProfileError": "Could not load your profile.",
-    "lede": "One click launches a production-ready pipeline: source, process, review, export.",
     "promptLabel": "What do you want to create?",
     "promptPlaceholder": "Describe the video or content you want…",
     "promptSend": "Start chat",
@@ -145,10 +144,9 @@
         "body": "Download the finished output while it is still within the asset retention window."
       }
     },
-    "greeting": "Hello, {{name}}",
-    "greetingNoName": "Hello",
+    "greeting": "Hello {{name}}, what do you want to make today?",
+    "greetingNoName": "Hello, what do you want to make today?",
     "start": "Start a workflow",
-    "openAssistant": "Ask Nodi Assistant",
     "attentionTitle": "Needs your attention",
     "attentionEmpty": "No active runs or review checkpoints right now.",
     "attentionDesc": "Track active runs and review checkpoints waiting for approval.",

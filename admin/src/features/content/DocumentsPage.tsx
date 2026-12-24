@@ -22,7 +22,6 @@ export function DocumentsPage() {
   return (
     <main>
       <PageHeading
-        eyebrow={t('content.eyebrow')}
         title={t('content.documents.title')}
         description={t('content.documents.description')}
       />

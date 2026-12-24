@@ -152,8 +152,8 @@ export function primaryNavGroups(
       items: toItems(
         [
           HOME_ENTRY,
-          EXPLORE_ENTRY,
           ...(options.chat ? [CHAT_ENTRY] : []),
+          EXPLORE_ENTRY,
           MY_SPACE_ENTRY,
           ...(options.community ? [COMMUNITY_ENTRY] : []),
         ],

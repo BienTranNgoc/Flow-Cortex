@@ -1,6 +1,5 @@
 {
   "title": "Xác minh số điện thoại",
-  "eyebrow": "Quản trị",
   "description": "Cách luồng xác minh số điện thoại được bật và kết nối trong backend đang chạy.",
   "loading": "Đang tải trạng thái xác minh số điện thoại…",
   "loadError": "Không tải được trạng thái xác minh số điện thoại.",

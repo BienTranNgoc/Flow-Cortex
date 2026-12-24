@@ -1,5 +1,4 @@
 {
-  "eyebrow": "Credits & billing",
   "title": "Payments to check",
   "description": "Payments the system does not settle by itself. No credit was changed for them.",
   "loading": "Loading the payments…",

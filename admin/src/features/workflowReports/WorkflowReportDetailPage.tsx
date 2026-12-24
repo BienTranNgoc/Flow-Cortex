@@ -128,7 +128,6 @@ export function WorkflowReportDetailPage() {
     <div className="report-detail">
       {back}
       <PageHeading
-        eyebrow={t('workflowReports.eyebrow')}
         title={workflow.name}
         description={report.id}
         actions={

@@ -99,7 +99,6 @@ export function RequestDetailPage() {
       </Link>
       <div className="cortex-admin-page-heading">
         <div>
-          <p className="cortex-admin-eyebrow">{t('support.requests.eyebrow')}</p>
           <h1>{title}</h1>
         </div>
       </div>

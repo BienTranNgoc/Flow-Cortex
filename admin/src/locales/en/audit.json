@@ -1,6 +1,5 @@
 {
   "title": "Audit log",
-  "eyebrow": "Administration",
   "description": "Every change admins make, with who made it, what it touched and whether it succeeded.",
   "refresh": "Refresh",
   "refreshing": "Refreshing…",

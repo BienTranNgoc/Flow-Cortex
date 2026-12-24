@@ -6,7 +6,6 @@
     "saveFailed": "Không thể lưu. Vui lòng thử lại."
   },
   "settings": {
-    "eyebrow": "Trò chuyện",
     "title": "Cài đặt trò chuyện",
     "description": "Tắt trò chuyện có hiệu lực ngay: thành viên không gửi được tin nhắn mới cho đến khi bật lại.",
     "toggle": "Trò chuyện",
@@ -17,7 +16,6 @@
     "changedAt": "{{state}} lúc {{at}}"
   },
   "usage": {
-    "eyebrow": "Trò chuyện",
     "title": "Mức dùng và chi phí trò chuyện",
     "description": "Số lượt, token và chi phí của chat thành viên. Ngày tính theo giờ Việt Nam. Chi phí tính bằng credit theo giá lúc lượt chat chạy; bảng này không trừ credit của thành viên.",
     "from": "Từ ngày",
@@ -62,7 +60,6 @@
     "memberNoun_other": "thành viên"
   },
   "log": {
-    "eyebrow": "Trò chuyện",
     "title": "Nhật ký hội thoại",
     "description": "Tìm và đọc hội thoại của một thành viên. Mỗi lần đọc cần lý do và được ghi vào nhật ký kiểm toán kèm tên của bạn.",
     "searchLabel": "Email thành viên, ID thành viên hoặc ID hội thoại",
