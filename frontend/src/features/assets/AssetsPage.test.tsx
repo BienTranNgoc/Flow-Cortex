@@ -114,6 +114,36 @@ describe('AssetsPage states', () => {
   });
 });
 
+describe('AssetsPage tiles', () => {
+  it('draws the thumbnail the server sends', async () => {
+    const image = assetItem(1, { thumbnailUrl: 'http://localhost/thumb.png' });
+    stubAssetApi({ [`GET ${LIST}`]: ok(listBody([image])) });
+    const { container } = show();
+
+    await screen.findByRole('link', { name: 'Asset 1' });
+    expect(container.querySelector('.assets-tile__thumb img')).toHaveAttribute(
+      'src',
+      'http://localhost/thumb.png',
+    );
+  });
+
+  it('draws the kind icon, not an image, when the server sends a null thumbnail', async () => {
+    const video = assetItem(1, {
+      kind: 'video',
+      mimeType: 'video/mp4',
+      // The API sends null for a video although the generated type has no null.
+      thumbnailUrl: null as unknown as string,
+    });
+    stubAssetApi({ [`GET ${LIST}`]: ok(listBody([video])) });
+    const { container } = show();
+
+    await screen.findByRole('link', { name: 'Asset 1' });
+    const thumb = container.querySelector('.assets-tile__thumb');
+    expect(thumb?.querySelector('img')).toBeNull();
+    expect(thumb?.querySelector('svg')).not.toBeNull();
+  });
+});
+
 describe('AssetsPage filters and paging', () => {
   it('writes the kind to the URL and sends it with the request', async () => {
     const calls = stubAssetApi({ [`GET ${LIST}`]: ok(listBody([assetItem(1)])) });

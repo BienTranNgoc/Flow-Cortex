@@ -16,6 +16,7 @@ import './app/base.css';
 import { AccountCacheReset } from './app/AccountCacheReset';
 import { HomePage } from './app/home/HomePage';
 import { Layout } from './app/Layout';
+import { SectionFrame } from './app/layout/SectionFrame';
 import { queryClient } from './app/queryClient';
 import { useFeatures } from './app/useFeatures';
 import { AuthLayout } from './features/auth/AuthLayout';
@@ -93,7 +94,10 @@ import { WorkflowsListPage } from './features/workflow/WorkflowsListPage';
 import { SharedWorkflowPage } from './features/workflow/sharing/SharedWorkflowPage';
 import { WorkflowBuilderPage } from './features/workflowBuilder/WorkflowBuilderPage';
 
-/** A route's page area; keyed by path so navigating away from a failed page clears it. */
+/**
+ * A route's page area; keyed by path so navigating away from a failed page clears it. Used again
+ * inside a section, so its menu outlives a failed page.
+ */
 function ContainedOutlet() {
   const { pathname } = useLocation();
   const context = useOutletContext();
@@ -246,14 +250,54 @@ export function App() {
           >
             <Route element={<ContainedOutlet />}>
               <Route index element={<HomePage />} />
-              <Route path="profile" element={<ProfilePage />} />
-              <Route path="billing/plans" element={<PlansPage />} />
-              <Route path="billing/topup" element={<TopupEntryPage />} />
-              <Route path="billing/topups" element={<TopupEntryPage />} />
+              <Route element={<SectionFrame section="mySpace" />}>
+                <Route element={<ContainedOutlet />}>
+                  <Route path="workflows" element={<WorkflowsListPage />} />
+                  <Route path="runs" element={<RunHistoryPage />} />
+                  <Route
+                    path="runs/schedules"
+                    element={
+                      <SchedulesFeatureGate>
+                        <SchedulesPage />
+                      </SchedulesFeatureGate>
+                    }
+                  />
+                  <Route path="runs/batches" element={<BatchesPage />} />
+                  <Route path="assets" element={<AssetsPage />} />
+                  <Route path="entities" element={<EntitiesPage />} />
+                  <Route
+                    path="trash"
+                    element={
+                      <TrashFeatureGate>
+                        <TrashPage />
+                      </TrashFeatureGate>
+                    }
+                  />
+                  <Route
+                    path="drive"
+                    element={
+                      <DriveFeatureGate>
+                        <DrivePage />
+                      </DriveFeatureGate>
+                    }
+                  />
+                </Route>
+              </Route>
+              <Route element={<SectionFrame section="settings" />}>
+                <Route element={<ContainedOutlet />}>
+                  <Route path="profile" element={<ProfilePage />} />
+                  <Route path="billing/plans" element={<PlansPage />} />
+                  <Route path="billing/topup" element={<TopupEntryPage />} />
+                  <Route path="billing/topups" element={<TopupEntryPage />} />
+                  <Route path="billing/profiles" element={<BillingProfilesPage />} />
+                  <Route path="billing/transactions" element={<PaymentHistoryPage />} />
+                  <Route path="billing/credits" element={<CreditLedgerPage />} />
+                  <Route path="pricing" element={<PricingPage />} />
+                  <Route path="wording-memory" element={<WordingMemoryPage />} />
+                  <Route path="integrations" element={<IntegrationsPage />} />
+                </Route>
+              </Route>
               <Route path="billing/topups/:orderId" element={<TopupPaymentPage />} />
-              <Route path="billing/profiles" element={<BillingProfilesPage />} />
-              <Route path="billing/transactions" element={<PaymentHistoryPage />} />
-              <Route path="billing/credits" element={<CreditLedgerPage />} />
               <Route path="billing/test-gateway/:orderRef" element={<TestGatewayPage />} />
               <Route path="billing/return" element={<CheckoutResultPage />} />
               <Route
@@ -264,59 +308,27 @@ export function App() {
                 path="billing/transactions/:transactionId/terms"
                 element={<AcceptedTermsPage />}
               />
-              <Route path="pricing" element={<PricingPage />} />
               <Route path="builder/dashboard" element={<BuilderDashboardPage />} />
               <Route path="check-cv" element={<CvCheckPage />} />
               <Route path="check-cv/run" element={<CvCheckRunPage />} />
               <Route path="explore" element={<ExplorePage />} />
-              <Route path="workflows" element={<WorkflowsListPage />} />
               <Route path="workflows/:id" element={<WorkflowDetailPage />} />
               <Route path="workflows/:id/edit" element={<WorkflowBuilderPage />} />
               <Route path="workflows/:workflowId/runs/:runId" element={<RunProgressPage />} />
-              <Route path="runs" element={<RunHistoryPage />} />
-              <Route
-                path="runs/schedules"
-                element={
-                  <SchedulesFeatureGate>
-                    <SchedulesPage />
-                  </SchedulesFeatureGate>
-                }
-              />
-              <Route path="runs/batches" element={<BatchesPage />} />
               <Route path="runs/batches/:batchId" element={<BatchDetailPage />} />
               <Route path="runs/:runId" element={<RunProgressPage />} />
-              <Route path="assets" element={<AssetsPage />} />
               <Route path="assets/:assetId" element={<AssetDetailPage />} />
-              <Route path="entities" element={<EntitiesPage />} />
               <Route path="entities/new" element={<EntityFormPage key="create" mode="create" />} />
               <Route path="entities/:entityId" element={<EntityDetailPage />} />
               <Route
                 path="entities/:entityId/edit"
                 element={<EntityFormPage key="edit" mode="edit" />}
               />
-              <Route path="wording-memory" element={<WordingMemoryPage />} />
-              <Route
-                path="trash"
-                element={
-                  <TrashFeatureGate>
-                    <TrashPage />
-                  </TrashFeatureGate>
-                }
-              />
-              <Route path="integrations" element={<IntegrationsPage />} />
               <Route path="chat" element={chatPage} />
               <Route path="chat/history" element={historyPage} />
               <Route path="chat/memory" element={memoryPage} />
               <Route path="chat/profile" element={memberProfilePage} />
               <Route path="chat/:conversationId" element={chatPage} />
-              <Route
-                path="drive"
-                element={
-                  <DriveFeatureGate>
-                    <DrivePage />
-                  </DriveFeatureGate>
-                }
-              />
               <Route
                 path="community"
                 element={
@@ -348,7 +360,11 @@ export function App() {
             <Route path="notifications" element={<NotificationPreferencesLayout />}>
               <Route element={<ContainedOutlet />}>
                 <Route index element={<NotificationsPage />} />
-                <Route path="preferences" element={<NotificationPreferencesPage />} />
+                <Route element={<SectionFrame section="settings" />}>
+                  <Route element={<ContainedOutlet />}>
+                    <Route path="preferences" element={<NotificationPreferencesPage />} />
+                  </Route>
+                </Route>
               </Route>
             </Route>
           </Route>

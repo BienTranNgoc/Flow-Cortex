@@ -1,0 +1,48 @@
+/* Pages that belong together: one menu entry in the sidebar, their own menu here. */
+
+/* Every tab stays in sight on a phone; a row that scrolls would hide the last ones. */
+.section-frame > .page-tabs {
+  flex-wrap: wrap;
+}
+
+/* Settings pages differ in width, so they share a left edge instead of a centre. */
+.section-frame--settings {
+  max-width: var(--content-max);
+  margin-inline: auto;
+}
+
+.section-frame--settings > .section-frame__page > :not(dialog) {
+  margin-inline: 0;
+}
+
+@media (min-width: 1440px) {
+  .section-frame--settings {
+    display: grid;
+    grid-template-columns: 12rem minmax(0, 1fr);
+    gap: var(--sp-5);
+    align-items: start;
+  }
+
+  .section-frame--settings > .page-tabs {
+    flex-direction: column;
+    align-items: stretch;
+    margin: 0;
+    border: 0;
+  }
+
+  .section-frame--settings > .page-tabs .page-tabs__item {
+    border: 0;
+    border-radius: var(--radius-md);
+  }
+
+  .section-frame--settings > .page-tabs .page-tabs__item[aria-current='page'] {
+    background: var(--primary-soft);
+  }
+}
+
+/* Beside the settings menu four plan cards have no room for one row; two rows of two leave no gap. */
+@media (min-width: 1440px) and (max-width: 1759px) {
+  .section-frame--settings .shop-grid--plans:not([data-cards='3']) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
