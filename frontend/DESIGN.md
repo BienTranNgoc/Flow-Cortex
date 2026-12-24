@@ -310,7 +310,7 @@ Personality: corporate, calm and exact. One curve, `ease-standard`, and three du
 
 - Menu: the sidebar holds at most seven entries: Home, Explore, Chat, My space, Community, Settings and Docs. A new member page joins a section instead of adding an entry; every page keeps its own address, and the entry stays current on all addresses below its pages.
 - My space: Workflows, Assets, Entities, Drive, Runs and Trash share a `page-tabs` row above the page heading, which wraps on a phone and stays when a page fails; a tab carries the name of the page it opens. Detail pages show their breadcrumb instead of the tabs.
-- Settings: Profile, Integrations, Billing, Notifications and Wording memory share a menu: a `page-tabs` row above the page, and from 1440px a 12rem column at its left whose current entry is `primary` on `primary-soft`. Its pages keep their own widths but share one left edge.
+- Settings: Profile, Integrations, Billing, Notifications and Wording memory share a menu: a `page-tabs` row above the page, and from 1760px, where four plan cards still fit beside it, a 12rem column at its left whose current entry is `primary` on `primary-soft`. Its pages keep their own widths but share one left edge.
 
 ### Home
 
