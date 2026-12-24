@@ -41,10 +41,10 @@ test.describe('Workflow Đánh Giá CV — Check CV (CV-01 → CV-08, 0 tốn AI
 
     await page.locator('input[type="file"][accept*="pdf"]').setInputFiles(SAMPLE_PDF_PATH);
     await expect(page.locator('.cv-check-pdf-preview-box')).toBeVisible({ timeout: 5000 });
-    await expect(page.locator('.cv-check-pdf-size')).toBeVisible();
+    await expect(page.locator('.cv-check-pdf-meta')).toBeVisible();
     await expect(submitBtn).toBeEnabled();
 
-    await page.locator('.cv-check-pdf-info-bar button.cv-check-tool-btn').first().click();
+    await page.locator('.cv-check-pdf-info-bar button.cv-check-pdf-icon-btn--danger').click();
     await expect(page.locator('.cv-check-pdf-dropzone')).toBeVisible({ timeout: 5000 });
     await expect(submitBtn).toBeDisabled();
     expect(diag.pageErrors).toEqual([]);
