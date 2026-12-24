@@ -194,7 +194,7 @@
     "loading": "Loading…",
     "loadError": "The plans could not be loaded.",
     "empty": "No plan is on sale right now.",
-    "paymentOff": "Payment is not open yet, so the monthly plans cannot be shown.",
+    "paymentOff": "Payment is not open yet. You can see the plans but cannot buy one right now.",
     "heading": "Choose the plan that fits your needs",
     "subheading": "Explore a wide range of automation workflows. Upgrade anytime",
     "popular": "Top pick",
@@ -208,6 +208,8 @@
     "upgradeTo": "Upgrade to {{name}}",
     "choose": "Choose this plan",
     "chooseNamed": "Choose this plan: {{name}}",
+    "soon": "Coming soon",
+    "soonNamed": "{{name}}: coming soon",
     "orderName": "{{name}} plan (1 month)",
     "running": {
       "title": "Current plan",
@@ -279,97 +281,6 @@
     "lede": "Track credit payments and manage invoice profiles.",
     "navigation": "Billing sections"
   },
-  "checkout": {
-    "listLabel": "Credit packages",
-    "buy": "Buy this package",
-    "buyNamed": "Buy {{name}}",
-    "opening": "Opening the order…",
-    "empty": "No credit packages are on sale right now.",
-    "turnedOff": "Top-up is turned off.",
-    "packagesError": "Could not load the credit packages.",
-    "openError": "Could not open the order. Please try again.",
-    "retry": "Retry",
-    "credits": "{{amount}} credits",
-    "testNotice": "Test payment, no real money.",
-    "loadError": "Could not load this order.",
-    "notFound": "This order was not found.",
-    "back": "Back to Top up",
-    "fact": {
-      "credits": "Credits",
-      "amount": "Amount",
-      "orderRef": "Order reference"
-    }
-  },
-  "testGateway": {
-    "title": "Test payment gateway",
-    "orderLabel": "Order to pay",
-    "pay": "Pay",
-    "fail": "Fail the payment",
-    "cancel": "Cancel the payment",
-    "sending": "Sending…",
-    "error": "Your choice could not be sent. Please try again."
-  },
-  "result": {
-    "title": "Top-up result",
-    "next": "Next steps",
-    "pay": "Open the payment page",
-    "again": "Top up again",
-    "payment": "View the payment",
-    "ledger": "View the credit ledger",
-    "WAITING": {
-      "title": "Waiting for the payment",
-      "text": "This page updates by itself once the payment gateway confirms."
-    },
-    "CREDITING": {
-      "title": "Paid, adding your credits",
-      "text": "We received your payment. The credits reach your wallet in a few minutes."
-    },
-    "PAID": {
-      "title": "Top-up complete",
-      "text": "The credits are in your wallet."
-    },
-    "FAILED": {
-      "title": "The payment failed",
-      "text": "No credits were added. You can top up again."
-    },
-    "CANCELLED": {
-      "title": "The payment was cancelled",
-      "text": "You cancelled this order, so no credits were added."
-    },
-    "EXPIRED": {
-      "title": "The order expired",
-      "text": "The order was not paid in time. Open a new one."
-    },
-    "REFUNDED": {
-      "title": "Refunded",
-      "text": "This payment was refunded and the credits of the order are taken back."
-    },
-    "HELD": {
-      "title": "We are checking this payment",
-      "text": "This payment needs a check, so its credits are not in your wallet. A member of our staff will look at it."
-    },
-    "HELD_REFUNDED": {
-      "title": "Refunded",
-      "text": "This payment was refunded. No credits were added for it, so your wallet did not change."
-    }
-  },
-  "pricing": {
-    "title": "Pricing",
-    "plans": "Subscription plans",
-    "plansNote": "Subscriptions are not open yet. The prices below are for reference.",
-    "packages": "Credit packages",
-    "popular": "Popular",
-    "free": "Free",
-    "perMonth": "{{price}} / month",
-    "perYear": "{{price}} / year",
-    "creditsPerMonth": "{{amount}} credits each month",
-    "noPrice": "No price yet.",
-    "notOpen": "Not open yet",
-    "notOpenNamed": "{{name}}: not open yet",
-    "plansEmpty": "There are no subscription plans right now.",
-    "plansError": "Could not load the subscription plans.",
-    "retry": "Retry"
-  },
   "terms": {
     "link": "View the terms you accepted",
     "title": "Terms you accepted",
@@ -436,13 +347,10 @@
       "disputed": "Payment disputed",
       "code": "Provider code {{code}}"
     },
-    "openOrder": "Open the order",
     "creditStatus": {
-      "waiting": "Being added to your wallet",
-      "added": "Added to your wallet",
-      "taken_back": "Taken back",
       "held": "Not added, waiting for a check"
-    }
+    },
+    "next": "Next steps"
   },
   "refund": {
     "title": "Refund",

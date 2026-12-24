@@ -74,12 +74,7 @@ public class ProviderAnswerApplier {
 
     private void keepForPerson(TransactionSnapshot payment, Decision decision, MoneyReading reading,
             PaymentProviderEvent stated, String evidenceRef, Instant now) {
-        boolean withdrawn = reading.codeMoney().filter(MoneyStatus.SUCCEEDED::equals).isPresent()
-                && reviews.orderWithdrawn(payment.id());
-        ReviewReason.of(decision, payment.status(), reading.codeMoney(), withdrawn).ifPresent(reason -> {
-            if (ReviewReason.unpaid(payment.status())) {
-                reviews.holdOrder(payment.id(), now);
-            }
+        ReviewReason.of(decision, payment.status(), reading.codeMoney()).ifPresent(reason -> {
             if (reviews.insert(payment.id(), reason, stated, evidenceRef, now)) {
                 LOG.error("Payment needs a person: event=billing.payment.review reason={} transaction={}"
                         + " evidence={}", reason.wire(), payment.id(), evidenceRef);
