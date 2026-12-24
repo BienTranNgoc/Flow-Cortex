@@ -19,9 +19,9 @@ function imageExtension(head: string): string | null {
 }
 
 /**
- * The name to request an upload grant with. The server takes the stored type from the extension and
- * refuses a run whose image bytes differ, so an image saved under another type's extension gets its
- * real one. Any other file, or one that cannot be read, keeps its name and the server decides.
+ * The name to request an upload grant with. The store types the object by this name's extension, so
+ * an image saved under another type's extension gets its real one. Any other file, or one that
+ * cannot be read, keeps its name and the server decides.
  */
 export async function imageUploadName(file: File): Promise<string> {
   const named = extensionOf(file.name);
