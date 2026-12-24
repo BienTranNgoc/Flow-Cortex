@@ -44,6 +44,7 @@ const MEMBER_ROUTES = [
   '/runs/schedules',
   '/runs/batches',
   '/assets',
+  '/assets?tab=history',
   '/entities',
   '/entities/new',
   '/wording-memory',
@@ -56,7 +57,6 @@ const MEMBER_ROUTES = [
   '/chat/history',
   '/chat/memory',
   '/chat/profile',
-  '/drive',
   '/pricing',
   '/billing/plans',
   '/billing/topups',
@@ -256,7 +256,7 @@ async function shoot(page, app, route, open, { needsSession, canReload, beforeVi
     const { pathname } = new URL(page.url());
     if (needsSession && pathname.startsWith('/login')) throw new Error('the session was lost');
     if (!(await page.locator('body').innerText()).trim()) throw new Error('the page is empty');
-    if (pathname !== route.path) record.redirectedTo = pathname;
+    if (pathname !== route.path.split('?')[0]) record.redirectedTo = pathname;
     await shootViews(page, record, canReload, beforeView);
   } catch (error) {
     record.fail = error.message.slice(0, 300);

@@ -169,7 +169,7 @@ describe('AssetDetailPage states', () => {
     expect(
       await screen.findByText('This asset does not exist or you cannot open it.'),
     ).toBeInTheDocument();
-    const links = screen.getAllByRole('link', { name: 'Back to assets' });
+    const links = screen.getAllByRole('link', { name: 'Back to Library' });
     expect(links.length).toBeGreaterThan(0);
     for (const link of links) expect(link).toHaveAttribute('href', '/assets');
   });

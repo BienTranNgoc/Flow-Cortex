@@ -38,8 +38,8 @@
       "help": "Thành viên có thể dùng trang Trò chuyện."
     },
     "drive": {
-      "label": "Ổ đĩa",
-      "help": "Thành viên có thể dùng trang Ổ đĩa và không gian cá nhân."
+      "label": "Lịch sử kết quả",
+      "help": "Thành viên có thể dùng Lịch sử kết quả trong Kho và không gian cá nhân."
     },
     "schedules": {
       "label": "Lịch chạy",

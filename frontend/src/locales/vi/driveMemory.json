@@ -1,11 +1,11 @@
 {
   "empty": {
-    "title": "Bộ nhớ của bạn chưa có kết quả nào",
+    "title": "Bạn chưa có kết quả nào từ lượt chạy đã hoàn thành",
     "noMatchTitle": "Không có kết quả nào khớp",
     "clear": "Xóa bộ lọc"
   },
   "toolbar": {
-    "label": "Tìm kiếm và lọc Bộ nhớ",
+    "label": "Tìm kiếm và lọc lịch sử kết quả",
     "search": "Tìm theo tiêu đề",
     "filters": "Bộ lọc",
     "filtersActive": "Bộ lọc ({{n}})",
@@ -51,7 +51,7 @@
     "heading": "Kết quả",
     "total_one": "{{n}} kết quả",
     "total_other": "{{n}} kết quả",
-    "label": "Kết quả trong Bộ nhớ",
+    "label": "Kết quả trong lịch sử",
     "updating": "Đang cập nhật…"
   },
   "pinned": {
@@ -70,7 +70,7 @@
   },
   "hide": {
     "title": "Ẩn kết quả này?",
-    "message": "“{{title}}” sẽ biến mất khỏi danh sách Bộ nhớ và các kết quả đã ghim. Lần chạy không bị thay đổi, và bạn không thể đưa kết quả này trở lại từ đây.",
+    "message": "“{{title}}” sẽ biến mất khỏi Lịch sử kết quả và các kết quả đã ghim. Lượt chạy và tệp trong Kho không đổi, và bạn không thể đưa kết quả này trở lại từ đây.",
     "confirm": "Ẩn",
     "busy": "Đang ẩn…"
   },

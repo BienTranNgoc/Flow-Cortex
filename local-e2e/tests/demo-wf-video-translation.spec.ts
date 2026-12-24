@@ -48,11 +48,11 @@ test.describe('Workflow Dịch Video Tiếng Trung (VT-01 → VT-08)', () => {
     expect(diag.pageErrors).toEqual([]);
   });
 
-  test('VT-05 [Kho lưu trữ Drive & Assets]: mở /drive và điều hướng /assets kiểm tra nơi chứa tệp đầu ra', async ({ page }) => {
+  test('VT-05 [Kho]: mở Lịch sử kết quả và điều hướng /assets kiểm tra nơi chứa tệp đầu ra', async ({ page }) => {
     const diag = attachDiagnostics(page);
     await loginMember(page);
-    await page.goto(`${MEMBER_BASE_URL}/drive`, { waitUntil: 'domcontentloaded' });
-    expect(page.url()).toContain('/drive');
+    await page.goto(`${MEMBER_BASE_URL}/assets?tab=history`, { waitUntil: 'domcontentloaded' });
+    expect(page.url()).toContain('/assets?tab=history');
     const assetsNav = page.locator('a[href="/assets"]').first();
     if (await assetsNav.isVisible({ timeout: 3000 }).catch(() => false)) {
       await assetsNav.click();

@@ -110,10 +110,10 @@ test.describe('Nhóm Phụ — AI Check CV, Media, Tài nguyên & Thanh toán', 
     await ta.fill('');
   });
 
-  test('TC-P-03 [Kho lưu trữ Drive]: mở trang Drive hiển thị danh sách thư mục và tệp', async ({ page }) => {
+  test('TC-P-03 [Kho]: mở Lịch sử kết quả trong Kho', async ({ page }) => {
     await loginMember(page);
-    await page.goto(`${MEMBER_BASE_URL}/drive`, { waitUntil: 'domcontentloaded' });
-    expect(page.url()).toContain('/drive');
+    await page.goto(`${MEMBER_BASE_URL}/assets?tab=history`, { waitUntil: 'domcontentloaded' });
+    expect(page.url()).toContain('/assets?tab=history');
   });
 
   test('TC-P-05 [Quản lý Thực thể]: mở danh sách Thực thể và giao diện Tạo mới Thực thể', async ({ page }) => {

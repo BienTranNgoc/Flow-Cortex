@@ -1424,3 +1424,22 @@ entities and chat.
 
 **Consequences.** `runId` of an asset is optional in the API. Until step 1 a space has two separate storage limits. A
 backend from before this change must not serve a space that already holds direct uploads to a new client.
+
+## ADR-0046 — One library, and a retired `drive_item` table
+
+**Context.** After ADR-0045 a member still saw two places for files. No space held a Drive item, nothing outside the
+Drive page read them, and their save path could lose a file when the server stopped mid-save.
+
+**Decision.** The library is the only place for files, with two tabs: Files and Result history (the Memory of completed
+runs). This replaces the later step of ADR-0045 that moved Drive items into the library.
+
+- The Drive item, upload and suggestion routes are removed, not adapted to the library: their only callers were the
+  Drive page and local test scripts, and there were no rows.
+- No migration. `drive_item` stays, with nothing reading or writing it, so an older version can be deployed again. Its
+  row count is checked before a deploy; if it is not zero, a copy step comes first.
+- The `drive` module keeps Memory and the earlier-results move. The Memory routes, the `/assets` route and the `drive/`
+  object keys of library files keep their names.
+
+**Consequences.** A space has one upload storage limit. The former `/drive` addresses redirect into the library. Saving a
+text of its own or a middle-step result with one click is no longer offered; a file can be downloaded from the run and
+uploaded. Dropping `drive_item` is a later change.
