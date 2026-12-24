@@ -2,6 +2,7 @@ import { useAuthToken } from '@flow-cortex/api-client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { clearChatStorage } from '../features/chat/chatStorage';
+import { clearDubDrafts } from '../features/workflow/dubDraft';
 import { accountIdOf } from '../lib/tokenAccount';
 
 /**
@@ -25,8 +26,9 @@ export function useAccountLeft(onLeave: () => void) {
 }
 
 /**
- * Empties the query cache and the chat drafts and queues kept in the tab when the account is left, so no
- * screen shows the previous account's data.
+ * Empties the query cache and the chat drafts and queues kept in the tab when the account is left, so
+ * no screen shows the previous account's data. Unsent dub lines outlive a lost session, for the same
+ * member to go on with; they leave at sign-out and when another account signs in.
  */
 export function AccountCacheReset() {
   const queryClient = useQueryClient();
@@ -34,5 +36,9 @@ export function AccountCacheReset() {
     queryClient.clear();
     clearChatStorage();
   });
+  const account = accountIdOf(useAuthToken());
+  useEffect(() => {
+    if (account !== null) clearDubDrafts(account);
+  }, [account]);
   return null;
 }
