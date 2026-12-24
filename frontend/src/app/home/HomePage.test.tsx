@@ -385,12 +385,13 @@ describe('HomePage — Studio Launchpad', () => {
     const toolsView = within(screen.getByTestId('home-tools-view'));
     const allTab = toolsView.getByRole('tab', { name: 'All' });
     expect(allTab).toHaveAttribute('aria-selected', 'true');
-    expect(toolsView.getByRole('link', { name: /Drive/ })).toHaveAttribute('href', '/drive');
+    expect(toolsView.getByRole('link', { name: /Library/ })).toHaveAttribute('href', '/assets');
+    expect(toolsView.queryByRole('link', { name: /Drive/ })).not.toBeInTheDocument();
     expect(toolsView.queryByRole('link', { name: /Schedules/ })).not.toBeInTheDocument();
 
     allTab.focus();
     await user.keyboard('{ArrowRight}');
     expect(toolsView.getByRole('tab', { name: 'Create' })).toHaveAttribute('aria-selected', 'true');
-    expect(toolsView.queryByRole('link', { name: /Drive/ })).not.toBeInTheDocument();
+    expect(toolsView.queryByRole('link', { name: /Library/ })).not.toBeInTheDocument();
   });
 });

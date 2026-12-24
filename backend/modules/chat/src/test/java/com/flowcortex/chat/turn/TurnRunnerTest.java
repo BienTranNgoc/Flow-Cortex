@@ -67,6 +67,7 @@ class TurnRunnerTest {
     private final MemoryDue memoryDue = mock(MemoryDue.class);
     private final MessageSource messages = mock(MessageSource.class);
     private TurnRunner runner;
+    private Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
 
     private static LlmChatOutcome finished() {
         return new LlmChatOutcome.Finished("m", 5, 3, List.of());
@@ -84,7 +85,7 @@ class TurnRunnerTest {
         SurfaceProfiles profiles = new SurfaceProfiles(registry, List.of(
                 new SurfaceProfile(ChatSurface.MEMBER_CHAT, List.of("find_workflows"), profileRounds)));
         runner = new TurnRunner(store, events, chats, quota, telemetry, usageLedger, properties,
-                Clock.fixed(NOW, ZoneOffset.UTC), tools, profiles, new ToolDecider(registry, profiles),
+                clock, tools, profiles, new ToolDecider(registry, profiles),
                 JsonMapper.builder().build(), memberContext, memoryDue, messages);
         return runner;
     }
@@ -341,8 +342,85 @@ class TurnRunnerTest {
 
         runner(1, 1).start(job);
 
-        verify(tools, timeout(WAIT_MS)).call(eq(new ToolContext(job.ownerId(), job.conversationId(), photos)),
-                eq("find_workflows"), any());
+        org.mockito.ArgumentCaptor<ToolContext> context = org.mockito.ArgumentCaptor.forClass(ToolContext.class);
+        verify(tools, timeout(WAIT_MS)).call(context.capture(), eq("find_workflows"), any());
+        assertThat(context.getValue().ownerId()).isEqualTo(job.ownerId());
+        assertThat(context.getValue().conversationId()).isEqualTo(job.conversationId());
+        assertThat(context.getValue().attachments()).isEqualTo(photos);
+        assertThat(context.getValue().memberTexts()).containsExactly("hi");
+    }
+
+    /** A tool round whose call runs {@code during} against the turn and answers with {@code ending}. */
+    private void draftingTurn(java.util.function.Consumer<ToolContext.ScriptTurn> during, ToolResult.Ending ending) {
+        when(tools.call(any(), eq("find_workflows"), any())).thenAnswer(call -> {
+            during.accept(call.<ToolContext>getArgument(0).turn());
+            return new ToolResult("{}", false, ending);
+        });
+        when(llm.stream(any(), any())).thenReturn(new LlmChatOutcome.Finished("m", 1, 1,
+                List.of(new LlmChatOutcome.ToolCall("find_workflows", "{}", null))), finished());
+        when(store.finish(any(), anyString(), any(), any())).thenReturn(1);
+    }
+
+    @Test
+    void theAnswerRowSaysAScriptIsBeingWrittenAndTheThreadIsTold() {
+        alive();
+        when(store.activity(any(), any())).thenReturn(1);
+        draftingTurn(turn -> turn.writing(true), ToolResult.Ending.DRAFT_FAILED);
+        TurnJob job = job(NOW.plusSeconds(60));
+
+        runner(1, 1).start(job);
+
+        verify(store, timeout(WAIT_MS)).activity(job.assistantId(), "{\"activity\":\"video_script\"}");
+        verify(events, timeout(WAIT_MS).times(2)).updated(job.conversationId(), job.assistantId());
+    }
+
+    @Test
+    void aFailedDraftFailsTheTurnWithoutAskingTheModelAgainAndRefunds() {
+        alive();
+        draftingTurn(turn -> { }, ToolResult.Ending.DRAFT_FAILED);
+        TurnJob job = job(NOW.plusSeconds(60));
+
+        runner(1, 1).start(job);
+
+        verify(store, timeout(WAIT_MS)).finish(job.assistantId(), "failed", "", "{\"error\":\"video_script\"}");
+        verify(quota, timeout(WAIT_MS)).refund(job.ownerId(), DAY);
+        verify(llm, org.mockito.Mockito.times(1)).stream(any(), any());
+    }
+
+    @Test
+    void aStopSeenWhileTheScriptIsWrittenEndsTheTurnAsStopped() {
+        when(store.window(any(), anyInt(), anyInt())).thenReturn(
+                List.of(new Turn("user", "text", "done", "hi", null, null, null, null)));
+        // Read before the turn starts and before the call, then while the call is out.
+        when(store.stopRequested(any())).thenReturn(Optional.of(false), Optional.of(false), Optional.of(true));
+        java.util.concurrent.atomic.AtomicBoolean seen = new java.util.concurrent.atomic.AtomicBoolean();
+        draftingTurn(turn -> seen.set(turn.stoppedNow()), ToolResult.Ending.STOPPED);
+        TurnJob job = job(NOW.plusSeconds(60));
+
+        runner(1, 1).start(job);
+
+        verify(store, timeout(WAIT_MS)).finish(job.assistantId(), "stopped", "", null);
+        assertThat(seen).isTrue();
+        verify(llm, org.mockito.Mockito.times(1)).stream(any(), any());
+        verify(quota, never()).refund(any(), any());
+    }
+
+    @Test
+    void aDeadlinePassedWhileTheScriptIsWrittenFailsTheTurnAsTimeout() {
+        alive();
+        clock = mock(Clock.class);
+        when(clock.instant()).thenReturn(NOW);
+        java.util.concurrent.atomic.AtomicBoolean seen = new java.util.concurrent.atomic.AtomicBoolean();
+        draftingTurn(turn -> {
+            when(clock.instant()).thenReturn(NOW.plusSeconds(120));
+            seen.set(turn.stopped());
+        }, ToolResult.Ending.STOPPED);
+        TurnJob job = job(NOW.plusSeconds(60));
+
+        runner(1, 1).start(job);
+
+        verify(store, timeout(WAIT_MS)).finish(job.assistantId(), "failed", "", "{\"error\":\"timeout\"}");
+        assertThat(seen).isTrue();
     }
 
     private void cardOnlyTurn() {
@@ -365,6 +443,21 @@ class TurnRunnerTest {
 
         verify(store, timeout(WAIT_MS)).finish(job.assistantId(), "done", "Hay xem the", null);
         verify(events, timeout(WAIT_MS)).delta(job.conversationId(), job.assistantId(), 0, "Hay xem the");
+    }
+
+    @Test
+    void aTurnThatEndsOnAScriptCardInvitesTheMemberToReadItNotToConfirmIt() {
+        cardOnlyTurn();
+        when(tools.call(any(), eq("find_workflows"), any())).thenAnswer(call -> {
+            call.<ToolContext>getArgument(0).turn().writing(true);
+            return new ToolResult("{}", true);
+        });
+        when(messages.getMessage(eq("chat.turn.scriptFallback"), any(), any(), any())).thenReturn("Read it");
+        TurnJob job = job(NOW.plusSeconds(60));
+
+        runner(1, 1, 1).start(job);
+
+        verify(store, timeout(WAIT_MS)).finish(job.assistantId(), "done", "Read it", null);
     }
 
     @Test

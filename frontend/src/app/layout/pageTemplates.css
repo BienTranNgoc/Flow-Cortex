@@ -272,12 +272,6 @@
   justify-content: center;
 }
 
-.drive-items__footer .drive-pagination {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
-}
-
 /* ===== T3: Detail & Execution (Sticky Header + 68% / 32% Split) ========== */
 
 .page-detail-header {

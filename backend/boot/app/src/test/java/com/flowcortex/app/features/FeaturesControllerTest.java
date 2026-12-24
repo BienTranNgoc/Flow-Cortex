@@ -32,7 +32,8 @@ class FeaturesControllerTest {
                 new Reading("telegramDelivery", null, false),
                 new Reading("emailDelivery", null, true),
                 new Reading("slackDelivery", null, false),
-                new Reading("simulatedTopups", null, true)));
+                new Reading("simulatedTopups", null, true),
+                new Reading("cvStudio", null, true)));
 
         FeaturesController.FeaturesResponse response = new FeaturesController(catalog).features();
 
@@ -55,6 +56,7 @@ class FeaturesControllerTest {
         assertThat(response.emailDelivery()).isTrue();
         assertThat(response.slackDelivery()).isFalse();
         assertThat(response.simulatedTopups()).isTrue();
+        assertThat(response.cvStudio()).isTrue();
     }
 
     @Test

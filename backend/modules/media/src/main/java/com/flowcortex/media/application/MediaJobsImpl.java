@@ -646,39 +646,6 @@ class MediaJobsImpl implements MediaJobs {
         return new UploadRejectedException("uploadId", invalidContentDetail(UploadPurpose.CONTENT_MEDIA, kind));
     }
 
-    @Override
-    @Transactional(propagation = Propagation.NEVER)
-    public StoredDriveFile keepDriveFile(UUID ownerId, UUID uploadId, String contentType, UUID spaceId,
-            UUID itemId) {
-        if (!properties.enabled()) {
-            throw new MediaStoreUnavailableException("Media is switched off; no Drive file is kept", null);
-        }
-        try {
-            return keepRegisteredDriveFile(ownerId, uploadId, contentType, spaceId, itemId);
-        } catch (SdkException e) {
-            LOG.warn("Drive file not kept: upload={} space={} item={}", uploadId, spaceId, itemId, e);
-            throw new MediaStoreUnavailableException("Drive file not kept: the object store did not answer", e);
-        }
-    }
-
-    private StoredDriveFile keepRegisteredDriveFile(UUID ownerId, UUID uploadId, String contentType, UUID spaceId,
-            UUID itemId) {
-        MediaAsset asset = registerUpload(UploadPurpose.DRIVE_ITEM, ownerId, uploadId,
-                List.copyOf(purposes.mimeTypes(UploadPurpose.DRIVE_ITEM).keySet()), null);
-        if (!asset.getKind().equals(contentType)) {
-            LOG.info("Drive file refused: asset={} kind={} declared={}", asset.getId(), asset.getKind(), contentType);
-            throw new UploadRejectedException("contentType", new LocalizedMessage("drive.contentType.mismatch"));
-        }
-        String bucket = properties.s3().bucket();
-        String targetKey = DRIVE_PREFIX + spaceId + "/" + itemId;
-        long bytes = copyPending(UploadPurpose.DRIVE_ITEM, asset, targetKey);
-        if (properties.upload().contentCheck().enabled()) {
-            checkContent(asset.getKind(), bucket, targetKey);
-        }
-        return new StoredDriveFile(bucket, targetKey, itemId + "." + extensionOf(asset.getMimeType()),
-                asset.getMimeType(), bytes, asset.getKind());
-    }
-
     /**
      * Copies a registered upload to {@code targetKey} of the media bucket, tagged pending: an image is read,
      * checked and written without its metadata, anything else is copied server-side.

@@ -33,7 +33,6 @@ public final class CvDeterministicAuditor {
         }
     }
 
-    private static final Pattern EMAIL = Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
     private static final Pattern PHONE = Pattern.compile("(?:\\+?\\d[\\d\\s().-]{7,}\\d)");
     private static final Pattern PROFILE_LINK = Pattern.compile(
             "(?:github\\.com|linkedin\\.com|gitlab\\.com|bitbucket\\.org|portfolio|https?://)",
@@ -107,7 +106,7 @@ public final class CvDeterministicAuditor {
     }
 
     private static AtsCheck checkContactInfo(String text, boolean en) {
-        boolean hasEmail = EMAIL.matcher(text).find();
+        boolean hasEmail = CvValidityGate.EMAIL.matcher(text).find();
         boolean hasPhone = PHONE.matcher(text).find();
         boolean hasLink = PROFILE_LINK.matcher(text).find();
         if (hasEmail && hasPhone && hasLink) {

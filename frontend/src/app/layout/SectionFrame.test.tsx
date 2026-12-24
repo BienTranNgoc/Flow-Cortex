@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Outlet, Route, Routes, useOutletContext } from 'react-router-dom';
 import { SectionFrame } from './SectionFrame';
 
-vi.mock('../useFeatures', () => ({ useFeatures: () => ({ drive: false, trash: false }) }));
+vi.mock('../useFeatures', () => ({ useFeatures: () => ({ trash: false }) }));
 
 function Preferences() {
   return <p>{useOutletContext<string>()}</p>;

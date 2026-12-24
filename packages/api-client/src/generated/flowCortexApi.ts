@@ -513,6 +513,76 @@ export interface AccessTokenResponse {
   expiresIn?: number;
 }
 
+export interface CvItem {
+  id: string;
+  bullet: boolean;
+  text: string;
+}
+
+export interface CvSection {
+  id: string;
+  kind: string;
+  title: string;
+  items: CvItem[];
+}
+
+export interface CvSuggestionState {
+  suggestionId: string;
+  status: string;
+  /** @nullable */
+  itemId?: string | null;
+  /** @nullable */
+  before?: string | null;
+  /** @nullable */
+  after?: string | null;
+}
+
+export type SaveCvDocumentRequestKeepVersion =
+  (typeof SaveCvDocumentRequestKeepVersion)[keyof typeof SaveCvDocumentRequestKeepVersion];
+
+export const SaveCvDocumentRequestKeepVersion = {
+  BEFORE_APPLY_ALL: 'BEFORE_APPLY_ALL',
+  BEFORE_OVERWRITE: 'BEFORE_OVERWRITE',
+} as const;
+
+export interface SaveCvDocumentRequest {
+  revision: number;
+  sections: CvSection[];
+  states?: CvSuggestionState[];
+  keepVersion?: SaveCvDocumentRequestKeepVersion;
+}
+
+export interface CvSuggestionPlace {
+  itemId: string;
+  start: number;
+  length: number;
+}
+
+export interface CvSuggestion {
+  id: string;
+  section: string;
+  original: string;
+  improved: string;
+  reason: string;
+  places: CvSuggestionPlace[];
+  /** @nullable */
+  openedItemId?: string | null;
+  hasBlank: boolean;
+  unsupportedNumbers: string[];
+}
+
+export interface CvDocumentView {
+  id: string;
+  runId: string;
+  title: string;
+  revision: number;
+  createdAt: string;
+  updatedAt: string;
+  sections: CvSection[];
+  states: CvSuggestionState[];
+  suggestions: CvSuggestion[];
+}
+
 export interface CommunityPostText {
   /**
    * @minLength 0
@@ -705,6 +775,59 @@ export interface ChatMessageFeedback {
    * @nullable
    */
   reason?: string | null;
+}
+
+export interface Attachment {
+  uploadId?: string;
+  fileName?: string;
+}
+
+export interface ChatScriptScene {
+  id?: string;
+  narration?: string;
+  source?: string;
+  uploadId?: string;
+  picture?: string;
+}
+
+export interface ChatScriptSave {
+  revision?: number;
+  title?: string;
+  audio?: string;
+  /** @maxItems 10 */
+  photos?: Attachment[];
+  /** @maxItems 6 */
+  scenes?: ChatScriptScene[];
+}
+
+/**
+ * Card or run payload; shape depends on kind
+ * @nullable
+ */
+export type ChatMessagePayload = { [key: string]: unknown } | null;
+
+export interface ChatMessage {
+  id?: string;
+  seq?: number;
+  role?: string;
+  kind?: string;
+  body?: string;
+  /**
+   * Card or run payload; shape depends on kind
+   * @nullable
+   */
+  payload?: ChatMessagePayload;
+  status?: string;
+  createdAt?: string;
+  /**
+   * The caller's rating of this answer; null without one
+   * @nullable
+   */
+  feedback?: ChatMessageFeedback;
+}
+
+export interface ChatCardParked {
+  parked: boolean;
 }
 
 export interface ProfileUpdateRequest {
@@ -3213,92 +3336,6 @@ export interface DubRuleResponse {
   createdAt: string;
 }
 
-export interface DriveUploadRequest {
-  /**
-   * @minLength 0
-   * @maxLength 255
-   */
-  fileName: string;
-  size: number;
-}
-
-export type DriveUploadResponseHeaders = { [key: string]: string };
-
-export interface DriveUploadResponse {
-  uploadId: string;
-  url: string;
-  method: string;
-  headers: DriveUploadResponseHeaders;
-  expiresAt: string;
-  maxBytes: number;
-}
-
-export type CreateDriveItemRequestContentType =
-  (typeof CreateDriveItemRequestContentType)[keyof typeof CreateDriveItemRequestContentType];
-
-export const CreateDriveItemRequestContentType = {
-  text: 'text',
-  image: 'image',
-  video: 'video',
-  audio: 'audio',
-} as const;
-
-export interface RunOutputRef {
-  runId: string;
-  stepOrder: number;
-  /**
-   * @minLength 0
-   * @maxLength 255
-   */
-  name: string;
-}
-
-export interface CreateDriveItemRequest {
-  name: string;
-  contentType: CreateDriveItemRequestContentType;
-  semanticRole: string;
-  textValue?: string;
-  uploadId?: string;
-  runOutput?: RunOutputRef;
-}
-
-export type DriveItemResponseContentType =
-  (typeof DriveItemResponseContentType)[keyof typeof DriveItemResponseContentType];
-
-export const DriveItemResponseContentType = {
-  text: 'text',
-  image: 'image',
-  video: 'video',
-  audio: 'audio',
-} as const;
-
-export type DriveItemResponseSource =
-  (typeof DriveItemResponseSource)[keyof typeof DriveItemResponseSource];
-
-export const DriveItemResponseSource = {
-  text: 'text',
-  upload: 'upload',
-  run_output: 'run_output',
-} as const;
-
-export interface DriveItemResponse {
-  id: string;
-  name: string;
-  contentType: DriveItemResponseContentType;
-  semanticRole: string;
-  source: DriveItemResponseSource;
-  textValue?: string;
-  url?: string;
-  urlExpiresAt?: string;
-  fileName?: string;
-  mimeType?: string;
-  sizeBytes?: number;
-  runId?: string;
-  stepOrder?: number;
-  createdAt: string;
-  updatedAt: string;
-}
-
 export interface JsonNode {}
 
 export interface CheckRequest {
@@ -3318,6 +3355,28 @@ export interface RecommendJobsRequest {
   topSkills?: string[];
   location?: string;
   lang?: string;
+}
+
+export interface OpenCvDocumentForm {
+  runId: string;
+  cvFile?: Blob;
+  cvText?: string;
+}
+
+export interface CvDocumentContent {
+  sections?: CvSection[];
+  states?: CvSuggestionState[];
+}
+
+export interface CvVersionSummary {
+  id: number;
+  revision: number;
+  reason: string;
+  createdAt: string;
+}
+
+export interface RestoreCvVersionRequest {
+  revision: number;
 }
 
 export interface TelegramRefreshChatsRequest {
@@ -3484,11 +3543,6 @@ export interface CommunityBlock {
   blockedAt: string;
 }
 
-export interface Attachment {
-  uploadId?: string;
-  fileName?: string;
-}
-
 export interface ChatFirstMessage {
   /**
    * @minLength 1
@@ -3503,26 +3557,6 @@ export interface ChatConversationCreate {
   /** @maxLength 80 */
   title?: string;
   firstMessage: ChatFirstMessage;
-}
-
-export interface ChatMessage {
-  id?: string;
-  seq?: number;
-  role?: string;
-  kind?: string;
-  body?: string;
-  /**
-   * Card or run payload; shape depends on kind
-   * @nullable
-   */
-  payload?: JsonNode | null;
-  status?: string;
-  createdAt?: string;
-  /**
-   * The caller's rating of this answer; null without one
-   * @nullable
-   */
-  feedback?: ChatMessageFeedback;
 }
 
 export interface ChatConversationCreated {
@@ -3552,6 +3586,22 @@ export interface ChatMessageSent {
   assistantMessageId?: string;
 }
 
+export interface ChatScriptPriceRequest {
+  revision?: number;
+}
+
+export interface ChatScriptPriceStep {
+  order?: number;
+  type?: string;
+  credits?: number;
+}
+
+export interface ChatScriptPrice {
+  revision?: number;
+  totalCredits?: number;
+  steps?: ChatScriptPriceStep[];
+}
+
 export interface ChatCardAdVideo {
   productName?: string;
   description?: string;
@@ -3565,6 +3615,8 @@ export interface ChatCardConfirm {
   adVideo?: ChatCardAdVideo;
   /** @maxItems 10 */
   attachments?: Attachment[];
+  revision?: number;
+  agreedCredits?: number;
 }
 
 export interface ChatCardConfirmed {
@@ -5012,12 +5064,6 @@ export interface UpdateEntityRequest {
   tags?: string[];
   /** @nullable */
   categoryLabel?: string | null;
-}
-
-export interface UpdateDriveItemRequest {
-  name?: string;
-  semanticRole?: string;
-  textValue?: string;
 }
 
 export interface UsageRequest {
@@ -6502,6 +6548,7 @@ export interface FeaturesResponse {
   emailDelivery: boolean;
   slackDelivery: boolean;
   simulatedTopups: boolean;
+  cvStudio: boolean;
 }
 
 export interface EntityKindCounts {
@@ -6609,38 +6656,6 @@ export interface EmailLinkView {
   maskedEmail: string;
 }
 
-export interface RunOutputView {
-  runId: string;
-  stepOrder: number;
-  name: string;
-}
-
-export type SuggestionResponseKind =
-  (typeof SuggestionResponseKind)[keyof typeof SuggestionResponseKind];
-
-export const SuggestionResponseKind = {
-  text: 'text',
-  image: 'image',
-  video: 'video',
-  audio: 'audio',
-} as const;
-
-export interface SuggestionResponse {
-  id: string;
-  kind: SuggestionResponseKind;
-  previewText: string;
-  textValue?: string;
-  tooLong: boolean;
-  roleHint?: string;
-  workflowName: string;
-  stepType?: string;
-  runId: string;
-  at: string;
-  runOutput?: RunOutputView;
-  url?: string;
-  urlExpiresAt?: string;
-}
-
 export type MemoryEntryResponseKind =
   (typeof MemoryEntryResponseKind)[keyof typeof MemoryEntryResponseKind];
 
@@ -6686,11 +6701,21 @@ export interface MemoryTextResponse {
   text: string;
 }
 
-export interface PageViewDriveItemResponse {
-  items: DriveItemResponse[];
-  page: number;
-  size: number;
-  total: number;
+export interface CvDocumentSummary {
+  id: string;
+  runId: string;
+  title: string;
+  revision: number;
+  updatedAt: string;
+}
+
+export interface CvVersionView {
+  id: number;
+  revision: number;
+  reason: string;
+  createdAt: string;
+  sections: CvSection[];
+  states: CvSuggestionState[];
 }
 
 export interface TopupCreditResponse {
@@ -8762,21 +8787,6 @@ export type OneClickUnsubscribeEmailLinkParams = {
   src?: string;
 };
 
-export type ListDriveItemsParams = {
-  /**
-   * @minimum 0
-   * @maximum 21474836
-   */
-  page?: number;
-  /**
-   * @minimum 1
-   * @maximum 100
-   */
-  size?: number;
-  role?: string;
-  contentType?: string;
-};
-
 export type CheckCvParams = {
   cvText?: string;
   jobDescription?: string;
@@ -8785,6 +8795,10 @@ export type CheckCvParams = {
 
 export type CheckCvBodyOne = {
   cvFile?: Blob | File;
+};
+
+export type ListCvDocumentsParams = {
+  runId?: string;
 };
 
 export type ListCommunityPostsParams = {
@@ -9438,14 +9452,6 @@ export type ListEntityLabelsParams = {
 
 export type ListEntityCategoriesParams = {
   q?: string;
-  /**
-   * @minimum 1
-   * @maximum 50
-   */
-  limit?: number;
-};
-
-export type ListDriveSuggestionsParams = {
   /**
    * @minimum 1
    * @maximum 50
@@ -11544,6 +11550,100 @@ export const setPassword = async (
   });
 };
 
+export type getCvDocumentResponse200 = {
+  data: CvDocumentView;
+  status: 200;
+};
+
+export type getCvDocumentResponseSuccess = getCvDocumentResponse200 & {
+  headers: Headers;
+};
+export type getCvDocumentResponse = getCvDocumentResponseSuccess;
+
+export const getGetCvDocumentUrl = (id: string) => {
+  return `/api/v1/cv-check/documents/${id}`;
+};
+
+export const getCvDocument = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getCvDocumentResponse> => {
+  return customFetch<getCvDocumentResponse>(getGetCvDocumentUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type saveCvDocumentResponse200 = {
+  data: CvDocumentView;
+  status: 200;
+};
+
+export type saveCvDocumentResponseSuccess = saveCvDocumentResponse200 & {
+  headers: Headers;
+};
+export type saveCvDocumentResponse = saveCvDocumentResponseSuccess;
+
+export const getSaveCvDocumentUrl = (id: string) => {
+  return `/api/v1/cv-check/documents/${id}`;
+};
+
+export const saveCvDocument = async (
+  id: string,
+  saveCvDocumentRequest: SaveCvDocumentRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<saveCvDocumentResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<saveCvDocumentResponse>(getSaveCvDocumentUrl(id), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(saveCvDocumentRequest),
+  });
+};
+
+export type deleteCvDocumentResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteCvDocumentResponseSuccess = deleteCvDocumentResponse204 & {
+  headers: Headers;
+};
+export type deleteCvDocumentResponse = deleteCvDocumentResponseSuccess;
+
+export const getDeleteCvDocumentUrl = (id: string) => {
+  return `/api/v1/cv-check/documents/${id}`;
+};
+
+export const deleteCvDocument = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteCvDocumentResponse> => {
+  return customFetch<deleteCvDocumentResponse>(getDeleteCvDocumentUrl(id), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
 export type getCommunityPostResponse200 = {
   data: CommunityPost;
   status: 200;
@@ -12567,6 +12667,142 @@ export const unrateChatMessage = async (
       method: 'DELETE',
     },
   );
+};
+
+export type saveChatScriptResponse200 = {
+  data: ChatMessage;
+  status: 200;
+};
+
+export type saveChatScriptResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type saveChatScriptResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type saveChatScriptResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type saveChatScriptResponseSuccess = saveChatScriptResponse200 & {
+  headers: Headers;
+};
+export type saveChatScriptResponseError = (
+  saveChatScriptResponse400 | saveChatScriptResponse404 | saveChatScriptResponse409
+) & {
+  headers: Headers;
+};
+
+export type saveChatScriptResponse = saveChatScriptResponseSuccess | saveChatScriptResponseError;
+
+export const getSaveChatScriptUrl = (conversationId: string, messageId: string) => {
+  return `/api/v1/chat/conversations/${conversationId}/cards/${messageId}/script`;
+};
+
+export const saveChatScript = async (
+  conversationId: string,
+  messageId: string,
+  chatScriptSave: ChatScriptSave,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<saveChatScriptResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<saveChatScriptResponse>(getSaveChatScriptUrl(conversationId, messageId), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(chatScriptSave),
+  });
+};
+
+export type parkChatCardResponse200 = {
+  data: ChatMessage;
+  status: 200;
+};
+
+export type parkChatCardResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type parkChatCardResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type parkChatCardResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type parkChatCardResponseSuccess = parkChatCardResponse200 & {
+  headers: Headers;
+};
+export type parkChatCardResponseError = (
+  parkChatCardResponse400 | parkChatCardResponse404 | parkChatCardResponse409
+) & {
+  headers: Headers;
+};
+
+export type parkChatCardResponse = parkChatCardResponseSuccess | parkChatCardResponseError;
+
+export const getParkChatCardUrl = (conversationId: string, messageId: string) => {
+  return `/api/v1/chat/conversations/${conversationId}/cards/${messageId}/parked`;
+};
+
+export const parkChatCard = async (
+  conversationId: string,
+  messageId: string,
+  chatCardParked: ChatCardParked,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<parkChatCardResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<parkChatCardResponse>(getParkChatCardUrl(conversationId, messageId), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(chatCardParked),
+  });
 };
 
 export type getOwnProfileResponse200 = {
@@ -20426,51 +20662,6 @@ export const saveDubRule = async (
   });
 };
 
-export type requestDriveUploadResponse201 = {
-  data: DriveUploadResponse;
-  status: 201;
-};
-
-export type requestDriveUploadResponseSuccess = requestDriveUploadResponse201 & {
-  headers: Headers;
-};
-export type requestDriveUploadResponse = requestDriveUploadResponseSuccess;
-
-export const getRequestDriveUploadUrl = () => {
-  return `/api/v1/drive/uploads`;
-};
-
-export const requestDriveUpload = async (
-  driveUploadRequest: DriveUploadRequest,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<requestDriveUploadResponse> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-  return customFetch<requestDriveUploadResponse>(getRequestDriveUploadUrl(), {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(driveUploadRequest),
-  });
-};
-
 export type pinDriveMemoryResponse204 = {
   data: void;
   status: 204;
@@ -20540,87 +20731,6 @@ export const hideDriveMemory = async (
   return customFetch<hideDriveMemoryResponse>(getHideDriveMemoryUrl(id), {
     ...options,
     method: 'POST',
-  });
-};
-
-export type listDriveItemsResponse200 = {
-  data: PageViewDriveItemResponse;
-  status: 200;
-};
-
-export type listDriveItemsResponseSuccess = listDriveItemsResponse200 & {
-  headers: Headers;
-};
-export type listDriveItemsResponse = listDriveItemsResponseSuccess;
-
-export const getListDriveItemsUrl = (params?: ListDriveItemsParams) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value));
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0
-    ? `/api/v1/drive/items?${stringifiedParams}`
-    : `/api/v1/drive/items`;
-};
-
-export const listDriveItems = async (
-  params?: ListDriveItemsParams,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<listDriveItemsResponse> => {
-  return customFetch<listDriveItemsResponse>(getListDriveItemsUrl(params), {
-    ...options,
-    method: 'GET',
-  });
-};
-
-export type createDriveItemResponse201 = {
-  data: DriveItemResponse;
-  status: 201;
-};
-
-export type createDriveItemResponseSuccess = createDriveItemResponse201 & {
-  headers: Headers;
-};
-export type createDriveItemResponse = createDriveItemResponseSuccess;
-
-export const getCreateDriveItemUrl = () => {
-  return `/api/v1/drive/items`;
-};
-
-export const createDriveItem = async (
-  createDriveItemRequest: CreateDriveItemRequest,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<createDriveItemResponse> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-  return customFetch<createDriveItemResponse>(getCreateDriveItemUrl(), {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(createDriveItemRequest),
   });
 };
 
@@ -20750,6 +20860,226 @@ export const recommendJobsForCv = async (
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(recommendJobsRequest),
   });
+};
+
+export type listCvDocumentsResponse200 = {
+  data: CvDocumentSummary[];
+  status: 200;
+};
+
+export type listCvDocumentsResponseSuccess = listCvDocumentsResponse200 & {
+  headers: Headers;
+};
+export type listCvDocumentsResponse = listCvDocumentsResponseSuccess;
+
+export const getListCvDocumentsUrl = (params?: ListCvDocumentsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/cv-check/documents?${stringifiedParams}`
+    : `/api/v1/cv-check/documents`;
+};
+
+export const listCvDocuments = async (
+  params?: ListCvDocumentsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listCvDocumentsResponse> => {
+  return customFetch<listCvDocumentsResponse>(getListCvDocumentsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type openCvDocumentResponse200 = {
+  data: CvDocumentView;
+  status: 200;
+};
+
+export type openCvDocumentResponse201 = {
+  data: CvDocumentView;
+  status: 201;
+};
+
+export type openCvDocumentResponseSuccess = (
+  openCvDocumentResponse200 | openCvDocumentResponse201
+) & {
+  headers: Headers;
+};
+export type openCvDocumentResponse = openCvDocumentResponseSuccess;
+
+export const getOpenCvDocumentUrl = () => {
+  return `/api/v1/cv-check/documents`;
+};
+
+export const openCvDocument = async (
+  openCvDocumentForm: OpenCvDocumentForm,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<openCvDocumentResponse> => {
+  const formData = new FormData();
+  formData.append(`runId`, openCvDocumentForm.runId);
+  if (openCvDocumentForm.cvFile !== undefined) {
+    formData.append(`cvFile`, openCvDocumentForm.cvFile);
+  }
+  if (openCvDocumentForm.cvText !== undefined) {
+    formData.append(`cvText`, openCvDocumentForm.cvText);
+  }
+
+  return customFetch<openCvDocumentResponse>(getOpenCvDocumentUrl(), {
+    ...options,
+    method: 'POST',
+    body: formData,
+  });
+};
+
+export type deleteAllCvDocumentsResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteAllCvDocumentsResponseSuccess = deleteAllCvDocumentsResponse204 & {
+  headers: Headers;
+};
+export type deleteAllCvDocumentsResponse = deleteAllCvDocumentsResponseSuccess;
+
+export const getDeleteAllCvDocumentsUrl = () => {
+  return `/api/v1/cv-check/documents`;
+};
+
+export const deleteAllCvDocuments = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteAllCvDocumentsResponse> => {
+  return customFetch<deleteAllCvDocumentsResponse>(getDeleteAllCvDocumentsUrl(), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type listCvDocumentVersionsResponse200 = {
+  data: CvVersionSummary[];
+  status: 200;
+};
+
+export type listCvDocumentVersionsResponseSuccess = listCvDocumentVersionsResponse200 & {
+  headers: Headers;
+};
+export type listCvDocumentVersionsResponse = listCvDocumentVersionsResponseSuccess;
+
+export const getListCvDocumentVersionsUrl = (id: string) => {
+  return `/api/v1/cv-check/documents/${id}/versions`;
+};
+
+export const listCvDocumentVersions = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listCvDocumentVersionsResponse> => {
+  return customFetch<listCvDocumentVersionsResponse>(getListCvDocumentVersionsUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type keepCvDocumentVersionResponse200 = {
+  data: CvVersionSummary;
+  status: 200;
+};
+
+export type keepCvDocumentVersionResponseSuccess = keepCvDocumentVersionResponse200 & {
+  headers: Headers;
+};
+export type keepCvDocumentVersionResponse = keepCvDocumentVersionResponseSuccess;
+
+export const getKeepCvDocumentVersionUrl = (id: string) => {
+  return `/api/v1/cv-check/documents/${id}/versions`;
+};
+
+export const keepCvDocumentVersion = async (
+  id: string,
+  cvDocumentContent: CvDocumentContent,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<keepCvDocumentVersionResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<keepCvDocumentVersionResponse>(getKeepCvDocumentVersionUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(cvDocumentContent),
+  });
+};
+
+export type restoreCvDocumentVersionResponse200 = {
+  data: CvDocumentView;
+  status: 200;
+};
+
+export type restoreCvDocumentVersionResponseSuccess = restoreCvDocumentVersionResponse200 & {
+  headers: Headers;
+};
+export type restoreCvDocumentVersionResponse = restoreCvDocumentVersionResponseSuccess;
+
+export const getRestoreCvDocumentVersionUrl = (id: string, versionId: number) => {
+  return `/api/v1/cv-check/documents/${id}/versions/${versionId}/restore`;
+};
+
+export const restoreCvDocumentVersion = async (
+  id: string,
+  versionId: number,
+  restoreCvVersionRequest: RestoreCvVersionRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<restoreCvDocumentVersionResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<restoreCvDocumentVersionResponse>(
+    getRestoreCvDocumentVersionUrl(id, versionId),
+    {
+      ...options,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+      body: JSON.stringify(restoreCvVersionRequest),
+    },
+  );
 };
 
 export type refreshTelegramChatsResponse200 = {
@@ -21946,6 +22276,82 @@ export const editChatMessage = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(chatSendMessage),
+  });
+};
+
+export type priceChatScriptResponse200 = {
+  data: ChatScriptPrice;
+  status: 200;
+};
+
+export type priceChatScriptResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type priceChatScriptResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type priceChatScriptResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type priceChatScriptResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type priceChatScriptResponseSuccess = priceChatScriptResponse200 & {
+  headers: Headers;
+};
+export type priceChatScriptResponseError = (
+  | priceChatScriptResponse400
+  | priceChatScriptResponse404
+  | priceChatScriptResponse409
+  | priceChatScriptResponse503
+) & {
+  headers: Headers;
+};
+
+export type priceChatScriptResponse = priceChatScriptResponseSuccess | priceChatScriptResponseError;
+
+export const getPriceChatScriptUrl = (conversationId: string, messageId: string) => {
+  return `/api/v1/chat/conversations/${conversationId}/cards/${messageId}/price`;
+};
+
+export const priceChatScript = async (
+  conversationId: string,
+  messageId: string,
+  chatScriptPriceRequest: ChatScriptPriceRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<priceChatScriptResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<priceChatScriptResponse>(getPriceChatScriptUrl(conversationId, messageId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(chatScriptPriceRequest),
   });
 };
 
@@ -27858,100 +28264,6 @@ export const updateEntity = async (
   });
 };
 
-export type getDriveItemResponse200 = {
-  data: DriveItemResponse;
-  status: 200;
-};
-
-export type getDriveItemResponseSuccess = getDriveItemResponse200 & {
-  headers: Headers;
-};
-export type getDriveItemResponse = getDriveItemResponseSuccess;
-
-export const getGetDriveItemUrl = (id: string) => {
-  return `/api/v1/drive/items/${id}`;
-};
-
-export const getDriveItem = async (
-  id: string,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<getDriveItemResponse> => {
-  return customFetch<getDriveItemResponse>(getGetDriveItemUrl(id), {
-    ...options,
-    method: 'GET',
-  });
-};
-
-export type deleteDriveItemResponse204 = {
-  data: void;
-  status: 204;
-};
-
-export type deleteDriveItemResponseSuccess = deleteDriveItemResponse204 & {
-  headers: Headers;
-};
-export type deleteDriveItemResponse = deleteDriveItemResponseSuccess;
-
-export const getDeleteDriveItemUrl = (id: string) => {
-  return `/api/v1/drive/items/${id}`;
-};
-
-export const deleteDriveItem = async (
-  id: string,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<deleteDriveItemResponse> => {
-  return customFetch<deleteDriveItemResponse>(getDeleteDriveItemUrl(id), {
-    ...options,
-    method: 'DELETE',
-  });
-};
-
-export type updateDriveItemResponse200 = {
-  data: DriveItemResponse;
-  status: 200;
-};
-
-export type updateDriveItemResponseSuccess = updateDriveItemResponse200 & {
-  headers: Headers;
-};
-export type updateDriveItemResponse = updateDriveItemResponseSuccess;
-
-export const getUpdateDriveItemUrl = (id: string) => {
-  return `/api/v1/drive/items/${id}`;
-};
-
-export const updateDriveItem = async (
-  id: string,
-  updateDriveItemRequest: UpdateDriveItemRequest,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<updateDriveItemResponse> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-  return customFetch<updateDriveItemResponse>(getUpdateDriveItemUrl(id), {
-    ...options,
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(updateDriveItemRequest),
-  });
-};
-
 export type disconnectConnectorResponse200 = {
   data: void;
   status: 200;
@@ -31926,42 +32238,6 @@ export const viewEmailLink = async (
   });
 };
 
-export type listDriveSuggestionsResponse200 = {
-  data: SuggestionResponse[];
-  status: 200;
-};
-
-export type listDriveSuggestionsResponseSuccess = listDriveSuggestionsResponse200 & {
-  headers: Headers;
-};
-export type listDriveSuggestionsResponse = listDriveSuggestionsResponseSuccess;
-
-export const getListDriveSuggestionsUrl = (params?: ListDriveSuggestionsParams) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value));
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0
-    ? `/api/v1/drive/suggestions?${stringifiedParams}`
-    : `/api/v1/drive/suggestions`;
-};
-
-export const listDriveSuggestions = async (
-  params?: ListDriveSuggestionsParams,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<listDriveSuggestionsResponse> => {
-  return customFetch<listDriveSuggestionsResponse>(getListDriveSuggestionsUrl(params), {
-    ...options,
-    method: 'GET',
-  });
-};
-
 export type listDriveMemoryResponse200 = {
   data: MemoryListResponse;
   status: 200;
@@ -32026,6 +32302,31 @@ export const getDriveMemoryText = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<getDriveMemoryTextResponse> => {
   return customFetch<getDriveMemoryTextResponse>(getGetDriveMemoryTextUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getCvDocumentVersionResponse200 = {
+  data: CvVersionView;
+  status: 200;
+};
+
+export type getCvDocumentVersionResponseSuccess = getCvDocumentVersionResponse200 & {
+  headers: Headers;
+};
+export type getCvDocumentVersionResponse = getCvDocumentVersionResponseSuccess;
+
+export const getGetCvDocumentVersionUrl = (id: string, versionId: number) => {
+  return `/api/v1/cv-check/documents/${id}/versions/${versionId}`;
+};
+
+export const getCvDocumentVersion = async (
+  id: string,
+  versionId: number,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getCvDocumentVersionResponse> => {
+  return customFetch<getCvDocumentVersionResponse>(getGetCvDocumentVersionUrl(id, versionId), {
     ...options,
     method: 'GET',
   });

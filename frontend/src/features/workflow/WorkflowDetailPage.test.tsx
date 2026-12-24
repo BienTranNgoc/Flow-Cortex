@@ -178,8 +178,6 @@ describe('WorkflowDetailPage', () => {
       renderForm(THREE);
 
       const pipeline = await screen.findByRole('region', { name: 'Steps' });
-      // Beside the start panel a row would leave no room for the names.
-      expect(pipeline).toHaveAttribute('data-layout', 'stack');
       const items = within(pipeline).getAllByRole('listitem');
       expect(items.map((item) => item.textContent)).toEqual([
         expect.stringContaining('Check the file'),
@@ -199,6 +197,21 @@ describe('WorkflowDetailPage', () => {
       const pipeline = await screen.findByRole('region', { name: 'Steps' });
       expect(pipeline).toHaveTextContent('Inspect the file');
       expect(pipeline).not.toHaveTextContent('check_video');
+    });
+
+    it('mark a QA review as needing a review, and no other step', async () => {
+      renderForm({
+        ...THREE,
+        steps: [
+          { id: 'ws1', stepOrder: 1, name: 'Check the file', type: 'probe', mode: 'remote' },
+          { id: 'ws2', stepOrder: 2, name: 'Answer questions', type: 'qa.review', mode: 'inline' },
+        ],
+      });
+
+      const pipeline = await screen.findByRole('region', { name: 'Steps' });
+      const [check, review] = within(pipeline).getAllByRole('listitem');
+      expect(within(review!).getByText('Needs review')).toBeInTheDocument();
+      expect(within(check!).queryByText('Needs review')).not.toBeInTheDocument();
     });
 
     it('draw no pipeline for a workflow with no steps', async () => {

@@ -1,11 +1,11 @@
 {
   "empty": {
-    "title": "No results in your memory yet",
+    "title": "No results from completed runs yet",
     "noMatchTitle": "No result matches",
     "clear": "Clear filters"
   },
   "toolbar": {
-    "label": "Search and filter Memory",
+    "label": "Search and filter the result history",
     "search": "Search titles",
     "filters": "Filters",
     "filtersActive": "Filters ({{n}})",
@@ -51,7 +51,7 @@
     "heading": "Results",
     "total_one": "{{n}} result",
     "total_other": "{{n}} results",
-    "label": "Memory results",
+    "label": "History results",
     "updating": "Updating…"
   },
   "pinned": {
@@ -70,7 +70,7 @@
   },
   "hide": {
     "title": "Hide this result?",
-    "message": "“{{title}}” will leave your memory list and your pinned results. The run itself is not changed, and you cannot bring this result back here.",
+    "message": "“{{title}}” will leave your result history and your pinned results. The run and the files in your Library are not changed, and you cannot bring this result back here.",
     "confirm": "Hide",
     "busy": "Hiding…"
   },

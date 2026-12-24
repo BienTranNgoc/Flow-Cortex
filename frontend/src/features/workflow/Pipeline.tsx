@@ -38,8 +38,6 @@ interface PipelineProps {
   showHint?: boolean;
   /** Order (1-based) of the step a refused start names as not fully configured. */
   problemOrder?: number | undefined;
-  /** Keeps the steps in one column where the list has only part of the page width. */
-  stacked?: boolean;
 }
 
 const CURRENT_STATES: ReadonlySet<StepState> = new Set(['waiting', 'running', 'needs-you']);
@@ -227,11 +225,10 @@ export function Pipeline({
   panelId,
   problemOrder,
   showHint = true,
-  stacked = false,
 }: Readonly<PipelineProps>) {
   const { t } = useTranslation();
   const runSteps = steps.flatMap((step) => (step.run ? [step.run] : []));
-  const layout = stacked || steps.length > 4 ? 'stack' : 'row';
+  const layout = steps.length > 4 ? 'stack' : 'row';
 
   return (
     <section className="pipeline" aria-label={t('workflow.pipeline.region')} data-layout={layout}>

@@ -4,7 +4,9 @@ import com.flowcortex.cvcheck.api.CvCheckRunRecorder;
 import com.flowcortex.workflow.api.NewWorkflowStep;
 import com.flowcortex.workflow.api.WorkflowService;
 import com.flowcortex.workflow.api.WorkflowView;
+import com.flowcortex.workflow.domain.RunStatus;
 import com.flowcortex.workflow.domain.RunStep;
+import com.flowcortex.workflow.domain.RunStepStatus;
 import com.flowcortex.workflow.domain.Workflow;
 import com.flowcortex.workflow.domain.WorkflowRun;
 import com.flowcortex.workflow.infrastructure.RunStepRepository;
@@ -12,6 +14,7 @@ import com.flowcortex.workflow.infrastructure.WorkflowRepository;
 import com.flowcortex.workflow.infrastructure.WorkflowRunRepository;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
@@ -91,6 +94,20 @@ class CvCheckRunRecorderAdapter implements CvCheckRunRecorder {
         step.markRunning(startedAt);
         step.markError(safeInput, errorCode, safeError, finishedAt);
         steps.save(step);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<RecordedCheck> findCompletedReport(UUID runId, UUID ownerId) {
+        // findByIdAndOwnerId leaves out deleted runs.
+        return runs.findByIdAndOwnerId(runId, ownerId)
+                .filter(run -> run.getStatus() == RunStatus.COMPLETED)
+                .flatMap(run -> steps.findByRunIdOrderByStepOrderAsc(runId).stream()
+                        .filter(step -> EvaluateCvStepExecutor.TYPE.equals(step.getType())
+                                && step.getStatus() == RunStepStatus.COMPLETED
+                                && step.getOutput() != null && !step.getOutput().isBlank())
+                        .findFirst()
+                        .map(step -> new RecordedCheck(run.getTitle(), step.getOutput())));
     }
 
     private UUID resolveCvWorkflowId() {

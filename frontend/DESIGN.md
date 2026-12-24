@@ -206,7 +206,7 @@ The signed-in scale is driven by `--fs-xs` (12px), `--fs-sm` (14px), `--fs-md` /
 
 ## States
 
-Every signed-in page shows the same three states for its primary data, built from `Skeleton`, `StatusBlock` and `BusyRegion`. Loading is card or row placeholders inside a `role="status"` region with `aria-busy="true"` and the loading string as visually hidden text. A failed read is the inline `red-soft` error block with a retry that refetches the failed query. An empty or no-match list is one explaining line plus one action when an action can resolve it (Clear filters, Read the guide); system-generated lists such as Drive suggestions have no action. The session check before the shell is the one exception: a flat centred status on the page colour.
+Every signed-in page shows the same three states for its primary data, built from `Skeleton`, `StatusBlock` and `BusyRegion`. Loading is card or row placeholders inside a `role="status"` region with `aria-busy="true"` and the loading string as visually hidden text. A failed read is the inline `red-soft` error block with a retry that refetches the failed query. An empty or no-match list is one explaining line plus one action when an action can resolve it (Clear filters, Read the guide); system-generated lists such as the result history have no action. The session check before the shell is the one exception: a flat centred status on the page colour.
 
 ## Layout
 
@@ -251,8 +251,8 @@ Personality: corporate, calm and exact. One curve, `ease-standard`, and three du
 - Pipeline: a `paper-2` frame holding `paper-3` nodes joined by connectors; a node has a 4px left bar in its status colour, and the selected node is outlined in `primary`. Connectors are `green` when done, `primary` when active, `edge` (dashed when broken) otherwise.
 - Card: `paper-2` fill, `card-edge` edge, `shadow-sm`.
 - Icons & Nodi mascot: UI icons use Phosphor (`@phosphor-icons/react/dist/csr/*`, one regular weight family; `ThemeToggle` keeps its own sun and moon glyphs as the one exception). Nodi appears across four consistent artwork surfaces — `NodiMark` (sidebar/header brand mark), `NodiAvatar` (idle/thinking/happy/error states for chat and empty states), `NodiPeek` (5 auth poses) and `HeadsetMascot` (Help Center launcher) — sharing the rounded cyan/teal dome, wavy tail, node antenna and `nodi-*` tokens.
-- Finished run page: the result comes first, with its download on the first screen; the steps, "Retry run" and the inputs follow it. A finished dub with a video folds those three under a closed "Run details" disclosure. A run still going, stopped or failed keeps its inputs above the steps.
-- Workflow page: the start panel (`paper-2`, `card-edge`, `lg` radius) holds the estimated cost, a refusal and the form, and comes first in the page; from 1024px it stands to the right of the steps, at most 26rem wide. Optional sales details of a dub stay folded, and open when one of them is refused.
+- Finished run page: the result comes first, with its download on the first screen; the steps, "Retry run" and the inputs follow it. A finished dub with a video folds those three under a closed "Run details" disclosure. A run still going, stopped or failed keeps its inputs above the steps. Uploaded inputs are a closed one-line disclosure that names the file, and "Stop workflow" or "Retry run" sits in the page heading while the run is not completed.
+- Workflow page: the start card (`paper-2`, `chrome-border`, `lg` radius) holds a refusal, the form, the estimated cost and the balance, and comes first in the page; from 1024px the step timeline stands to its right and stays in view while the page scrolls. Below them three tabs hold the secondary panels: overview and reviews, automation and batches (only for a text start), versions and data; a tab loads when it is first opened and keeps what was typed in it. An ad video keeps its flat layout without tabs. Optional sales details of a dub stay folded, and open when one of them is refused.
 - Run result summary (Runs page row): up to three `run-thumb-size` (28px) squares, `sm` radius, `card-edge` edge on `paper-3` (the placeholder while an image loads), beside the run name from 768px and under it below, then "N files" in `ink-3`; "Saving files…" replaces both while registration is pending. The thumbnails and the text are not interactive, so they have no hover, focus or active state. Nothing shows while the summary loads or after it fails.
 
 ### Shared primitives (`@flow-cortex/ui-kit`)
@@ -307,20 +307,13 @@ Legacy `ConfirmDialog` remains exported from `@flow-cortex/ui-kit` until UI-2..U
 - States: loading is placeholder rows inside a `role="status"` region; a failed read is the shared error block with "Try again"; an unknown, unpublished or malformed address says the document (or version) is not available in a `paper-2` status box, with the navigation still shown.
 - Footer menu: the member footer shows one "Legal" disclosure button in its row, `control-h` tall like the GitHub link, so the footer keeps its height. Its panel opens upward, out of flow, `paper-2` with a `chrome-border` edge, `lg` radius and `shadow-lg`, at most 22rem wide and 60% of the viewport tall, and closes on Escape (focus back on the button), an outside press or a followed link. The button is absent while the index loads, when it is empty and when its request fails.
 
-### Drive (shared parts)
+### Result history (shared parts)
 
 - Button: the `btn-bg` button on `md` radius; primary is `primary` fill, danger is `red` on `red-soft`. Disabled is flat `paper-3` with `ink-4`; pressed shrinks to 0.98 except when disabled or under reduced motion.
 - Dialogs (confirm, preview): native modal `dialog`, `paper-3` fill, `line` edge, `md` radius, `shadow`, up to `min(40rem, 100vw − 2rem)` wide (confirm `min(28rem, …)`) and `min(80svh, 45rem)` tall, scrolling inside. Focus starts on the safe choice (Cancel, Close), Escape cancels and focus returns to the opener; both buttons hold while the action runs. Below 480px the buttons stack.
 - Media: an image, video or audio player from a signed link; a link that cannot load shows a dashed `line-2` "not available" panel on `paper-3` in `ink-3`.
 - Pagination: previous, numbered and next buttons (current page `primary-soft` with a `primary` edge, `aria-current="page"`), the first, last and current pages with its neighbours, `…` for longer gaps, and an optional page-size select as a field.
 - Migration notice: a `primary-soft` bar with `card-edge`, `lg` radius, a title, one sentence and a "Got it" button; announced as a status.
-
-### Drive (items and suggestions)
-
-- Sub-tabs: Text, Image, Video, Audio as wrapping buttons (selected `primary-soft` with a `primary` edge, roving focus, arrow keys, Home and End), with the add button as a `primary` button at the end of the row.
-- Cards: `paper-2` fill, `card-edge` edge, `shadow-sm`, `lg` radius, in a grid of `repeat(auto-fill, minmax(min(100%, 15rem), 1fr))`; name in `ink`, text start in `ink-2` clamped to four lines, role, source, date and size in `ink-3`; Open, Edit and Delete (danger) buttons at the foot. A kept suggestion's button reads "Kept" and holds.
-- Forms and dialogs: native modal on `paper-3`; fields are `input-bg` with an `input-border` edge, `red` edge and message when refused; the text counter is `ink-3` and turns `red` over the limit; refusals with no field of their own show as one `red` on `red-soft` message above the buttons. An upload shows "Sending n%" with a determinate progress, then "Saving to Drive…" with an indeterminate one while Cancel holds.
-- Controls keep `control-h`, and `hit-min` on coarse pointers or below 1024px.
 
 ### Workflow builder
 
@@ -364,7 +357,7 @@ Legacy `ConfirmDialog` remains exported from `@flow-cortex/ui-kit` until UI-2..U
 ### Sections
 
 - Menu: the sidebar holds at most seven entries: Home, Explore, Chat, My space, Community, Settings and Docs. A new member page joins a section instead of adding an entry; every page keeps its own address, and the entry stays current on all addresses below its pages.
-- My space: Workflows, Assets, Entities, Drive, Runs and Trash share a `page-tabs` row above the page heading, which wraps on a phone and stays when a page fails; a tab carries the name of the page it opens. Detail pages show their breadcrumb instead of the tabs.
+- My space: Workflows, Library, Entities, Runs and Trash share a `page-tabs` row above the page heading, which wraps on a phone and stays when a page fails; a tab carries the name of the page it opens. Detail pages show their breadcrumb instead of the tabs.
 - Settings: Profile, Integrations, Billing, Notifications and Wording memory share a menu: a `page-tabs` row above the page, and from 1760px, where four plan cards still fit beside it, a 12rem column at its left whose current entry is `primary` on `primary-soft`. Its pages keep their own widths but share one left edge.
 ### Chat
 

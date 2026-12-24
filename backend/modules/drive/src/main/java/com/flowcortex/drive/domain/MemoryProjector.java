@@ -1,6 +1,5 @@
 package com.flowcortex.drive.domain;
 
-import com.flowcortex.drive.domain.DriveRoles.ContentType;
 import com.flowcortex.workflow.api.RunResultView;
 import com.flowcortex.workflow.api.RunResultView.Output;
 import com.flowcortex.workflow.api.RunResultView.Step;

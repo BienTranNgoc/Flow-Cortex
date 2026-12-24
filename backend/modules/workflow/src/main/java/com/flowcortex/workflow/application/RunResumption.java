@@ -19,6 +19,7 @@ import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.UnprocessableEntityException;
 import com.flowcortex.workflow.api.IterateStepConfig;
 import com.flowcortex.workflow.api.AdVideoWorkflow;
+import com.flowcortex.workflow.api.ComposedVideoWorkflow;
 import com.flowcortex.workflow.api.RunStartGuard.StartContext;
 import com.flowcortex.workflow.api.RunStartGuard.StepDef;
 import com.flowcortex.workflow.api.RunView;
@@ -159,7 +160,7 @@ public class RunResumption {
         short attempt = step.getAttempt();
         if (operation != Operation.RESET) {
             requireAvailable(steps);
-            requireInputsStored(runId, bound, steps);
+            requireInputsStored(run, bound, steps);
         }
         Optional<RunStep> companion = parallelClipCompanion(operation, run, steps, step);
         if (operation != Operation.RESET) {
@@ -177,7 +178,7 @@ public class RunResumption {
                     List.of(def), new StartContext(acknowledgeCost)));
         }
         // A claim overwrites a step's stored input with the resolved one, so it is rebuilt, never kept.
-        String restoredInput = snapshotsUpload(steps, step) ? RunInputShape.storedInput(bound) : null;
+        String restoredInput = storedInput(run, steps, step, bound);
 
         transactionTemplate.executeWithoutResult(status -> {
             workflowRunRepository.lockById(runId);
@@ -314,9 +315,12 @@ public class RunResumption {
         }
         int from = ((RunResumeRules.Allowed) verdict).fromStepOrder();
 
-        workflowRepository.findVisibleTo(original.getWorkflowId(), callerId)
-                .orElseThrow(() -> new NotFoundException(
-                        new LocalizedMessage("workflow.notFound", original.getWorkflowId()), "workflow.notFound"));
+        // No member can see the composed video workflow: owning the run, checked above, is enough for its retry.
+        if (!ComposedVideoWorkflow.ID.equals(original.getWorkflowId())) {
+            workflowRepository.findVisibleTo(original.getWorkflowId(), callerId)
+                    .orElseThrow(() -> new NotFoundException(
+                            new LocalizedMessage("workflow.notFound", original.getWorkflowId()), "workflow.notFound"));
+        }
         List<RunStep> reusedSteps = steps.stream().filter(step -> step.getStepOrder() < from).toList();
         List<RunStep> tail = steps.stream().filter(step -> step.getStepOrder() >= from).toList();
         requireAvailableToRun(tail);
@@ -333,7 +337,7 @@ public class RunResumption {
         UUID newRunId = UUID.randomUUID();
         List<MediaAssetInput> originalInputs = mediaJobs.boundRunInputs(runId);
         List<MediaAssetInput> copies = copyRunInputs(newRunId, originalInputs);
-        String tailInput = RunInputShape.storedInput(copies.stream().map(MediaAssetInput::input).toList());
+        List<MediaJobInput> copiedInputs = copies.stream().map(MediaAssetInput::input).toList();
         Map<UUID, String> reusedOutputs = new HashMap<>();
         Map<UUID, List<MediaOutput>> reusedCopies = new HashMap<>();
         for (RunStep step : reusedSteps) {
@@ -348,10 +352,15 @@ public class RunResumption {
 
         String options = original.getOptions();
         RunView view = transactionTemplate.execute(status -> {
-            WorkflowRun created = workflowRunRepository.save(new WorkflowRun(newRunId, original.getWorkflowId(),
+            WorkflowRun unsaved = new WorkflowRun(newRunId, original.getWorkflowId(),
                     callerId, original.getInput(), options, Instant.now())
                     .withRepeatConfirmedAt(acknowledgeRepeat ? now : null)
-                    .withInputValues(original.getInputValues()));
+                    .withInputValues(original.getInputValues());
+            if (ComposedVideoWorkflow.ID.equals(original.getWorkflowId())) {
+                // Every composed video shares one workflow name, so the title is what tells them apart.
+                unsaved.rename(original.getTitle());
+            }
+            WorkflowRun created = workflowRunRepository.save(unsaved);
             if (!copies.isEmpty()) {
                 mediaJobs.bindRunInputs(newRunId, copies);
             }
@@ -368,7 +377,7 @@ public class RunResumption {
             }
             for (RunStep step : tail) {
                 carried.add(new RunStep(UUID.randomUUID(), newRunId, step.getStepOrder(), step.getType(),
-                        snapshotsUpload(steps, step) ? tailInput : null, step.getConfig(), step.getInputRef())
+                        storedInput(original, steps, step, copiedInputs), step.getConfig(), step.getInputRef())
                         .repeating(step));
             }
             List<RunStep> saved = runStepRepository.saveAll(carried);
@@ -411,9 +420,12 @@ public class RunResumption {
         }
     }
 
-    /** Whether {@code step} holds the run's upload, by the rule run start uses. */
-    private boolean snapshotsUpload(List<RunStep> steps, RunStep step) {
-        return registry.snapshotsUpload(steps.stream().map(RunStep::getType).toList(), steps.indexOf(step));
+    /** The stored input of {@code step} over the {@code bound} inputs, by the rule run start uses. */
+    private String storedInput(WorkflowRun run, List<RunStep> steps, RunStep step, List<MediaJobInput> bound) {
+        boolean takesUpload = registry.snapshotsUpload(steps.stream().map(RunStep::getType).toList(),
+                steps.indexOf(step));
+        return RunInputShape.forStep(run.getWorkflowId(), step.getConfig(), takesUpload,
+                RunInputShape.storedInput(bound), bound);
     }
 
     private List<MediaAssetInput> copyRunInputs(UUID newRunId, List<MediaAssetInput> inputs) {
@@ -485,10 +497,10 @@ public class RunResumption {
     }
 
     /** Run inputs expire; a step that would read an expired one fails after being charged, so refuse first. */
-    private void requireInputsStored(UUID runId, List<MediaJobInput> bound, List<RunStep> steps) {
-        boolean readerLeft = steps.stream()
-                .anyMatch(step -> step.getStatus() != RunStepStatus.COMPLETED && snapshotsUpload(steps, step));
-        if (!bound.isEmpty() && readerLeft && !mediaJobs.runInputsStored(runId)) {
+    private void requireInputsStored(WorkflowRun run, List<MediaJobInput> bound, List<RunStep> steps) {
+        boolean readerLeft = steps.stream().anyMatch(step -> step.getStatus() != RunStepStatus.COMPLETED
+                && storedInput(run, steps, step, bound) != null);
+        if (!bound.isEmpty() && readerLeft && !mediaJobs.runInputsStored(run.getId())) {
             throw conflict(new LocalizedMessage("workflow.run.retry.objectGone", 0));
         }
     }
