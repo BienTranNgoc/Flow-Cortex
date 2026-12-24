@@ -117,6 +117,15 @@
   view-transition-name: auth-banner;
 }
 
+/* Here, not with the season's own styles: the colour shows before its chunk has loaded. */
+.auth-shell[data-look='christmas'] .auth-shell__stage {
+  background: var(--auth-noel-night);
+}
+
+.auth-shell[data-look='tet'] .auth-shell__stage {
+  background: var(--auth-tet-deep);
+}
+
 /* Words sit on the largest 16:9 box inside the window so a wide or short window never crops them;
    only the art behind them covers the whole window. */
 .auth-stage {
@@ -362,6 +371,13 @@
   padding-block: var(--auth-gap);
   padding-left: var(--auth-inset);
   padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+/* Only the top gap has to clear the language toggle; a short window gets the bottom one back. */
+@media (min-width: 640px) and (max-width: 799px) and (max-height: 860px) {
+  .auth-shell__zone {
+    padding-bottom: 16px;
+  }
 }
 
 .auth-card {

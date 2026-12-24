@@ -5,6 +5,7 @@ Xem [Phân tích hệ thống](SYSTEM-ANALYSIS.md) để hiểu tác nhân và p
 ## Đặc tả trong đợt đầu
 
 - [Tài khoản và xác thực](features/accounts/README.md) — có mã triển khai và test. Đặc tả gồm luồng người dùng và admin.
+- [Giao diện đăng nhập theo mùa](features/auth-seasonal-look/README.md) — quản trị viên bật ngay hoặc hẹn giờ giao diện Giáng sinh, Tết cho các trang công khai dùng chung khung đăng nhập; hết giờ trang tự về Mặc định.
 - [Thanh toán, thông báo, tích hợp và tài liệu](features/account-system/README.md) — điều hướng, dữ liệu hiện có và kiểm thử giao diện thành viên.
 - [Tạo video quảng cáo](features/product-video/README.md) — có định nghĩa workflow và test tích hợp.
 - [Dịch video tiếng Trung](features/video-translation/README.md) — có các bước dịch và lồng tiếng trong mã nguồn. Phạm vi ghép bước và cấu hình chạy được ghi trong đặc tả.
