@@ -723,6 +723,11 @@ flowcortex:
     enabled: ${FLOWCORTEX_AD_VIDEO_ENABLED:false}
     parallel-clips-enabled: ${AD_VIDEO_PARALLEL_CLIPS_ENABLED:false}
     mc-upload-enabled: ${FLOWCORTEX_AD_VIDEO_MC_UPLOAD_ENABLED:false}
+  # Videos made from an approved scene plan. Off by default; turning it off blocks only new runs. image-model draws
+  # the scenes without a photo and must draw 9:16: startup fails on any other while the switch is on.
+  composed-video:
+    enabled: ${FLOWCORTEX_COMPOSED_VIDEO_ENABLED:false}
+    image-model: ${FLOWCORTEX_COMPOSED_VIDEO_IMAGE_MODEL:nano-banana-2-lite}
   # Region block and daily run limit for clip steps; applies only while the provider is h3 (the worker's
   # own VIDEO_PROVIDER). A blank blocked-countries keeps the built-in list; a daily-runs of 0 turns the limit off;
   # without a geoip-db-path file no region is blocked.
@@ -915,6 +920,13 @@ flowcortex:
           retry-waits: 5s
           call-timeout: ${FLOWCORTEX_CHAT_MEMORY_CALL_TIMEOUT:60s}
           thinking: "off"
+        # The chat's video script writer. The turn gives one draft, repair included, 120 s in all; a second
+        # model is the fallback.
+        chat-script:
+          models: ${FLOWCORTEX_CHAT_SCRIPT_MODELS:${flowcortex.llm.local-model}}
+          attempts: 2
+          retry-waits: 2s
+          call-timeout: ${FLOWCORTEX_CHAT_SCRIPT_CALL_TIMEOUT:40s}
   # CV checker. Off answers both endpoints with 503 before any model, job feed or charge is touched; the
   # limits are per member, and each call is also charged in credits (evaluate_cv, recommend_jobs).
   cvcheck:
@@ -936,6 +948,11 @@ flowcortex:
     embed-budget: ${FLOWCORTEX_CVCHECK_EMBED_BUDGET:10s}
     serpapi-api-key: ${SERPAPI_API_KEY:}
     jsearch-api-key: ${JSEARCH_API_KEY:}
+    # CV studio: the stored, editable CV of a check run. Off answers its endpoints with 503 except deletion. Its
+    # per-minute budget per member is separate from the check's, so saving while typing is never charged to it.
+    studio:
+      enabled: ${FLOWCORTEX_CV_STUDIO_ENABLED:false}
+      member-per-minute: ${FLOWCORTEX_CV_STUDIO_PER_MINUTE:120}
   # Help Center. Off: no help button, member and guest support routes answer 503 (admin routes stay
   # up). The assistant switch and the four daily limits below are configured here and changed at
   # runtime in the console Settings page; FLOWCORTEX_SUPPORT_ASSISTANT_ENABLED=false keeps the

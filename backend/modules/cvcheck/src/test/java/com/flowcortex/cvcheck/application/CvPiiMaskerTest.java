@@ -1,7 +1,9 @@
 package com.flowcortex.cvcheck.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
+import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
 class CvPiiMaskerTest {
@@ -33,6 +35,19 @@ class CvPiiMaskerTest {
                 + "Improved latency by 50% over 1200000 requests";
 
         assertThat(CvPiiMasker.mask(text)).isEqualTo(text);
+    }
+
+    @Test
+    void masksBothOfTwoAddressesWrittenDirectlyAfterEachOther() {
+        assertThat(CvPiiMasker.mask("a@b.com_c@d.com")).isEqualTo("[EMAIL_REDACTED][EMAIL_REDACTED]");
+    }
+
+    @Test
+    void readsALongRunWithoutAnAtSignInLinearTime() {
+        String run = "a".repeat(100_000);
+
+        assertTimeoutPreemptively(Duration.ofSeconds(5),
+                () -> assertThat(CvPiiMasker.mask(run)).isEqualTo(run));
     }
 
     @Test

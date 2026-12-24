@@ -34,6 +34,46 @@ public class CvCheckProblem extends ResponseStatusException {
                 Duration.between(now, resetsAt));
     }
 
+    public static CvCheckProblem studioDisabled() {
+        return new CvCheckProblem(HttpStatus.SERVICE_UNAVAILABLE, "cv-studio-disabled");
+    }
+
+    public static CvCheckProblem runNotFound() {
+        return new CvCheckProblem(HttpStatus.NOT_FOUND, "cv-run-not-found");
+    }
+
+    /** Also answers for a document or version of another member. */
+    public static CvCheckProblem documentNotFound() {
+        return new CvCheckProblem(HttpStatus.NOT_FOUND, "cv-document-not-found");
+    }
+
+    public static CvCheckProblem documentInvalid() {
+        return new CvCheckProblem(HttpStatus.BAD_REQUEST, "cv-document-invalid");
+    }
+
+    /** 409 with the current document as the {@code document} property. */
+    public static CvCheckProblem documentChanged(Object document) {
+        CvCheckProblem problem = new CvCheckProblem(HttpStatus.CONFLICT, "cv-document-changed");
+        problem.getBody().setProperty("document", document);
+        return problem;
+    }
+
+    public static CvCheckProblem fileInvalid() {
+        return new CvCheckProblem(HttpStatus.BAD_REQUEST, "cv-file-invalid");
+    }
+
+    public static CvCheckProblem noText() {
+        return new CvCheckProblem(HttpStatus.UNPROCESSABLE_CONTENT, "cv-no-text");
+    }
+
+    public static CvCheckProblem notACv() {
+        return new CvCheckProblem(HttpStatus.UNPROCESSABLE_CONTENT, "cv-not-a-cv");
+    }
+
+    public static CvCheckProblem tooLong() {
+        return new CvCheckProblem(HttpStatus.BAD_REQUEST, "cv-too-long");
+    }
+
     private static CvCheckProblem retryAfter(CvCheckProblem problem, Duration wait) {
         problem.headers.set(HttpHeaders.RETRY_AFTER, Long.toString(Math.max(1, wait.toSeconds())));
         return problem;

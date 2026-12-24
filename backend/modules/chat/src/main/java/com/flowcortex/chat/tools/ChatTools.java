@@ -5,6 +5,7 @@ import com.flowcortex.chat.cards.CardEstimate;
 import com.flowcortex.chat.cards.CardFields;
 import com.flowcortex.chat.cards.CardStore;
 import com.flowcortex.chat.conversation.ConversationStore.StoredMessage;
+import com.flowcortex.chat.script.VideoScriptWriter;
 import com.flowcortex.chat.turn.ChatEvents;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.workflow.api.ChatWorkflowView;
@@ -39,8 +40,8 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * Runs the functions the model may call; what they are and who may call them is in {@link ChatToolsConfig}.
  * Arguments are untrusted model output: every id is parsed, every value is
- * validated here, and every lookup is scoped to the member. {@code propose_run} only ever stores a pending
- * card; no tool starts a run.
+ * validated here, and every lookup is scoped to the member. {@code propose_run} and {@code draft_video_script}
+ * only ever store a card; no tool starts a run.
  */
 @Component("chatTools")
 public class ChatTools {
@@ -51,6 +52,7 @@ public class ChatTools {
     static final String LIST_MY_RUNS = "list_my_runs";
     static final String GET_WORKFLOW_INPUTS = "get_workflow_inputs";
     static final String RUN_ESTIMATE = "run_estimate";
+    public static final String DRAFT_VIDEO_SCRIPT = "draft_video_script";
 
     static final int MAX_FOUND = 20;
     static final int MAX_IMAGES = 10;
@@ -68,9 +70,11 @@ public class ChatTools {
     private final JsonMapper json;
     private final Clock clock;
     private final ReadTools readTools;
+    private final ScriptTool scriptTool;
 
     ChatTools(WorkflowService workflows, WorkflowRunService runs, WorkflowEstimates estimates,
-            RunHistoryService history, CardStore cards, ChatEvents events, JsonMapper json, Clock clock) {
+            RunHistoryService history, CardStore cards, ChatEvents events, JsonMapper json, Clock clock,
+            VideoScriptWriter writer) {
         this.workflows = workflows;
         this.runs = runs;
         this.estimates = estimates;
@@ -79,6 +83,7 @@ public class ChatTools {
         this.json = json;
         this.clock = clock;
         this.readTools = new ReadTools(workflows, estimates, history, json);
+        this.scriptTool = new ScriptTool(writer, cards, events, json);
     }
 
     /** Runs one call; every refusal and failure comes back as a JSON {@code error}, never as an exception. */
@@ -97,6 +102,7 @@ public class ChatTools {
                 case LIST_MY_RUNS -> readTools.listMyRuns(context, args);
                 case GET_WORKFLOW_INPUTS -> readTools.workflowInputs(context, args);
                 case RUN_ESTIMATE -> readTools.runEstimate(context, args);
+                case DRAFT_VIDEO_SCRIPT -> scriptTool.draft(context, args);
                 default -> error("unknown-tool", "There is no tool with that name.");
             };
         } catch (RuntimeException e) {

@@ -1,0 +1,27 @@
+{
+  "description": "The still and concat_video job params of one three-scene plan. A backend test asserts the compiler produces them from the plan; a worker test runs the real handlers with them.",
+  "plan": {
+    "title": "Quán cà phê đầu ngõ",
+    "audio": "VOICE_FEMALE",
+    "scenes": [
+      {
+        "narration": "Sáng nào quán nhỏ đầu ngõ cũng thơm mùi cà phê",
+        "prompt": "A small street cafe at sunrise, warm light, vertical photo"
+      },
+      {
+        "narration": "Ly sữa đá mát lạnh pha ngay tại bàn",
+        "uploadId": "0f4a7c52-9d1e-4b7a-9a53-2c6f1e8b4d10"
+      },
+      {
+        "narration": "Ghé quán hôm nay để thử một ly và trò chuyện thật lâu cùng bạn bè nhé",
+        "prompt": "Friends talking over coffee at a wooden table, vertical photo"
+      }
+    ]
+  },
+  "still": [
+    { "durationSec": 3.6, "motion": "zoom_in" },
+    { "durationSec": 3.1, "motion": "zoom_out" },
+    { "durationSec": 5.4, "motion": "zoom_in" }
+  ],
+  "concatVideo": { "aspectRatio": "9:16", "durationPolicy": "match_audio" }
+}
