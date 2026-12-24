@@ -38,7 +38,7 @@ Khi thành viên không chọn bối cảnh, không ghi chú và không gửi �
 
 ## Ảnh gửi tới dịch vụ H3
 
-Khi `VIDEO_PROVIDER=h3`, worker gửi mọi ảnh của bước tạo clip dưới dạng liên kết ký sẵn, hết hạn sau đúng thời gian chạy tối đa của tác vụ clip và không quá một giờ ([PV-UT-14](testing.md#pv-ut-14)). Ảnh được chỉ định bằng `firstFrameKey` (keyframe của mẫu MC) là khung hình đầu, các ảnh còn lại là ảnh tham chiếu. Khi không có `firstFrameKey`, ảnh sản phẩm đầu tiên là khung hình đầu. Dịch vụ nhận tối đa 9 ảnh tham chiếu và không có độ phân giải `768p`; yêu cầu vượt các giới hạn này bị từ chối với `contract_violation` trước khi gọi dịch vụ. Clip H3 cũ tạo từ nhiều ảnh nhưng chỉ dùng ảnh đầu tiên không được dùng lại. [Ca kiểm thử](testing.md#pv-ut-12)
+Khi `VIDEO_PROVIDER=h3`, worker gửi mọi ảnh của bước tạo clip dưới dạng liên kết ký sẵn, hết hạn sau đúng thời gian chạy tối đa của tác vụ clip và không quá một giờ ([PV-UT-14](testing.md#pv-ut-14)). Ảnh được chỉ định bằng `firstFrameKey` (keyframe của mẫu MC) là khung hình đầu, các ảnh còn lại là ảnh tham chiếu. Khi không có `firstFrameKey` (mẫu Showroom và cảnh thứ hai của mẫu MC), mọi ảnh là ảnh tham chiếu và không có khung hình đầu, vì dịch vụ có thể bỏ qua ảnh khung hình đầu mà vẫn báo thành công. Dịch vụ nhận tối đa 9 ảnh tham chiếu và không có độ phân giải `768p`; yêu cầu vượt các giới hạn này bị từ chối với `contract_violation` trước khi gọi dịch vụ. Clip H3 cũ có ảnh sản phẩm đầu tiên làm khung hình đầu không được dùng lại. [Ca kiểm thử](testing.md#pv-ut-12)
 
 ## Chặn khu vực và giới hạn lượt chạy clip
 
