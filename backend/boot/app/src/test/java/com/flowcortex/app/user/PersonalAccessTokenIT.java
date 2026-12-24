@@ -446,6 +446,8 @@ class PersonalAccessTokenIT extends AbstractUserModuleIT {
     @Test
     void theFeaturesEndpointReportsTheSwitchOn() {
         assertThat(restTemplate.getForObject("/api/v1/features", Map.class)).containsEntry("personalAccessTokens", true);
+        assertThat(status("/api/v1/features", HttpMethod.GET, createToken(admin("features"), "features")))
+                .isEqualTo(HttpStatus.OK);
     }
 
     @Test

@@ -1,7 +1,9 @@
+import { setToken } from '@flow-cortex/api-client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { stubApi } from '../test/fakeApi';
+import { jwt } from '../test/jwt';
 import { useFeatures } from './useFeatures';
 
 const ALL_OFF = {
@@ -35,8 +37,16 @@ function setup() {
   return { queryClient, wrapper };
 }
 
+/** The `Authorization` header of each `/features` request, null when it had none. */
+const sentTokens = () =>
+  vi
+    .mocked(fetch)
+    .mock.calls.filter(([url]) => url === '/api/v1/features')
+    .map(([, init]) => new Headers(init?.headers).get('Authorization'));
+
 describe('useFeatures', () => {
   afterEach(() => {
+    setToken(null);
     vi.unstubAllGlobals();
   });
 
@@ -57,6 +67,34 @@ describe('useFeatures', () => {
     await waitFor(() =>
       expect(result.current).toEqual({ ...ALL_OFF, uploadContentCheck: true, credits: true }),
     );
+  });
+
+  it('sends the token of a signed-in member and none for a guest', async () => {
+    stubApi({ 'GET /api/v1/features': { status: 200, body: { ...ALL_OFF, credits: true } } });
+    const guest = renderHook(() => useFeatures(), { wrapper: setup().wrapper });
+    await waitFor(() => expect(guest.result.current.credits).toBe(true));
+    guest.unmount();
+
+    setToken(jwt('a'), true);
+    const member = renderHook(() => useFeatures(), { wrapper: setup().wrapper });
+    await waitFor(() => expect(member.result.current.credits).toBe(true));
+
+    expect(sentTokens()).toEqual([null, `Bearer ${jwt('a')}`]);
+  });
+
+  it('reads the guest answer when the token is refused and cannot be refreshed', async () => {
+    setToken(jwt('a'), true);
+    stubApi({
+      'GET /api/v1/features': () =>
+        sentTokens().at(-1) === null
+          ? { status: 200, body: { ...ALL_OFF, passwordReset: true } }
+          : { status: 401, body: { status: 401 } },
+      'POST /api/v1/auth/refresh': { status: 401, body: { status: 401 } },
+    });
+    const { result } = renderHook(() => useFeatures(), { wrapper: setup().wrapper });
+
+    await waitFor(() => expect(result.current.passwordReset).toBe(true));
+    expect(sentTokens()).toEqual([`Bearer ${jwt('a')}`, null]);
   });
 
   it('reports every feature off once the request has failed', async () => {
