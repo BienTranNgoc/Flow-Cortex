@@ -12,7 +12,6 @@ final class ProviderCodeTables {
 
     private static final Map<String, Function<String, Optional<CodeRule>>> TABLES = Map.of(
             "momo", code -> Optional.ofNullable(MomoResultCodes.table().get(code)),
-            "test", code -> Optional.ofNullable(TestGatewayResultCodes.table().get(code)),
             "vietqr", code -> Optional.ofNullable(VietqrResultCodes.table().get(code)));
 
     private ProviderCodeTables() {

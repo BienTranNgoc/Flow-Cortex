@@ -64,8 +64,8 @@ describe('MemoryTab empty states', () => {
     stubMemory(false);
     renderRoute('/drive', '/drive', <MemoryTab />);
 
-    expect(await screen.findByText('No results in your memory yet')).toBeInTheDocument();
-    const block = screen.getByText('No results in your memory yet').closest('.status-block');
+    const empty = await screen.findByText('No results from completed runs yet');
+    const block = empty.closest('.status-block');
     expect(block).not.toBeNull();
     expect(within(block as HTMLElement).queryByRole('button')).not.toBeInTheDocument();
   });

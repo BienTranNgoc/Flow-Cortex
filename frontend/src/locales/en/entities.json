@@ -238,7 +238,7 @@
       "searchPlaceholder": "Search assets",
       "loading": "Loading assets",
       "empty": "No matching assets found.",
-      "uploadAction": "Go to Assets",
+      "uploadAction": "Go to Library",
       "failed": "Could not load assets.",
       "retry": "Retry",
       "select": "Select",

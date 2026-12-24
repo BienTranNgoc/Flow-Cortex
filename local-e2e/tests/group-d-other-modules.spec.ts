@@ -132,7 +132,7 @@ test.describe('Nhóm D — Quét & Chụp ảnh toàn bộ màn hình còn lại
     }
   });
 
-  test('D-03 [Member - Chat, History, Memory & Drive]: quét & chụp ảnh các màn hình AI Chat & Drive', async ({
+  test('D-03 [Member - Chat, History, Memory & Kho]: quét & chụp ảnh các màn hình AI Chat & Kho', async ({
     page,
   }) => {
     await loginMember(page);
@@ -143,7 +143,7 @@ test.describe('Nhóm D — Quét & Chụp ảnh toàn bộ màn hình còn lại
 
     results.push(await auditAndCapture(page, MEMBER_BASE_URL, '/chat/history', 'd08-member-chat-history.png'));
     results.push(await auditAndCapture(page, MEMBER_BASE_URL, '/chat/memory', 'd09-member-chat-memory.png'));
-    results.push(await auditAndCapture(page, MEMBER_BASE_URL, '/drive', 'd10-member-drive.png'));
+    results.push(await auditAndCapture(page, MEMBER_BASE_URL, '/assets?tab=history', 'd10-member-result-history.png'));
     await expect(page.locator('main')).toBeVisible();
 
     logAuditSummary('Member', results);

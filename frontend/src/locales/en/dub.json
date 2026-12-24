@@ -28,7 +28,22 @@
     "cancelFailed": "Couldn't cancel this video. Try again.",
     "cancelText": "This ends the run. To dub this video again you'll upload it again.",
     "cancelKeep": "Cancel",
-    "cancelConfirm": "Confirm"
+    "cancelConfirm": "Confirm",
+    "video": "Original video",
+    "videoMissing": "The original video can't be opened. You can still edit and approve every line.",
+    "caption": "Show the translation on the video",
+    "jump": "Go in the video to",
+    "length": "{{used}}/{{limit}} characters",
+    "silent": "This line is empty, so it won't be voiced.",
+    "edited": "Edited",
+    "undo": "Restore original",
+    "filter": "Filter lines",
+    "filterAll": "All",
+    "filterLong": "Too long",
+    "filterEdited": "Edited",
+    "filterEmpty": "No lines here.",
+    "noEdits": "No lines edited.",
+    "unsent": "Lines edited, not sent: {{number}}."
   },
   "run": {
     "yourVideo": "Your video",

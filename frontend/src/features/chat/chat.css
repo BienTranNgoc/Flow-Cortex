@@ -1,18 +1,17 @@
 /* Chat page. Colours come from styles/tokens.css only. */
 
 .chat-page {
-  --chat-chrome: 9rem;
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   gap: 0.75rem;
-  height: calc(100dvh - var(--chat-chrome));
   min-height: 26rem;
 }
 
+/* The page fills the window, so its own bottom edge keeps clear of the Help Center launcher. */
 body.support-widget-on .chat-page {
-  height: calc(100dvh - var(--chat-chrome) - var(--support-launcher-clearance));
+  padding-bottom: var(--support-launcher-clearance);
 }
 
 .chat-sr-only {
@@ -27,6 +26,10 @@ body.support-widget-on .chat-page {
 }
 
 .chat-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
   min-height: var(--target-min);
   padding: 0 var(--sp-4);
   border: 1px solid var(--line-2);
@@ -474,7 +477,9 @@ body.support-widget-on .chat-page {
   min-height: 0;
 }
 
+/* Positioned, so the visually hidden labels inside scroll with it and never lengthen the page. */
 .chat-thread {
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -811,6 +816,15 @@ body.support-widget-on .chat-page {
   border-color: var(--primary);
 }
 
+/* The box is the field a member sees, so it carries the one focus ring. */
+.chat-composer:has(.chat-composer__input:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+
+.chat-composer .chat-composer__input:focus-visible {
+  outline: 2px solid transparent;
+}
+
 .chat-pane--new .chat-composer {
   width: min(100%, 45rem);
   align-self: center;
@@ -876,11 +890,6 @@ body.support-widget-on .chat-page {
 
 .chat-attach:has(.chat-attachments, .chat-attachment__problem) {
   flex-basis: 100%;
-}
-
-.chat-attach__button {
-  display: inline-flex;
-  align-items: center;
 }
 
 .chat-attach:has(input:focus-visible) .chat-attach__button {
@@ -1455,7 +1464,6 @@ textarea.chat-card__input {
   }
 
   .chat-page {
-    --chat-chrome: 3.5rem;
     grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     gap: 0;
@@ -1463,6 +1471,14 @@ textarea.chat-card__input {
 
   .chat-pane {
     padding: 1.25rem 2rem 1.5rem;
+  }
+
+  body.support-widget-on .chat-page {
+    padding-bottom: 0;
+  }
+
+  body.support-widget-on .chat-pane {
+    padding-bottom: var(--support-launcher-clearance);
   }
 
   .chat-drawer-toggle,
@@ -1473,7 +1489,7 @@ textarea.chat-card__input {
 
   .chat-sidebar,
   .chat-sidebar.is-open {
-    position: static;
+    position: relative;
     z-index: auto;
     display: flex;
     flex-direction: column;
@@ -1490,5 +1506,12 @@ textarea.chat-card__input {
   }
   .chat-sidebar :is(.chat-row__preview, .chat-row__time) {
     display: none;
+  }
+}
+
+/* With the narrow menu the centred composer ends left of the launcher, so nothing has to give way. */
+@media (min-width: 1440px) {
+  body.support-widget-on .app-shell[data-sidebar='rail'] .chat-pane:has(.chat-composer) {
+    padding-bottom: 1.5rem;
   }
 }

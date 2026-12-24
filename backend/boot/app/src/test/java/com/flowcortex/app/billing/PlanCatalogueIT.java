@@ -211,11 +211,11 @@ class PlanCatalogueIT extends AbstractPostgresBootTest {
 
         assertThat(packages).extracting(TopupRow::name, TopupRow::nameEn, TopupRow::priceVnd, TopupRow::credits,
                 TopupRow::groupKey, TopupRow::sortOrder).containsExactly(
-                        tuple("Nạp 10.000 credit", "Top up 10,000 credits", 60_000L, 10_000L, null, 1),
-                        tuple("Nạp 50.000 credit", "Top up 50,000 credits", 300_000L, 50_000L, null, 2),
-                        tuple("Nạp 100.000 credit", "Top up 100,000 credits", 600_000L, 100_000L, null, 3));
+                        tuple("Nạp 10.000 Điểm", "Top up 10,000 credits", 60_000L, 10_000L, null, 1),
+                        tuple("Nạp 50.000 Điểm", "Top up 50,000 credits", 300_000L, 50_000L, null, 2),
+                        tuple("Nạp 100.000 Điểm", "Top up 100,000 credits", 600_000L, 100_000L, null, 3));
         assertThat(packages).extracting(TopupRow::description, TopupRow::descriptionEn).containsExactly(
-                tuple("Đang chạy dở mà hết credit. Nạp xong dùng được ngay.",
+                tuple("Đang chạy dở mà hết Điểm. Nạp xong dùng được ngay.",
                         "Ran out of credits mid-run? Top up and keep going."),
                 tuple("Tháng này việc nhiều hơn dự tính, nạp thêm cho đủ dùng.",
                         "Busier month than planned? Add what you need."),
@@ -329,7 +329,7 @@ class PlanCatalogueIT extends AbstractPostgresBootTest {
                     + "('00000000-0000-0000-0000-00000000000a', 'Tie A', 40000, 5000, 1)");
 
             assertThat(reader.readTopupPackages()).extracting(TopupRow::name).hasSize(5)
-                    .startsWith("Tie A", "Tie B", "Nạp 10.000 credit");
+                    .startsWith("Tie A", "Tie B", "Nạp 10.000 Điểm");
         });
     }
 
@@ -347,11 +347,11 @@ class PlanCatalogueIT extends AbstractPostgresBootTest {
     @Test
     void anOffSalePackageIsAbsentAndTiesBreakByPriceThenId() {
         rolledBack(() -> {
-            jdbc.update("UPDATE topup_package SET active = false WHERE name = 'Nạp 50.000 credit'");
+            jdbc.update("UPDATE topup_package SET active = false WHERE name = 'Nạp 50.000 Điểm'");
             jdbc.update("INSERT INTO topup_package (name, price_vnd, credits, sort_order) VALUES ('Cheaper', 40000, 5000, 1)");
 
             assertThat(reader.readTopupPackages()).extracting(TopupRow::name).hasSize(3)
-                    .startsWith("Cheaper", "Nạp 10.000 credit").doesNotContain("Nạp 50.000 credit");
+                    .startsWith("Cheaper", "Nạp 10.000 Điểm").doesNotContain("Nạp 50.000 Điểm");
         });
     }
 }

@@ -100,9 +100,9 @@ test.describe('Smoke Production UI — Nhóm 2: Quy trình, Tài nguyên & Khám
     expect(page.url()).toContain('/entities/new');
   });
 
-  test('SMK-35 [Drive & Khám phá]: mở trang Drive lưu trữ và chợ mẫu Khám phá', async ({ page }) => {
+  test('SMK-35 [Kho & Khám phá]: mở Lịch sử kết quả trong Kho và chợ mẫu Khám phá', async ({ page }) => {
     await loginProdMember(page);
-    await page.goto(`${PROD_BASE_URL}/drive`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${PROD_BASE_URL}/assets?tab=history`, { waitUntil: 'domcontentloaded' });
     await page.goto(`${PROD_BASE_URL}/explore`, { waitUntil: 'domcontentloaded' });
     expect(page.url()).toContain('/explore');
   });

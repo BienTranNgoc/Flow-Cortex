@@ -1,6 +1,6 @@
 /**
- * Drive module: the items a member keeps in their personal space and the Memory of their
- * completed runs.
+ * Drive module: the Memory of the completed runs in a member's personal space, and the one-off move of
+ * earlier results into it.
  * <p>
  * This is a Spring Modulith application module. It reaches the user, space, media and workflow
  * modules only through their public {@code api} ports, plus the shared web library.

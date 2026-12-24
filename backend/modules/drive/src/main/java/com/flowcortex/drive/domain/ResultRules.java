@@ -1,6 +1,5 @@
 package com.flowcortex.drive.domain;
 
-import com.flowcortex.drive.domain.DriveRoles.ContentType;
 import com.flowcortex.workflow.api.RunResultView.Output;
 import com.flowcortex.workflow.api.RunResultView.Step;
 import java.util.HashSet;
@@ -12,7 +11,7 @@ import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** What counts as a member-facing result of a step; shared by Memory entries and suggestions. */
+/** What counts as a member-facing result of a step. */
 public final class ResultRules {
 
     private static final JsonMapper JSON = JsonMapper.builder()

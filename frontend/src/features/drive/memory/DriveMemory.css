@@ -5,7 +5,7 @@
   min-width: 0;
 }
 
-/* The shell styles every bare `button` with a right margin; Drive buttons sit in gapped rows. */
+/* The shell styles every bare `button` with a right margin; history buttons sit in gapped rows. */
 .drive-memory .drive-button {
   margin-right: 0;
 }

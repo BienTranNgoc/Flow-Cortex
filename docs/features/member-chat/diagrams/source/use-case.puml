@@ -22,11 +22,13 @@ rectangle "Trò chuyện" {
   usecase "UC-CHAT-08\nSoạn kịch bản video" as Script
   usecase "Sửa kịch bản trên thẻ" as EditScript
   usecase "Gác lại hoặc mở lại thẻ" as ParkScript
+  usecase "Chạy kịch bản với giá trên thẻ" as RunScript
   usecase "UC-CHAT-07\nTìm và đọc cuộc trò chuyện\n(cần lý do, ghi audit)" as ReadLog
 }
 Member -- Script
 Member -- EditScript
 Member -- ParkScript
+Member -- RunScript
 Member -- Follow
 Member -- RetryStep
 Member -- Profile

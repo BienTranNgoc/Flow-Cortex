@@ -1,14 +1,22 @@
 {
   "page": {
-    "title": "Thư viện",
+    "title": "Kho",
     "lede": "Tệp bạn tải lên và tệp AI làm ra, ở cùng một chỗ. Chỉ mình bạn xem được.",
-    "listLabel": "Tài sản",
-    "loading": "Đang tải thư viện",
+    "listLabel": "Tệp trong Kho",
+    "loading": "Đang tải Kho",
     "loadingMore": "Đang tải thêm",
     "retry": "Thử lại",
-    "failed": "Không tải được thư viện. Hãy thử lại.",
+    "failed": "Không tải được Kho. Hãy thử lại.",
     "total_one": "{{count}} tệp",
     "total_other": "{{count}} tệp"
+  },
+  "tabs": {
+    "label": "Các phần của Kho",
+    "files": "Tệp",
+    "history": "Lịch sử kết quả"
+  },
+  "history": {
+    "note": "Kết quả cuối của các lượt chạy đã hoàn thành, gồm cả văn bản. Ẩn một kết quả không thay đổi lượt chạy hay tệp trong Kho."
   },
   "usage": {
     "label": "Dung lượng",
@@ -30,7 +38,7 @@
   },
   "upload": {
     "action": "Tải lên",
-    "title": "Tải tệp lên thư viện",
+    "title": "Tải tệp lên Kho",
     "choose": "Chọn tệp trên máy",
     "drop": "hoặc kéo tệp vào đây",
     "limits": "Ảnh JPG, PNG, WebP: tối đa 10 MB. Video MP4, MOV: 500 MB. Âm thanh MP3, WAV, M4A: 100 MB. Tài liệu PDF, DOCX, PPTX: 20 MB.",
@@ -39,7 +47,7 @@
     "submit_one": "Tải lên {{count}} tệp",
     "submit_other": "Tải lên {{count}} tệp",
     "problem": {
-      "type": "Thư viện chưa nhận loại tệp này.",
+      "type": "Kho chưa nhận loại tệp này.",
       "empty": "Tệp này rỗng.",
       "size": "{{kind}} {{size}}, tối đa {{max}}. Chưa tải lên gì.",
       "space": "Còn {{left}} cho tệp tải lên, tệp này {{size}}."
@@ -47,10 +55,10 @@
     "queueLabel": "Tệp đang tải lên",
     "waiting": "Đang chờ",
     "sending": "Đang gửi {{percent}}% · {{sent}} / {{size}}",
-    "saving": "Đang lưu vào thư viện…",
-    "done": "Đã lưu vào thư viện",
-    "savedAnnounce": "Đã lưu {{name}} vào thư viện",
-    "stopped": "Tải dở {{percent}}%, mất kết nối. Tệp chưa có trong thư viện. Thử lại sẽ gửi từ đầu.",
+    "saving": "Đang lưu vào Kho…",
+    "done": "Đã lưu vào Kho",
+    "savedAnnounce": "Đã lưu {{name}} vào Kho",
+    "stopped": "Tải dở {{percent}}%, mất kết nối. Tệp chưa có trong Kho. Thử lại sẽ gửi từ đầu.",
     "failed": "Không gửi được tệp. Thử lại sẽ gửi từ đầu.",
     "saveFailed": "Tệp đã gửi xong nhưng chưa lưu được. Hãy thử lại.",
     "retry": "Thử lại",
@@ -117,7 +125,7 @@
   },
   "list": {
     "loadMore": "Tải thêm",
-    "emptyTitle": "Thư viện chưa có tệp nào",
+    "emptyTitle": "Kho chưa có tệp nào",
     "emptyBody": "Tải lên ảnh sản phẩm, bảng giá hoặc đoạn ghi âm. Kết quả AI làm ra cũng tự về đây.",
     "emptyAction": "Tải tệp đầu tiên",
     "noMatch": "Không có tệp nào khớp bộ lọc.",
@@ -201,13 +209,13 @@
     "failed": "Thao tác không thành công. Chưa có gì thay đổi."
   },
   "detail": {
-    "back": "Về thư viện",
+    "back": "Về Kho",
     "loading": "Đang tải tệp",
     "retry": "Thử lại",
     "failed": "Không tải được tệp này.",
     "notFoundTitle": "Không tìm thấy tệp",
     "notFound": "Tệp này không tồn tại hoặc bạn không mở được.",
-    "notFoundAction": "Về thư viện",
+    "notFoundAction": "Về Kho",
     "viewerLabel": "Xem trước",
     "viewerLoading": "Đang tải bản xem trước",
     "viewerFailed": "Không tải được bản xem trước.",
@@ -243,7 +251,7 @@
     "downloadUnavailable": "Kho lưu trữ đang không khả dụng, hãy thử lại.",
     "downloadFailed": "Không bắt đầu được việc tải xuống. Hãy thử lại.",
     "favoriteFailed": "Không cập nhật được yêu thích. Đã hoàn lại.",
-    "trashFailed": "Không chuyển được vào Thùng rác. Tệp vẫn ở trong thư viện.",
+    "trashFailed": "Không chuyển được vào Thùng rác. Tệp vẫn ở trong Kho.",
     "renameFailed": "Không đổi được tên. Hãy thử lại.",
     "tagsFailed": "Không lưu được thẻ. Hãy thử lại."
   },

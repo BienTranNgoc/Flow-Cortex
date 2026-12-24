@@ -18,7 +18,6 @@ import java.util.UUID;
 final class UploadPurposePolicy {
 
     static final String SUPPORT_ATTACHMENT_PREFIX = "support-attachment/";
-    static final String DRIVE_ITEM_PREFIX = "drive-item/";
     static final String PROFILE_IMAGE_PREFIX = "profile-image/";
     static final String REVIEW_IMAGE_PREFIX = "review-image/";
     static final String CONTENT_MEDIA_PREFIX = "content-media/";
@@ -83,7 +82,6 @@ final class UploadPurposePolicy {
         String prefix = switch (purpose) {
             case RUN_INPUT -> "";
             case SUPPORT_ATTACHMENT -> SUPPORT_ATTACHMENT_PREFIX;
-            case DRIVE_ITEM -> DRIVE_ITEM_PREFIX;
             case PROFILE_IMAGE -> PROFILE_IMAGE_PREFIX;
             case REVIEW_IMAGE -> REVIEW_IMAGE_PREFIX;
             case CONTENT_MEDIA -> CONTENT_MEDIA_PREFIX;
@@ -97,7 +95,6 @@ final class UploadPurposePolicy {
         return switch (purpose) {
             case RUN_INPUT, LIBRARY_ASSET -> MediaProperties.Upload.DOCUMENT.equals(kind)
                     ? MediaProperties.Upload.DOCUMENT_MAX_BYTES : upload.maxBytesOf(kind);
-            case DRIVE_ITEM -> upload.maxBytesOf(kind);
             case SUPPORT_ATTACHMENT -> "image".equals(kind) ? UploadPurpose.SUPPORT_ATTACHMENT_MAX_BYTES : 0L;
             case PROFILE_IMAGE -> "image".equals(kind) ? upload.maxBytesOf(kind) : 0L;
             case REVIEW_IMAGE -> "image".equals(kind) ? UploadPurpose.REVIEW_IMAGE_MAX_BYTES : 0L;
@@ -118,7 +115,6 @@ final class UploadPurposePolicy {
     Map<String, String> mimeTypes(UploadPurpose purpose) {
         return switch (purpose) {
             case RUN_INPUT -> runInputMimeTypes();
-            case DRIVE_ITEM -> upload.mimeTypes();
             case SUPPORT_ATTACHMENT, PROFILE_IMAGE, REVIEW_IMAGE -> SUPPORT_MIME_TYPES;
             case CONTENT_MEDIA -> contentMediaMimeTypes();
             case LIBRARY_ASSET -> LIBRARY_MIME_TYPES;
@@ -148,12 +144,10 @@ final class UploadPurposePolicy {
 
     private LocalizedMessage typeDetail(UploadPurpose purpose) {
         List<String> extensions = new ArrayList<>();
-        if (purpose == UploadPurpose.RUN_INPUT || purpose == UploadPurpose.DRIVE_ITEM) {
+        if (purpose == UploadPurpose.RUN_INPUT) {
             extensions.addAll(upload.mediaExtensions());
             extensions.addAll(upload.productImageExtensions());
-            if (purpose == UploadPurpose.RUN_INPUT) {
-                extensions.addAll(MediaProperties.Upload.DOCUMENT_MIME_TYPES.keySet());
-            }
+            extensions.addAll(MediaProperties.Upload.DOCUMENT_MIME_TYPES.keySet());
         } else {
             extensions.addAll(mimeTypes(purpose).keySet());
         }
@@ -167,7 +161,7 @@ final class UploadPurposePolicy {
     /** The extensions {@code purpose} accepts for {@code kind}, as the member is told them: {@code .mp4, .webm}. */
     String formats(UploadPurpose purpose, String kind) {
         List<String> extensions = switch (purpose) {
-            case RUN_INPUT, DRIVE_ITEM -> MediaProperties.Upload.DOCUMENT.equals(kind)
+            case RUN_INPUT -> MediaProperties.Upload.DOCUMENT.equals(kind)
                     ? List.copyOf(MediaProperties.Upload.DOCUMENT_MIME_TYPES.keySet()) : upload.extensionsOf(kind);
             case SUPPORT_ATTACHMENT, PROFILE_IMAGE, REVIEW_IMAGE -> List.copyOf(SUPPORT_MIME_TYPES.keySet());
             case CONTENT_MEDIA, LIBRARY_ASSET -> mimeTypes(purpose).entrySet().stream()

@@ -41,7 +41,7 @@ describe('AssetsPage states', () => {
     const { container } = show();
 
     expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument();
-    expect(screen.getAllByText('Loading your assets').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Loading your Library').length).toBeGreaterThan(0);
   });
 
   it('shows an error block whose Retry sends the same request again', async () => {
@@ -55,7 +55,7 @@ describe('AssetsPage states', () => {
     const user = userEvent.setup();
     show('/assets?kind=image');
 
-    expect(await screen.findByText('Could not load your assets. Try again.')).toBeInTheDocument();
+    expect(await screen.findByText('Could not load your Library. Try again.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Retry' }));
 
     expect(await screen.findByRole('link', { name: 'Asset 1' })).toBeInTheDocument();
@@ -113,6 +113,36 @@ describe('AssetsPage states', () => {
     expect(await screen.findByRole('link', { name: 'Asset 1' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('0 B of 5 GB used')).toBeInTheDocument();
+  });
+});
+
+describe('AssetsPage tiles', () => {
+  it('draws the thumbnail the server sends', async () => {
+    const image = assetItem(1, { thumbnailUrl: 'http://localhost/thumb.png' });
+    stubAssetApi({ [`GET ${LIST}`]: ok(listBody([image])) });
+    const { container } = show();
+
+    await screen.findByRole('link', { name: 'Asset 1' });
+    expect(container.querySelector('.assets-tile__thumb img')).toHaveAttribute(
+      'src',
+      'http://localhost/thumb.png',
+    );
+  });
+
+  it('draws the kind icon, not an image, when the server sends a null thumbnail', async () => {
+    const video = assetItem(1, {
+      kind: 'video',
+      mimeType: 'video/mp4',
+      // The API sends null for a video although the generated type has no null.
+      thumbnailUrl: null as unknown as string,
+    });
+    stubAssetApi({ [`GET ${LIST}`]: ok(listBody([video])) });
+    const { container } = show();
+
+    await screen.findByRole('link', { name: 'Asset 1' });
+    const thumb = container.querySelector('.assets-tile__thumb');
+    expect(thumb?.querySelector('img')).toBeNull();
+    expect(thumb?.querySelector('svg')).not.toBeNull();
   });
 });
 
@@ -407,7 +437,7 @@ describe('AssetsPage single actions', () => {
     const dialog = screen.getByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Move to Trash' }));
 
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('stays in the library');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('stays in the Library');
     expect(screen.getByRole('link', { name: 'Asset 1' })).toBeInTheDocument();
   });
 

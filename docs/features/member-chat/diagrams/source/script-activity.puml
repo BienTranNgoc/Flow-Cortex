@@ -43,13 +43,24 @@ endif
 :Đọc, sửa trên thẻ;
 |Trình duyệt|
 :Tự lưu sau 800 ms;
+|Máy chủ|
+:Tính giá bản đã lưu,\nnếu kịch bản chạy được;
 |Thành viên|
 if (Muốn gì tiếp?) then (Đổi bằng lời)
   :Nhắn thay đổi;
   :Quay lại bước soạn\nvới kịch bản hiện tại;
 elseif (Bấm "Để sau") then (Có)
   :Thẻ gập lại, "Mở lại" được;
+elseif (Bấm "Chạy" với giá trên thẻ) then (Có)
+  |Máy chủ|
+  :Giữ thẻ, kiểm tra giá,\nảnh và Credit;
+  if (Bắt đầu được?) then (Có)
+    :Tạo đúng một lượt chạy,\nkhoá kịch bản đã chạy;
+  else (Không)
+    :Mở lại thẻ, nêu lý do,\nkhông trừ Credit;
+  endif
 else (Giữ nguyên)
+  |Thành viên|
   :Thẻ vẫn mở;
 endif
 stop

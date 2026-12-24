@@ -14,13 +14,6 @@ public interface RunResults {
     Optional<RunResultView> completedRun(UUID runId);
 
     /**
-     * The owner's most recently finished result runs, newest {@code finished_at} first.
-     *
-     * @throws IllegalArgumentException when {@code limit} is below 1
-     */
-    List<RunResultView> recentCompletedRuns(UUID ownerId, int limit);
-
-    /**
      * Ids of result runs in ascending id order, strictly after {@code afterId} ({@code null} starts
      * from the beginning), at most {@code limit} of them.
      *

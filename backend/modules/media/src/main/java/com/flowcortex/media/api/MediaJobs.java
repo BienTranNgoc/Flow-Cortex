@@ -196,25 +196,11 @@ public interface MediaJobs {
     void releaseContentMedia(StoredContentMedia media);
 
     /**
-     * Keeps the owner's {@link UploadPurpose#DRIVE_ITEM} upload {@code uploadId} at
-     * {@code drive/<spaceId>/<itemId>} of the media bucket, tagged pending: an image is read, checked (format,
-     * pixel cap) and written without its metadata, any other kind is copied server-side, and with the content
-     * check on the copy must match its kind. Call {@link #confirmDriveFile} once the item row is saved and
-     * {@link #releaseDriveFile} if saving fails. Call it outside any transaction.
-     * @throws UploadRejectedException on field {@code uploadId} if the upload is missing, of another purpose or
-     *         owner, too large, not the type it was declared as or over the pixel cap; on field
-     *         {@code contentType} if its kind differs from {@code contentType}, before anything is copied
-     * @throws MediaStoreUnavailableException if media is switched off or the object store does not answer
-     * @throws org.springframework.transaction.IllegalTransactionStateException if a transaction is active
-     */
-    StoredDriveFile keepDriveFile(UUID ownerId, UUID uploadId, String contentType, UUID spaceId, UUID itemId);
-
-    /**
      * Keeps the owner's {@link UploadPurpose#LIBRARY_ASSET} upload {@code uploadId} at
-     * {@code drive/<spaceId>/<assetId>} of the media bucket, tagged pending, like {@link #keepDriveFile}. The
-     * copy is always checked against the type its upload was granted for, whatever the content-check switch
-     * says. Confirm and release it with {@link #confirmDriveFile} and {@link #releaseDriveFile}. Call it outside
-     * any transaction.
+     * {@code drive/<spaceId>/<assetId>} of the media bucket, tagged pending: an image is read, checked (format,
+     * pixel cap) and written without its metadata, any other kind is copied server-side. The copy is always
+     * checked against the type its upload was granted for, whatever the content-check switch says. Confirm and
+     * release it with {@link #confirmDriveFile} and {@link #releaseDriveFile}. Call it outside any transaction.
      * @return the kept copy; its kind is {@code video}, {@code audio}, {@code image} or {@code document}
      * @throws UploadRejectedException on field {@code uploadId} if the upload is missing, of another purpose or
      *         owner, too large, over the pixel cap or not the type it was declared as
@@ -230,7 +216,7 @@ public interface MediaJobs {
     void confirmDriveFile(StoredDriveFile file);
 
     /**
-     * Marks a Drive file pending again, so the media bucket's lifecycle rule expires it: for a copy whose item
+     * Marks a Drive file pending again, so the media bucket's lifecycle rule expires it: for a copy whose asset
      * was never saved or has been deleted.
      * @throws IllegalArgumentException if {@code file} is not under {@code drive/} of the media bucket
      */

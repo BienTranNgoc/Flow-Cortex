@@ -48,7 +48,7 @@ async function openDialog() {
   await screen.findByRole('link', { name: 'Asset 1' });
   const opener = screen.getByRole('button', { name: 'Upload' });
   await user.click(opener);
-  const dialog = screen.getByRole('dialog', { name: 'Upload to library' });
+  const dialog = screen.getByRole('dialog', { name: 'Upload to Library' });
   return { user, opener, dialog, input: within(dialog).getByLabelText('Choose files') };
 }
 
@@ -87,7 +87,7 @@ describe('UploadDialog', () => {
       within(dialog).getByText('Video is 2.3 GB, the limit is 500 MB. Nothing was uploaded.'),
     ).toBeInTheDocument();
     expect(
-      within(dialog).getByText('The library does not take this file type.'),
+      within(dialog).getByText('The Library does not take this file type.'),
     ).toBeInTheDocument();
     expect(within(dialog).getByText('The file is empty.')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Upload 1 file' })).toBeEnabled();
@@ -154,7 +154,7 @@ describe('UploadPanel', () => {
 
     FakeXhr.instances[0]!.respond(200);
 
-    expect(await screen.findByText('clip.mp4 saved to library')).toBeInTheDocument();
+    expect(await screen.findByText('clip.mp4 saved to Library')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open clip.mp4' })).toHaveAttribute(
       'href',
       '/assets/a2',
@@ -163,6 +163,23 @@ describe('UploadPanel', () => {
     await user.click(screen.getByRole('button', { name: 'Hide clip.mp4' }));
     expect(screen.queryByRole('list', { name: 'Uploads' })).not.toBeInTheDocument();
     expect(opener).toHaveFocus();
+  });
+
+  it('keeps an upload running while the result history is shown', async () => {
+    stub({ 'GET /api/v1/features': ok({ drive: true }) });
+    const { user, dialog, input } = await openDialog();
+    await user.upload(input, [new File(['0123456789'], 'clip.mp4', { type: 'video/mp4' })]);
+    await user.click(within(dialog).getByRole('button', { name: 'Upload 1 file' }));
+    await waitFor(() => expect(FakeXhr.instances).toHaveLength(1));
+
+    await user.click(screen.getByRole('tab', { name: 'Result history' }));
+    expect(screen.queryByRole('list', { name: 'Uploads' })).not.toBeInTheDocument();
+    FakeXhr.instances[0]!.progress(5, 10);
+    await user.click(screen.getByRole('tab', { name: 'Files' }));
+
+    expect(await screen.findByText('Sending 50% · 5 B of 10 B')).toBeInTheDocument();
+    FakeXhr.instances[0]!.respond(200);
+    expect(await screen.findByText('clip.mp4 saved to Library')).toBeInTheDocument();
   });
 
   it('shows why a file failed, with Try again and Discard', async () => {
@@ -176,7 +193,7 @@ describe('UploadPanel', () => {
     FakeXhr.instances[0]!.failNetwork();
 
     const reason =
-      'Stopped at 70%, connection lost. The file is not in the library. Trying again starts over.';
+      'Stopped at 70%, connection lost. The file is not in the Library. Trying again starts over.';
     expect(await screen.findByText(reason)).toBeInTheDocument();
     expect(screen.getByText(`clip.mp4: ${reason}`)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Try again with clip.mp4' }));

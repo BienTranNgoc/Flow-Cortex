@@ -1,12 +1,12 @@
 # Ảnh bìa và kết quả mẫu của quy trình
 
-Chủ sở hữu chọn một ảnh trong Thư viện làm ảnh bìa và ghim một lần chạy đã hoàn thành làm kết quả mẫu. Cả hai hiện trên thẻ ở trang Khám phá, trang Quy trình, mục quy trình tương tự và trên trang chi tiết. Không có cờ riêng: chỉ người đã đăng nhập và xem được quy trình mới thấy.
+Chủ sở hữu chọn một ảnh trong Kho làm ảnh bìa và ghim một lần chạy đã hoàn thành làm kết quả mẫu. Cả hai hiện trên thẻ ở trang Khám phá, trang Quy trình, mục quy trình tương tự và trên trang chi tiết. Không có cờ riêng: chỉ người đã đăng nhập và xem được quy trình mới thấy.
 
 ## UC-WF-SC-01 — Chọn ảnh bìa
 
 - **Tác nhân** — Chủ sở hữu quy trình.
-- **Luồng chính** — Ở trang chi tiết, nhấn **Chọn ảnh bìa**, tìm và chọn một ảnh trong Thư viện. Có thể đổi hoặc gỡ.
-- **Luồng thay thế** — Ảnh không thuộc Thư viện của chủ sở hữu, đã vào Thùng rác hoặc mất tệp: `404`. Ảnh bìa đang dùng tự biến mất khi ảnh gốc vào Thùng rác và hiện lại khi khôi phục.
+- **Luồng chính** — Ở trang chi tiết, nhấn **Chọn ảnh bìa**, tìm và chọn một ảnh trong Kho. Có thể đổi hoặc gỡ.
+- **Luồng thay thế** — Ảnh không thuộc Kho của chủ sở hữu, đã vào Thùng rác hoặc mất tệp: `404`. Ảnh bìa đang dùng tự biến mất khi ảnh gốc vào Thùng rác và hiện lại khi khôi phục.
 
 ## UC-WF-SC-02 — Ghim kết quả mẫu
 

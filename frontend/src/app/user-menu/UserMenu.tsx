@@ -18,6 +18,7 @@ import { useOnboardingStatus } from '../../features/onboarding/useOnboarding';
 import { useImageFailure } from '../../features/profile/useImageFailure';
 import { useProfileImagesQuery } from '../../features/profile/useProfileImages';
 import { useSupportLauncherVisible } from '../../features/support/supportLauncherPrefs';
+import { clearDubDrafts } from '../../features/workflow/dubDraft';
 import { AppLanguageToggle } from '../../lib/AppLanguageToggle';
 import { formatNumber } from '../../lib/format';
 import { activeLocale, type Locale } from '../../lib/i18n';
@@ -96,6 +97,7 @@ export function UserMenu({ name, email, onSwitchLocale }: Readonly<UserMenuProps
       await signOut();
     } finally {
       setToken(null);
+      clearDubDrafts();
       queryClient.clear();
       setSigningOut(false);
       navigate('/login', { replace: true });
