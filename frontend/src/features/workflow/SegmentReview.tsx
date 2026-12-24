@@ -1,24 +1,37 @@
 import { ApiError, type ReviewTaskResponse } from '@flow-cortex/api-client';
 import { useEffect, useId, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '../../app/ConfirmDialog';
-import { AudienceNotes } from '../audience/AudienceNotes';
 import { AudiencePanel } from '../audience/AudiencePanel';
 import { useAudience } from '../audience/useAudience';
-import { WordingCount, WordingLabels } from '../wording/WordingLabels';
+import { newUuidV4 } from '../support/uuid';
+import { WordingCount } from '../wording/WordingLabels';
+import { keepDubDraft, readDubDraft } from './dubDraft';
 import {
-  formatClock,
   lineLength,
   lineLimit,
   reviewedPayload,
   segmentRefusal,
   type SegmentPayload,
 } from './dubSegments';
+import { DubSourceVideo } from './DubSourceVideo';
 import { decisionRefusal } from './reviewRefusal';
 import './SegmentReview.css';
-import { useApproveTaskMutation, useDecisionKey, useRejectTaskMutation } from './useWorkflows';
+import { SegmentRow } from './SegmentRow';
+import { useSourceVideo } from './useSourceVideo';
+import { useApproveTaskMutation, useRejectTaskMutation } from './useWorkflows';
 
 const SEPARATOR = ' · ';
+/** A seek may land a few milliseconds before the time asked for. */
+const SEEK_SLACK_MS = 50;
+
+type Filter = 'all' | 'long' | 'edited';
+const FILTERS: readonly { filter: Filter; labelKey: string }[] = [
+  { filter: 'all', labelKey: 'dub.review.filterAll' },
+  { filter: 'long', labelKey: 'dub.review.filterLong' },
+  { filter: 'edited', labelKey: 'dub.review.filterEdited' },
+];
 
 interface SegmentReviewProps {
   runId: string;
@@ -27,25 +40,34 @@ interface SegmentReviewProps {
 }
 
 /**
- * The dub review: one editable Vietnamese line per segment, beside its time and its Chinese line.
- * Segments cannot be added, removed or re-timed, an emptied line stays silent, and a line over
- * its time only warns: the server re-checks every line and names the first one it refuses.
+ * The dub review: the uploaded video, and one editable Vietnamese line per segment beside its time
+ * and its Chinese line. Unsent edits survive a reload of the tab. Segments cannot be added, removed
+ * or re-timed, an emptied line stays silent, and a line over its time only warns: the server
+ * re-checks every line and names the first one it refuses.
  */
 export function SegmentReview({ runId, task, payload }: Readonly<SegmentReviewProps>) {
   const { t } = useTranslation();
   const baseId = useId();
   const { sales } = payload;
   const [original] = useState(() => payload.segments.map((segment) => segment.vi));
-  const [lines, setLines] = useState(original);
+  const taskId = task.id ?? '';
+  const [lines, setLines] = useState(() => readDubDraft(taskId, original.length) ?? original);
+  const [filter, setFilter] = useState<Filter>('all');
+  /** The row being worked on stays listed when an edit takes it out of the filter. */
+  const [openRow, setOpenRow] = useState<number | null>(null);
+  const wantedRow = useRef<number | null>(null);
+  const pressing = useRef(false);
+  const [current, setCurrent] = useState<number | null>(null);
+  const video = useSourceVideo(runId);
   const [confirming, setConfirming] = useState(false);
-  const key = useDecisionKey();
-  const approve = useApproveTaskMutation(runId, task.id ?? '', key);
-  const reject = useRejectTaskMutation(runId, task.id ?? '', key);
+  const [key, setKey] = useState(newUuidV4);
+  const approve = useApproveTaskMutation(runId, taskId, key);
+  const reject = useRejectTaskMutation(runId, taskId, key);
   const busy = approve.isPending || reject.isPending;
   const inputs = useRef<(HTMLTextAreaElement | null)[]>([]);
   const audience = useAudience({
     runId,
-    taskId: task.id ?? '',
+    taskId,
     segments: payload.segments,
     lines,
   });
@@ -56,14 +78,83 @@ export function SegmentReview({ runId, task, payload }: Readonly<SegmentReviewPr
       : null;
   const firstRefused = refusal && refusal.lines.size > 0 ? Math.min(...refusal.lines.keys()) : null;
 
+  const isEdited = (position: number) => lines[position] !== original[position];
+  const matches: Record<Filter, (position: number) => boolean> = {
+    all: () => true,
+    long: (position) => {
+      const segment = payload.segments[position];
+      return segment !== undefined && lineLength(lines[position] ?? '') > lineLimit(segment);
+    },
+    edited: isEdited,
+  };
+  const positions = payload.segments.map((_, position) => position);
+  const shown = positions.filter(
+    (position) => position === openRow || matches[filter](position),
+  );
+  const editedCount = positions.filter(isEdited).length;
+
+  // Once per answer: a refused line the filter hides is listed first, then takes the focus.
+  const handledError = useRef<unknown>(null);
   useEffect(() => {
-    if (firstRefused !== null) inputs.current[firstRefused]?.focus();
-  }, [approve.error, firstRefused]);
+    if (firstRefused === null || handledError.current === approve.error) return;
+    const box = inputs.current[firstRefused];
+    if (!box) {
+      setFilter('all');
+      return;
+    }
+    handledError.current = approve.error;
+    box.focus();
+  }, [approve.error, firstRefused, filter]);
 
   const onEdit = (position: number, line: string) => {
-    setLines((current) => current.map((value, at) => (at === position ? line : value)));
-    if (approve.isError) approve.reset();
+    const next = lines.map((value, at) => (at === position ? line : value));
+    setLines(next);
+    keepDubDraft(taskId, next.some((value, at) => value !== original[at]) ? next : null);
+    if (approve.isError) {
+      approve.reset();
+      // The lost answer may have been a yes: other lines under the same key would pass as sent.
+      setKey(newUuidV4());
+    }
   };
+
+  // A mouse press moves the focus before its click: a row that left the list in between would move
+  // the pressed button away, so the list changes only once the click has landed.
+  const openTheRow = (position: number | null) => {
+    wantedRow.current = position;
+    if (!pressing.current) setOpenRow(position);
+  };
+  const enterRow = (position: number) => {
+    openTheRow(position);
+    // The browser leaves a row where it is when only the sticky video covers it. A pressed row is
+    // in sight already, and moving it under the mouse would select text.
+    if (!pressing.current) inputs.current[position]?.scrollIntoView?.({ block: 'nearest' });
+  };
+  const onMouseDown = () => {
+    pressing.current = true;
+    const release = () =>
+      setTimeout(() => {
+        pressing.current = false;
+        setOpenRow(wantedRow.current);
+      });
+    window.addEventListener('mouseup', release, { once: true });
+  };
+
+  const onTime = (ms: number) => {
+    const at = ms + SEEK_SLACK_MS;
+    const position = payload.segments.findIndex(
+      (segment) => segment.startMs <= at && at < segment.endMs,
+    );
+    setCurrent(position === -1 ? null : position);
+  };
+  const jumpTo = (position: number) => {
+    const segment = payload.segments[position];
+    if (!segment || !video.videoRef.current) return;
+    video.videoRef.current.currentTime = segment.startMs / 1000;
+    setCurrent(position);
+  };
+
+  // On the promise: the page may leave this review before a callback of `mutate` would run.
+  const forgetDraft = () => keepDubDraft(taskId, null);
 
   // Busy rather than disabled, so focus stays on the button while the decision is sent.
   const onApprove = () => {
@@ -71,16 +162,19 @@ export function SegmentReview({ runId, task, payload }: Readonly<SegmentReviewPr
     audience.drop();
     reject.reset();
     const changed = lines.some((line, position) => line !== original[position]);
-    approve.mutate({ reviewedPayload: changed ? reviewedPayload(payload, lines) : undefined });
+    approve
+      .mutateAsync({ reviewedPayload: changed ? reviewedPayload(payload, lines) : undefined })
+      .then(forgetDraft, () => {});
   };
   const onConfirmCancel = () => {
     setConfirming(false);
     if (busy) return;
     audience.drop();
     approve.reset();
-    reject.mutate();
+    reject.mutateAsync().then(forgetDraft, () => {});
   };
   const goToLine = (position: number) => {
+    if (!inputs.current[position]) flushSync(() => setFilter('all'));
     const box = inputs.current[position];
     if (!box) return;
     box.focus();
@@ -88,7 +182,11 @@ export function SegmentReview({ runId, task, payload }: Readonly<SegmentReviewPr
   };
 
   return (
-    <section className="approval-panel" aria-label={t('workflow.approval.region')}>
+    <section
+      className="approval-panel"
+      aria-label={t('workflow.approval.region')}
+      onMouseDownCapture={onMouseDown}
+    >
       {sales && (
         <p>
           {t('dub.review.entered')}{' '}
@@ -117,87 +215,82 @@ export function SegmentReview({ runId, task, payload }: Readonly<SegmentReviewPr
         busy={busy}
         onGoToLine={goToLine}
       />
-      <ol className="dub-segments" aria-label={t('dub.review.lines')}>
-        {payload.segments.map((segment, position) => {
-          const line = lines[position] ?? '';
-          const id = `${baseId}-${position}`;
-          const overLimit = lineLength(line) > lineLimit(segment);
-          const refused = refusal?.lines.get(position);
-          const rules = segment.rules ?? [];
-          const leaving = audience.verdicts.filter((verdict) => verdict.position === position);
-          const described = [
-            `${id}-time`,
-            rules.length > 0 ? `${id}-wording` : null,
-            leaving.length > 0 ? `${id}-viewers` : null,
-            overLimit ? `${id}-limit` : null,
-            refused ? `${id}-error` : null,
-          ]
-            .filter(Boolean)
-            .join(' ');
-          return (
-            <li key={segment.index} className="dub-segment">
-              <p id={`${id}-time`} className="dub-segment-time">
-                {t('dub.review.lineTime', {
-                  number: position + 1,
-                  start: formatClock(segment.startMs),
-                  end: formatClock(segment.endMs),
-                })}
-              </p>
-              <span className="dub-segment-label">{t('dub.review.chinese')}</span>
-              <p className="dub-segment-zh" lang="zh-Hans">
-                {segment.zh}
-              </p>
-              <label htmlFor={id} className="dub-segment-label">
-                {t('dub.review.vietnamese')}
-                <span className="visually-hidden">
-                  {` ${t('dub.review.lineNumber', { number: position + 1 })}`}
-                </span>
-              </label>
-              <textarea
-                id={id}
-                ref={(element) => {
-                  inputs.current[position] = element;
-                }}
-                lang="vi"
-                rows={2}
-                value={line}
-                onChange={(event) => onEdit(position, event.target.value)}
-                aria-invalid={refused ? true : undefined}
-                aria-describedby={described}
-              />
-              {rules.length > 0 && (
-                <div id={`${id}-wording`} aria-live="polite">
-                  <WordingLabels rules={rules} line={line} />
-                </div>
-              )}
-              <AudienceNotes
-                id={`${id}-viewers`}
-                leaving={leaving}
-                outdated={audience.outdated}
-                onBack={() => audience.backToViewers(position)}
-              />
-              <div aria-live="polite">
-                {overLimit && (
-                  <p id={`${id}-limit`} className="field-hint">
-                    {t('dub.review.overLimit')}
-                  </p>
-                )}
-              </div>
-              {refused && (
-                <div id={`${id}-error`} className="field-error" role="alert">
-                  <p className="form-error">{refused}</p>
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ol>
+      <div className="dub-review">
+        <div className="dub-review-body">
+          <div className="dub-review-video">
+            <DubSourceVideo
+              video={video}
+              caption={current === null ? undefined : lines[current]}
+              onTime={onTime}
+            />
+          </div>
+          <div className="dub-review-lines">
+            <div className="dub-filters" role="group" aria-label={t('dub.review.filter')}>
+              {FILTERS.map(({ filter: value, labelKey }) => (
+                <button
+                  key={value}
+                  type="button"
+                  className="dub-filter"
+                  aria-pressed={filter === value}
+                  onClick={() => {
+                    openTheRow(null);
+                    setFilter(value);
+                  }}
+                >
+                  {`${t(labelKey)} ${positions.filter(matches[value]).length}`}
+                </button>
+              ))}
+            </div>
+            {shown.length === 0 && <p>{t('dub.review.filterEmpty')}</p>}
+            <ol className="dub-segments" aria-label={t('dub.review.lines')}>
+              {shown.map((position, at) => {
+                const segment = payload.segments[position];
+                if (!segment) return null;
+                return (
+                  <SegmentRow
+                    key={segment.index}
+                    id={`${baseId}-${position}`}
+                    segment={segment}
+                    position={position}
+                    line={lines[position] ?? ''}
+                    edited={isEdited(position)}
+                    current={current === position}
+                    refused={refusal?.lines.get(position)}
+                    readOnly={busy}
+                    audience={audience}
+                    boxRef={(element) => {
+                      inputs.current[position] = element;
+                    }}
+                    onEdit={(line) => onEdit(position, line)}
+                    onUndo={() => {
+                      onEdit(position, original[position] ?? '');
+                      inputs.current[position]?.focus();
+                    }}
+                    onJump={video.url ? () => jumpTo(position) : undefined}
+                    onEnter={() => enterRow(position)}
+                    onLeave={() => openTheRow(null)}
+                    onNext={() => {
+                      const next = shown[at + 1];
+                      if (next !== undefined) inputs.current[next]?.focus();
+                    }}
+                  />
+                );
+              })}
+            </ol>
+          </div>
+        </div>
+      </div>
       {refusal?.whole && firstRefused === null && (
         <p role="alert" className="approval-error">
           {refusal.whole}
         </p>
       )}
       <div className="approval-actions">
+        <p className="dub-review-status">
+          {editedCount === 0
+            ? t('dub.review.noEdits')
+            : t('dub.review.unsent', { number: editedCount })}
+        </p>
         <button
           type="button"
           className="approval-reject-btn"
