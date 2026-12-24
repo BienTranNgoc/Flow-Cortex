@@ -110,7 +110,7 @@ describe('Sidebar drawer', () => {
     const dialog = openDialog();
     expect(dialog).not.toBeNull();
     expect(dialog).toContainElement(document.activeElement as HTMLElement);
-    expect(within(dialog as HTMLElement).getByRole('link', { name: 'Workflows' })).toBeVisible();
+    expect(within(dialog as HTMLElement).getByRole('link', { name: 'My space' })).toBeVisible();
 
     await user.keyboard('{Escape}');
     expect(openDialog()).toBeNull();
@@ -123,7 +123,7 @@ describe('Sidebar drawer', () => {
     const menu = screen.getByRole('button', { name: 'Open menu' });
     await user.click(menu);
 
-    await user.click(within(openDialog() as HTMLElement).getByRole('link', { name: 'Workflows' }));
+    await user.click(within(openDialog() as HTMLElement).getByRole('link', { name: 'My space' }));
 
     expect(openDialog()).toBeNull();
     expect(menu).not.toHaveFocus();

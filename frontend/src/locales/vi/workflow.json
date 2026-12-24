@@ -229,7 +229,10 @@
       "speechSpeed": "Tốc độ đọc",
       "aspectRatio": "Tỉ lệ",
       "resolution": "Độ phân giải",
-      "format": "Định dạng"
+      "format": "Định dạng",
+      "voicedLines": "Số câu đã đọc",
+      "spedUpLines": "Số câu đọc nhanh hơn",
+      "cutLines": "Số câu bị cắt ngắn"
     },
     "showRaw": "Xem dữ liệu gốc",
     "hideRaw": "Ẩn dữ liệu gốc"
@@ -963,8 +966,12 @@
       "placeholder": "Tìm theo tên…"
     },
     "filters": {
-      "legend": "Lọc theo loại bước",
-      "chip": "{{label}} ({{count}})"
+      "legend": "Lọc theo việc cần làm",
+      "all": "Tất cả",
+      "video": "Video",
+      "audio": "Âm thanh",
+      "documents": "Hồ sơ & tài liệu",
+      "text": "Văn bản"
     },
     "sort": {
       "label": "Sắp xếp",

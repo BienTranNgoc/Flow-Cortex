@@ -1,5 +1,6 @@
 .docs-page {
   max-width: 1120px;
+  margin-inline: auto;
   display: flex;
   flex-direction: column;
   gap: 1.25rem;

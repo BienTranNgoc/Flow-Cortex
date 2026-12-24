@@ -7,7 +7,7 @@ import i18n from './lib/i18n';
 import { stubApi } from './test/fakeApi';
 
 const loginPage = vi.hoisted(() => ({ throws: false }));
-const pages = vi.hoisted(() => ({ homeThrows: true }));
+const pages = vi.hoisted(() => ({ homeThrows: true, workflowsThrow: false }));
 
 vi.mock('./app/home/HomePage', () => ({
   HomePage: () => {
@@ -29,7 +29,12 @@ vi.mock('./features/workflow/WorkflowDetailPage', () => ({
 
 vi.mock('./features/workflow/WorkflowsListPage', async () => {
   const { PageHeading } = await import('./app/PageHeading');
-  return { WorkflowsListPage: () => <PageHeading title="Workflows" /> };
+  return {
+    WorkflowsListPage: () => {
+      if (pages.workflowsThrow) throw new TypeError('Workflows exploded');
+      return <PageHeading title="Workflows" />;
+    },
+  };
 });
 
 vi.mock('./features/integrations/IntegrationsPage', async () => {
@@ -39,6 +44,7 @@ vi.mock('./features/integrations/IntegrationsPage', async () => {
 
 afterEach(() => {
   pages.homeThrows = true;
+  pages.workflowsThrow = false;
 });
 
 const MEMBER_ME = {
@@ -239,10 +245,9 @@ describe('App', () => {
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
     expect(nav).toHaveTextContent('Home');
-    expect(nav).toHaveTextContent('Workflows');
+    expect(nav).toHaveTextContent('My space');
+    expect(nav).toHaveTextContent('Settings');
     expect(nav).toHaveTextContent('Docs');
-    expect(nav).toHaveTextContent('Runs');
-    expect(nav).toHaveTextContent('Integrations');
     expect(consoleError.mock.calls.filter(([first]) => first === 'client_error')).toEqual([
       ['client_error', { route: '/', name: 'TypeError' }],
     ]);
@@ -276,7 +281,25 @@ describe('App', () => {
     consoleError.mockRestore();
   });
 
-  it('frames /workflows with one navigation, one banner and one main landmark', async () => {
+  it('keeps the section tabs when the page of a tab throws', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    pages.workflowsThrow = true;
+    stubApi({ ...MEMBER_ME, ...FEATURES_OFF });
+    setToken('t', true);
+    window.history.pushState({}, '', '/workflows');
+
+    render(<App />);
+
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    const tabs = screen.getByRole('navigation', { name: 'My space' });
+    expect(within(tabs).getByRole('link', { name: 'Assets' })).toHaveAttribute('href', '/assets');
+
+    setToken(null);
+    vi.unstubAllGlobals();
+    consoleError.mockRestore();
+  });
+
+  it('frames /workflows with the main navigation, the section tabs, one banner and one main landmark', async () => {
     stubApi({ ...MEMBER_ME, ...FEATURES_OFF });
     setToken('t', true);
     window.history.pushState({}, '', '/workflows');
@@ -284,7 +307,9 @@ describe('App', () => {
     render(<App />);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Workflows' })).toBeInTheDocument();
-    expect(screen.getAllByRole('navigation')).toHaveLength(1);
+    expect(
+      screen.getAllByRole('navigation').map((nav) => nav.getAttribute('aria-label')),
+    ).toEqual(['Main navigation', 'My space']);
     expect(screen.getAllByRole('main')).toHaveLength(1);
     expect(screen.getAllByRole('banner')).toHaveLength(1);
     expect(screen.getByRole('main')).toContainElement(
@@ -313,7 +338,7 @@ describe('App', () => {
     expect(window.location.pathname).toBe('/');
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
     expect(nav).toHaveTextContent('Home');
-    expect(nav).toHaveTextContent('Workflows');
+    expect(nav).toHaveTextContent('My space');
     await user.click(screen.getByRole('button', { name: /open account menu/i }));
     expect(await screen.findByText('Admin', { selector: 'strong' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Account settings' })).toBeInTheDocument();
@@ -324,7 +349,7 @@ describe('App', () => {
     consoleError.mockRestore();
   });
 
-  it('lists Runs and Integrations in the sidebar nav when the demo pages flag is on', async () => {
+  it('keeps My space current on /runs and lists its pages above the page', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'true');
     stubApi({
@@ -341,8 +366,16 @@ describe('App', () => {
 
       expect(await screen.findByRole('heading', { name: 'Runs & Operations', level: 1 })).toBeInTheDocument();
       const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-      expect(within(nav).getByRole('link', { name: 'Runs' })).toBeInTheDocument();
-      expect(within(nav).getByRole('link', { name: 'Integrations' })).toBeInTheDocument();
+      expect(within(nav).getByRole('link', { name: 'My space' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+      const tabs = screen.getByRole('navigation', { name: 'My space' });
+      expect(within(tabs).getByRole('link', { name: 'Runs' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+      expect(within(tabs).getByRole('link', { name: 'Assets' })).toHaveAttribute('href', '/assets');
       expect(nav.closest('aside')).not.toBeNull();
     } finally {
       setToken(null);
@@ -407,13 +440,13 @@ describe('App', () => {
       expect(screen.getByRole('link', { name: 'First workflow' })).not.toHaveFocus();
     });
 
-    it('focuses the new page heading after choosing Workflows in the sidebar', async () => {
+    it('focuses the new page heading after choosing My space in the sidebar', async () => {
       const user = userEvent.setup();
       render(<App />);
       await screen.findByRole('heading', { level: 1, name: 'Home page' });
 
       const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-      await user.click(within(nav).getByRole('link', { name: 'Workflows' }));
+      await user.click(within(nav).getByRole('link', { name: 'My space' }));
 
       const heading = await screen.findByRole('heading', { level: 1, name: 'Workflows' });
       await waitFor(() => expect(heading).toHaveFocus());

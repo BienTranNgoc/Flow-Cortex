@@ -93,6 +93,11 @@ const FIELDS: readonly FieldDefinition[] = [
     keys: ['audioCodec'],
     format: text('audioCodec'),
   },
+  ...['voicedLines', 'spedUpLines', 'cutLines'].map((key) => ({
+    labelKey: `workflow.output.field.${key}`,
+    keys: [key],
+    format: text(key),
+  })),
 ];
 
 /** Keys omitted from summary view; non-ad-video runs retain them under "Show raw". */
