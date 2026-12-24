@@ -28,7 +28,22 @@
     "cancelFailed": "Chưa huỷ được video này. Hãy thử lại.",
     "cancelText": "Lượt chạy sẽ kết thúc. Muốn lồng tiếng lại, bạn cần tải video lên lần nữa.",
     "cancelKeep": "Quay lại",
-    "cancelConfirm": "Huỷ video"
+    "cancelConfirm": "Huỷ video",
+    "video": "Video gốc",
+    "videoMissing": "Không mở được video gốc. Bạn vẫn sửa và duyệt từng câu được.",
+    "caption": "Hiện bản dịch trên video",
+    "jump": "Tua video tới",
+    "length": "{{used}}/{{limit}} ký tự",
+    "silent": "Câu này để trống nên sẽ không được đọc.",
+    "edited": "Đã sửa",
+    "undo": "Khôi phục bản gốc",
+    "filter": "Lọc câu",
+    "filterAll": "Tất cả",
+    "filterLong": "Quá dài",
+    "filterEdited": "Đã sửa",
+    "filterEmpty": "Không có câu nào trong mục này.",
+    "noEdits": "Chưa sửa câu nào.",
+    "unsent": "Đã sửa {{number}} câu, chưa gửi."
   },
   "run": {
     "yourVideo": "Video của bạn",
