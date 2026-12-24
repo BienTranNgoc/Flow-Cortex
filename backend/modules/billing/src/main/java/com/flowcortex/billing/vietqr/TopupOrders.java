@@ -1,5 +1,6 @@
 package com.flowcortex.billing.vietqr;
 
+import com.flowcortex.billing.api.SimulatedPayments;
 import com.flowcortex.billing.catalog.CatalogueReader;
 import com.flowcortex.billing.catalog.CatalogueReader.CycleRow;
 import com.flowcortex.billing.catalog.CatalogueReader.PlanRow;
@@ -11,7 +12,6 @@ import com.flowcortex.billing.payment.PaymentOperationRefs;
 import com.flowcortex.billing.plan.PlanPeriodRepository;
 import com.flowcortex.billing.plan.PlanPeriodRepository.Period;
 import com.flowcortex.billing.plan.PlanPeriodRepository.PlanOrderFacts;
-import com.flowcortex.billing.provider.PaymentProviders;
 import com.flowcortex.shared.web.ConflictException;
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.LocalizedStatusException;
@@ -42,20 +42,20 @@ class TopupOrders {
     private final PlanPeriodRepository periods;
     private final PaymentLedger ledger;
     private final ProviderAnswerApplier answers;
-    private final PaymentProviders providers;
+    private final SimulatedPayments access;
     private final VietqrProperties properties;
     private final Clock clock;
     private final TransactionTemplate transactions;
 
     TopupOrders(VietqrOrderRepository orders, CatalogueReader catalogue, PlanPeriodRepository periods,
-            PaymentLedger ledger, ProviderAnswerApplier answers, PaymentProviders providers,
+            PaymentLedger ledger, ProviderAnswerApplier answers, SimulatedPayments access,
             VietqrProperties properties, Clock clock, PlatformTransactionManager transactionManager) {
         this.orders = orders;
         this.catalogue = catalogue;
         this.periods = periods;
         this.ledger = ledger;
         this.answers = answers;
-        this.providers = providers;
+        this.access = access;
         this.properties = properties;
         this.clock = clock;
         this.transactions = new TransactionTemplate(transactionManager);
@@ -65,9 +65,9 @@ class TopupOrders {
     private record Item(String kind, String ref, String description, long priceVnd, long credits) {
     }
 
-    /** @throws LocalizedStatusException 503 while the simulation is switched off */
-    void requireOn() {
-        if (providers.find(VietqrSimulatedProvider.KEY).isEmpty()) {
+    /** @throws LocalizedStatusException 503 while the simulation is switched off or not open to the member */
+    void requireOn(UUID member) {
+        if (!access.openTo(member)) {
             throw new LocalizedStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     new LocalizedMessage("feature.turnedOff"));
         }

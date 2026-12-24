@@ -1,5 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { features, unwrap, type FeaturesResponse } from '@flow-cortex/api-client';
+import {
+  authHeaders,
+  features,
+  unwrap,
+  useAuthToken,
+  type FeaturesResponse,
+} from '@flow-cortex/api-client';
 
 const ALL_OFF: FeaturesResponse = {
   emailConfirmation: false,
@@ -25,14 +31,22 @@ const ALL_OFF: FeaturesResponse = {
   simulatedTopups: false,
 };
 
+/** The caller's features; a token still refused after the client's refresh is dropped, so a guest gets an answer. */
+async function readFeatures(): Promise<FeaturesResponse> {
+  const response: { status: number; data: FeaturesResponse } = await features(authHeaders());
+  return unwrap(response.status === 401 ? features() : Promise.resolve(response));
+}
+
 /**
  * The `/features` query itself, for a page that must tell "still loading" from "switched off".
  * An answer is re-read once it is 30 s old, on focus or mount; a failed re-read keeps the last one.
  */
 export function useFeaturesQuery() {
+  // Re-renders on sign-out, so a page that stays open reads again after AccountCacheReset emptied the cache.
+  useAuthToken();
   return useQuery({
     queryKey: ['features'],
-    queryFn: () => unwrap(features()),
+    queryFn: readFeatures,
     staleTime: 30_000,
   });
 }

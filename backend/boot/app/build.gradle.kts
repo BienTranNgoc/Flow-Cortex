@@ -15,6 +15,8 @@ dependencies {
     implementation("net.ttddyy.observation:datasource-micrometer-spring-boot:${providers.gradleProperty("datasourceMicrometerVersion").get()}")
     // The management chain matches actuator endpoints with Boot's EndpointRequest.
     implementation("org.springframework.boot:spring-boot-starter-security")
+    // The public features route reads the bearer when one is sent.
+    implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
     // Pinned exactly: 3.1.1 is where springdoc's Boot 4 / Jackson 3 introspection settled.
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:${providers.gradleProperty("springdocVersion").get()}")
     // Every module + shared library, so Modulith scans the whole com.flowcortex tree.
@@ -76,7 +78,6 @@ dependencies {
     // spring-boot-resttestclient's auto-config needs RestTemplateBuilder (spring-boot-restclient).
     testImplementation("org.springframework.boot:spring-boot-resttestclient")
     testImplementation("org.springframework.boot:spring-boot-restclient")
-    testImplementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
     // The publication ITs declare their own @ApplicationModuleListener probes.
     testImplementation("org.springframework.modulith:spring-modulith-events-api")
 

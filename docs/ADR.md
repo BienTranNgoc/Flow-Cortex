@@ -770,8 +770,8 @@ Tổ chức thanh toán qua cổng thanh toán và hợp đồng theo nhà cung 
   - **A two-way door for now:** the two schemas have no consumer yet. Once an
     adapter, the checkout pages and the transaction ledger use them, an edit
     goes through the changes that consume them.
-- **Amendment (2026-12-23) — credits after commit, and a simulated provider
-  for dev:**
+- **Amendment (2026-12-23) — credits after commit, and a simulated
+  provider:**
   - **Credits are added after commit, not in the payment's transaction.** The
     Decision said money state and the credit ledger change in one database
     transaction. A paid top-up instead commits its payment with a
@@ -779,15 +779,19 @@ Tổ chức thanh toán qua cổng thanh toán và hợp đồng theo nhà cung 
     listener adds them afterwards, with retries. A unique index on
     `credit_ledger (source_id) WHERE kind = 'topup'` holds it to once per
     payment. `billing` still does not depend on `credit`.
-  - **A simulated provider exists only in dev.** `vietqr` has no bank and no
-    money: the order's own member asks for a bank notice, which goes through
+  - **A simulated provider is open to everybody only in dev.** `vietqr` has no
+    bank and no money: the order's own member asks for a bank notice, which goes through
     the callback inbox and the ledger. It carries no signature and has no
     public callback route, so "only a verified provider callback or a
     server-initiated status query changes a payment's state" does not hold for
     it: the signed-in member is the source. Expiry is applied from our own
     clock and states no provider time. It is off by default
-    (`flowcortex.billing.vietqr-simulation.enabled`), and with it on the
-    backend refuses to start without the `dev` profile. A real bank notice
+    (`flowcortex.billing.vietqr-simulation.enabled`). With it on and without
+    the `dev` profile, only the members whose email is in
+    `flowcortex.billing.vietqr-simulation.allowed-emails` may pay; everybody
+    else, and everybody while the list is empty, is answered as if it were
+    off. The list must name registered and confirmed
+    accounts only: anyone can sign up again with an unconfirmed address. A real bank notice
     service would get its own provider key and replace only the source of the
     notice, with its own verification.
 
@@ -814,7 +818,8 @@ Number provisional until merge; see `openspec/changes/identity-step-up-pat`.
   - **The route allowlist decides where a token may act**, independent of how
     admin routes authorize. `PatRouteInterceptor` matches the route pattern
     Spring resolved against `PatRoutePolicy` (workflows, runs, review tasks,
-    uploads, product videos, credits, and `GET /api/v1/auth/me`) and answers
+    uploads, product videos, credits, `GET /api/v1/auth/me` and the public
+    `GET /api/v1/features`) and answers
     403 `PAT_NOT_ALLOWED` for anything else, whatever the owner's role. A token
     cannot mint a step-up proof or another token. A role-guarded route that
     denies the role-less principal first is answered with the same code.

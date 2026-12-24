@@ -8,7 +8,7 @@ Phần máy chủ nằm trong `backend/modules/billing/` (gói `catalog`, `plan`
 
 ## Khi nào hiện ra
 
-Trang gói, nút «Nâng cấp», dải khuyến mãi và liên kết ở lời từ chối chỉ hiện khi [màn hình nạp credit](../credit-topup/README.md#bật-tính-năng) dùng được, tức `GET /api/v1/features` trả cả `credits: true` và `simulatedTopups: true`. Không có công tắc riêng. Ở nơi khác (kể cả production hiện nay) địa chỉ `/billing/plans` chỉ báo chưa mở thanh toán và không trang nào dẫn tới nó.
+Trang gói, nút «Nâng cấp», dải khuyến mãi và liên kết ở lời từ chối chỉ hiện khi [màn hình nạp credit](../credit-topup/README.md#bật-tính-năng) dùng được, tức `GET /api/v1/features` trả cả `credits: true` và `simulatedTopups: true`. Không có công tắc riêng. Với người khác (ngoài profile `dev` là mọi thành viên không có trong danh sách cho phép, và khách) địa chỉ `/billing/plans` chỉ báo chưa mở thanh toán và không trang nào dẫn tới nó.
 
 `GET /api/v1/billing/plans` là tuyến công khai và **luôn trả giá mới ở mọi môi trường đã chạy migration**, kể cả khi công tắc tắt.
 

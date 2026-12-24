@@ -630,7 +630,7 @@ faster with the compose infrastructure + `./gradlew bootRun` + `npm run dev`
 A simulation: there is no bank and no money, and any member can mark their own order paid. It is off by default.
 
 1. In `.env` set `FLOWCORTEX_BILLING_VIETQR_SIMULATION_ENABLED=true`, and keep `SPRING_PROFILES_ACTIVE=dev`
-   (without `dev` the backend refuses to start) and `FLOWCORTEX_CREDITS_ENABLED=true` (the screens need credits;
+   (without `dev` only the emails in `FLOWCORTEX_BILLING_VIETQR_ALLOWED_EMAILS` may pay) and `FLOWCORTEX_CREDITS_ENABLED=true` (the screens need credits;
    compose defaults to on, a bare `bootRun` without `.env` does not).
 2. Rebuild and restart the app: `docker compose up -d --build backend frontend` (or restart `bootRun` with the same
    variables and `npm run dev -w frontend`).

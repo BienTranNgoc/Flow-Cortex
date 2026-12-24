@@ -5,10 +5,19 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.flowcortex.app.features.FeatureSwitchCatalog.Reading;
+import com.flowcortex.billing.api.SimulatedPayments;
+import java.security.Principal;
 import java.util.List;
+import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 class FeaturesControllerTest {
+
+    private static final UUID MEMBER = UUID.randomUUID();
+    private static final Principal CALLER = MEMBER::toString;
+
+    private final SimulatedPayments payments = mock(SimulatedPayments.class);
 
     @Test
     void featuresMapsCatalogReadingsIntoResponse() {
@@ -35,8 +44,9 @@ class FeaturesControllerTest {
                 new Reading("emailDelivery", null, true),
                 new Reading("slackDelivery", null, false),
                 new Reading("simulatedTopups", null, true)));
+        when(payments.openTo(MEMBER)).thenReturn(true);
 
-        FeaturesController.FeaturesResponse response = new FeaturesController(catalog).features();
+        FeaturesController.FeaturesResponse response = new FeaturesController(catalog, payments).features(CALLER);
 
         assertThat(response.emailConfirmation()).isTrue();
         assertThat(response.phoneVerification()).isFalse();
@@ -59,6 +69,25 @@ class FeaturesControllerTest {
         assertThat(response.emailDelivery()).isTrue();
         assertThat(response.slackDelivery()).isFalse();
         assertThat(response.simulatedTopups()).isTrue();
+    }
+
+    @Test
+    void simulatedTopupsNeedsTheServerSwitchAndACallerWhoMayPay() {
+        when(payments.openTo(MEMBER)).thenReturn(true);
+
+        assertThat(simulatedTopups(true, CALLER)).isTrue();
+        assertThat(simulatedTopups(true, null)).isFalse();
+        assertThat(simulatedTopups(false, CALLER)).isFalse();
+    }
+
+    private boolean simulatedTopups(boolean serverSwitch, Principal caller) {
+        FeatureSwitchCatalog catalog = mock(FeatureSwitchCatalog.class);
+        when(catalog.read()).thenReturn(Stream.of("emailConfirmation", "phoneVerification", "uploadContentCheck",
+                "runCancellation", "credits", "passwordReset", "supportWidget", "supportAssistant",
+                "personalAccessTokens", "onboarding", "chat", "drive", "schedules", "community", "checkout",
+                "testPayments", "trash", "telegramDelivery", "emailDelivery", "slackDelivery", "simulatedTopups")
+                .map(name -> new Reading(name, null, serverSwitch)).toList());
+        return new FeaturesController(catalog, payments).features(caller).simulatedTopups();
     }
 
     @Test
