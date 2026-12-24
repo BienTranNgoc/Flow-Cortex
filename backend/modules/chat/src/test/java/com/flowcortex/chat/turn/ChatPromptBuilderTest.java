@@ -143,6 +143,8 @@ class ChatPromptBuilderTest {
                 "[Video script card \"Quán END\" — state open; its scenes:\n<<<MESSAGE>>>\n"
                         + "scene 1: Mở cửa sớm (picture: a cafe)\n<<<END>>>\n]");
         assertThat(aside).isEqualTo("[Video script card \"Quán END\" — state set aside]");
+        assertThat(((LlmTurn.Model) request(user("go"), scriptCard("started"), user("ok")).turns().get(1)).text())
+                .isEqualTo("[Video script card \"Quán END\" — state started]");
     }
 
     @Test

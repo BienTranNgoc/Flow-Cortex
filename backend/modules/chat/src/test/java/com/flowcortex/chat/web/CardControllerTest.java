@@ -19,9 +19,13 @@ import com.flowcortex.chat.web.CardController.AdVideoEdit;
 import com.flowcortex.chat.web.CardController.ConfirmRequest;
 import com.flowcortex.chat.web.CardController.ConfirmedView;
 import com.flowcortex.chat.web.CardController.ParkedRequest;
+import com.flowcortex.chat.web.CardController.ScriptPriceRequest;
+import com.flowcortex.chat.web.CardController.ScriptPriceStep;
+import com.flowcortex.chat.web.CardController.ScriptPriceView;
 import com.flowcortex.chat.web.CardController.ScriptSaveRequest;
 import com.flowcortex.chat.web.CardController.ScriptSceneEdit;
 import com.flowcortex.user.api.CurrentUser;
+import com.flowcortex.workflow.api.WorkflowEstimateView;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -74,6 +78,17 @@ class CardControllerTest {
     }
 
     @Test
+    void thePriceRouteAnswersTheRevisionTheTotalAndEachStep() {
+        when(scripts.price(owner, convId, msgId, 3)).thenReturn(new WorkflowEstimateView(12, List.of(
+                new WorkflowEstimateView.Line(UUID.randomUUID(), 1, "still", 5),
+                new WorkflowEstimateView.Line(UUID.randomUUID(), 2, "concat_video", 7))));
+
+        assertThat(controller.priceScript(jwt, convId, msgId, new ScriptPriceRequest(3))).isEqualTo(
+                new ScriptPriceView(3, 12, List.of(new ScriptPriceStep(1, "still", 5L),
+                        new ScriptPriceStep(2, "concat_video", 7L))));
+    }
+
+    @Test
     void confirmHandlesNullBodyAndFullBodyWithEdits() {
         StoredMessage stored = new StoredMessage(msgId, 2, "assistant", "card", null, "{\"state\":\"started\"}",
                 "done", NOW);
@@ -86,14 +101,14 @@ class CardControllerTest {
 
         Attachment att = new Attachment(UUID.randomUUID(), "p.png");
         ConfirmRequest req = new ConfirmRequest(true,
-                new AdVideoEdit("Prod", "Desc", "Buy", "100k", "10%"), List.of(att));
+                new AdVideoEdit("Prod", "Desc", "Buy", "100k", "10%"), List.of(att), 4, 25L);
         ConfirmedView full = controller.confirm(jwt, convId, msgId, req);
         assertThat(full.runId()).isEqualTo(runId);
 
         ArgumentCaptor<Edits> edits = ArgumentCaptor.forClass(Edits.class);
         verify(cards, org.mockito.Mockito.times(2)).confirm(eq(owner), eq(convId), eq(msgId), edits.capture());
-        assertThat(edits.getAllValues().getFirst()).isEqualTo(new Edits(false, null, null));
+        assertThat(edits.getAllValues().getFirst()).isEqualTo(new Edits(false, null, null, null, null));
         assertThat(edits.getAllValues().getLast()).isEqualTo(new Edits(true,
-                new ProductFields("Prod", "Desc", "Buy", "100k", "10%"), List.of(att)));
+                new ProductFields("Prod", "Desc", "Buy", "100k", "10%"), List.of(att), 4, 25L));
     }
 }

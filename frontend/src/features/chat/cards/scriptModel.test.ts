@@ -35,9 +35,13 @@ describe('readScriptCard', () => {
     expect(card().scenes[1]).toMatchObject({ source: 'ai', uploadId: null });
   });
 
+  it('reads a card whose video was started', () => {
+    expect(readScriptCard({ ...SCRIPT_PAYLOAD, state: 'started' })?.state).toBe('started');
+  });
+
   it.each([
     ['another type', { type: 'ad_video' }],
-    ['an unknown state', { state: 'started' }],
+    ['an unknown state', { state: 'archived' }],
     ['no revision', { revision: undefined }],
     ['an unknown voice', { audio: 'ROBOT' }],
     ['no scenes', { scenes: [] }],

@@ -24,6 +24,8 @@ public class CardStore {
     /** A script card the member set aside; {@code pending} is the open one. */
     static final String PARKED = "parked";
     static final String REPLACED = "replaced";
+    /** A script card whose run is being started: no save, set-aside or new version reaches it. */
+    static final String STARTING = "starting";
 
     private static final String COLUMNS = "id, seq, role, kind, body, payload::text AS payload, status, created_at";
 
@@ -155,6 +157,30 @@ public class CardStore {
                 + "AND (payload->>'revision')::int = ?", cardJson, messageId, ScriptCard.TYPE, PENDING, revision);
     }
 
+    /**
+     * Holds an open script card at {@code revision} for a start, so the script that runs is the one that stays on
+     * the card. Also takes a card an earlier start left held; 0 for any other card.
+     */
+    int claimScript(UUID messageId, int revision) {
+        return jdbcTemplate.update("UPDATE chat_message SET payload = payload || "
+                + "jsonb_build_object('state', ?::text) WHERE id = ? AND superseded_at IS NULL "
+                + "AND payload->>'type' = ? AND payload->>'state' IN (?, ?) AND (payload->>'revision')::int = ?",
+                STARTING, messageId, ScriptCard.TYPE, PENDING, STARTING, revision);
+    }
+
+    /**
+     * Opens a card held for a start that was refused, or sets it aside when another one was opened meanwhile. The
+     * caller holds the conversation lock.
+     */
+    int releaseScript(UUID conversationId, UUID messageId) {
+        return jdbcTemplate.update("UPDATE chat_message SET payload = payload || jsonb_build_object('state', "
+                + "CASE WHEN EXISTS (SELECT 1 FROM chat_message other WHERE other.conversation_id = ? "
+                + "AND other.kind = 'card' AND other.superseded_at IS NULL AND other.payload->>'type' = ? "
+                + "AND other.payload->>'state' = ?) THEN ?::text ELSE ?::text END) "
+                + "WHERE id = ? AND payload->>'type' = ? AND payload->>'state' = ?", conversationId,
+                ScriptCard.TYPE, PENDING, PARKED, PENDING, messageId, ScriptCard.TYPE, STARTING);
+    }
+
     /** Moves a script card from one state to another; 0 when it was not in {@code from}. */
     int moveScript(UUID messageId, String from, String to) {
         return jdbcTemplate.update("UPDATE chat_message SET payload = payload || "
@@ -178,13 +204,13 @@ public class CardStore {
 
     /**
      * Marks an open card started with its run and, in the same update, writes {@code startedWithJson}: the
-     * images and product fields that run was started with, which replace whatever a confirm that lost the race
+     * images, product fields or script that run was started with, which replace whatever a confirm that lost the race
      * amended meanwhile. 0 when another confirm already started it or an edit replaced it.
      */
     public int markStarted(UUID messageId, UUID runId, String startedWithJson) {
         return jdbcTemplate.update("UPDATE chat_message SET payload = payload || ?::jsonb || "
                 + "jsonb_build_object('state', ?::text, 'runId', ?::text) WHERE id = ? "
-                + "AND superseded_at IS NULL AND payload->>'state' IN (?, ?)", startedWithJson, STARTED,
-                runId.toString(), messageId, PENDING, IMAGES_EXPIRED);
+                + "AND superseded_at IS NULL AND payload->>'state' IN (?, ?, ?)", startedWithJson, STARTED,
+                runId.toString(), messageId, PENDING, IMAGES_EXPIRED, STARTING);
     }
 }

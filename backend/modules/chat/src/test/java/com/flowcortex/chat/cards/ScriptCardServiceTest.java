@@ -14,6 +14,8 @@ import static org.mockito.Mockito.when;
 import com.flowcortex.chat.conversation.ConversationStore.StoredMessage;
 import com.flowcortex.chat.turn.ChatEvents;
 import com.flowcortex.chat.web.ChatProblemException;
+import com.flowcortex.workflow.api.ComposedVideos;
+import com.flowcortex.workflow.api.WorkflowEstimateView;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,7 +35,8 @@ class ScriptCardServiceTest {
 
     private final CardStore cards = mock(CardStore.class);
     private final ChatEvents events = mock(ChatEvents.class);
-    private final ScriptCardService service = new ScriptCardService(cards, events, JSON,
+    private final ComposedVideos videos = mock(ComposedVideos.class);
+    private final ScriptCardService service = new ScriptCardService(cards, videos, events, JSON,
             mock(PlatformTransactionManager.class));
 
     private final UUID owner = UUID.randomUUID();
@@ -54,6 +57,53 @@ class ScriptCardServiceTest {
     void anOpenCard() {
         when(cards.conversationOwned(owner, conversation)).thenReturn(true);
         holds("pending");
+    }
+
+    @Test
+    void thePriceIsTheQuoteOfTheStoredCardAndItsRefusalsQuoteNothing() {
+        WorkflowEstimateView quote = new WorkflowEstimateView(7, List.of(
+                new WorkflowEstimateView.Line(UUID.randomUUID(), 1, "still", 7)));
+        when(videos.quote(owner, ScriptPlan.of(card("pending")))).thenReturn(quote);
+        assertThat(service.price(owner, conversation, messageId, 2)).isEqualTo(quote);
+
+        assertThatThrownBy(() -> service.price(owner, conversation, messageId, null))
+                .isInstanceOfSatisfying(ChatProblemException.class,
+                        e -> assertThat(e.fieldErrors()).containsOnlyKeys("revision"));
+        assertConflict(() -> service.price(owner, conversation, messageId, 1));
+        for (String state : List.of("parked", "replaced", "started")) {
+            holds(state);
+            assertConflict(() -> service.price(owner, conversation, messageId, 2));
+        }
+        assertThatThrownBy(() -> service.price(UUID.randomUUID(), conversation, messageId, 2))
+                .isInstanceOfSatisfying(ChatProblemException.class,
+                        e -> assertThat(e.code()).isEqualTo("chat-conversation-not-found"));
+        verify(videos).quote(any(), any());
+    }
+
+    @Test
+    void aQuoteWithAnUnpricedStepAnswersNoTotal() {
+        when(videos.quote(any(), any())).thenReturn(new WorkflowEstimateView(7, List.of(
+                new WorkflowEstimateView.Line(UUID.randomUUID(), 1, "still", 7),
+                new WorkflowEstimateView.Line(UUID.randomUUID(), 2, "concat_video", null))));
+
+        assertThatThrownBy(() -> service.price(owner, conversation, messageId, 2))
+                .isInstanceOfSatisfying(ChatProblemException.class, e -> {
+                    assertThat(e.code()).isEqualTo("chat-card-invalid");
+                    assertThat(e.fieldErrors()).containsOnlyKeys("card");
+                });
+    }
+
+    @Test
+    void aStartingOrStartedCardIsNeitherSetAsideNorBroughtBackNorSaved() {
+        for (String state : List.of("starting", "started")) {
+            holds(state);
+            assertConflict(() -> service.park(owner, conversation, messageId, true));
+            assertConflict(() -> service.park(owner, conversation, messageId, false));
+            assertConflict(() -> service.save(owner, conversation, messageId,
+                    save(2, "t", List.of(scene("s1", "a")))));
+        }
+        verify(cards, never()).moveScript(any(), anyString(), anyString());
+        verify(cards, never()).foldOpenScripts(any(), any());
     }
 
     private void holds(String state) {

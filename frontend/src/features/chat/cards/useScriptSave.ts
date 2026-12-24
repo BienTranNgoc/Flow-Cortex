@@ -186,5 +186,6 @@ export function useScriptSave(conversationId: string, messageId: string, card: S
     };
   }, []);
 
-  return { draft, edit, flush, status, error };
+  // The revision only changes together with the status or the draft, so a render never shows an old one.
+  return { draft, edit, flush, status, error, revision: revision.current };
 }

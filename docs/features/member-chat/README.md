@@ -79,7 +79,7 @@ Phần học chạy khi `flowcortex.chat.memory.enabled` bật (mặc định t�
 
 ## UC-CHAT-08 — Soạn kịch bản video
 
-Thành viên nhờ làm một video; trợ lý viết kịch bản từ lời và ảnh của họ rồi đưa ra một **thẻ kịch bản** để đọc và sửa. Soạn kịch bản không tạo lượt chạy và không trừ Credit. Giá và nút chạy chưa có trên thẻ.
+Thành viên nhờ làm một video; trợ lý viết kịch bản từ lời và ảnh của họ rồi đưa ra một **thẻ kịch bản** để đọc, sửa, xem giá và chạy. Soạn kịch bản và xem giá không tạo lượt chạy và không trừ Credit; chỉ nút chạy trên thẻ mới bắt đầu lượt chạy, trợ lý không tự chạy.
 
 - **Điều kiện** — Chỉ có khi `FLOWCORTEX_COMPOSED_VIDEO_ENABLED` bật (mặc định tắt), cùng công tắc workflow và media ([video theo kịch bản cảnh](../composed-video/README.md)). Khi tắt, trợ lý không có công cụ này và trò chuyện hoạt động như cũ.
 - **Hỏi lại** — Chỉ khi chưa biết video nói về gì, và chỉ một câu. Thiếu tên, giá hay chi tiết thì vẫn soạn.
@@ -89,6 +89,9 @@ Thành viên nhờ làm một video; trợ lý viết kịch bản từ lời v�
 - **Sửa trên thẻ** — Tên, giọng đọc, lời, nguồn hình, mô tả ảnh, ảnh, thứ tự, thêm, xoá và khôi phục cảnh vừa xoá. Thẻ tự lưu 800 ms sau lần sửa cuối (`PUT .../cards/{messageId}/script`) và nhận cả bản chưa xong. Bản lưu dựa trên phiên bản cũ, hoặc thẻ không còn mở, bị từ chối với `409` `chat-card-changed`; không có gì bị ghi đè.
 - **Đổi bằng lời** — Trợ lý viết bản mới từ thẻ hiện tại, gồm cả chỗ thành viên đã sửa. Mỗi cuộc trò chuyện có nhiều nhất một thẻ kịch bản đang mở; thẻ cũ gập thành một dòng. Sửa chính tin đã nhờ đổi thì bản mới bị thay cùng tin đó và thẻ trước mở lại, còn nguyên chỗ đã sửa.
 - **Gác lại** — "Để sau" và "Mở lại" (`PUT .../cards/{messageId}/parked`). Mở lại một thẻ sẽ gập thẻ đang mở. Trợ lý không nhắc lại thẻ đã gác trừ khi thành viên nói tới video.
+- **Xem giá** — `POST .../cards/{messageId}/price` trả tổng và giá từng bước của đúng bản đã lưu (`revision`). Kịch bản chưa chạy được bị từ chối với `400` `chat-card-invalid`, nêu `title`, `scenes` hoặc `card`. Khi có bước chưa định được giá, cả xem giá lẫn chạy đều bị từ chối ở `card` và không đưa ra tổng nào. Thẻ không còn mở hoặc phiên bản cũ nhận `409` `chat-card-changed`.
+- **Chạy** — `POST .../cards/{messageId}/confirm` cần `revision` và `agreedCredits` (tổng thành viên đã đồng ý), và chạy từ thẻ đã lưu. Bấm nhiều lần, kể cả cùng lúc, chỉ có một lượt chạy và một tin lượt chạy. Giá đã đổi thì trả `409` `chat-card-estimate-changed` kèm giá mới. Ảnh không còn hoặc của người khác thì trả `409` `chat-card-images-expired`; thẻ vẫn mở để đổi ảnh. Thiếu Credit xử lý như thẻ chạy khác. Cả ba trường hợp không tạo lượt chạy và không trừ Credit. Trong lúc bắt đầu, thẻ được giữ (`starting`): không sửa, gác lại hay thay được, nên kịch bản trên thẻ luôn đúng với video. Nếu lần bắt đầu đứt giữa chừng, thẻ vẫn được giữ và bấm Chạy lần nữa sẽ nhận đúng lượt chạy đó, không trừ Credit hai lần.
+- **Sau khi chạy** — Thẻ giữ đúng kịch bản đã chạy, không sửa, gác lại hay bị bản mới gập được nữa. Video không lời bỏ mọi lời đọc còn ghi trên thẻ; mỗi cảnh chỉ dùng nguồn hình đang chọn.
 - **Chờ, lỗi, dừng** — Luồng tin ghi "Đang soạn kịch bản…", kể cả sau khi tải lại trang. Lỗi thì ghi rõ chưa trừ Credit, hoàn hạn mức tin và có "Thử lại". "Dừng" không để lại thẻ nào.
 - **Mô hình** — `FLOWCORTEX_CHAT_SCRIPT_MODELS` (danh sách, mô hình sau dự phòng cho mô hình trước) và `FLOWCORTEX_CHAT_SCRIPT_CALL_TIMEOUT` (mặc định 40 giây).
 - **Đủ 10 ảnh** — Thẻ nói rõ và cho bỏ ảnh đang chọn để đính kèm ảnh khác. Ảnh mới gửi trong trò chuyện thay những ảnh cũ mà không cảnh nào dùng.

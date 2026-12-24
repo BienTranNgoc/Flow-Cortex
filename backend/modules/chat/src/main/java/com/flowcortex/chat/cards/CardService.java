@@ -4,10 +4,13 @@ import com.flowcortex.chat.conversation.ConversationStore.StoredMessage;
 import com.flowcortex.chat.turn.ChatEvents;
 import com.flowcortex.chat.web.ChatProblemException;
 import com.flowcortex.media.api.UploadRejectedException;
+import com.flowcortex.shared.web.ConflictException;
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.workflow.api.AdVideoDraft;
 import com.flowcortex.workflow.api.AdVideoRuns;
 import com.flowcortex.workflow.api.AdVideoWorkflow;
+import com.flowcortex.workflow.api.ComposedVideoPlan;
+import com.flowcortex.workflow.api.ComposedVideos;
 import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.api.WorkflowEstimateView;
 import com.flowcortex.workflow.api.WorkflowEstimates;
@@ -23,8 +26,10 @@ import java.util.OptionalLong;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionException;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
@@ -46,24 +51,28 @@ public class CardService {
 
     /** The media module's refusal for an upload that is gone or belongs to another member. */
     private static final String UPLOAD_GONE = "upload.again";
+    /** The composed video start's refusal of a total that is not the current price. */
+    private static final String PRICE_CHANGED = "COMPOSED_VIDEO_PRICE_CHANGED";
     private static final Logger LOG = LoggerFactory.getLogger(CardService.class);
     private static final TypeReference<Map<String, Object>> VALUES = new TypeReference<>() { };
 
     private final CardStore cards;
     private final WorkflowRunService runs;
     private final AdVideoRuns adVideoRuns;
+    private final ComposedVideos composedVideos;
     private final WorkflowEstimates estimates;
     private final ChatEvents events;
     private final JsonMapper json;
     private final Clock clock;
     private final TransactionTemplate transactions;
 
-    CardService(CardStore cards, WorkflowRunService runs, AdVideoRuns adVideoRuns,
+    CardService(CardStore cards, WorkflowRunService runs, AdVideoRuns adVideoRuns, ComposedVideos composedVideos,
             WorkflowEstimates estimates, ChatEvents events, JsonMapper json, Clock clock,
             PlatformTransactionManager transactionManager) {
         this.cards = cards;
         this.runs = runs;
         this.adVideoRuns = adVideoRuns;
+        this.composedVideos = composedVideos;
         this.estimates = estimates;
         this.events = events;
         this.json = json;
@@ -74,8 +83,11 @@ public class CardService {
     /**
      * What the member changed before confirming. {@code adVideo} replaces all five product fields when
      * present; {@code attachments} replaces the card's images when present (a text card ignores them).
+     * Only a script card reads {@code revision}, the one the member saw, and {@code agreedCredits}, the total they
+     * agreed to; it needs both and takes no other edit here.
      */
-    public record Edits(boolean acknowledgeCost, ProductFields adVideo, List<Attachment> attachments) {
+    public record Edits(boolean acknowledgeCost, ProductFields adVideo, List<Attachment> attachments,
+            Integer revision, Long agreedCredits) {
     }
 
     /** The run the card started and the card as stored now. */
@@ -87,7 +99,8 @@ public class CardService {
      *         {@code chat-card-invalid} for refused edits or an upload that is there but refused, 409
      *         {@code chat-card-images-expired} when an upload is gone or is not the member's, 409
      *         {@code chat-card-expired} past the card's expiry or for an MC video, 409
-     *         {@code chat-card-estimate-changed} when the workflow's price is not the card's any more
+     *         {@code chat-card-estimate-changed} when the workflow's price is not the card's any more, 409
+     *         {@code chat-card-changed} for a script card that is not open at the given revision
      */
     public Confirmation confirm(UUID ownerId, UUID conversationId, UUID messageId, Edits edits) {
         if (!cards.conversationOwned(ownerId, conversationId)) {
@@ -96,12 +109,11 @@ public class CardService {
         StoredMessage stored = cards.card(conversationId, messageId)
                 .orElseThrow(ChatProblemException::messageNotFound);
         JsonNode card = payload(stored);
-        if (ScriptCard.TYPE.equals(card.path("type").asString(""))) {
-            throw ChatProblemException.cardInvalid(
-                    Map.of("card", new LocalizedMessage("chat.card.script.notConfirmable")));
-        }
         if (CardStore.STARTED.equals(card.path("state").asString())) {
             return started(stored, card);
+        }
+        if (ScriptCard.TYPE.equals(card.path("type").asString(""))) {
+            return confirmScript(ownerId, conversationId, stored, edits);
         }
         refuseExpiredOrRepriced(ownerId, conversationId, messageId, card);
 
@@ -158,6 +170,74 @@ public class CardService {
                     draft.description(), draft.cta(), draft.price(), draft.promotion())));
         }
         return recorded(ownerId, conversationId, stored, run.id(), startedWith.toString());
+    }
+
+    /** Starts the script as stored. A refused start leaves the card open, so the member can still edit it. */
+    private Confirmation confirmScript(UUID ownerId, UUID conversationId, StoredMessage stored, Edits edits) {
+        Map<String, LocalizedMessage> errors = new LinkedHashMap<>();
+        if (edits.revision() == null) {
+            errors.put("revision", new LocalizedMessage("chat.card.field.invalid"));
+        }
+        if (edits.agreedCredits() == null) {
+            errors.put("agreedCredits", new LocalizedMessage("chat.card.field.invalid"));
+        }
+        if (!errors.isEmpty()) {
+            throw ChatProblemException.cardInvalid(errors);
+        }
+        ScriptCard card = ScriptCard.read(json, stored.payload()).orElseThrow(ChatProblemException::messageNotFound);
+        if (card.revision() != edits.revision()) {
+            throw ChatProblemException.cardChanged();
+        }
+        ComposedVideoPlan plan = ScriptPlan.of(card);
+        if (cards.claimScript(stored.id(), card.revision()) == 0) {
+            StoredMessage now = cards.card(conversationId, stored.id())
+                    .orElseThrow(ChatProblemException::messageNotFound);
+            JsonNode nowCard = payload(now);
+            if (CardStore.STARTED.equals(nowCard.path("state").asString())) {
+                return started(now, nowCard);
+            }
+            throw ChatProblemException.cardChanged();
+        }
+        RunView run = startScript(ownerId, conversationId, stored.id(), plan, edits);
+        return recorded(ownerId, conversationId, stored, run.id(), stored.payload());
+    }
+
+    /**
+     * Starts the run of a held card. A refusal opens the card again. After a database failure nobody knows whether
+     * the run exists, so the card stays held: it cannot be edited, and the next press gets that run or starts it.
+     */
+    private RunView startScript(UUID ownerId, UUID conversationId, UUID messageId, ComposedVideoPlan plan,
+            Edits edits) {
+        try {
+            return startScript(ownerId, messageId, plan, edits);
+        } catch (DataAccessException | TransactionException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            Integer released = transactions.execute(status -> {
+                cards.lockConversation(conversationId);
+                return cards.releaseScript(conversationId, messageId);
+            });
+            if (released != null && released == 1) {
+                announce(conversationId, messageId);
+            }
+            throw e;
+        }
+    }
+
+    private RunView startScript(UUID ownerId, UUID messageId, ComposedVideoPlan plan, Edits edits) {
+        try {
+            return composedVideos.start(ownerId, plan, edits.agreedCredits(), edits.acknowledgeCost(),
+                    KEY_PREFIX + messageId);
+        } catch (ConflictException e) {
+            if (!PRICE_CHANGED.equals(e.getCode())) {
+                throw e;
+            }
+            throw ChatProblemException.cardEstimateChanged(
+                    estimateBody(ScriptPlan.priced(composedVideos.quote(ownerId, plan))));
+        } catch (UploadRejectedException e) {
+            throw UPLOAD_GONE.equals(e.detail().code()) ? ChatProblemException.cardImagesExpired()
+                    : ChatProblemException.cardInvalid(Map.of(CardFields.ATTACHMENTS, e.detail()));
+        }
     }
 
     /**

@@ -9,6 +9,7 @@ import com.flowcortex.chat.cards.ScriptCard;
 import com.flowcortex.chat.cards.ScriptCardService;
 import com.flowcortex.chat.web.ConversationController.MessageView;
 import com.flowcortex.shared.web.LocalizedMessage;
+import com.flowcortex.workflow.api.WorkflowEstimateView;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -107,17 +108,54 @@ class CardController {
         return views.view(scripts.park(owner, conversationId, messageId, body.parked()));
     }
 
+    @Schema(name = "ChatScriptPriceRequest")
+    record ScriptPriceRequest(Integer revision) {
+    }
+
+    @Schema(name = "ChatScriptPriceStep")
+    record ScriptPriceStep(int order, String type, Long credits) {
+    }
+
+    @Schema(name = "ChatScriptPrice")
+    record ScriptPriceView(int revision, long totalCredits, List<ScriptPriceStep> steps) {
+    }
+
+    @Operation(operationId = "priceChatScript")
+    @ApiResponse(responseCode = "200")
+    @ApiResponse(responseCode = "400", description = "chat-card-invalid (errors per refused field)",
+            content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "404", description = "chat-conversation-not-found or chat-message-not-found",
+            content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409", description = "chat-card-changed",
+            content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "503", description = "composed video is switched off",
+            content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemDetail.class)))
+    @PostMapping(value = "/price", produces = MediaType.APPLICATION_JSON_VALUE)
+    ScriptPriceView priceScript(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID conversationId,
+            @PathVariable UUID messageId, @RequestBody ScriptPriceRequest body) {
+        UUID owner = caller.require(jwt).id();
+        WorkflowEstimateView price = scripts.price(owner, conversationId, messageId, body.revision());
+        return new ScriptPriceView(body.revision(), price.totalCredits(), price.steps().stream()
+                .map(line -> new ScriptPriceStep(line.stepOrder(), line.type(), line.credits())).toList());
+    }
+
     @Schema(name = "ChatCardAdVideo")
     record AdVideoEdit(String productName, String description, String cta, String price, String promotion) {
     }
 
     /**
      * {@code adVideo}, when sent, carries all five product fields as the member left them;
-     * {@code attachments}, when sent, replaces the card's images.
+     * {@code attachments}, when sent, replaces the card's images. A video script card needs {@code revision} and
+     * {@code agreedCredits}, the total the member agreed to; other cards ignore both.
      */
     @Schema(name = "ChatCardConfirm")
     record ConfirmRequest(Boolean acknowledgeCost, AdVideoEdit adVideo,
-            @ArraySchema(maxItems = SendInput.MAX_ATTACHMENTS) List<Attachment> attachments) {
+            @ArraySchema(maxItems = SendInput.MAX_ATTACHMENTS) List<Attachment> attachments,
+            Integer revision, Long agreedCredits) {
     }
 
     @Schema(name = "ChatCardConfirmed")
@@ -135,20 +173,21 @@ class CardController {
     @ApiResponse(responseCode = "404", description = "chat-conversation-not-found or chat-message-not-found",
             content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                     schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "409", description = "chat-card-images-expired, chat-card-expired or "
-            + "chat-card-estimate-changed (the new price is in the estimate member); no run is started",
+    @ApiResponse(responseCode = "409", description = "chat-card-images-expired, chat-card-expired, "
+            + "chat-card-changed or chat-card-estimate-changed (the new price is in the estimate member); no run is started",
             content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                     schema = @Schema(implementation = ProblemDetail.class)))
     @PostMapping(value = "/confirm", produces = MediaType.APPLICATION_JSON_VALUE)
     ConfirmedView confirm(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID conversationId,
             @PathVariable UUID messageId, @RequestBody(required = false) ConfirmRequest body) {
         UUID owner = caller.require(jwt).id();
-        ConfirmRequest request = body == null ? new ConfirmRequest(null, null, null) : body;
+        ConfirmRequest request = body == null ? new ConfirmRequest(null, null, null, null, null) : body;
         AdVideoEdit edit = request.adVideo();
         ProductFields fields = edit == null ? null : new ProductFields(edit.productName(), edit.description(),
                 edit.cta(), edit.price(), edit.promotion());
         Confirmation confirmation = cards.confirm(owner, conversationId, messageId,
-                new Edits(Boolean.TRUE.equals(request.acknowledgeCost()), fields, request.attachments()));
+                new Edits(Boolean.TRUE.equals(request.acknowledgeCost()), fields, request.attachments(),
+                        request.revision(), request.agreedCredits()));
         return new ConfirmedView(confirmation.runId(), views.view(confirmation.card()));
     }
 }

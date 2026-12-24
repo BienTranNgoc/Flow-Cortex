@@ -4,6 +4,8 @@ import com.flowcortex.chat.conversation.ConversationStore.StoredMessage;
 import com.flowcortex.chat.turn.ChatEvents;
 import com.flowcortex.chat.web.ChatProblemException;
 import com.flowcortex.shared.web.LocalizedMessage;
+import com.flowcortex.workflow.api.ComposedVideos;
+import com.flowcortex.workflow.api.WorkflowEstimateView;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -19,7 +21,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
-/** What the member does to a script card: saves their edits, sets it aside and brings it back. */
+/** What the member does to a script card: saves their edits, prices it, sets it aside and brings it back. */
 @Service("chatScriptCardService")
 public class ScriptCardService {
 
@@ -27,13 +29,15 @@ public class ScriptCardService {
     private static final Logger LOG = LoggerFactory.getLogger(ScriptCardService.class);
 
     private final CardStore cards;
+    private final ComposedVideos composedVideos;
     private final ChatEvents events;
     private final JsonMapper json;
     private final TransactionTemplate transactions;
 
-    ScriptCardService(CardStore cards, ChatEvents events, JsonMapper json,
+    ScriptCardService(CardStore cards, ComposedVideos composedVideos, ChatEvents events, JsonMapper json,
             PlatformTransactionManager transactionManager) {
         this.cards = cards;
+        this.composedVideos = composedVideos;
         this.events = events;
         this.json = json;
         this.transactions = new TransactionTemplate(transactionManager);
@@ -60,9 +64,28 @@ public class ScriptCardService {
     }
 
     /**
+     * What a run of the card costs now, step by step. Stores and charges nothing.
+     * @throws ChatProblemException 404 for a card that is not the member's, 400 {@code chat-card-invalid} without a
+     *         revision, for a script that cannot run yet or while a step has no price, 409
+     *         {@code chat-card-changed} for a stale revision or a card that is not open
+     */
+    public WorkflowEstimateView price(UUID ownerId, UUID conversationId, UUID messageId, Integer revision) {
+        ScriptCard card = script(require(ownerId, conversationId, messageId));
+        if (revision == null) {
+            throw ChatProblemException.cardInvalid(
+                    Map.of("revision", new LocalizedMessage("chat.card.field.invalid")));
+        }
+        boolean startable = CardStore.PENDING.equals(card.state()) || CardStore.STARTING.equals(card.state());
+        if (!startable || card.revision() != revision) {
+            throw ChatProblemException.cardChanged();
+        }
+        return ScriptPlan.priced(composedVideos.quote(ownerId, ScriptPlan.of(card)));
+    }
+
+    /**
      * Sets a card aside, or brings it back and folds the card that is open then. Repeating either changes nothing.
      * @throws ChatProblemException 404 for a card that is not the member's, 409 {@code chat-card-changed} for a
-     *         replaced card
+     *         replaced card or one that is starting or started
      */
     public StoredMessage park(UUID ownerId, UUID conversationId, UUID messageId, boolean parked) {
         require(ownerId, conversationId, messageId);
@@ -70,7 +93,7 @@ public class ScriptCardService {
             cards.lockConversation(conversationId);
             ScriptCard card = script(require(ownerId, conversationId, messageId));
             String wanted = parked ? CardStore.PARKED : CardStore.PENDING;
-            if (CardStore.REPLACED.equals(card.state())) {
+            if (List.of(CardStore.REPLACED, CardStore.STARTING, CardStore.STARTED).contains(card.state())) {
                 throw ChatProblemException.cardChanged();
             }
             if (wanted.equals(card.state())) {

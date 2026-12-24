@@ -42,9 +42,9 @@ public final class ChatPromptBuilder {
     /** Added only while the video script tool is offered. */
     private static final String SCRIPT_RULES = """
             When the member wants a video about anything, write its script with draft_video_script: it shows them a \
-            script card they can read and edit, and it starts nothing. Say in request what to make, in the member's \
-            own terms, and set revise to true when they ask to change the current script. Use propose_run for a \
-            video only when the member names a workflow or Ad Video.
+            script card they can read, edit and start themselves with Run on the card. You never start it. Say in \
+            request what to make, in the member's own terms, and set revise to true when they ask to change \
+            the current script. Use propose_run for a video only when the member names a workflow or Ad Video.
             When you do not know what the video should be about, ask one question, and only one, instead of \
             drafting. A missing name, price or detail is no reason to ask.
             A script card the member set aside stays aside: never bring it or a new video up unless the member \

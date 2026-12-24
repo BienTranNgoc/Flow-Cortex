@@ -4,6 +4,7 @@ import static com.flowcortex.app.chat.ChatTestConfig.StubChatClient.text;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.flowcortex.app.media.ImageFixtures;
 import com.flowcortex.chat.cards.CardStore;
 import com.flowcortex.chat.cards.CardStore.Expected;
 import com.flowcortex.chat.cards.CardStore.ScriptAppend;
@@ -13,7 +14,9 @@ import com.flowcortex.llm.api.LlmChatOutcome;
 import com.flowcortex.llm.api.LlmTool;
 import com.flowcortex.llm.api.LlmTurn;
 import com.flowcortex.user.api.UserView;
+import com.flowcortex.workflow.api.ComposedVideoPlan;
 import com.flowcortex.workflow.api.ComposedVideos;
+import com.flowcortex.workflow.api.WorkflowEstimateView;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,12 +32,14 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.S3Client;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Video script cards end to end with a scripted chat model and writer model: ask, card, edit, change in words,
- * set aside. No path starts a run or spends a credit. Composed videos are switched on for these cases only.
+ * set aside, price, run. Only the member's confirm starts a run. Composed videos are switched on for these cases only.
  */
 @ChatIt
 class ChatScriptIT extends ChatItSupport {
@@ -62,6 +67,30 @@ class ChatScriptIT extends ChatItSupport {
     }
 
     record Refusal(int status, String code, Map<String, String> errors) {
+    }
+
+    record PriceRequest(Integer revision) {
+    }
+
+    record PriceStep(int order, String type, Long credits) {
+    }
+
+    record Price(Integer revision, long totalCredits, List<PriceStep> steps) {
+    }
+
+    record Confirm(Integer revision, Long agreedCredits) {
+    }
+
+    record Confirmed(UUID runId) {
+    }
+
+    record Repriced(String code, Price estimate) {
+    }
+
+    record UploadRequest(String fileName, long size) {
+    }
+
+    record UploadGrant(UUID uploadId) {
     }
 
     @BeforeEach
@@ -232,7 +261,7 @@ class ChatScriptIT extends ChatItSupport {
     }
 
     @Test
-    void theRoutesAreTheOwnersOnlyRefuseStaleAndReplacedCardsAndAScriptNeverConfirms() {
+    void theRoutesAreTheOwnersOnlyRefuseStaleCardsAndAConfirmWithoutAnAgreedPrice() {
         UserView owner = fundedMember("script-owner");
         String token = login(owner.email());
         UUID conversation = conversation(owner.id(), "Thread");
@@ -257,12 +286,119 @@ class ChatScriptIT extends ChatItSupport {
         assertThat(stale.getStatusCode().value()).isEqualTo(409);
         assertThat(stale.getBody().code()).isEqualTo("chat-card-changed");
 
-        ResponseEntity<Refusal> confirm = restTemplate.exchange(BASE + "/" + conversation + "/cards/" + card
-                + "/confirm", HttpMethod.POST, new HttpEntity<>(bearer(token)), Refusal.class);
+        ResponseEntity<Refusal> confirm = post(token, conversation, card, "confirm", null, Refusal.class);
         assertThat(confirm.getStatusCode().value()).isEqualTo(400);
         assertThat(confirm.getBody().code()).isEqualTo("chat-card-invalid");
+        assertThat(confirm.getBody().errors()).containsOnlyKeys("revision", "agreedCredits");
+        assertThat(post(stranger, conversation, card, "price", new PriceRequest(1), Refusal.class).getStatusCode()
+                .value()).isEqualTo(404);
+        assertThat(post(token, conversation, card, "price", new PriceRequest(0), Refusal.class).getBody().code())
+                .isEqualTo("chat-card-changed");
         assertThat(state(card)).isEqualTo("pending");
         assertNothingStartedOrSpent(owner);
+    }
+
+    private <T> ResponseEntity<T> post(String token, UUID conversation, UUID card, String route, Object body,
+            Class<T> type) {
+        return restTemplate.exchange(BASE + "/" + conversation + "/cards/" + card + "/" + route, HttpMethod.POST,
+                new HttpEntity<>(body, bearer(token)), type);
+    }
+
+    private UUID upload(UserView owner, String token) {
+        byte[] bytes = ImageFixtures.png();
+        UUID uploadId = restTemplate.exchange("/api/v1/uploads", HttpMethod.POST, new HttpEntity<>(
+                new UploadRequest("a.png", bytes.length), bearer(token)), UploadGrant.class).getBody().uploadId();
+        try (S3Client store = objectStore()) {
+            store.putObject(request -> request.bucket(UPLOAD_BUCKET).key(owner.id() + "/" + uploadId)
+                    .contentType("image/png"), RequestBody.fromBytes(bytes));
+        }
+        return uploadId;
+    }
+
+    /** A silent script of two scenes on one photo: its steps need no picture or voice provider. */
+    private static Save silent(int revision, UUID photo) {
+        return new Save(revision, "Quán", "NONE", List.of(new Att(photo, "a.png")),
+                List.of(new SaveScene("s1", "Lời không đọc", "photo", photo, ""),
+                        new SaveScene("s2", "", "photo", photo, "")));
+    }
+
+    @Test
+    void theMemberPricesAndRunsAScriptOnceAndTheCardThenStaysAsItRan() {
+        UserView owner = fundedMember("script-run");
+        String token = login(owner.email());
+        UUID conversation = conversation(owner.id(), "Thread");
+        String marker = "quán-" + UUID.randomUUID();
+        modelDrafts(false);
+        writerAnswers(marker, answer("Quán", "Một"));
+        sendAndAwait(token, conversation, "làm video " + marker, "done");
+        UUID card = cards(conversation).getFirst();
+
+        assertThat(put(token, conversation, card, "script", silent(0, UUID.randomUUID()), String.class)
+                .getStatusCode().value()).isEqualTo(200);
+        Price gone = post(token, conversation, card, "price", new PriceRequest(1), Price.class).getBody();
+        ResponseEntity<Refusal> expired = post(token, conversation, card, "confirm",
+                new Confirm(1, gone.totalCredits()), Refusal.class);
+        assertThat(expired.getStatusCode().value()).isEqualTo(409);
+        assertThat(expired.getBody().code()).isEqualTo("chat-card-images-expired");
+        assertThat(state(card)).isEqualTo("pending");
+
+        UUID photo = upload(owner, token);
+        assertThat(put(token, conversation, card, "script", silent(1, photo), String.class).getStatusCode().value())
+                .isEqualTo(200);
+        Price price = post(token, conversation, card, "price", new PriceRequest(2), Price.class).getBody();
+        WorkflowEstimateView quote = videos.quote(owner.id(), ComposedVideoPlan.of("Quán",
+                ComposedVideoPlan.Audio.NONE, List.of(new ComposedVideoPlan.Scene("", photo, null),
+                        new ComposedVideoPlan.Scene("", photo, null))));
+        assertThat(price.revision()).isEqualTo(2);
+        assertThat(price.totalCredits()).isEqualTo(quote.totalCredits()).isPositive();
+        assertThat(price.steps()).extracting(PriceStep::credits).containsExactlyElementsOf(
+                quote.steps().stream().map(WorkflowEstimateView.Line::credits).toList());
+
+        ResponseEntity<Repriced> repriced = post(token, conversation, card, "confirm",
+                new Confirm(2, price.totalCredits() + 1), Repriced.class);
+        assertThat(repriced.getStatusCode().value()).isEqualTo(409);
+        assertThat(repriced.getBody().code()).isEqualTo("chat-card-estimate-changed");
+        assertThat(repriced.getBody().estimate().totalCredits()).isEqualTo(price.totalCredits());
+        assertNothingStartedOrSpent(owner);
+
+        Confirm agreed = new Confirm(2, price.totalCredits());
+        CompletableFuture<ResponseEntity<Confirmed>> one = CompletableFuture.supplyAsync(
+                () -> post(token, conversation, card, "confirm", agreed, Confirmed.class));
+        CompletableFuture<ResponseEntity<Confirmed>> two = CompletableFuture.supplyAsync(
+                () -> post(token, conversation, card, "confirm", agreed, Confirmed.class));
+        assertThat(one.join().getStatusCode().value()).isEqualTo(200);
+        assertThat(two.join().getStatusCode().value()).isEqualTo(200);
+        UUID run = one.join().getBody().runId();
+        assertThat(run).isNotNull().isEqualTo(two.join().getBody().runId());
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM workflow_run WHERE owner_id = ?", Integer.class,
+                owner.id())).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM chat_message WHERE conversation_id = ? "
+                + "AND kind = 'run'", Integer.class, conversation)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForList("SELECT type FROM run_step WHERE run_id = ? ORDER BY step_order",
+                String.class, run)).isEqualTo(price.steps().stream().map(PriceStep::type).toList());
+        assertThat(state(card)).isEqualTo("started");
+        assertThat(payload(card).path("runId").asString()).isEqualTo(run.toString());
+
+        assertThat(put(token, conversation, card, "script", silent(2, photo), String.class).getStatusCode().value())
+                .isEqualTo(409);
+        assertThat(put(token, conversation, card, "parked", new Parked(true), String.class).getStatusCode().value())
+                .isEqualTo(409);
+        modelDrafts(true);
+        writerAnswers(marker, answer("Quán", "Bản khác"));
+        sendAndAwait(token, conversation, "đổi cảnh 1", "done");
+        assertThat(cards(conversation)).hasSize(2);
+        assertThat(state(card)).isEqualTo("started");
+
+        // As after a start whose run was never written on the card: no edit, and the next press gets that run.
+        jdbcTemplate.update("UPDATE chat_message SET payload = (payload - 'runId') || '{\"state\":\"starting\"}'::jsonb "
+                + "WHERE id = ?", card);
+        assertThat(put(token, conversation, card, "script", silent(2, photo), String.class).getStatusCode().value())
+                .isEqualTo(409);
+        assertThat(post(token, conversation, card, "confirm", agreed, Confirmed.class).getBody().runId())
+                .isEqualTo(run);
+        assertThat(state(card)).isEqualTo("started");
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM workflow_run WHERE owner_id = ?", Integer.class,
+                owner.id())).isEqualTo(1);
     }
 
     @Test

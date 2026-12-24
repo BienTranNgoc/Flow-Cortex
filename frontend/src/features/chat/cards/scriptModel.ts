@@ -3,7 +3,11 @@ import type { CardImage } from './cardModel';
 
 export type ScriptAudio = 'VOICE_FEMALE' | 'VOICE_MALE' | 'NONE';
 export type ScriptSource = 'photo' | 'ai';
-export type ScriptState = 'pending' | 'parked' | 'replaced';
+/** `starting`: a press on Run holds the card; pressed again it gets the same run. */
+export type ScriptState = 'pending' | 'parked' | 'replaced' | 'starting' | 'started';
+
+const STATES: readonly unknown[] = ['pending', 'parked', 'replaced', 'starting', 'started'];
+const isState = (value: unknown): value is ScriptState => STATES.includes(value);
 
 export interface ScriptScene {
   id: string;
@@ -110,7 +114,7 @@ export function isScriptPayload(payload: ChatMessage['payload']): boolean {
 export function readScriptCard(payload: ChatMessage['payload']): ScriptCardModel | null {
   if (!isRecord(payload) || payload.type !== 'video_script') return null;
   const { state, revision, version, title, audio } = payload;
-  if (state !== 'pending' && state !== 'parked' && state !== 'replaced') return null;
+  if (!isState(state)) return null;
   if (!isWhole(revision) || typeof title !== 'string') return null;
   if (audio !== 'VOICE_FEMALE' && audio !== 'VOICE_MALE' && audio !== 'NONE') return null;
   if (!Array.isArray(payload.scenes)) return null;
