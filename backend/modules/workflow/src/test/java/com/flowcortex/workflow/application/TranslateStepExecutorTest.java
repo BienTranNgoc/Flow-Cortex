@@ -213,8 +213,24 @@ class TranslateStepExecutorTest {
     }
 
     @Test
-    void aPlainLineStillOverItsLimitAfterTheReAskFailsTranslationInvalid() {
-        when(ask()).thenReturn(answer("a".repeat(34), LINE_2));
+    void aPlainLineStillOverItsLimitAfterTheReAskIsKeptWithinTwiceTheLimit() {
+        when(ask()).thenReturn(answer("a".repeat(67), LINE_2), answer("a".repeat(66), LINE_2));
+
+        assertThat(run(executor())).contains("\"vi\":\"" + "a".repeat(66) + "\"");
+        verify(llm, times(2)).generateJson(eq(SLOT), anyString(), anyString());
+    }
+
+    @Test
+    void aPlainFirstAnswerWithinTwiceTheLimitIsKeptWhenTheSecondIsNotUsable() {
+        when(ask()).thenReturn(answer("a".repeat(34), LINE_2), answered("not json"));
+
+        assertThat(run(executor())).contains("\"vi\":\"" + "a".repeat(34) + "\"").contains(LINE_2);
+        verify(llm, times(2)).generateJson(eq(SLOT), anyString(), anyString());
+    }
+
+    @Test
+    void aPlainLineOverTwiceItsLimitInBothAnswersFailsTranslationInvalid() {
+        when(ask()).thenReturn(answer("a".repeat(67), LINE_2));
 
         assertThatThrownBy(() -> run(executor())).isInstanceOfSatisfying(StepFailedException.class,
                 e -> assertThat(e.code()).isEqualTo("translation_invalid"));
