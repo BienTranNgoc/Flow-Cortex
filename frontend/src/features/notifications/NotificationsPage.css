@@ -1,5 +1,6 @@
 .notifications-page {
   max-width: 1120px;
+  margin-inline: auto;
 }
 
 .notifications-header {

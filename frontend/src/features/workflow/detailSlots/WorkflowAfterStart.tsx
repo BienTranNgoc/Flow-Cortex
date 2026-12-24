@@ -29,8 +29,9 @@ function visibleTabs(workflow: WorkflowSlotProps['workflow']): readonly DetailTa
 
 /**
  * Mount point after the start form on the workflow detail page.
- * Ad Video keeps its flat slot layout; standard workflows group secondary panels into sub-tabs
- * so inactive tabs do not mount or trigger extra queries.
+ * Ad Video keeps its flat slot layout; standard workflows group secondary panels into sub-tabs.
+ * A tab mounts its panels when it is first opened, so an unopened one triggers no queries, and
+ * keeps them mounted, so an unsaved form survives a look at another tab.
  */
 export function WorkflowAfterStart({
   workflow,
@@ -41,6 +42,7 @@ export function WorkflowAfterStart({
   const { t } = useTranslation();
   const baseId = useId();
   const [activeTab, setActiveTab] = useState<DetailTabId>('overview');
+  const [visited, setVisited] = useState<ReadonlySet<DetailTabId>>(new Set(['overview']));
 
   if (adVideo) {
     return (
@@ -60,6 +62,32 @@ export function WorkflowAfterStart({
   const currentTab: DetailTabId = tabs.some((tab) => tab.id === activeTab)
     ? activeTab
     : 'overview';
+  const panels: Record<DetailTabId, ReactNode> = {
+    overview: (
+      <>
+        <WorkflowShowcase workflow={workflow} adVideo={false} />
+        {showReviews && <WorkflowReviews workflow={workflow} />}
+        {similarSlot}
+      </>
+    ),
+    automation: (
+      <>
+        <SchedulePanel workflow={workflow} adVideo={false} />
+        <BatchSlot workflow={workflow} adVideo={false} />
+      </>
+    ),
+    versions: (
+      <>
+        <VersionsPanel workflow={workflow} adVideo={false} />
+        <DataStorePanel workflow={workflow} adVideo={false} />
+      </>
+    ),
+  };
+
+  const openTab = (id: DetailTabId) => {
+    setActiveTab(id);
+    setVisited((current) => new Set(current).add(id));
+  };
 
   const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
@@ -67,7 +95,7 @@ export function WorkflowAfterStart({
     const step = event.key === 'ArrowRight' ? 1 : -1;
     const next = tabs[(index + step + tabs.length) % tabs.length];
     if (next) {
-      setActiveTab(next.id);
+      openTab(next.id);
       document.getElementById(`${baseId}-tab-${next.id}`)?.focus();
     }
   };
@@ -87,7 +115,7 @@ export function WorkflowAfterStart({
               aria-selected={selected}
               aria-controls={`${baseId}-panel-${tab.id}`}
               tabIndex={selected ? 0 : -1}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => openTab(tab.id)}
               onKeyDown={(event) => onTabKeyDown(event, index)}
             >
               {t(tab.labelKey)}
@@ -95,32 +123,18 @@ export function WorkflowAfterStart({
           );
         })}
       </div>
-      <div
-        id={`${baseId}-panel-${currentTab}`}
-        role="tabpanel"
-        aria-labelledby={`${baseId}-tab-${currentTab}`}
-        className="wf-detail-tabpanel"
-      >
-        {currentTab === 'overview' && (
-          <>
-            <WorkflowShowcase workflow={workflow} adVideo={false} />
-            {showReviews && <WorkflowReviews workflow={workflow} />}
-            {similarSlot}
-          </>
-        )}
-        {currentTab === 'automation' && (
-          <>
-            <SchedulePanel workflow={workflow} adVideo={false} />
-            <BatchSlot workflow={workflow} adVideo={false} />
-          </>
-        )}
-        {currentTab === 'versions' && (
-          <>
-            <VersionsPanel workflow={workflow} adVideo={false} />
-            <DataStorePanel workflow={workflow} adVideo={false} />
-          </>
-        )}
-      </div>
+      {tabs.map((tab) => (
+        <div
+          key={tab.id}
+          id={`${baseId}-panel-${tab.id}`}
+          role="tabpanel"
+          aria-labelledby={`${baseId}-tab-${tab.id}`}
+          className="wf-detail-tabpanel"
+          hidden={tab.id !== currentTab}
+        >
+          {visited.has(tab.id) && panels[tab.id]}
+        </div>
+      ))}
     </section>
   );
 }

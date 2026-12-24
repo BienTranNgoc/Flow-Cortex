@@ -1,8 +1,6 @@
 import type { WorkflowStepResponse } from '@flow-cortex/api-client';
 import { useTranslation } from 'react-i18next';
-import { stepKey } from './stepDisplay';
-
-const REVIEW_STEP_TYPES = new Set(['APPROVAL_CHECKPOINT', 'review', 'qa_review']);
+import { HUMAN_STEP_TYPES, stepKey, stepName } from './stepDisplay';
 
 function stepVisualState(isProblem: boolean, isReview: boolean): 'error' | 'review' | undefined {
   if (isProblem) return 'error';
@@ -17,7 +15,7 @@ interface WorkflowStepTimelineProps {
 
 export function WorkflowStepTimeline({ steps, problemOrder }: Readonly<WorkflowStepTimelineProps>) {
   const { t } = useTranslation();
-  const hasReviewStep = steps.some((step) => step.type !== undefined && REVIEW_STEP_TYPES.has(step.type));
+  const hasReviewStep = steps.some((step) => HUMAN_STEP_TYPES.has(step.type ?? ''));
 
   return (
     <section
@@ -33,8 +31,8 @@ export function WorkflowStepTimeline({ steps, problemOrder }: Readonly<WorkflowS
       <ol className="wf-timeline-list">
         {steps.map((step, index) => {
           const order = step.stepOrder ?? index + 1;
-          const label = step.name ?? t('workflow.step.fallback', { order });
-          const isReview = step.type !== undefined && REVIEW_STEP_TYPES.has(step.type);
+          const label = stepName(step, t, steps);
+          const isReview = HUMAN_STEP_TYPES.has(step.type ?? '');
           const isProblem = problemOrder !== undefined && order === problemOrder;
           const stateAttr = stepVisualState(isProblem, isReview);
 

@@ -29,10 +29,11 @@ import { MediaStartForm } from './MediaStartForm';
 import { Pipeline } from './Pipeline';
 import { WorkflowStepTimeline } from './WorkflowStepTimeline';
 import { AdVideoStartForm } from './ad-video/AdVideoStartForm';
+import type { AdVideoWizardStep } from './ad-video/AdVideoStepper';
 import { AD_VIDEO_MC_WORKFLOW_ID } from './ad-video/adVideoSchemas';
 import { isDubWorkflow } from './dubWorkflow';
 import { useReviewSummary } from './reviews/useReviews';
-import { stepKey } from './stepDisplay';
+import { stepKey, stepName } from './stepDisplay';
 import { startProblem, type IncompleteStep, type IncompleteWorkflow } from './startProblem';
 import {
   linkProblem,
@@ -186,9 +187,13 @@ function incompleteLine(
   steps: readonly WorkflowStepResponse[] | undefined,
   t: TFunction,
 ): string {
-  const name = steps?.find((candidate) => candidate.stepOrder === step.order)?.name;
-  return name
-    ? t('workflow.incomplete.lineNamed', { order: step.order, name, reason: step.reason })
+  const found = steps?.find((candidate) => candidate.stepOrder === step.order);
+  return found?.name
+    ? t('workflow.incomplete.lineNamed', {
+        order: step.order,
+        name: stepName(found, t, steps),
+        reason: step.reason,
+      })
     : t('workflow.incomplete.line', { order: step.order, reason: step.reason });
 }
 
@@ -276,6 +281,7 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
   // Until the capabilities settle, no form renders: guessing would briefly show the generic form
   // (4 steps + plain input) before switching to the 5-field product form. If they fail, the
   // generic form is safe — the server refuses a Ad Video start through the generic route.
+  const [adVideoStep, setAdVideoStep] = useState<AdVideoWizardStep>('choose');
   const adVideoWorkflowId = capabilitiesQuery.data?.adVideoWorkflowId;
   const isMcWorkflow = workflowId === AD_VIDEO_MC_WORKFLOW_ID;
   const isAdVideo =
@@ -292,6 +298,7 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
         }
         disabled={startDisabled}
         onIncomplete={setIncomplete}
+        onStepChange={setAdVideoStep}
         initialTemplateId={isMcWorkflow ? 'mc-v1' : 'showroom-v1'}
         defaultEstimatedCredits={workflow?.estimatedCredits ?? undefined}
       />
@@ -344,9 +351,9 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
         )}
         {workflow?.steps && workflow.steps.length > 0 && incomplete && (
           <Pipeline
-            steps={workflow.steps.map((step) => ({
+            steps={workflow.steps.map((step, _, steps) => ({
               id: stepKey(step),
-              name: step.name ?? t('workflow.step.fallback', { order: step.stepOrder }),
+              name: stepName(step, t, steps),
               order: step.stepOrder,
             }))}
             problemOrder={incomplete.firstOrder ?? undefined}
@@ -358,6 +365,7 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
           <WorkflowAfterStart
             workflow={workflow}
             adVideo
+            showReviews={adVideoStep === 'choose'}
             similarSlot={<SimilarWorkflows workflowId={workflowId} />}
           />
         )}
@@ -376,7 +384,9 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
           { label: workflow?.name ?? t('workflow.detail.heading') },
         ]}
         title={workflow?.name ?? t('workflow.detail.heading')}
-        actions={workflow && <WorkflowHeaderActions workflow={workflow} adVideo={false} />}
+        actions={
+          workflow && !isAdVideo && <WorkflowHeaderActions workflow={workflow} adVideo={false} />
+        }
       />
       {workflow && (
         <WorkflowMetaStrip
@@ -450,7 +460,7 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
       {workflow && (
         <WorkflowAfterStart
           workflow={workflow}
-          adVideo={false}
+          adVideo={isAdVideo}
           similarSlot={<SimilarWorkflows workflowId={workflowId} />}
         />
       )}

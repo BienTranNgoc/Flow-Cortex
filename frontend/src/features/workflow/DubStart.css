@@ -172,6 +172,11 @@
               color var(--dur-quick) var(--ease-standard);
 }
 
+/* On phones `.media-start-form button` spans the row, which would leave no room for the file name. */
+.media-picked-card .media-picked-change {
+  width: auto;
+}
+
 .media-picked-change:hover {
   border-color: var(--primary);
   color: var(--primary);
@@ -265,6 +270,11 @@
   font-weight: 600;
   color: var(--ink-2);
   cursor: pointer;
+}
+
+.sales-disclosure-summary:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
 }
 
 .sales-disclosure-hint {

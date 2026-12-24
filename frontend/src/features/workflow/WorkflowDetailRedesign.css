@@ -88,12 +88,6 @@
   color: var(--ink);
 }
 
-.wf-detail-start-subtitle {
-  margin: 0;
-  font-size: 0.85rem;
-  color: var(--ink-4);
-}
-
 .wf-detail-cost-bar {
   display: flex;
   flex-wrap: wrap;
@@ -292,104 +286,8 @@
   gap: var(--sp-5);
 }
 
-/* RunProgressPage — compact Stop action & collapsible RunInputs disclosure */
-.run-stop-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  min-height: var(--control-h);
-  padding: 0.45rem 0.9rem;
-  border: 1px solid var(--status-danger-fg);
-  border-radius: var(--radius-md);
-  background: var(--paper-2);
-  color: var(--status-danger-fg);
-  font: inherit;
-  font-size: 0.85rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color var(--dur-quick) var(--ease-standard),
-              border-color var(--dur-quick) var(--ease-standard);
-}
-
-.run-stop-button:hover {
-  background: var(--status-danger-bg);
-}
-
-.run-stop-button:focus-visible {
-  outline: 2px solid var(--status-danger-fg);
-  outline-offset: 2px;
-}
-
-.run-stop-icon {
-  flex: none;
-}
-
-.run-inputs--collapsible {
-  margin: 0.5rem 0 0.75rem;
-}
-
-.run-inputs-disclosure {
-  border: 1px solid var(--chrome-border);
-  border-radius: var(--radius-md);
-  background: var(--paper-2);
-  overflow: hidden;
-}
-
-.run-inputs-summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-3);
-  padding: 0.55rem 0.85rem;
-  font-size: 0.84rem;
-  color: var(--ink-2);
-  cursor: pointer;
-  list-style: none;
-}
-
-.run-inputs-summary::-webkit-details-marker {
+.wf-detail-tabpanel[hidden] {
   display: none;
-}
-
-.run-inputs-summary:hover {
-  background: var(--paper);
-}
-
-.run-inputs-summary-left {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
-}
-
-.run-inputs-icon {
-  flex: none;
-  color: var(--primary);
-}
-
-.run-inputs-summary-title {
-  flex: none;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.run-inputs-summary-file {
-  color: var(--ink-4);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.run-inputs-summary-toggle {
-  flex: none;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--primary);
-}
-
-.run-inputs-disclosure-body {
-  padding: 0.75rem 0.85rem 0.85rem;
-  border-top: 1px solid var(--chrome-border);
 }
 
 @media (min-width: 1024px) {

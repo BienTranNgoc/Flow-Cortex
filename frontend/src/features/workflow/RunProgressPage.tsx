@@ -10,7 +10,7 @@ import {
   type RefObject,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { BusyRegion } from '../../app/BusyRegion';
 import { PageHeading } from '../../app/PageHeading';
 import { Skeleton } from '../../app/Skeleton';
@@ -21,7 +21,6 @@ import { useRefreshOnboardingOnCompletion } from '../onboarding/useFirstResultCl
 import { PassportCard } from '../passport/PassportCard';
 import { WordingCard } from '../wording/WordingCard';
 import './WorkflowPages.css';
-import './WorkflowDetailRedesign.css';
 import './ad-video/AdVideoStudio.css';
 import { Pipeline } from './Pipeline';
 import { AdVideoCompletedInputs } from './ad-video/AdVideoCompletedInputs';
@@ -39,8 +38,9 @@ import {
   parseProductBrief,
 } from './ad-video/adVideoSchemas';
 import { DubResultVideo } from './DubResultVideo';
-import { isDubWorkflow } from './dubWorkflow';
+import { dubVideo, isDubWorkflow } from './dubWorkflow';
 import { RunCanvas, useRunCanvasWide } from './RunCanvas';
+import { CvCheckHistoryView } from '../cvCheck/CvCheckHistoryView';
 import { RunEvalBar } from './RunEvalBar';
 import { RunInputPanel } from './RunInputPanel';
 import { RunInputs } from './RunInputs';
@@ -49,6 +49,8 @@ import { RunLogPanel } from './RunLogPanel';
 import { RetryRunControl } from './RetryRunControl';
 import { RunMetaRow } from './RunMetaRow';
 import { PinSampleControl } from './showcase/PinSampleControl';
+import { CompletedRunReviews } from './reviews/WorkflowReviews';
+import { useRefreshReviewsOnCompletion } from './reviews/useReviews';
 import { stepPosition } from './runResultModel';
 import { RunSplitHandle } from './RunSplitHandle';
 import { CompletedAdVideoStepDetail, StepDetail } from './StepDetail';
@@ -356,6 +358,36 @@ function resolveStopControl(
   return null;
 }
 
+interface RunDetailsProps {
+  id: string;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}
+
+/** The steps and inputs of a finished run, folded under its result and mounted only while open. */
+function RunDetails({ id, open, onToggle, children }: Readonly<RunDetailsProps>) {
+  const { t } = useTranslation();
+  return (
+    <section className="run-log" aria-labelledby={`${id}-title`}>
+      <h2 className="run-log-title" id={`${id}-title`}>
+        <button
+          type="button"
+          className="run-log-toggle"
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={onToggle}
+        >
+          {t('workflow.run.details')}
+        </button>
+      </h2>
+      <div id={id} className="run-log-body" hidden={!open}>
+        {open && children}
+      </div>
+    </section>
+  );
+}
+
 interface CompletedAdVideoViewProps {
   header: ReactNode;
   showcaseId: string;
@@ -421,50 +453,36 @@ function CompletedAdVideoView({
           feedback={<RunEvalBar runId={runId} feedback={run.feedback} compact />}
         />
         <output className="visually-hidden">{announced}</output>
+        {backTo && <CompletedRunReviews workflowId={backTo} />}
         {run.insight && <RunInsightCard insight={run.insight} />}
-        <section className="run-log" aria-labelledby={`${detailsId}-title`}>
-          <h2 className="run-log-title" id={`${detailsId}-title`}>
-            <button
-              type="button"
-              className="run-log-toggle"
-              aria-expanded={detailsOpen}
-              aria-controls={detailsId}
-              onClick={onToggleDetails}
-            >
-              {t('workflow.run.details')}
-            </button>
-          </h2>
-          <div id={detailsId} className="run-log-body pv-run-details" hidden={!detailsOpen}>
-            {detailsOpen && (
-              <>
-                {wide ? canvas : pipeline}
-                {selected && selectedState ? (
-                  <CompletedAdVideoStepDetail
-                    id={panelId}
-                    panelRef={panelRef}
-                    runId={runId}
-                    step={selected}
-                    name={stepLabel(selected, t, steps, isAdVideo)}
-                    state={selectedState}
-                    isSingleShot={isSingleShotAdVideo(steps, isAdVideo, isMcTemplate)}
-                    showcaseId={showcaseId}
-                  />
-                ) : (
-                  <p className="run-canvas__hint pv-completed-step-hint">
-                    {t('workflow.pipeline.hint')}
-                  </p>
-                )}
-                <AdVideoCompletedInputs
-                  runId={runId}
-                  brief={brief}
-                  isMcTemplate={isMcTemplate}
-                  steps={steps}
-                  fileName={fileName}
-                />
-              </>
+        <RunDetails id={detailsId} open={detailsOpen} onToggle={onToggleDetails}>
+          <div className="pv-run-details">
+            {wide ? canvas : pipeline}
+            {selected && selectedState ? (
+              <CompletedAdVideoStepDetail
+                id={panelId}
+                panelRef={panelRef}
+                runId={runId}
+                step={selected}
+                name={stepLabel(selected, t, steps, isAdVideo)}
+                state={selectedState}
+                isSingleShot={isSingleShotAdVideo(steps, isAdVideo, isMcTemplate)}
+                showcaseId={showcaseId}
+              />
+            ) : (
+              <p className="run-canvas__hint pv-completed-step-hint">
+                {t('workflow.pipeline.hint')}
+              </p>
             )}
+            <AdVideoCompletedInputs
+              runId={runId}
+              brief={brief}
+              isMcTemplate={isMcTemplate}
+              steps={steps}
+              fileName={fileName}
+            />
           </div>
-        </section>
+        </RunDetails>
         <RunLogPanel runId={runId} />
       </div>
     </div>
@@ -516,6 +534,22 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
 
   const capabilitiesQuery = useCapabilitiesQuery();
   const isAdVideo = isAdVideoRun(run, capabilitiesQuery.data?.adVideoWorkflowId);
+  // A completed run leads with its result; what started it and "Retry run" follow the steps.
+  const resultFirst = run.status === 'completed' && !isAdVideo;
+  // Completion can take away the control that had focus; the heading then says what happened.
+  const lastFocused = useRef<EventTarget | null>(null);
+  useEffect(() => {
+    const remember = (event: FocusEvent) => {
+      lastFocused.current = event.target;
+    };
+    document.addEventListener('focusin', remember);
+    return () => document.removeEventListener('focusin', remember);
+  }, []);
+  useEffect(() => {
+    const left = lastFocused.current;
+    if (!resultFirst || !(left instanceof Element) || left.isConnected) return;
+    if (document.activeElement === document.body) headingRef.current?.focus();
+  }, [resultFirst]);
   const finalVideo =
     isAdVideo && run.status === 'completed' ? findFinalVideoArtifact(steps) : null;
   const { celebratingCompletion, showFinalShowcase, completionBannerRef, viewNow } =
@@ -547,6 +581,8 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
   const backTo = workflowId ?? run.workflowId;
   const brief = parseProductBrief(run.input);
   const dub = isDubWorkflow(steps);
+  // Without a video there is nothing to put first, so the steps stay in view.
+  const foldDetails = resultFirst && dub && dubVideo(steps) !== null;
 
   // The panel that is shown after the pick is the one to bring into view, so the scroll waits for
   // the render the pick causes.
@@ -666,7 +702,7 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
       steps={steps}
       isAdVideo={isAdVideo}
       headingRef={headingRef}
-      stopButton={stopButton}
+      stopButton={resultFirst ? null : stopButton}
       showAdVideoProgress={!showFinalShowcase}
     />
   );
@@ -705,38 +741,11 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
 
   // A check made on the CV Checker page is recorded with its one step under the run's own id.
   if (steps.length === 1 && steps[0]?.type === 'evaluate_cv' && steps[0].id === run.id) {
-    return <Navigate to="/runs" replace />;
+    return <CvCheckHistoryView run={run} step={steps[0]} />;
   }
 
-  return (
-    <div className={isAdVideo ? 'pv-run-shell' : undefined}>
-      {header}
-      {celebratingCompletion && (
-        <AdVideoCompletionBanner
-          bannerRef={completionBannerRef}
-          stepCount={steps.length}
-          onViewNow={viewNow}
-        />
-      )}
-      <output className="visually-hidden">{announced}</output>
-      {failedWithoutStep && (
-        <p role="alert" className="run-step-error">
-          {t(NO_MESSAGE)}
-        </p>
-      )}
-      {fileName && isAdVideo && <p className="run-file">{t('workflow.file', { name: fileName })}</p>}
-      {inputs}
-      {dub && run.status === 'error' && backTo && (
-        <Link className="run-dub-again action-link" to={`/workflows/${backTo}`}>
-          {t('dub.run.again')}
-        </Link>
-      )}
-      {dub && run.status === 'completed' && (
-        <div className="dub-result">
-          <DubResultVideo runId={runId} steps={steps} />
-          <PassportCard runId={runId} />
-        </div>
-      )}
+  const layout = (
+    <>
       {selected && wide && (
         <div
           ref={split.gridRef}
@@ -754,12 +763,60 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
           {detail}
         </div>
       )}
+    </>
+  );
+  const afterSteps = (
+    <>
+      {stopButton}
+      {inputs}
+    </>
+  );
+
+  return (
+    <div className={isAdVideo ? 'pv-run-shell' : undefined}>
+      {header}
+      {celebratingCompletion && (
+        <AdVideoCompletionBanner
+          bannerRef={completionBannerRef}
+          stepCount={steps.length}
+          onViewNow={viewNow}
+        />
+      )}
+      <output className="visually-hidden">{announced}</output>
+      {failedWithoutStep && (
+        <p role="alert" className="run-step-error">
+          {t(NO_MESSAGE)}
+        </p>
+      )}
+      {!resultFirst && inputs}
+      {dub && run.status === 'error' && backTo && (
+        <Link className="run-dub-again action-link" to={`/workflows/${backTo}`}>
+          {t('dub.run.again')}
+        </Link>
+      )}
+      {dub && run.status === 'completed' && (
+        <div className="dub-result">
+          <DubResultVideo runId={runId} steps={steps} />
+          <PassportCard runId={runId} />
+        </div>
+      )}
+      {/* One slot, so steps that are not folded stay mounted when the run completes. */}
+      {foldDetails ? (
+        <RunDetails id={detailsId} open={detailsOpen} onToggle={() => setDetailsOpen(!detailsOpen)}>
+          {layout}
+          {afterSteps}
+        </RunDetails>
+      ) : (
+        layout
+      )}
+      {resultFirst && !foldDetails && afterSteps}
       {dub && reviewApproved(steps) && <WordingCard runId={runId} />}
       {run.status === 'completed' && (
         <div className="run-result">
           {run.insight && <RunInsightCard insight={run.insight} />}
           <RunEvalBar runId={runId} feedback={run.feedback} />
           {backTo && !isAdVideo && <PinSampleControl runId={runId} workflowId={backTo} />}
+          {backTo && <CompletedRunReviews workflowId={backTo} />}
         </div>
       )}
       <RunLogPanel runId={runId} />
@@ -782,6 +839,7 @@ export function RunProgressPage() {
   const runQuery = useRunQuery(runId);
   const { t } = useTranslation();
   useRefreshOnboardingOnCompletion(runQuery.data?.status);
+  useRefreshReviewsOnCompletion(workflowId ?? runQuery.data?.workflowId, runQuery.data?.status);
 
   if (!runId) {
     return <p role="alert">{t('workflow.run.noRun')}</p>;

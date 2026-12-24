@@ -72,29 +72,38 @@ function InputItem({ input, imageNumber, onLoadError }: Readonly<InputItemProps>
   );
 }
 
-/** The files the member uploaded for this run, shown above the pipeline. */
+/** The files the member uploaded for this run. */
 export function RunInputs({ runId, collapsible = false, fileName }: Readonly<RunInputsProps>) {
   const { t } = useTranslation();
   const headingId = useId();
   const query = useRunInputsQuery(runId);
+  const fileLine = fileName ? (
+    <p className="run-file">{t('workflow.file', { name: fileName })}</p>
+  ) : null;
 
   if (query.isError) {
     return (
-      <p role="alert" className="run-inputs-status run-inputs-error">
-        {t('workflow.inputs.loadError')}
-      </p>
+      <>
+        {fileLine}
+        <p role="alert" className="run-inputs-status run-inputs-error">
+          {t('workflow.inputs.loadError')}
+        </p>
+      </>
     );
   }
   if (query.isPending) {
     return (
-      <BusyRegion label={t('workflow.inputs.loading')} className="run-inputs-status">
-        <Skeleton shape="row" />
-      </BusyRegion>
+      <>
+        {fileLine}
+        <BusyRegion label={t('workflow.inputs.loading')} className="run-inputs-status">
+          <Skeleton shape="row" />
+        </BusyRegion>
+      </>
     );
   }
   const inputs = query.data;
   if (inputs.length === 0) {
-    return fileName ? <p className="run-file">{t('workflow.file', { name: fileName })}</p> : null;
+    return fileLine;
   }
 
   // An expired link fails like a deleted file; renew it first, and only a link that still fails

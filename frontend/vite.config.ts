@@ -12,10 +12,16 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  optimizeDeps: {
+    exclude: ['pdfjs-dist'],
+  },
   server: {
     // Reference machine already runs another Vite app on 5173; Vite will fall
     // back to the next free port automatically if this one is taken.
     port: 5173,
+    fs: {
+      allow: ['..'],
+    },
     // Same-origin like the nginx image: the backend sends no CORS headers.
     proxy: {
       '/api': 'http://localhost:8080',

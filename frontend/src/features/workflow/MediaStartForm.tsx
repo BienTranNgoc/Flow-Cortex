@@ -118,7 +118,7 @@ const MODES = {
  * Start form of a workflow whose first step works on an uploaded file, of the kind `mode` names.
  * Pressing Start uploads the picked file and then starts the run, as one sequence; Start stays
  * focusable while it runs and a press during it changes nothing. A refusal because a step is not
- * configured goes to `onIncomplete`, which the page shows next to the pipeline.
+ * configured goes to `onIncomplete`, which the page shows above the form.
  * The dub workflow also asks for a voice and, optionally, for what the video sells, and says where
  * the speech goes and which videos fit.
  */
@@ -202,6 +202,10 @@ export function MediaStartForm({
     const dropped = event.dataTransfer.files?.[0] ?? null;
     if (dropped) {
       applyPickedFile(dropped);
+      // The input would still hold the file picked before, and picking that one again fires no change.
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
     }
   };
 
@@ -262,9 +266,7 @@ export function MediaStartForm({
   const priceRefused = () => {
     const refused = sales.price.trim() !== '' && !priceSchema.safeParse(sales.price).success;
     setSalesProblems(refused ? { price: { kind: 'check', problem: PRICE_PROBLEM } } : {});
-    if (refused) {
-      setSalesOpen(true);
-    }
+    if (refused) setSalesOpen(true);
     return refused;
   };
 
