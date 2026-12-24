@@ -26,9 +26,10 @@ import { FieldsStartForm } from './inputForm/FieldsStartForm';
 import { MediaStartForm } from './MediaStartForm';
 import { Pipeline } from './Pipeline';
 import { AdVideoStartForm } from './ad-video/AdVideoStartForm';
+import type { AdVideoWizardStep } from './ad-video/AdVideoStepper';
 import { AD_VIDEO_MC_WORKFLOW_ID } from './ad-video/adVideoSchemas';
 import { isDubWorkflow } from './dubWorkflow';
-import { stepKey } from './stepDisplay';
+import { stepKey, stepName } from './stepDisplay';
 import { startProblem, type IncompleteStep, type IncompleteWorkflow } from './startProblem';
 import {
   linkProblem,
@@ -182,9 +183,13 @@ function incompleteLine(
   steps: readonly WorkflowStepResponse[] | undefined,
   t: TFunction,
 ): string {
-  const name = steps?.find((candidate) => candidate.stepOrder === step.order)?.name;
-  return name
-    ? t('workflow.incomplete.lineNamed', { order: step.order, name, reason: step.reason })
+  const found = steps?.find((candidate) => candidate.stepOrder === step.order);
+  return found?.name
+    ? t('workflow.incomplete.lineNamed', {
+        order: step.order,
+        name: stepName(found, t, steps),
+        reason: step.reason,
+      })
     : t('workflow.incomplete.line', { order: step.order, reason: step.reason });
 }
 
@@ -197,6 +202,7 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
   // Until the capabilities settle, no form renders: guessing would briefly show the generic form
   // (4 steps + plain input) before switching to the 5-field product form. If they fail, the
   // generic form is safe — the server refuses a Ad Video start through the generic route.
+  const [adVideoStep, setAdVideoStep] = useState<AdVideoWizardStep>('choose');
   const adVideoWorkflowId = capabilitiesQuery.data?.adVideoWorkflowId;
   const isMcWorkflow = workflowId === AD_VIDEO_MC_WORKFLOW_ID;
   const isAdVideo =
@@ -213,6 +219,7 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
         }
         disabled={startDisabled}
         onIncomplete={setIncomplete}
+        onStepChange={setAdVideoStep}
         initialTemplateId={isMcWorkflow ? 'mc-v1' : 'showroom-v1'}
         defaultEstimatedCredits={workflow?.estimatedCredits ?? undefined}
       />
@@ -253,6 +260,30 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
       );
     }
   }
+
+  const pipeline = workflow?.steps && workflow.steps.length > 0 && (
+    <Pipeline
+      steps={workflow.steps.map((step, _, steps) => ({
+        id: stepKey(step),
+        name: stepName(step, t, steps),
+        order: step.stepOrder,
+      }))}
+      problemOrder={incomplete?.firstOrder ?? undefined}
+      stacked={!isAdVideo}
+    />
+  );
+  const incompleteAlert = incomplete && (
+    <div role="alert" className="form-error">
+      <p>{incomplete.summary}</p>
+      {incomplete.steps.length > 0 && (
+        <ul>
+          {incomplete.steps.map((step) => (
+            <li key={step.order}>{incompleteLine(step, workflow?.steps, t)}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
 
   return (
     <div>
@@ -295,38 +326,40 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
           <Skeleton shape="row" count={3} />
         </BusyRegion>
       )}
-      {workflow?.steps && workflow.steps.length > 0 && (!isAdVideo || incomplete) && (
-        <Pipeline
-          steps={workflow.steps.map((step) => ({
-            id: stepKey(step),
-            name: step.name ?? t('workflow.step.fallback', { order: step.stepOrder }),
-            order: step.stepOrder,
-          }))}
-          problemOrder={incomplete?.firstOrder ?? undefined}
-        />
-      )}
-      {incomplete && (
-        <div role="alert" className="form-error">
-          <p>{incomplete.summary}</p>
-          {incomplete.steps.length > 0 && (
-            <ul>
-              {incomplete.steps.map((step) => (
-                <li key={step.order}>{incompleteLine(step, workflow?.steps, t)}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-      {startForm}
-      {startForm && !isAdVideo && typeof workflow?.estimatedCredits === 'number' && (
-        <p className="field-hint">
-          {t('credits.estimatedCost', {
-            amount: formatCredits(workflow.estimatedCredits, activeLocale()),
-          })}
-        </p>
+      {isAdVideo ? (
+        <>
+          {incomplete && pipeline}
+          {incompleteAlert}
+          {startForm}
+        </>
+      ) : (
+        (startForm || pipeline) && (
+          <div className="workflow-detail">
+            {startForm && (
+              <div className="workflow-detail__run">
+                {typeof workflow?.estimatedCredits === 'number' && (
+                  <p className="workflow-detail__cost">
+                    {t('credits.estimatedCost', {
+                      amount: formatCredits(workflow.estimatedCredits, activeLocale()),
+                    })}
+                  </p>
+                )}
+                {incompleteAlert}
+                {startForm}
+              </div>
+            )}
+            {pipeline}
+          </div>
+        )
       )}
       {workflow && <SimilarWorkflows workflowId={workflowId} />}
-      {workflow && <WorkflowAfterStart workflow={workflow} adVideo={isAdVideo} />}
+      {workflow && (
+        <WorkflowAfterStart
+          workflow={workflow}
+          adVideo={isAdVideo}
+          showReviews={!isAdVideo || adVideoStep === 'choose'}
+        />
+      )}
     </div>
   );
 }

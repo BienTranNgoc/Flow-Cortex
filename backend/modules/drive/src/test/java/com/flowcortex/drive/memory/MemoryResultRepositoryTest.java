@@ -13,7 +13,7 @@ import static org.mockito.Mockito.when;
 
 import com.flowcortex.drive.domain.BackfillReconciler.Key;
 import com.flowcortex.drive.domain.BackfillReconciler.SpaceKeys;
-import com.flowcortex.drive.domain.DriveRoles.ContentType;
+import com.flowcortex.drive.domain.ContentType;
 import com.flowcortex.drive.domain.MemoryFilter;
 import com.flowcortex.drive.domain.MemoryFilter.SizeBucket;
 import com.flowcortex.drive.domain.MemoryProjector.Entry;

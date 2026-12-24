@@ -1,17 +1,16 @@
 import { useTranslation } from 'react-i18next';
-import './checkout.css';
 
-/** Stands where a buy button would, for something that has a price and cannot be bought yet. */
+/** Stands where a buy button would while payment is not open: the price shows, nothing can be bought. */
 export function NotOpenButton({ name }: Readonly<{ name: string }>) {
   const { t } = useTranslation();
   return (
     <button
       type="button"
-      className="topup-package__buy"
+      className="cortex-btn cortex-btn--secondary"
       disabled
-      aria-label={t('billing.pricing.notOpenNamed', { name })}
+      aria-label={t('billing.plans.soonNamed', { name })}
     >
-      {t('billing.pricing.notOpen')}
+      {t('billing.plans.soon')}
     </button>
   );
 }

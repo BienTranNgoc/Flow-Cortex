@@ -8,7 +8,7 @@ import { Footer } from './Footer';
 import { NetworkStatus } from './NetworkStatus.tsx';
 import { routeFocusTarget } from './routeFocus';
 import { Sidebar } from './sidebar/Sidebar';
-import { useIsDesktop, useSidebarMode } from './sidebar/sidebarMode';
+import { useIsDesktop, useShownSidebarMode, useSidebarMode } from './sidebar/sidebarMode';
 import { Topbar } from './Topbar';
 import { useTheme } from './useTheme';
 
@@ -22,6 +22,7 @@ export function Layout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
   const { pathname, state } = useLocation();
+  const { shown, inChat, toggleInChat } = useShownSidebarMode(mode, pathname);
   const previousPath = useRef(pathname);
 
   useEffect(() => {
@@ -49,7 +50,7 @@ export function Layout() {
   }, [pathname, state]);
 
   return (
-    <div className="app-shell" data-sidebar={isDesktop ? mode : 'drawer'}>
+    <div className="app-shell" data-sidebar={isDesktop ? shown : 'drawer'}>
       <NetworkStatus />
       <AccountPreferencesSync
         theme={theme}
@@ -69,8 +70,12 @@ export function Layout() {
       </a>
       <Sidebar
         isDesktop={isDesktop}
-        mode={mode}
+        mode={shown}
         onToggleMode={() => {
+          if (inChat) {
+            toggleInChat();
+            return;
+          }
           toggle();
           saveUi.mutate({ sidebarMode: mode === 'pinned' ? 'rail' : 'pinned' });
         }}

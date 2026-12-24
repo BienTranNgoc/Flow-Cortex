@@ -12,6 +12,7 @@ import {
   resetPassword as resetPasswordRequest,
   setPassword as setPasswordRequest,
   setToken,
+  signOut,
   unwrap,
   useAuthToken,
 } from '@flow-cortex/api-client';
@@ -25,9 +26,16 @@ import type {
   TotpLinkChallengeResponse,
 } from '@flow-cortex/api-client';
 import type { TFunction } from 'i18next';
+import { clearDubDrafts } from '../workflow/dubDraft';
 
-export { signOut as logout, useAuthToken, useSessionReady } from '@flow-cortex/api-client';
+export { useAuthToken, useSessionReady } from '@flow-cortex/api-client';
 export { accountLockedMessage } from '@flow-cortex/i18n';
+
+/** Signs out and forgets the unsent dub lines, which a session that merely expired keeps. */
+export async function logout(): Promise<void> {
+  await signOut();
+  clearDubDrafts();
+}
 
 /**
  * The signed-in user's own record. Disabled while signed out — there's

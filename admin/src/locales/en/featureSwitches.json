@@ -37,8 +37,8 @@
       "help": "Members can use the Chat page."
     },
     "drive": {
-      "label": "Drive",
-      "help": "Members can use the Drive page and their personal space."
+      "label": "Result history",
+      "help": "Members can use the result history in the Library and their personal space."
     },
     "schedules": {
       "label": "Schedules",
@@ -47,14 +47,6 @@
     "community": {
       "label": "Community",
       "help": "Members can turn on a profile page, follow and block each other."
-    },
-    "checkout": {
-      "label": "Top-up",
-      "help": "Members can buy credit packages on the Top up page."
-    },
-    "testPayments": {
-      "label": "Test payment gateway",
-      "help": "Orders are paid as a test, with no real money. It cannot be turned on in production."
     },
     "trash": {
       "label": "Trash",

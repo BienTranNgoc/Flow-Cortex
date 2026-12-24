@@ -11,7 +11,6 @@ import com.flowcortex.credit.application.PlanCredits;
 import com.flowcortex.credit.domain.CreditAdjustment;
 import com.flowcortex.credit.infrastructure.CreditAdjustmentRepository;
 import com.flowcortex.credit.infrastructure.CreditLedgerRepository;
-import com.flowcortex.credit.infrastructure.CreditPurchaseRepository;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -50,9 +49,6 @@ class PlanCreditsIT extends AbstractPostgresBootTest {
     private CreditAdjustmentRepository adjustments;
 
     @Autowired
-    private CreditPurchaseRepository purchases;
-
-    @Autowired
     private PlatformTransactionManager transactionManager;
 
     @Autowired
@@ -64,7 +60,6 @@ class PlanCreditsIT extends AbstractPostgresBootTest {
     void cleanUp() {
         for (UUID user : users) {
             jdbc.update("DELETE FROM credit_adjustment WHERE user_id = ?", user);
-            jdbc.update("DELETE FROM credit_purchase_reversal WHERE user_id = ?", user);
             jdbc.update("DELETE FROM credit_reservation WHERE user_id = ?", user);
             jdbc.update("DELETE FROM plan_credit_grant WHERE user_id = ?", user);
             jdbc.update("DELETE FROM credit_ledger WHERE user_id = ?", user);
@@ -114,19 +109,6 @@ class PlanCreditsIT extends AbstractPostgresBootTest {
         assertParts(other, 650, 100);
         assertThat(adjust(other, -651)).isFalse();
         assertParts(other, 650, 100);
-    }
-
-    @Test
-    void aReversedPurchaseComesOutOfTheOtherCreditFirst() {
-        UUID user = wallet(100, 100);
-        UUID payment = UUID.randomUUID();
-        inTransaction(() -> purchases.credit(payment, user, 500, Instant.now()));
-        assertParts(user, 600, 100);
-        jdbc.update("UPDATE credit_wallet SET balance = 520 WHERE user_id = ?", user);
-
-        inTransaction(() -> purchases.reverse(payment, user, 500, Instant.now()));
-
-        assertParts(user, 20, 20);
     }
 
     @Test

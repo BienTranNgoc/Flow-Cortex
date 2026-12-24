@@ -1,38 +1,8 @@
 {
-  "page": {
-    "title": "Kho tài nguyên",
-    "lede": "Lưu giữ văn bản, tệp tái sử dụng cho quy trình và bộ nhớ từ các lượt chạy trước."
-  },
-  "tabs": {
-    "label": "Các mục của Kho tài nguyên",
-    "items": "Mục đã lưu",
-    "memory": "Bộ nhớ"
-  },
-  "gate": {
-    "loading": "Đang tải Kho tài nguyên…"
-  },
-  "roles": {
-    "brand_voice_text": "Giọng thương hiệu",
-    "company_bio": "Giới thiệu công ty",
-    "audience_note": "Ghi chú về khán giả",
-    "logo": "Logo",
-    "product_photo": "Ảnh sản phẩm",
-    "reference_face": "Khuôn mặt tham chiếu",
-    "persona_image": "Ảnh nhân vật",
-    "image_asset": "Ảnh",
-    "driver_video": "Video dẫn động",
-    "video_asset": "Video",
-    "audio_asset": "Âm thanh"
-  },
-  "sources": {
-    "text": "Viết tại đây",
-    "upload": "Tải lên",
-    "run_output": "Từ lần chạy"
-  },
   "notice": {
-    "title": "Kết quả trước đây của bạn đã nằm trong Drive",
-    "body": "Chúng tôi đã chuyển {{runs}} và {{results}} từ các lần làm việc trước vào Drive của bạn.",
-    "bodyNoCounts": "Các kết quả trước đây của bạn đã được chuyển vào Drive.",
+    "title": "Kết quả trước đây của bạn đã nằm trong Lịch sử kết quả",
+    "body": "Chúng tôi đã chuyển {{runs}} và {{results}} từ các lần làm việc trước vào Lịch sử kết quả của bạn.",
+    "bodyNoCounts": "Các kết quả trước đây của bạn đã được chuyển vào Lịch sử kết quả.",
     "runs_one": "{{n}} lần chạy",
     "runs_other": "{{n}} lần chạy",
     "results_one": "{{n}} kết quả",
@@ -43,8 +13,7 @@
     "cancel": "Hủy"
   },
   "preview": {
-    "close": "Đóng bản xem trước",
-    "empty": "Mục này không có nội dung để hiển thị."
+    "close": "Đóng bản xem trước"
   },
   "media": {
     "unavailable": "Tệp này hiện không khả dụng."

@@ -26,17 +26,14 @@ enum ReviewReason {
     /**
      * @param held the payment's status before the answer
      * @param stated what the answer's code means for money, whether or not the answer was applied
-     * @param withdrawn whether the payment's order was closed before any money arrived
      */
-    static Optional<ReviewReason> of(Decision decision, MoneyStatus held, Optional<MoneyStatus> stated,
-            boolean withdrawn) {
+    static Optional<ReviewReason> of(Decision decision, MoneyStatus held, Optional<MoneyStatus> stated) {
         if (stated.isEmpty()) {
             return Optional.empty();
         }
         boolean unpaid = unpaid(held);
         return switch (stated.get()) {
-            case SUCCEEDED -> unpaid && (withdrawn || held == MoneyStatus.FAILED)
-                    ? Optional.of(PAID_AFTER_CLOSE) : Optional.empty();
+            case SUCCEEDED -> held == MoneyStatus.FAILED ? Optional.of(PAID_AFTER_CLOSE) : Optional.empty();
             // Kept whatever the decision: a further partial refund moves no status, yet more money went back.
             case PARTIALLY_REFUNDED -> Optional.of(unpaid ? REFUND_BEFORE_PAYMENT : PARTIAL_REFUND);
             case REFUNDED, DISPUTED -> {
@@ -54,8 +51,8 @@ enum ReviewReason {
         };
     }
 
-    /** Whether no money had arrived. An order reviewed in this status is held: its credit is never added. */
-    static boolean unpaid(MoneyStatus status) {
+    /** Whether no money had arrived. */
+    private static boolean unpaid(MoneyStatus status) {
         return status == MoneyStatus.PENDING || status == MoneyStatus.FAILED || status == MoneyStatus.EXPIRED;
     }
 

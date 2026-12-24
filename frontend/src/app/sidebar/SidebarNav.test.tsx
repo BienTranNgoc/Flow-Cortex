@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import i18n from '../../lib/i18n';
 import { SidebarNav } from './SidebarNav';
 
-const features = vi.hoisted(() => ({ chat: false, drive: false }));
+const features = vi.hoisted(() => ({ chat: false, community: false }));
 vi.mock('../useFeatures', () => ({ useFeatures: () => features }));
 
 function renderNav(path: string, rail = false) {
@@ -23,107 +23,51 @@ const names = (nav: HTMLElement) =>
 
 describe('SidebarNav', () => {
   afterEach(() => {
-    vi.unstubAllEnvs();
     features.chat = false;
-    features.drive = false;
+    features.community = false;
   });
 
-  it('lists the assistant right after Home while the chat switch is on', () => {
-    vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'false');
-    features.chat = true;
-
+  it('lists Home, Explore, My space, Settings and the Docs group', () => {
     renderNav('/');
 
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-    expect(names(nav)).toEqual([
-      'Home',
-      'Assistant',
-      'Explore',
-      'Workflows',
-      'Runs',
-      'Assets',
-      'Entities',
-      'Integrations',
-    ]);
-    expect(within(nav).getByRole('link', { name: 'Assistant' })).toHaveAttribute('href', '/chat');
-  });
-
-  it('lists Drive after Entities while the drive switch is on', () => {
-    vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'false');
-    features.drive = true;
-
-    renderNav('/');
-
-    const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-    expect(names(nav)).toEqual([
-      'Home',
-      'Explore',
-      'Workflows',
-      'Runs',
-      'Assets',
-      'Entities',
-      'Drive',
-      'Integrations',
-    ]);
-    expect(within(nav).getByRole('link', { name: 'Drive' })).toHaveAttribute('href', '/drive');
-  });
-
-  it('lists the assistant in Workspace and Drive in Data while both switches are on', () => {
-    vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'false');
-    features.chat = true;
-    features.drive = true;
-
-    renderNav('/');
-
-    const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-    expect(names(nav)).toEqual([
-      'Home',
-      'Assistant',
-      'Explore',
-      'Workflows',
-      'Runs',
-      'Assets',
-      'Entities',
-      'Drive',
-      'Integrations',
-    ]);
-  });
-
-  it('lists Home, Explore, Workflows, Runs, Assets, Entities, Integrations and the Docs group while the demo pages flag is off', () => {
-    vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'false');
-
-    renderNav('/');
-
-    const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-    expect(names(nav)).toEqual([
-      'Home',
-      'Explore',
-      'Workflows',
-      'Runs',
-      'Assets',
-      'Entities',
-      'Integrations',
-    ]);
-    expect(within(nav).getByRole('link', { name: 'Assets' })).toHaveAttribute('href', '/assets');
-    expect(within(nav).getByRole('link', { name: 'Entities' })).toHaveAttribute('href', '/entities');
+    expect(names(nav)).toEqual(['Home', 'Explore', 'My space', 'Settings']);
     expect(within(nav).getByRole('button', { name: 'Docs' })).toHaveAttribute(
       'aria-expanded',
       'false',
     );
     expect(within(nav).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
-    expect(within(nav).getByRole('link', { name: 'Workflows' })).not.toHaveAttribute(
-      'aria-current',
-    );
+    expect(within(nav).getByRole('link', { name: 'My space' })).not.toHaveAttribute('aria-current');
   });
 
-  it('marks Runs current on /runs while the demo pages flag is off', () => {
-    vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'false');
+  it('stays at seven entries, Docs included, while the assistant and Community are on', () => {
+    features.chat = true;
+    features.community = true;
 
-    renderNav('/runs');
+    renderNav('/');
 
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-    expect(within(nav).getByRole('link', { name: 'Runs' })).toHaveAttribute('aria-current', 'page');
-    expect(within(nav).getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current');
+    expect(names(nav)).toEqual([
+      'Home',
+      'Assistant',
+      'Explore',
+      'My space',
+      'Community',
+      'Settings',
+    ]);
+  });
+
+  it.each([
+    ['/runs', 'My space'],
+    ['/entities/e1', 'My space'],
+    ['/integrations', 'Settings'],
+  ])('marks one entry current on %s', (path, name) => {
+    renderNav(path);
+
+    const current = screen
+      .getAllByRole('link')
+      .filter((link) => link.getAttribute('aria-current') === 'page');
+    expect(current.map((link) => link.textContent)).toEqual([name]);
   });
 
   it('opens the Docs group on a docs sub-page and marks only that entry current', () => {
@@ -173,7 +117,7 @@ describe('SidebarNav', () => {
     const regular = render(<House size={20} weight="regular" aria-hidden="true" />).container;
     expect(drawing(current)).toBe(drawing(container.querySelector('svg')));
     expect(drawing(current)).not.toBe(drawing(regular.querySelector('svg')));
-    const other = screen.getByRole('link', { name: 'Workflows' }).querySelector('svg');
+    const other = screen.getByRole('link', { name: 'My space' }).querySelector('svg');
     expect(other).toHaveAttribute('aria-hidden', 'true');
   });
 
@@ -182,9 +126,9 @@ describe('SidebarNav', () => {
 
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
     expect(within(nav).getByRole('link', { name: 'Home' })).toBeInTheDocument();
-    const workflows = within(nav).getByRole('link', { name: 'Workflows' });
-    expect(workflows).toHaveAttribute('aria-current', 'page');
-    expect(workflows.querySelector('.sidebar-nav__tip')).toHaveAttribute('aria-hidden', 'true');
+    const mySpace = within(nav).getByRole('link', { name: 'My space' });
+    expect(mySpace).toHaveAttribute('aria-current', 'page');
+    expect(mySpace.querySelector('.sidebar-nav__tip')).toHaveAttribute('aria-hidden', 'true');
     expect(within(nav).getByRole('link', { name: 'Docs' })).toHaveAttribute('href', '/docs');
     expect(within(nav).queryByRole('button')).not.toBeInTheDocument();
   });
@@ -197,9 +141,9 @@ describe('SidebarNav', () => {
     await user.tab();
     await user.tab();
 
-    const workflows = screen.getByRole('link', { name: 'Workflows' });
-    expect(workflows).toHaveFocus();
-    expect(workflows).toHaveAccessibleName('Workflows');
+    const mySpace = screen.getByRole('link', { name: 'My space' });
+    expect(mySpace).toHaveFocus();
+    expect(mySpace).toHaveAccessibleName('My space');
   });
 
   describe('in Vietnamese', () => {
@@ -216,7 +160,7 @@ describe('SidebarNav', () => {
       const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
       expect(within(nav).getByRole('link', { name: 'Trang chủ' })).toBeInTheDocument();
       expect(within(nav).getByRole('link', { name: 'Khám phá' })).toBeInTheDocument();
-      expect(within(nav).getByRole('link', { name: 'Quy trình' })).toBeInTheDocument();
+      expect(within(nav).getByRole('link', { name: 'Không gian của tôi' })).toBeInTheDocument();
       expect(within(nav).getByRole('button', { name: 'Tài liệu' })).toBeInTheDocument();
       expect(within(nav).getByRole('link', { name: 'Tổng quan' })).toBeInTheDocument();
       expect(within(nav).getByRole('link', { name: 'Hướng dẫn nhanh' })).toBeInTheDocument();

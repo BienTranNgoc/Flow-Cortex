@@ -23,6 +23,29 @@ vi.mock('./CvRunCanvasSection', () => ({
   CvRunCanvasSection: () => <div data-testid="cv-run-canvas" />,
 }));
 
+vi.mock('pdfjs-dist', () => ({
+  GlobalWorkerOptions: { workerSrc: '' },
+  getDocument: () => ({
+    promise: Promise.resolve({
+      numPages: 1,
+      getPage: async () => ({
+        getViewport: ({ scale }: { scale: number }) => ({
+          width: 595 * scale,
+          height: 842 * scale,
+        }),
+        render: () => ({ promise: Promise.resolve(), cancel: vi.fn() }),
+      }),
+    }),
+    destroy: vi.fn().mockResolvedValue(undefined),
+  }),
+}));
+
+vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?worker', () => ({
+  default: class MockPdfWorker {
+    terminate = vi.fn();
+  },
+}));
+
 function renderRunRoute() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -173,13 +196,13 @@ describe('CvCheckRunPage', () => {
 
     expect(await screen.findByText('87')).toBeInTheDocument();
     expect(screen.getByText('Strong Spring Boot experience')).toBeInTheDocument();
-    expect(screen.getByTitle(/Xem trước CV PDF đối chiếu|CV PDF reference preview/i)).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: /Ẩn CV PDF|Hide PDF CV/i }));
     expect(screen.queryByTitle(/Xem trước CV PDF đối chiếu|CV PDF reference preview/i)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Hiện CV PDF đối chiếu|Show PDF CV/i }));
     expect(screen.getByTitle(/Xem trước CV PDF đối chiếu|CV PDF reference preview/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Ẩn CV PDF|Hide PDF CV/i }));
+    expect(screen.queryByTitle(/Xem trước CV PDF đối chiếu|CV PDF reference preview/i)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /STAR|câu mô tả/i }));
     expect(await screen.findByText('Work Experience')).toBeInTheDocument();
@@ -268,12 +291,12 @@ describe('CvCheckRunPage', () => {
     const user = userEvent.setup();
 
     expect(await screen.findByText('84')).toBeInTheDocument();
-    const toggleBtn = screen.getByRole('button', { name: /Ẩn CV PDF|Hide PDF CV/i });
-    expect(toggleBtn).toHaveAttribute('aria-pressed', 'true');
+    const toggleBtn = screen.getByRole('button', { name: /Hiện CV PDF đối chiếu|Show PDF CV/i });
+    expect(toggleBtn).toHaveAttribute('aria-pressed', 'false');
     await user.click(toggleBtn);
-    expect(screen.getByRole('button', { name: /Hiện CV PDF đối chiếu|Show PDF CV/i })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: /Ẩn CV PDF|Hide PDF CV/i })).toHaveAttribute(
       'aria-pressed',
-      'false',
+      'true',
     );
 
     await act(async () => {
@@ -288,5 +311,37 @@ describe('CvCheckRunPage', () => {
     await act(async () => {
       await i18n.changeLanguage('vi');
     });
+  });
+
+  it('toggles PDF preview pane and shows specific 502 message when evaluation fails', async () => {
+    saveCvCheckSession({
+      cvFile: new File(['%PDF-1.4'], 'candidate.pdf', { type: 'application/pdf' }),
+      cvText: '',
+      jobDescription: '',
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(JSON.stringify({ detail: 'upstream unavailable' }), {
+          status: 502,
+          headers: { 'Content-Type': 'application/problem+json' },
+        }),
+      ),
+    );
+
+    renderRunRoute();
+    const user = userEvent.setup();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/tạm thời không khả dụng|temporarily unavailable/i);
+    expect(alert).not.toHaveTextContent('502');
+    expect(screen.queryByTitle(/Xem trước CV PDF đối chiếu|CV PDF reference preview/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Hiện CV PDF đối chiếu|Show PDF CV/i }));
+    expect(screen.getByTitle(/Xem trước CV PDF đối chiếu|CV PDF reference preview/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Ẩn CV PDF|Hide PDF CV/i }));
+    expect(screen.queryByTitle(/Xem trước CV PDF đối chiếu|CV PDF reference preview/i)).not.toBeInTheDocument();
   });
 });

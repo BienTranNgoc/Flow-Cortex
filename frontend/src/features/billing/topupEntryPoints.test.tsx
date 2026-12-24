@@ -38,7 +38,6 @@ describe('top-up entry points', () => {
       '/billing/plans',
       '/billing/topup',
     ]);
-    expect(screen.queryByRole('link', { name: 'Pricing' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Upgrade to a paid plan' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /credits, .*Open top-up/ })).toHaveAttribute(
       'href',
@@ -59,37 +58,20 @@ describe('top-up entry points', () => {
     expect(screen.getAllByRole('link', { name: 'Top up credits' })).toHaveLength(1);
   });
 
-  it('keeps the pricing tab and leaves the plans page out when only checkout is on', async () => {
-    show({ simulatedTopups: false, checkout: true });
-
-    expect(await screen.findAllByRole('link', { name: 'Top up credits' })).toHaveLength(2);
-    const tabs = screen.getByRole('navigation', { name: 'Billing sections' });
-    expect([...tabs.querySelectorAll('a')].slice(0, 2).map((a) => a.getAttribute('href'))).toEqual([
-      '/billing/topup',
-      '/pricing',
-    ]);
-    expect(screen.queryByRole('link', { name: 'Upgrade to a paid plan' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /credits, .*Open top-up/ })).toHaveAttribute(
-      'href',
-      '/billing/topup',
-    );
-    expect(screen.getByRole('alert').querySelector('a')).toHaveAttribute(
-      'href',
-      '/billing/topup?returnTo=%2Fworkflows%2Fw1%3Ftab%3Drun',
-    );
-  });
-
   it.each([{ credits: false }, { simulatedTopups: false }])(
-    'shows none of them when %o',
+    'keeps the tabs, which show prices, and offers no other way in when %o',
     async (flags) => {
       const { queryClient } = show(flags);
       await settled(queryClient);
 
-      expect(screen.queryByRole('link', { name: 'Top up credits' })).not.toBeInTheDocument();
+      const tabs = screen.getByRole('navigation', { name: 'Billing sections' });
+      const topups = screen.getAllByRole('link', { name: 'Top up credits' });
+      expect(topups).toHaveLength(1);
+      expect(tabs).toContainElement(topups[0] as HTMLElement);
+      expect(tabs).toContainElement(screen.getByRole('link', { name: 'Monthly plans' }));
       expect(
         screen.queryByRole('link', { name: 'Upgrade to a paid plan' }),
       ).not.toBeInTheDocument();
-      expect(screen.queryByRole('link', { name: 'Monthly plans' })).not.toBeInTheDocument();
       expect(screen.getByRole('link', { name: /Open your profile/ })).toHaveAttribute(
         'href',
         '/profile',

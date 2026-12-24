@@ -18,9 +18,8 @@ class ReviewReasonTest {
 
     private static final Decision NOT_ALLOWED = new Refused("undeclared_transition", false);
 
-    private static Optional<ReviewReason> of(Decision decision, MoneyStatus held, MoneyStatus stated,
-            boolean withdrawn) {
-        return ReviewReason.of(decision, held, Optional.ofNullable(stated), withdrawn);
+    private static Optional<ReviewReason> of(Decision decision, MoneyStatus held, MoneyStatus stated) {
+        return ReviewReason.of(decision, held, Optional.ofNullable(stated));
     }
 
     private static Decision applied(MoneyStatus from, MoneyStatus to) {
@@ -28,47 +27,44 @@ class ReviewReasonTest {
     }
 
     @Test
-    void moneyForAClosedOrderIsKeptAndMoneyForAnOpenOneIsNot() {
-        Decision paid = applied(MoneyStatus.PENDING, MoneyStatus.SUCCEEDED);
-
-        assertThat(of(paid, MoneyStatus.PENDING, MoneyStatus.SUCCEEDED, true))
-                .contains(ReviewReason.PAID_AFTER_CLOSE);
-        assertThat(of(paid, MoneyStatus.PENDING, MoneyStatus.SUCCEEDED, false)).isEmpty();
-        assertThat(of(NOT_ALLOWED, MoneyStatus.FAILED, MoneyStatus.SUCCEEDED, false))
+    void moneyAfterAFailureIsKeptAndMoneyForAnOpenPaymentIsNot() {
+        assertThat(of(applied(MoneyStatus.PENDING, MoneyStatus.SUCCEEDED), MoneyStatus.PENDING,
+                MoneyStatus.SUCCEEDED)).isEmpty();
+        assertThat(of(NOT_ALLOWED, MoneyStatus.FAILED, MoneyStatus.SUCCEEDED))
                 .as("the ledger refuses money after a failure").contains(ReviewReason.PAID_AFTER_CLOSE);
-        assertThat(of(new Refused("stale_event", true), MoneyStatus.REFUNDED, MoneyStatus.SUCCEEDED, true))
+        assertThat(of(new Refused("stale_event", true), MoneyStatus.REFUNDED, MoneyStatus.SUCCEEDED))
                 .as("this money was seen before").isEmpty();
     }
 
     @Test
     void aRefundBeforeItsPaymentIsKeptWhateverItsSize() {
         for (MoneyStatus held : new MoneyStatus[] {MoneyStatus.PENDING, MoneyStatus.FAILED, MoneyStatus.EXPIRED}) {
-            assertThat(of(NOT_ALLOWED, held, MoneyStatus.REFUNDED, false))
+            assertThat(of(NOT_ALLOWED, held, MoneyStatus.REFUNDED))
                     .contains(ReviewReason.REFUND_BEFORE_PAYMENT);
-            assertThat(of(NOT_ALLOWED, held, MoneyStatus.PARTIALLY_REFUNDED, false))
+            assertThat(of(NOT_ALLOWED, held, MoneyStatus.PARTIALLY_REFUNDED))
                     .contains(ReviewReason.REFUND_BEFORE_PAYMENT);
         }
-        assertThat(of(new Refused("stale_event", false), MoneyStatus.SUCCEEDED, MoneyStatus.REFUNDED, false))
+        assertThat(of(new Refused("stale_event", false), MoneyStatus.SUCCEEDED, MoneyStatus.REFUNDED))
                 .as("dated before the payment").contains(ReviewReason.REFUND_BEFORE_PAYMENT);
     }
 
     @Test
     void aPartialRefundIsKeptAndAFullOneIsSettledByTheRules() {
         assertThat(of(applied(MoneyStatus.SUCCEEDED, MoneyStatus.PARTIALLY_REFUNDED), MoneyStatus.SUCCEEDED,
-                MoneyStatus.PARTIALLY_REFUNDED, false)).contains(ReviewReason.PARTIAL_REFUND);
-        assertThat(of(new Refused("amount_mismatch", false), MoneyStatus.SUCCEEDED, MoneyStatus.REFUNDED, false))
+                MoneyStatus.PARTIALLY_REFUNDED)).contains(ReviewReason.PARTIAL_REFUND);
+        assertThat(of(new Refused("amount_mismatch", false), MoneyStatus.SUCCEEDED, MoneyStatus.REFUNDED))
                 .as("a refund of another amount").contains(ReviewReason.PARTIAL_REFUND);
         assertThat(of(applied(MoneyStatus.SUCCEEDED, MoneyStatus.REFUNDED), MoneyStatus.SUCCEEDED,
-                MoneyStatus.REFUNDED, false)).isEmpty();
+                MoneyStatus.REFUNDED)).isEmpty();
     }
 
     @Test
     void aFurtherPartialRefundIsKeptThoughItMovesNothing() {
         assertThat(of(new Skipped("already_in_state"), MoneyStatus.PARTIALLY_REFUNDED,
-                MoneyStatus.PARTIALLY_REFUNDED, false)).contains(ReviewReason.PARTIAL_REFUND);
+                MoneyStatus.PARTIALLY_REFUNDED)).contains(ReviewReason.PARTIAL_REFUND);
         assertThat(of(new Refused("stale_event", false), MoneyStatus.PARTIALLY_REFUNDED,
-                MoneyStatus.PARTIALLY_REFUNDED, false)).contains(ReviewReason.PARTIAL_REFUND);
-        assertThat(of(NOT_ALLOWED, MoneyStatus.REFUNDED, MoneyStatus.PARTIALLY_REFUNDED, false))
+                MoneyStatus.PARTIALLY_REFUNDED)).contains(ReviewReason.PARTIAL_REFUND);
+        assertThat(of(NOT_ALLOWED, MoneyStatus.REFUNDED, MoneyStatus.PARTIALLY_REFUNDED))
                 .contains(ReviewReason.PARTIAL_REFUND);
     }
 
@@ -97,8 +93,8 @@ class ReviewReasonTest {
 
     @Test
     void anAnswerThatChangesNothingOrSaysNothingAboutMoneyIsNotKept() {
-        assertThat(of(new Skipped("already_in_state"), MoneyStatus.REFUNDED, MoneyStatus.REFUNDED, false)).isEmpty();
-        assertThat(of(NOT_ALLOWED, MoneyStatus.PENDING, null, true)).isEmpty();
-        assertThat(of(NOT_ALLOWED, MoneyStatus.SUCCEEDED, MoneyStatus.FAILED, true)).isEmpty();
+        assertThat(of(new Skipped("already_in_state"), MoneyStatus.REFUNDED, MoneyStatus.REFUNDED)).isEmpty();
+        assertThat(of(NOT_ALLOWED, MoneyStatus.PENDING, null)).isEmpty();
+        assertThat(of(NOT_ALLOWED, MoneyStatus.SUCCEEDED, MoneyStatus.FAILED)).isEmpty();
     }
 }

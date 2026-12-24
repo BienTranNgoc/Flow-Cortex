@@ -46,14 +46,6 @@ class RunResultsImpl implements RunResults {
     }
 
     @Override
-    public List<RunResultView> recentCompletedRuns(UUID ownerId, int limit) {
-        requirePositive(limit);
-        return workflowRunRepository.findCompletedByOwnerNewestFirst(ownerId, PageRequest.of(0, limit)).stream()
-                .map(this::toView)
-                .toList();
-    }
-
-    @Override
     public List<UUID> completedRunIds(UUID afterId, int limit) {
         requirePositive(limit);
         return workflowRunRepository.findCompletedIdsAfter(afterId == null ? FROM_THE_START : afterId,

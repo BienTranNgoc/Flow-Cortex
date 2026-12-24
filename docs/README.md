@@ -13,7 +13,7 @@ Xem [Phân tích hệ thống](SYSTEM-ANALYSIS.md) để hiểu tác nhân và p
 - [Check CV](features/check-cv/README.md) — dự kiến. Tài liệu gồm đặc tả, thiết kế, kiểm thử và thực nghiệm NLP.
 - [Lưu và sao chép workflow](features/workflow-bookmark-fork/README.md) — đã gắn vào giao diện: nút lưu trên thẻ, danh sách và đầu trang chi tiết workflow, bộ lọc Đã lưu, nút Sao chép (`ForkButton`) và liên kết "Forked from" trong vùng đầu trang.
 - [Chia sẻ, đánh giá và chuyển workflow](features/workflow-sharing-reviews/README.md) — hộp thoại chia sẻ và trang `/w/{khóa}`, báo cáo workflow, đánh giá có ảnh, xuất và nhập tệp workflow trong trang quản trị.
-- [Ảnh bìa và kết quả mẫu của quy trình](features/workflow-showcase/README.md) — chủ sở hữu chọn ảnh bìa từ Thư viện và ghim một lần chạy đã hoàn thành; cả hai hiện trên thẻ và trang chi tiết.
+- [Ảnh bìa và kết quả mẫu của quy trình](features/workflow-showcase/README.md) — chủ sở hữu chọn ảnh bìa từ Kho và ghim một lần chạy đã hoàn thành; cả hai hiện trên thẻ và trang chi tiết.
 - [Kho dữ liệu của quy trình](features/workflow-data-store/README.md) — chủ quy trình xem và sửa các mục ở trang chi tiết; bước đọc bằng `{data:KHÓA}` và ghi bằng `data_store.set`; người khác chỉ đọc được mục đã bật.
 - [Thùng rác của thành viên](features/member-trash/README.md) — `/trash`: khôi phục hoặc xóa vĩnh viễn quy trình và tài sản đã xóa, khi cờ `trash` bật.
 - [Phiên bản workflow](features/workflow-versions/README.md) — bảng phiên bản (`VersionsPanel`: xem, lưu, khôi phục, sửa nóng, so sánh, đặt bản phát hành, ghim) đã gắn vào trang chi tiết workflow trong vùng sau biểu mẫu bắt đầu (`VersionsSlot`).
@@ -38,7 +38,7 @@ Các nhóm dưới đây có dấu vết triển khai trong [frontend](../fronte
 - `access-management` — người dùng, vai trò và quyền quản trị.
 - `workflow-management` — tạo, sửa, chia sẻ workflow và lịch sử chạy.
 - [Bảng điều khiển vận hành](features/workflow-operations/README.md) — thống kê lượt chạy và các mục cần xử lý trong admin.
-- [Dữ liệu, tài nguyên và trò chuyện AI](features/data-assets-ai/README.md) — Thư viện, Thực thể, Drive và không gian Trò chuyện.
+- [Dữ liệu, tài nguyên và trò chuyện AI](features/data-assets-ai/README.md) — Kho, Thực thể và không gian Trò chuyện.
 - `billing` — credit, thanh toán và cấu hình thanh toán. [Sổ credit và điều chỉnh credit](features/credits/README.md) — thành viên xem mọi khoản cộng, trừ; quản trị viên cộng hoặc trừ credit kèm lý do. [Nạp credit](features/credit-topup/README.md) — chọn gói, thanh toán tại cổng thử và xem kết quả.
 - [Trò chuyện](features/member-chat/README.md) — sửa tin đã gửi, hàng đợi tin, nháp, đánh giá câu trả lời và nhật ký hội thoại có kiểm soát cho quản trị viên.
 - [Cộng đồng](features/community/README.md) — trang hồ sơ công khai `/u/{tên}`, theo dõi, chặn, quyền riêng tư và bảng tin `/community`, sau cờ `community` (mặc định tắt).

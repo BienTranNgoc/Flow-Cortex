@@ -1,15 +1,14 @@
 # Dữ liệu, tài nguyên và trò chuyện AI
 
-Thành viên dùng Thư viện để xem media, dùng Thực thể và Drive để lưu dữ liệu tái sử dụng, và dùng Trò chuyện để mô tả yêu cầu hoặc xác nhận một quy trình do Nodi gợi ý. Drive và Trò chuyện hiển thị theo cờ tính năng hiện có. Các mẫu desktop nằm trong [Figma 04-Data-AI](https://www.figma.com/design/KUYFs1mIACGwzKSpspH9BN?node-id=4022-2).
+Thành viên dùng Kho để giữ và xem tệp, dùng Thực thể để lưu dữ liệu tái sử dụng, và dùng Trò chuyện để mô tả yêu cầu hoặc xác nhận một quy trình do Nodi gợi ý. Lịch sử kết quả trong Kho và Trò chuyện hiển thị theo cờ tính năng hiện có. Các mẫu desktop nằm trong [Figma 04-Data-AI](https://www.figma.com/design/KUYFs1mIACGwzKSpspH9BN?node-id=4022-2).
 
-- **Thư viện** (`/assets`, `/assets/:assetId`). Có tìm kiếm, bộ lọc media, xem theo nhóm, chọn hàng loạt và menu thao tác. Trang chi tiết đặt trình xem cạnh metadata và liên kết đến lượt chạy hoặc quy trình nếu dữ liệu có ID tương ứng.
+- **Kho** (`/assets`, `/assets/:assetId`). Trang có hai thẻ: **Tệp** và **Lịch sử kết quả** (`/assets?tab=history`). Thẻ Lịch sử kết quả liệt kê kết quả của bước cuối có đầu ra trong mỗi lượt chạy đã hoàn thành, gồm cả văn bản, với tìm kiếm, bộ lọc, sắp xếp, ghim và ẩn; ẩn không đổi lượt chạy hay tệp trong Kho. Khi cờ tính năng kết quả tắt, trang chỉ hiện tệp, không có thẻ. Địa chỉ cũ `/drive` chuyển sang thẻ Tệp và `/drive?tab=memory` sang Lịch sử kết quả. Thẻ Tệp có tìm kiếm, bộ lọc media, xem theo nhóm, chọn hàng loạt và menu thao tác. Trang chi tiết đặt trình xem cạnh metadata và liên kết đến lượt chạy hoặc quy trình nếu dữ liệu có ID tương ứng.
 - **Thực thể** (`/entities/*`). Danh sách có bốn loại, lọc theo thẻ và danh mục, cùng menu sửa/xóa trên từng thẻ. Chi tiết giữ Tổng quan, Phiên bản và Lượt chạy. Form tạo/sửa giữ thanh Lưu/Hủy trong tầm nhìn khi cuộn.
-- **Drive** (`/drive`). Mục đã lưu hiển thị danh sách theo loại nội dung và mở xem trước qua nút của từng hàng. Bộ nhớ mở bằng `?tab=memory`. Gợi ý từ các lượt chạy tiếp tục cho lưu vào Drive.
 - **Trò chuyện** (`/chat/*`). Sidebar mở hội thoại mới, thư mục, phiên đã ghim, lịch sử và bộ nhớ. Khi mở hội thoại, `GET /api/v1/chat/conversations/{id}` lấy tiêu đề, trạng thái ghim và thư mục theo ID, kể cả khi hội thoại nằm ngoài các danh sách đã tải. Khung soạn giữ quy tắc gửi và xác nhận hiện tại, đồng thời hiển thị tên ảnh đã gửi khi tin nhắn trả về dữ liệu đính kèm. Lịch sử và Bộ nhớ có điều hướng chung.
 
-## Tải tệp thẳng vào Thư viện
+## Tải tệp thẳng vào Kho
 
-Thành viên có quyền ghi tài nguyên của space tải tệp lên bằng `POST /api/v1/assets/uploads` (nhận URL PUT đã ký), gửi tệp tới URL đó, rồi `POST /api/v1/assets` với `uploadId` và `fileName` để lưu. Trang Thư viện có nút **Tải lên** làm các bước này: chọn hoặc thả nhiều tệp, gửi lần lượt, xem tiến độ, thử lại hoặc bỏ, và thanh dung lượng đã dùng.
+Thành viên có quyền ghi tài nguyên của space tải tệp lên bằng `POST /api/v1/assets/uploads` (nhận URL PUT đã ký), gửi tệp tới URL đó, rồi `POST /api/v1/assets` với `uploadId` và `fileName` để lưu. Thẻ Tệp của Kho có nút **Tải lên** làm các bước này: chọn hoặc thả nhiều tệp, gửi lần lượt, xem tiến độ, thử lại hoặc bỏ, và thanh dung lượng đã dùng.
 
 Dòng tài nguyên được ghi trước, tệp được đánh dấu giữ ngay sau đó ở nền. Kho tệp không trả lời thì việc đánh dấu được thử lại trong khoảng một ngày; trả tệp của tài nguyên đã xóa hẳn về diện hết hạn được thử lại trong một tuần.
 
@@ -33,7 +32,9 @@ Giới hạn:
 
 - Tải thêm tài nguyên, chọn hàng loạt bằng bàn phím và giữ focus khi bỏ chọn. [Tải thêm](../../../frontend/src/features/assets/AssetsPage.test.tsx#L181) · [Chọn hàng loạt](../../../frontend/src/features/assets/AssetsPage.test.tsx#L451) · [Focus sau khi bỏ chọn](../../../frontend/src/features/assets/AssetsPage.test.tsx#L494)
 - Xem thông tin, thẻ và liên kết nguồn của tệp. [Chi tiết tài nguyên](../../../frontend/src/features/assets/AssetDetailPage.test.tsx#L129)
-- Tải tệp lên thư viện: chọn và thả tệp, lý do từ chối trước khi gửi, hàng đợi, tiến độ, thử lại, đăng xuất và thanh dung lượng. [Hộp tải lên](../../../frontend/src/features/assets/components/UploadDialog.test.tsx) · [Hàng đợi](../../../frontend/src/features/assets/uploadQueue.test.ts) · [Quy tắc tệp](../../../frontend/src/features/assets/uploadRules.test.ts) · [Thanh dung lượng](../../../frontend/src/features/assets/components/UsageMeter.test.tsx)
+- Tải tệp lên Kho: chọn và thả tệp, lý do từ chối trước khi gửi, hàng đợi, tiến độ, thử lại, đăng xuất và thanh dung lượng. [Hộp tải lên](../../../frontend/src/features/assets/components/UploadDialog.test.tsx) · [Hàng đợi](../../../frontend/src/features/assets/uploadQueue.test.ts) · [Quy tắc tệp](../../../frontend/src/features/assets/uploadRules.test.ts) · [Thanh dung lượng](../../../frontend/src/features/assets/components/UsageMeter.test.tsx)
 - Mở menu thẻ thực thể bằng bàn phím, hủy rồi xác nhận chuyển vào thùng rác. [Menu thực thể](../../../frontend/src/features/entities/EntitiesPage.test.tsx#L193)
-- Đổi tab Drive và giữ trạng thái của gợi ý đã lưu. [Gợi ý trong Drive](../../../frontend/src/features/drive/DrivePage.test.tsx#L55)
+- Hai thẻ của Kho: mở bằng địa chỉ, giữ bộ lọc, bàn phím và cờ tắt. [Thẻ Kho](../../../frontend/src/features/assets/libraryTabs.test.tsx)
+- Địa chỉ Drive cũ và nút Quay lại. [Chuyển hướng](../../../frontend/src/features/assets/DriveRedirect.test.tsx)
+- Các địa chỉ Drive đã bỏ trả 404; Lịch sử kết quả vẫn trả lời. [Địa chỉ đã bỏ](../../../backend/boot/app/src/test/java/com/flowcortex/app/drive/DriveRetiredRoutesIT.java)
 - Mở hội thoại trong thư mục từ URL, cập nhật tiêu đề và thông tin thư mục sau thao tác, và giới hạn đọc theo chủ sở hữu. [Mở bằng URL](../../../frontend/src/features/chat/ChatPage.test.tsx#L65) · [Làm mới thông tin](../../../frontend/src/features/chat/useConversations.test.tsx#L59) · [Kiểm tra quyền sở hữu](../../../backend/boot/app/src/test/java/com/flowcortex/app/chat/ChatFolderIT.java#L147)
