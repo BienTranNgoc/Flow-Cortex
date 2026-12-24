@@ -21,12 +21,6 @@ export function useTopupsAvailable(): boolean {
   return credits && simulatedTopups;
 }
 
-/** Whether any way to top up is on: the VietQR payment or checkout. */
-export function useTopupEntryOpen(): boolean {
-  const { checkout } = useFeatures();
-  return useTopupsAvailable() || checkout;
-}
-
 export function useTopupPackages() {
   return useQuery({
     queryKey: ['billing', 'topup-packages'],

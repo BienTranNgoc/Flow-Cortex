@@ -76,7 +76,7 @@ Cả hai phần cần `FLOWCORTEX_CREDITS_ENABLED=true`. Khi cờ tắt (mặc �
 | Tài khoản chưa xác nhận email | `anUnconfirmedAccountIsNotAdjusted` (cùng tệp) |
 | Thiếu quyền, thiếu bằng chứng, ngoài phạm vi | `withoutThePermissionAProofOrTheAccountInScopeNothingMoves` (cùng tệp) |
 | Vượt giới hạn hoặc thiếu lý do | `anAmountOverTheLimitOrAMissingReasonIsRefused` (cùng tệp) |
-| Phần credit của gói khi tính phí, hoàn, tạm giữ, điều chỉnh, thu hồi và chạy đồng thời | [`PlanCreditsIT`](../../../backend/boot/app/src/test/java/com/flowcortex/app/credit/PlanCreditsIT.java#L73) |
-| Cộng credit gói lần đầu, chuyển tiếp khi nâng cấp, sự kiện lặp và sai thứ tự | [`anUpgradeCarriesUnspentPlanCreditAndARepeatChangesNothing`](../../../backend/boot/app/src/test/java/com/flowcortex/app/credit/PlanCreditsIT.java#L156) (cùng tệp) |
+| Phần credit của gói khi tính phí, hoàn, tạm giữ, điều chỉnh và chạy đồng thời | [`PlanCreditsIT`](../../../backend/boot/app/src/test/java/com/flowcortex/app/credit/PlanCreditsIT.java#L68) |
+| Cộng credit gói lần đầu, chuyển tiếp khi nâng cấp, sự kiện lặp và sai thứ tự | [`anUpgradeCarriesUnspentPlanCreditAndARepeatChangesNothing`](../../../backend/boot/app/src/test/java/com/flowcortex/app/credit/PlanCreditsIT.java#L138) (cùng tệp) |
 | Trang sổ credit của thành viên | [`CreditLedgerPage.test.tsx`](../../../frontend/src/features/credits/CreditLedgerPage.test.tsx) |
 | Trang ví và biểu mẫu trong Admin | [`MemberCreditsPage.test.tsx`](../../../admin/src/features/credits/MemberCreditsPage.test.tsx) |
