@@ -4,7 +4,7 @@
 -- Rollback (valid only while no run points at the workflow):
 --   BEGIN;
 --   DELETE FROM workflow WHERE id = '7c3d1f9e-5b2a-4e8c-9a41-6d0f2b8e3001';
---   DELETE FROM flyway_schema_history WHERE version = '2026.12.24.100';
+--   DELETE FROM flyway_schema_history WHERE version = '2026.12.24.120';
 --   COMMIT;
 
 INSERT INTO workflow (id, owner_id, name, is_shared, visibility, status, created_at, updated_at)
