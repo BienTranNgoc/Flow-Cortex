@@ -49,6 +49,8 @@ import { RunLogPanel } from './RunLogPanel';
 import { RetryRunControl } from './RetryRunControl';
 import { RunMetaRow } from './RunMetaRow';
 import { PinSampleControl } from './showcase/PinSampleControl';
+import { CompletedRunReviews } from './reviews/WorkflowReviews';
+import { useRefreshReviewsOnCompletion } from './reviews/useReviews';
 import { stepPosition } from './runResultModel';
 import { RunSplitHandle } from './RunSplitHandle';
 import { CompletedAdVideoStepDetail, StepDetail } from './StepDetail';
@@ -411,6 +413,7 @@ function CompletedAdVideoView({
           feedback={<RunEvalBar runId={runId} feedback={run.feedback} compact />}
         />
         <output className="visually-hidden">{announced}</output>
+        {backTo && <CompletedRunReviews workflowId={backTo} />}
         {run.insight && <RunInsightCard insight={run.insight} />}
         <section className="run-log" aria-labelledby={`${detailsId}-title`}>
           <h2 className="run-log-title" id={`${detailsId}-title`}>
@@ -750,6 +753,7 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
           {run.insight && <RunInsightCard insight={run.insight} />}
           <RunEvalBar runId={runId} feedback={run.feedback} />
           {backTo && !isAdVideo && <PinSampleControl runId={runId} workflowId={backTo} />}
+          {backTo && <CompletedRunReviews workflowId={backTo} />}
         </div>
       )}
       <RunLogPanel runId={runId} />
@@ -772,6 +776,7 @@ export function RunProgressPage() {
   const runQuery = useRunQuery(runId);
   const { t } = useTranslation();
   useRefreshOnboardingOnCompletion(runQuery.data?.status);
+  useRefreshReviewsOnCompletion(workflowId ?? runQuery.data?.workflowId, runQuery.data?.status);
 
   if (!runId) {
     return <p role="alert">{t('workflow.run.noRun')}</p>;
