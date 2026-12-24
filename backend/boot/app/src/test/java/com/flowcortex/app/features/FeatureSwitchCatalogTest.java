@@ -119,7 +119,8 @@ class FeatureSwitchCatalogTest {
                 Arguments.of("telegramDelivery", "flowcortex.workflow.delivery.telegram-enabled", true),
                 Arguments.of("emailDelivery", "flowcortex.workflow.delivery.email-enabled", true),
                 Arguments.of("slackDelivery", "flowcortex.workflow.delivery.slack-enabled", true),
-                Arguments.of("simulatedTopups", "flowcortex.billing.vietqr-simulation.enabled", true));
+                Arguments.of("simulatedTopups", "flowcortex.billing.vietqr-simulation.enabled", true),
+                Arguments.of("cvStudio", "flowcortex.cvcheck.studio.enabled", true));
     }
 
     @ParameterizedTest

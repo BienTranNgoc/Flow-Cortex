@@ -23,6 +23,7 @@ const ALL_OFF: FeaturesResponse = {
   emailDelivery: false,
   slackDelivery: false,
   simulatedTopups: false,
+  cvStudio: false,
 };
 
 /**

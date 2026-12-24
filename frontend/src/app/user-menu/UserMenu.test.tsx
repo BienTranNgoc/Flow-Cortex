@@ -186,6 +186,7 @@ describe('UserMenu', () => {
       emailDelivery: false,
       slackDelivery: false,
       simulatedTopups: false,
+      cvStudio: false,
     };
 
     async function openMenu(entry: string | null) {

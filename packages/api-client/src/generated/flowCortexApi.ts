@@ -513,6 +513,76 @@ export interface AccessTokenResponse {
   expiresIn?: number;
 }
 
+export interface CvItem {
+  id: string;
+  bullet: boolean;
+  text: string;
+}
+
+export interface CvSection {
+  id: string;
+  kind: string;
+  title: string;
+  items: CvItem[];
+}
+
+export interface CvSuggestionState {
+  suggestionId: string;
+  status: string;
+  /** @nullable */
+  itemId?: string | null;
+  /** @nullable */
+  before?: string | null;
+  /** @nullable */
+  after?: string | null;
+}
+
+export type SaveCvDocumentRequestKeepVersion =
+  (typeof SaveCvDocumentRequestKeepVersion)[keyof typeof SaveCvDocumentRequestKeepVersion];
+
+export const SaveCvDocumentRequestKeepVersion = {
+  BEFORE_APPLY_ALL: 'BEFORE_APPLY_ALL',
+  BEFORE_OVERWRITE: 'BEFORE_OVERWRITE',
+} as const;
+
+export interface SaveCvDocumentRequest {
+  revision: number;
+  sections: CvSection[];
+  states?: CvSuggestionState[];
+  keepVersion?: SaveCvDocumentRequestKeepVersion;
+}
+
+export interface CvSuggestionPlace {
+  itemId: string;
+  start: number;
+  length: number;
+}
+
+export interface CvSuggestion {
+  id: string;
+  section: string;
+  original: string;
+  improved: string;
+  reason: string;
+  places: CvSuggestionPlace[];
+  /** @nullable */
+  openedItemId?: string | null;
+  hasBlank: boolean;
+  unsupportedNumbers: string[];
+}
+
+export interface CvDocumentView {
+  id: string;
+  runId: string;
+  title: string;
+  revision: number;
+  createdAt: string;
+  updatedAt: string;
+  sections: CvSection[];
+  states: CvSuggestionState[];
+  suggestions: CvSuggestion[];
+}
+
 export interface CommunityPostText {
   /**
    * @minLength 0
@@ -3318,6 +3388,28 @@ export interface RecommendJobsRequest {
   topSkills?: string[];
   location?: string;
   lang?: string;
+}
+
+export interface OpenCvDocumentForm {
+  runId: string;
+  cvFile?: Blob;
+  cvText?: string;
+}
+
+export interface CvDocumentContent {
+  sections?: CvSection[];
+  states?: CvSuggestionState[];
+}
+
+export interface CvVersionSummary {
+  id: number;
+  revision: number;
+  reason: string;
+  createdAt: string;
+}
+
+export interface RestoreCvVersionRequest {
+  revision: number;
 }
 
 export interface TelegramRefreshChatsRequest {
@@ -6551,6 +6643,7 @@ export interface FeaturesResponse {
   emailDelivery: boolean;
   slackDelivery: boolean;
   simulatedTopups: boolean;
+  cvStudio: boolean;
 }
 
 export interface EntityKindCounts {
@@ -6740,6 +6833,23 @@ export interface PageViewDriveItemResponse {
   page: number;
   size: number;
   total: number;
+}
+
+export interface CvDocumentSummary {
+  id: string;
+  runId: string;
+  title: string;
+  revision: number;
+  updatedAt: string;
+}
+
+export interface CvVersionView {
+  id: number;
+  revision: number;
+  reason: string;
+  createdAt: string;
+  sections: CvSection[];
+  states: CvSuggestionState[];
 }
 
 export interface TopupCreditResponse {
@@ -8837,6 +8947,10 @@ export type CheckCvParams = {
 
 export type CheckCvBodyOne = {
   cvFile?: Blob | File;
+};
+
+export type ListCvDocumentsParams = {
+  runId?: string;
 };
 
 export type ListCommunityPostsParams = {
@@ -11593,6 +11707,100 @@ export const setPassword = async (
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(setPasswordRequest),
+  });
+};
+
+export type getCvDocumentResponse200 = {
+  data: CvDocumentView;
+  status: 200;
+};
+
+export type getCvDocumentResponseSuccess = getCvDocumentResponse200 & {
+  headers: Headers;
+};
+export type getCvDocumentResponse = getCvDocumentResponseSuccess;
+
+export const getGetCvDocumentUrl = (id: string) => {
+  return `/api/v1/cv-check/documents/${id}`;
+};
+
+export const getCvDocument = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getCvDocumentResponse> => {
+  return customFetch<getCvDocumentResponse>(getGetCvDocumentUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type saveCvDocumentResponse200 = {
+  data: CvDocumentView;
+  status: 200;
+};
+
+export type saveCvDocumentResponseSuccess = saveCvDocumentResponse200 & {
+  headers: Headers;
+};
+export type saveCvDocumentResponse = saveCvDocumentResponseSuccess;
+
+export const getSaveCvDocumentUrl = (id: string) => {
+  return `/api/v1/cv-check/documents/${id}`;
+};
+
+export const saveCvDocument = async (
+  id: string,
+  saveCvDocumentRequest: SaveCvDocumentRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<saveCvDocumentResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<saveCvDocumentResponse>(getSaveCvDocumentUrl(id), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(saveCvDocumentRequest),
+  });
+};
+
+export type deleteCvDocumentResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteCvDocumentResponseSuccess = deleteCvDocumentResponse204 & {
+  headers: Headers;
+};
+export type deleteCvDocumentResponse = deleteCvDocumentResponseSuccess;
+
+export const getDeleteCvDocumentUrl = (id: string) => {
+  return `/api/v1/cv-check/documents/${id}`;
+};
+
+export const deleteCvDocument = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteCvDocumentResponse> => {
+  return customFetch<deleteCvDocumentResponse>(getDeleteCvDocumentUrl(id), {
+    ...options,
+    method: 'DELETE',
   });
 };
 
@@ -20802,6 +21010,226 @@ export const recommendJobsForCv = async (
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(recommendJobsRequest),
   });
+};
+
+export type listCvDocumentsResponse200 = {
+  data: CvDocumentSummary[];
+  status: 200;
+};
+
+export type listCvDocumentsResponseSuccess = listCvDocumentsResponse200 & {
+  headers: Headers;
+};
+export type listCvDocumentsResponse = listCvDocumentsResponseSuccess;
+
+export const getListCvDocumentsUrl = (params?: ListCvDocumentsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/cv-check/documents?${stringifiedParams}`
+    : `/api/v1/cv-check/documents`;
+};
+
+export const listCvDocuments = async (
+  params?: ListCvDocumentsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listCvDocumentsResponse> => {
+  return customFetch<listCvDocumentsResponse>(getListCvDocumentsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type openCvDocumentResponse200 = {
+  data: CvDocumentView;
+  status: 200;
+};
+
+export type openCvDocumentResponse201 = {
+  data: CvDocumentView;
+  status: 201;
+};
+
+export type openCvDocumentResponseSuccess = (
+  openCvDocumentResponse200 | openCvDocumentResponse201
+) & {
+  headers: Headers;
+};
+export type openCvDocumentResponse = openCvDocumentResponseSuccess;
+
+export const getOpenCvDocumentUrl = () => {
+  return `/api/v1/cv-check/documents`;
+};
+
+export const openCvDocument = async (
+  openCvDocumentForm: OpenCvDocumentForm,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<openCvDocumentResponse> => {
+  const formData = new FormData();
+  formData.append(`runId`, openCvDocumentForm.runId);
+  if (openCvDocumentForm.cvFile !== undefined) {
+    formData.append(`cvFile`, openCvDocumentForm.cvFile);
+  }
+  if (openCvDocumentForm.cvText !== undefined) {
+    formData.append(`cvText`, openCvDocumentForm.cvText);
+  }
+
+  return customFetch<openCvDocumentResponse>(getOpenCvDocumentUrl(), {
+    ...options,
+    method: 'POST',
+    body: formData,
+  });
+};
+
+export type deleteAllCvDocumentsResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteAllCvDocumentsResponseSuccess = deleteAllCvDocumentsResponse204 & {
+  headers: Headers;
+};
+export type deleteAllCvDocumentsResponse = deleteAllCvDocumentsResponseSuccess;
+
+export const getDeleteAllCvDocumentsUrl = () => {
+  return `/api/v1/cv-check/documents`;
+};
+
+export const deleteAllCvDocuments = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteAllCvDocumentsResponse> => {
+  return customFetch<deleteAllCvDocumentsResponse>(getDeleteAllCvDocumentsUrl(), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type listCvDocumentVersionsResponse200 = {
+  data: CvVersionSummary[];
+  status: 200;
+};
+
+export type listCvDocumentVersionsResponseSuccess = listCvDocumentVersionsResponse200 & {
+  headers: Headers;
+};
+export type listCvDocumentVersionsResponse = listCvDocumentVersionsResponseSuccess;
+
+export const getListCvDocumentVersionsUrl = (id: string) => {
+  return `/api/v1/cv-check/documents/${id}/versions`;
+};
+
+export const listCvDocumentVersions = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listCvDocumentVersionsResponse> => {
+  return customFetch<listCvDocumentVersionsResponse>(getListCvDocumentVersionsUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type keepCvDocumentVersionResponse200 = {
+  data: CvVersionSummary;
+  status: 200;
+};
+
+export type keepCvDocumentVersionResponseSuccess = keepCvDocumentVersionResponse200 & {
+  headers: Headers;
+};
+export type keepCvDocumentVersionResponse = keepCvDocumentVersionResponseSuccess;
+
+export const getKeepCvDocumentVersionUrl = (id: string) => {
+  return `/api/v1/cv-check/documents/${id}/versions`;
+};
+
+export const keepCvDocumentVersion = async (
+  id: string,
+  cvDocumentContent: CvDocumentContent,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<keepCvDocumentVersionResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<keepCvDocumentVersionResponse>(getKeepCvDocumentVersionUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(cvDocumentContent),
+  });
+};
+
+export type restoreCvDocumentVersionResponse200 = {
+  data: CvDocumentView;
+  status: 200;
+};
+
+export type restoreCvDocumentVersionResponseSuccess = restoreCvDocumentVersionResponse200 & {
+  headers: Headers;
+};
+export type restoreCvDocumentVersionResponse = restoreCvDocumentVersionResponseSuccess;
+
+export const getRestoreCvDocumentVersionUrl = (id: string, versionId: number) => {
+  return `/api/v1/cv-check/documents/${id}/versions/${versionId}/restore`;
+};
+
+export const restoreCvDocumentVersion = async (
+  id: string,
+  versionId: number,
+  restoreCvVersionRequest: RestoreCvVersionRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<restoreCvDocumentVersionResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<restoreCvDocumentVersionResponse>(
+    getRestoreCvDocumentVersionUrl(id, versionId),
+    {
+      ...options,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+      body: JSON.stringify(restoreCvVersionRequest),
+    },
+  );
 };
 
 export type refreshTelegramChatsResponse200 = {
@@ -32247,6 +32675,31 @@ export const getDriveMemoryText = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<getDriveMemoryTextResponse> => {
   return customFetch<getDriveMemoryTextResponse>(getGetDriveMemoryTextUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getCvDocumentVersionResponse200 = {
+  data: CvVersionView;
+  status: 200;
+};
+
+export type getCvDocumentVersionResponseSuccess = getCvDocumentVersionResponse200 & {
+  headers: Headers;
+};
+export type getCvDocumentVersionResponse = getCvDocumentVersionResponseSuccess;
+
+export const getGetCvDocumentVersionUrl = (id: string, versionId: number) => {
+  return `/api/v1/cv-check/documents/${id}/versions/${versionId}`;
+};
+
+export const getCvDocumentVersion = async (
+  id: string,
+  versionId: number,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getCvDocumentVersionResponse> => {
+  return customFetch<getCvDocumentVersionResponse>(getGetCvDocumentVersionUrl(id, versionId), {
     ...options,
     method: 'GET',
   });
