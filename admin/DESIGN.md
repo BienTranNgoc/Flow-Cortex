@@ -126,6 +126,7 @@ Hover and press take `dur-quick` (120ms) on `ease-standard`; settling and the dr
 - Button: `btn-bg` fill, `border-subtle` / `line-2` outline (`.cortex-admin-btn--secondary` for subtle hairline); the primary button is a solid `primary` fill with `primary-foreground` text and `primary-hover` on hover and press. Disabled buttons flatten onto `paper-3` with `ink-4` text instead of dimming opacity.
 - Pill: foreground on its soft partner, fully rounded.
 - Card: `card-surface` fill, `card-edge` edge, `--admin-shadow-sm`.
+- Sign-in appearance (`/auth-look`): one card per look with a picture of the member sign-in page; the live look has a `primary` edge and a "showing" pill, so it does not rest on colour alone. Each date input reads its value back in words and names Vietnam time, and a summary sentence precedes Save. The preview dialog shows the same pictures at desktop and phone size under a `warning` pill saying visitors do not see it; they are captures, made again with `features/authLook/previews/capture.mjs` when the member art changes.
 - Icons: Phosphor, for every interface and navigation icon. The one exception is the ui-kit `ThemeToggle`, which keeps its inline SVG; brand and provider marks keep their own artwork.
 
 ## Do's and Don'ts

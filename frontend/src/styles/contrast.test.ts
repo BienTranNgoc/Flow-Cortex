@@ -33,6 +33,14 @@ const memberTextPairs: [string, string][] = [
   ['ink-2', 'input-bg'],
   ['ink-4', 'paper'],
   ['ink-4', 'paper-3'],
+  ['ink-5', 'paper'],
+  ['ink-5', 'paper-2'],
+  ['ink-5', 'paper-3'],
+  ['status-success-fg', 'status-success-bg'],
+  ['status-warning-fg', 'status-warning-bg'],
+  ['status-danger-fg', 'status-danger-bg'],
+  ['status-info-fg', 'status-info-bg'],
+  ['accent', 'paper-3'],
   ['teal-bright', 'paper-2'],
   ['teal-bright', 'paper-3'],
   ['primary-foreground', 'green-bright'],
@@ -47,6 +55,12 @@ const memberTextPairs: [string, string][] = [
   ['auth-accent', 'auth-card'],
   ['auth-on-ocean', 'auth-google'],
   ['auth-ink-4', 'auth-field'],
+  ['auth-on-ocean', 'auth-noel-night'],
+  ['auth-on-ocean', 'auth-noel-dusk'],
+  ['auth-on-ocean', 'auth-tet-red'],
+  ['auth-on-ocean', 'auth-tet-deep'],
+  ['auth-tet-gold-light', 'auth-tet-red'],
+  ['auth-tet-gold-light', 'auth-tet-deep'],
 ];
 
 const compositeTextPairs: [string, string, number, string][] = [
@@ -54,6 +68,9 @@ const compositeTextPairs: [string, string, number, string][] = [
   ['auth-on-ocean', 'auth-glass-dark', 45, 'auth-ocean'],
   ['auth-accent', 'auth-card', 90, 'auth-ink'],
   ['auth-ink-3', 'auth-card', 90, 'auth-ink'],
+  // The greeting can reach the soft circle behind the banner mascot.
+  ['auth-on-ocean', 'auth-on-ocean', 7, 'auth-noel-dusk'],
+  ['auth-on-ocean', 'auth-on-ocean', 7, 'auth-tet-red'],
 ];
 
 const compositeBorderPairs: [string, number, string][] = [
@@ -61,10 +78,19 @@ const compositeBorderPairs: [string, number, string][] = [
   ['red-strong', 55, 'auth-card'],
 ];
 
-const authBorderPairs: [string, string][] = [
+const authBorderPairs: [string, string][] = ['input-bg', 'paper', 'paper-2', 'paper-3'].map((s) => [
+  'input-border',
+  s,
+]);
+authBorderPairs.push(
+  ['edge', 'paper-2'],
+  ['edge', 'paper-3'],
+  ['green', 'paper-2'],
+  ['primary', 'paper-2'],
+  ['red-strong', 'input-bg'],
   ['auth-field-border', 'auth-field'],
   ['auth-field-border', 'auth-card'],
-];
+);
 
 describe.each(SCHEMES)('member token contrast, %s scheme', (scheme) => {
   it.each(memberTextPairs)('text --%s on --%s is at least 4.5:1', (text, background) => {

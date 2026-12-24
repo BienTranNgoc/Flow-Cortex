@@ -340,7 +340,8 @@ export interface WorkflowResponse {
   createdAt?: string;
   updatedAt?: string;
   steps?: WorkflowStepResponse[];
-  estimatedCredits?: number;
+  /** @nullable */
+  estimatedCredits?: number | null;
   available: boolean;
   status?: WorkflowResponseStatus;
   /** @nullable */
@@ -1448,6 +1449,49 @@ export interface AdminChatSettings {
   updatedAt?: string;
 }
 
+export interface AuthLookPeriodUpdate {
+  endsAt: string;
+  version: number;
+}
+
+export type AuthLookPeriodLook = (typeof AuthLookPeriodLook)[keyof typeof AuthLookPeriodLook];
+
+export const AuthLookPeriodLook = {
+  christmas: 'christmas',
+  tet: 'tet',
+} as const;
+
+export type AuthLookPeriodState = (typeof AuthLookPeriodState)[keyof typeof AuthLookPeriodState];
+
+export const AuthLookPeriodState = {
+  LIVE: 'LIVE',
+  UPCOMING: 'UPCOMING',
+  ENDED: 'ENDED',
+} as const;
+
+export interface AuthLookPeriod {
+  id: string;
+  look: AuthLookPeriodLook;
+  startsAt: string;
+  endsAt: string;
+  state: AuthLookPeriodState;
+  version: number;
+  /** @nullable */
+  updatedBy: string | null;
+  updatedAt: string;
+}
+
+export interface AdminAuthLook {
+  serverTime: string;
+  /** @nullable */
+  live: AuthLookPeriod | null;
+  /** @nullable */
+  next: AuthLookPeriod | null;
+  periods: AuthLookPeriod[];
+  /** @nullable */
+  loginUrl: string | null;
+}
+
 export interface ChangeTextPriceRequest {
   /** @minLength 1 */
   modelKey: string;
@@ -1948,10 +1992,16 @@ export interface RunStepResponse {
   editDiffPct?: number;
   /** The token an edit must send back */
   editRevision: number;
-  /** What the step has cost so far, debits minus refunds over all its attempts (an iterate step's items included); null while credits are switched off */
-  chargedCredits?: number;
-  /** The step priced from the config the run stored for it, at the current prices; null while credits are switched off or when the step cannot be priced */
-  estimatedCredits?: number;
+  /**
+   * What the step has cost so far, debits minus refunds over all its attempts (an iterate step's items included); null while credits are switched off
+   * @nullable
+   */
+  chargedCredits?: number | null;
+  /**
+   * The step priced from the config the run stored for it, at the current prices; null while credits are switched off or when the step cannot be priced
+   * @nullable
+   */
+  estimatedCredits?: number | null;
   /** Where the clip provider says this step waits; present only while the step is running and the provider reported it */
   vendorWait?: RunStepVendorWaitResponse;
 }
@@ -1965,7 +2015,8 @@ export interface RunResponse {
   startedAt?: string;
   finishedAt?: string;
   steps?: RunStepResponse[];
-  chargedCredits?: number;
+  /** @nullable */
+  chargedCredits?: number | null;
   feedback?: RunFeedbackResponse;
   insight?: RunInsightResponse;
   insightPending: boolean;
@@ -3571,9 +3622,35 @@ export interface Mismatch {
   expectedVnd: number;
 }
 
+export type OrderPlanOutcome = (typeof OrderPlanOutcome)[keyof typeof OrderPlanOutcome];
+
+export const OrderPlanOutcome = {
+  waiting: 'waiting',
+  active: 'active',
+  held: 'held',
+} as const;
+
+export interface OrderPlan {
+  planId: string;
+  name: string;
+  nameEn: string;
+  outcome: OrderPlanOutcome;
+  /** @nullable */
+  endsAt: string | null;
+}
+
+export type TopupOrderResponseKind =
+  (typeof TopupOrderResponseKind)[keyof typeof TopupOrderResponseKind];
+
+export const TopupOrderResponseKind = {
+  plan_purchase: 'plan_purchase',
+  topup: 'topup',
+} as const;
+
 export interface TopupOrderResponse {
   id: string;
-  packageId: string;
+  /** @nullable */
+  packageId: string | null;
   description: string;
   amount: number;
   credits: number;
@@ -3591,6 +3668,9 @@ export interface TopupOrderResponse {
   hasNotice: boolean;
   /** @nullable */
   mismatch?: Mismatch;
+  kind: TopupOrderResponseKind;
+  /** @nullable */
+  plan: OrderPlan | null;
 }
 
 export type SimulateNoticeRequestKind =
@@ -3608,6 +3688,14 @@ export interface SimulateNoticeRequest {
   kind: SimulateNoticeRequestKind;
 }
 
+export type SimulatedNoticeResponseKind =
+  (typeof SimulatedNoticeResponseKind)[keyof typeof SimulatedNoticeResponseKind];
+
+export const SimulatedNoticeResponseKind = {
+  plan_purchase: 'plan_purchase',
+  topup: 'topup',
+} as const;
+
 export type SimulatedNoticeResponseOutcome =
   (typeof SimulatedNoticeResponseOutcome)[keyof typeof SimulatedNoticeResponseOutcome];
 
@@ -3622,7 +3710,8 @@ export const SimulatedNoticeResponseOutcome = {
 
 export interface SimulatedNoticeResponse {
   id: string;
-  packageId: string;
+  /** @nullable */
+  packageId: string | null;
   description: string;
   amount: number;
   credits: number;
@@ -3640,6 +3729,9 @@ export interface SimulatedNoticeResponse {
   hasNotice: boolean;
   /** @nullable */
   mismatch?: Mismatch;
+  kind: SimulatedNoticeResponseKind;
+  /** @nullable */
+  plan: OrderPlan | null;
   outcome: SimulatedNoticeResponseOutcome;
 }
 
@@ -3743,6 +3835,13 @@ export interface BillingProfileResponse {
   isDefault: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface OpenPlanOrderRequest {
+  /** @minLength 1 */
+  planId: string;
+  /** @nullable */
+  replaceOrderId?: string | null;
 }
 
 export interface TopupCheckoutRequest {
@@ -3911,6 +4010,71 @@ export interface ForgotPasswordRequest {
 
 export interface ResetRequestedResponse {
   status: string;
+}
+
+export interface AssetCreateRequest {
+  uploadId: string;
+  /**
+   * @minLength 0
+   * @maxLength 255
+   */
+  fileName: string;
+}
+
+export type AssetItemResponseKind =
+  (typeof AssetItemResponseKind)[keyof typeof AssetItemResponseKind];
+
+export const AssetItemResponseKind = {
+  video: 'video',
+  image: 'image',
+  audio: 'audio',
+  document: 'document',
+} as const;
+
+export type AssetItemResponseSource =
+  (typeof AssetItemResponseSource)[keyof typeof AssetItemResponseSource];
+
+export const AssetItemResponseSource = {
+  run: 'run',
+  upload: 'upload',
+  library: 'library',
+} as const;
+
+export interface AssetItemResponse {
+  id: string;
+  kind: AssetItemResponseKind;
+  title: string;
+  source: AssetItemResponseSource;
+  mimeType: string;
+  bytes: number;
+  createdAt: string;
+  runId?: string;
+  workflowId?: string;
+  workflowName?: string;
+  favorite: boolean;
+  tags: string[];
+  missing: boolean;
+  thumbnailUrl?: string;
+}
+
+export interface AssetUploadRequest {
+  /**
+   * @minLength 0
+   * @maxLength 255
+   */
+  fileName: string;
+  size: number;
+}
+
+export type AssetUploadResponseHeaders = { [key: string]: string };
+
+export interface AssetUploadResponse {
+  uploadId: string;
+  url: string;
+  method: string;
+  headers: AssetUploadResponseHeaders;
+  expiresAt: string;
+  maxBytes: number;
 }
 
 export type AssetBulkBodyAction = (typeof AssetBulkBodyAction)[keyof typeof AssetBulkBodyAction];
@@ -4556,6 +4720,30 @@ export interface PageViewAdminChatConversation {
   total: number;
 }
 
+/**
+ * @pattern christmas|tet
+ */
+export type AuthLookPeriodCreateLook =
+  (typeof AuthLookPeriodCreateLook)[keyof typeof AuthLookPeriodCreateLook];
+
+export const AuthLookPeriodCreateLook = {
+  christmas: 'christmas',
+  tet: 'tet',
+} as const;
+
+export interface AuthLookPeriodCreate {
+  /** @pattern christmas|tet */
+  look: AuthLookPeriodCreateLook;
+  /** @nullable */
+  startsAt?: string | null;
+  endsAt: string;
+  replaceLive?: boolean;
+}
+
+export interface AuthLookPeriodEnd {
+  version: number;
+}
+
 export interface ProbeResult {
   ok?: boolean;
   tested?: boolean;
@@ -4970,40 +5158,6 @@ export interface AssetPatchBody {
   favorite?: boolean;
   /** Replaces the tags: at most 20, each 1-40 characters, one per folded key */
   tags?: string[];
-}
-
-export type AssetItemResponseKind =
-  (typeof AssetItemResponseKind)[keyof typeof AssetItemResponseKind];
-
-export const AssetItemResponseKind = {
-  video: 'video',
-  image: 'image',
-  audio: 'audio',
-} as const;
-
-export type AssetItemResponseSource =
-  (typeof AssetItemResponseSource)[keyof typeof AssetItemResponseSource];
-
-export const AssetItemResponseSource = {
-  run: 'run',
-  upload: 'upload',
-} as const;
-
-export interface AssetItemResponse {
-  id: string;
-  kind: AssetItemResponseKind;
-  title: string;
-  source: AssetItemResponseSource;
-  mimeType: string;
-  bytes: number;
-  createdAt: string;
-  runId: string;
-  workflowId?: string;
-  workflowName?: string;
-  favorite: boolean;
-  tags: string[];
-  missing: boolean;
-  thumbnailUrl?: string;
 }
 
 export interface AdminTrendTagUpdateRequest {
@@ -5459,7 +5613,8 @@ export interface WorkflowExampleResponse {
   sampleInput?: string;
   stepTypes: string[];
   stepCount: number;
-  estimatedCredits?: number;
+  /** @nullable */
+  estimatedCredits?: number | null;
 }
 
 export interface PageViewUserResponse {
@@ -6591,6 +6746,8 @@ export interface TopupCreditResponse {
   credited?: boolean;
   amount?: number;
   balance?: number;
+  /** @nullable */
+  carriedOver?: number | null;
 }
 
 export type CreditLedgerItemType = (typeof CreditLedgerItemType)[keyof typeof CreditLedgerItemType];
@@ -6602,6 +6759,8 @@ export const CreditLedgerItemType = {
   ADJUSTMENT: 'ADJUSTMENT',
   PURCHASE: 'PURCHASE',
   REVERSAL: 'REVERSAL',
+  PLAN: 'PLAN',
+  EXPIRY: 'EXPIRY',
 } as const;
 
 export interface CreditLedgerItem {
@@ -6622,6 +6781,7 @@ export interface CreditLedgerPage {
 export interface BalanceResponse {
   balance?: number;
   granted?: number;
+  planBalance?: number;
 }
 
 export interface LegalIndexEntry {
@@ -7007,6 +7167,8 @@ export interface TransactionRow {
   /** @nullable */
   expiresAt: string | null;
   late: boolean;
+  /** @nullable */
+  planId: string | null;
 }
 
 export interface TransactionListResponse {
@@ -7109,6 +7271,8 @@ export interface TransactionDetailResponse {
   /** @nullable */
   expiresAt: string | null;
   late: boolean;
+  /** @nullable */
+  planId: string | null;
 }
 
 export interface LatestRefundRequestResponse {
@@ -7267,6 +7431,19 @@ export interface PlanItem {
 
 export interface PlanListResponse {
   data: PlanItem[];
+}
+
+export interface RunningPlan {
+  planId: string;
+  name: string;
+  nameEn: string;
+  startedAt: string;
+  endsAt: string;
+}
+
+export interface RunningPlanResponse {
+  /** @nullable */
+  plan: RunningPlan | null;
 }
 
 export type ChangeOfMindRightViewKind =
@@ -7480,11 +7657,26 @@ export interface PreferencesView {
   privacy: PrivacySettings;
 }
 
+export type AuthLookLook = (typeof AuthLookLook)[keyof typeof AuthLookLook];
+
+export const AuthLookLook = {
+  default: 'default',
+  christmas: 'christmas',
+  tet: 'tet',
+} as const;
+
+export interface AuthLook {
+  look: AuthLookLook;
+  /** @nullable */
+  endsAt: string | null;
+}
+
 export interface AssetCountsResponse {
   all: number;
   video: number;
   image: number;
   audio: number;
+  document: number;
   favorite: number;
 }
 
@@ -7505,6 +7697,11 @@ export interface AssetLinkResponse {
   expiresAt: string;
 }
 
+export interface AssetUploadUsageResponse {
+  usedBytes: number;
+  maxBytes: number;
+}
+
 export interface AssetUsageEntryResponse {
   count: number;
   bytes: number;
@@ -7514,11 +7711,13 @@ export interface AssetUsageByKindResponse {
   video: AssetUsageEntryResponse;
   image: AssetUsageEntryResponse;
   audio: AssetUsageEntryResponse;
+  document: AssetUsageEntryResponse;
 }
 
 export interface AssetUsageResponse {
   total: AssetUsageEntryResponse;
   byKind: AssetUsageByKindResponse;
+  uploads: AssetUploadUsageResponse;
 }
 
 export interface AssetTagResponse {
@@ -7677,6 +7876,8 @@ export const MemberCreditLedgerItemType = {
   ADJUSTMENT: 'ADJUSTMENT',
   PURCHASE: 'PURCHASE',
   REVERSAL: 'REVERSAL',
+  PLAN: 'PLAN',
+  EXPIRY: 'EXPIRY',
 } as const;
 
 export interface MemberCreditLedgerItem {
@@ -7990,6 +8191,7 @@ export const PaymentReviewViewReason = {
   paid_after_close: 'paid_after_close',
   partial_refund: 'partial_refund',
   refund_before_payment: 'refund_before_payment',
+  plan_not_applicable: 'plan_not_applicable',
 } as const;
 
 export type PaymentReviewViewStatus =
@@ -8219,6 +8421,36 @@ export interface AdminChatLogPage {
   nextAfter: number | null;
 }
 
+export type AuthLookValuesLook = (typeof AuthLookValuesLook)[keyof typeof AuthLookValuesLook];
+
+export const AuthLookValuesLook = {
+  christmas: 'christmas',
+  tet: 'tet',
+} as const;
+
+export interface AuthLookValues {
+  look: AuthLookValuesLook;
+  startsAt: string;
+  endsAt: string;
+}
+
+export interface AuthLookHistoryEntry {
+  /** @nullable */
+  previousValue: AuthLookValues | null;
+  /** @nullable */
+  newValue: AuthLookValues | null;
+  /** @nullable */
+  changedBy: string | null;
+  changedAt: string;
+}
+
+export interface PageViewAuthLookHistoryEntry {
+  items: AuthLookHistoryEntry[];
+  page: number;
+  size: number;
+  total: number;
+}
+
 export interface AuditLogItem {
   id?: string;
   occurredAt?: string;
@@ -8382,7 +8614,8 @@ export interface McPreset {
 export interface TemplateSpec {
   id?: string;
   version?: number;
-  estimatedCredits?: number;
+  /** @nullable */
+  estimatedCredits?: number | null;
   maxProductImages?: number;
   requiredRoles?: string[];
   optionalRoles?: string[];
@@ -8394,6 +8627,7 @@ export interface TemplatesResponse {
   mcPresets?: McPreset[];
   backgroundPresets?: BackgroundPreset[];
   clipAvailability?: ClipAvailability;
+  mcUploadEnabled?: boolean;
 }
 
 export interface Metadata {
@@ -8444,6 +8678,10 @@ export type DeleteWorkflowDataParams = {
    * The updatedAt the caller last saw; an entry changed since is kept and answers DATA_STORE_CONFLICT. Left out to delete whatever is there
    */
   expectedUpdatedAt?: string;
+};
+
+export type DeleteAuthLookPeriodParams = {
+  version: number;
 };
 
 export type GetAdminAiCatalogModelParams = {
@@ -8659,6 +8897,69 @@ export const ListChatConversationsPinned = {
 } as const;
 
 export type RecordPaymentJourneyEventBody = { [key: string]: unknown };
+
+export type ListAssetsParams = {
+  /**
+   * Comma-separated kinds: video, image, audio, document
+   */
+  kind?: string;
+  /**
+   * Comma-separated sources: run, upload, library
+   */
+  source?: string;
+  /**
+   * A group key: workflow:<id>, upload or day:<YYYY-MM-DD>
+   */
+  group?: string;
+  runId?: string;
+  /**
+   * Search in titles and tags, at most 200 characters
+   */
+  q?: string;
+  tag?: string;
+  favorite?: boolean;
+  time?: ListAssetsTime;
+  /**
+   * First day, Asia/Ho_Chi_Minh; with time=custom
+   */
+  from?: string;
+  /**
+   * Last day, inclusive; with time=custom
+   */
+  to?: string;
+  sort?: ListAssetsSort;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /**
+   * meta.nextCursor of the previous page
+   */
+  cursor?: string;
+  /**
+   * Snapshot instant of a walk
+   */
+  mark?: string;
+};
+
+export type ListAssetsTime = (typeof ListAssetsTime)[keyof typeof ListAssetsTime];
+
+export const ListAssetsTime = {
+  all: 'all',
+  '7d': '7d',
+  '30d': '30d',
+  custom: 'custom',
+} as const;
+
+export type ListAssetsSort = (typeof ListAssetsSort)[keyof typeof ListAssetsSort];
+
+export const ListAssetsSort = {
+  newest: 'newest',
+  oldest: 'oldest',
+  size_desc: 'size_desc',
+  size_asc: 'size_asc',
+} as const;
 
 export type ListAdminWorkflowsParams = {
   /**
@@ -9241,6 +9542,8 @@ export const ListCreditLedgerType = {
   ADJUSTMENT: 'ADJUSTMENT',
   PURCHASE: 'PURCHASE',
   REVERSAL: 'REVERSAL',
+  PLAN: 'PLAN',
+  EXPIRY: 'EXPIRY',
 } as const;
 
 export type ListContentDocumentHistoryParams = {
@@ -9431,69 +9734,6 @@ export type AuthorizeParams = {
   return_to?: string;
 };
 
-export type ListAssetsParams = {
-  /**
-   * Comma-separated kinds: video, image, audio
-   */
-  kind?: string;
-  /**
-   * Comma-separated sources: run, upload
-   */
-  source?: string;
-  /**
-   * A group key: workflow:<id>, upload or day:<YYYY-MM-DD>
-   */
-  group?: string;
-  runId?: string;
-  /**
-   * Search in titles and tags, at most 200 characters
-   */
-  q?: string;
-  tag?: string;
-  favorite?: boolean;
-  time?: ListAssetsTime;
-  /**
-   * First day, Asia/Ho_Chi_Minh; with time=custom
-   */
-  from?: string;
-  /**
-   * Last day, inclusive; with time=custom
-   */
-  to?: string;
-  sort?: ListAssetsSort;
-  /**
-   * @minimum 1
-   * @maximum 100
-   */
-  pageSize?: number;
-  /**
-   * meta.nextCursor of the previous page
-   */
-  cursor?: string;
-  /**
-   * Snapshot instant of a walk
-   */
-  mark?: string;
-};
-
-export type ListAssetsTime = (typeof ListAssetsTime)[keyof typeof ListAssetsTime];
-
-export const ListAssetsTime = {
-  all: 'all',
-  '7d': '7d',
-  '30d': '30d',
-  custom: 'custom',
-} as const;
-
-export type ListAssetsSort = (typeof ListAssetsSort)[keyof typeof ListAssetsSort];
-
-export const ListAssetsSort = {
-  newest: 'newest',
-  oldest: 'oldest',
-  size_desc: 'size_desc',
-  size_asc: 'size_asc',
-} as const;
-
 export type ListRunResultsParams = {
   /**
    * 1-100 distinct run ids; a repeated id answers once
@@ -9520,11 +9760,11 @@ export type ListAssetGroupsParams = {
    */
   itemsPerGroup?: number;
   /**
-   * Comma-separated kinds: video, image, audio
+   * Comma-separated kinds: video, image, audio, document
    */
   kind?: string;
   /**
-   * Comma-separated sources: run, upload
+   * Comma-separated sources: run, upload, library
    */
   source?: string;
   runId?: string;
@@ -9645,6 +9885,8 @@ export const ListMemberCreditLedgerType = {
   ADJUSTMENT: 'ADJUSTMENT',
   PURCHASE: 'PURCHASE',
   REVERSAL: 'REVERSAL',
+  PLAN: 'PLAN',
+  EXPIRY: 'EXPIRY',
 } as const;
 
 export type ListAdminSupportRequestsParams = {
@@ -10020,6 +10262,19 @@ export type ReadAdminChatConversationPageParams = {
    * @minimum 0
    */
   after: number;
+};
+
+export type ListAuthLookHistoryParams = {
+  /**
+   * @minimum 0
+   * @maximum 100000
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
 };
 
 export type ListAuditLogParams = {
@@ -13905,6 +14160,130 @@ export const updateAdminChatSettings = async (
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(adminChatSettingsUpdate),
+  });
+};
+
+export type updateAuthLookPeriodResponse200 = {
+  data: AdminAuthLook;
+  status: 200;
+};
+
+export type updateAuthLookPeriodResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type updateAuthLookPeriodResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type updateAuthLookPeriodResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type updateAuthLookPeriodResponseSuccess = updateAuthLookPeriodResponse200 & {
+  headers: Headers;
+};
+export type updateAuthLookPeriodResponseError = (
+  | updateAuthLookPeriodResponse404
+  | updateAuthLookPeriodResponse409
+  | updateAuthLookPeriodResponse422
+) & {
+  headers: Headers;
+};
+
+export type updateAuthLookPeriodResponse =
+  updateAuthLookPeriodResponseSuccess | updateAuthLookPeriodResponseError;
+
+export const getUpdateAuthLookPeriodUrl = (id: string) => {
+  return `/api/v1/admin/auth-look/periods/${id}`;
+};
+
+export const updateAuthLookPeriod = async (
+  id: string,
+  authLookPeriodUpdate: AuthLookPeriodUpdate,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<updateAuthLookPeriodResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<updateAuthLookPeriodResponse>(getUpdateAuthLookPeriodUrl(id), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(authLookPeriodUpdate),
+  });
+};
+
+export type deleteAuthLookPeriodResponse200 = {
+  data: AdminAuthLook;
+  status: 200;
+};
+
+export type deleteAuthLookPeriodResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type deleteAuthLookPeriodResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type deleteAuthLookPeriodResponseSuccess = deleteAuthLookPeriodResponse200 & {
+  headers: Headers;
+};
+export type deleteAuthLookPeriodResponseError = (
+  deleteAuthLookPeriodResponse404 | deleteAuthLookPeriodResponse409
+) & {
+  headers: Headers;
+};
+
+export type deleteAuthLookPeriodResponse =
+  deleteAuthLookPeriodResponseSuccess | deleteAuthLookPeriodResponseError;
+
+export const getDeleteAuthLookPeriodUrl = (id: string, params: DeleteAuthLookPeriodParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/auth-look/periods/${id}?${stringifiedParams}`
+    : `/api/v1/admin/auth-look/periods/${id}`;
+};
+
+export const deleteAuthLookPeriod = async (
+  id: string,
+  params: DeleteAuthLookPeriodParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteAuthLookPeriodResponse> => {
+  return customFetch<deleteAuthLookPeriodResponse>(getDeleteAuthLookPeriodUrl(id, params), {
+    ...options,
+    method: 'DELETE',
   });
 };
 
@@ -22223,6 +22602,89 @@ export const createBillingProfile = async (
   });
 };
 
+export type openPlanOrderResponse200 = {
+  data: TopupOrderResponse;
+  status: 200;
+};
+
+export type openPlanOrderResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type openPlanOrderResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type openPlanOrderResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type openPlanOrderResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type openPlanOrderResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type openPlanOrderResponseSuccess = openPlanOrderResponse200 & {
+  headers: Headers;
+};
+export type openPlanOrderResponseError = (
+  | openPlanOrderResponse401
+  | openPlanOrderResponse403
+  | openPlanOrderResponse404
+  | openPlanOrderResponse409
+  | openPlanOrderResponse503
+) & {
+  headers: Headers;
+};
+
+export type openPlanOrderResponse = openPlanOrderResponseSuccess | openPlanOrderResponseError;
+
+export const getOpenPlanOrderUrl = () => {
+  return `/api/v1/billing/plan-orders`;
+};
+
+/**
+ * @summary Open an order for a month of a paid plan
+ */
+export const openPlanOrder = async (
+  openPlanOrderRequest: OpenPlanOrderRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<openPlanOrderResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<openPlanOrderResponse>(getOpenPlanOrderUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(openPlanOrderRequest),
+  });
+};
+
 export type recordPaymentJourneyEventResponse204 = {
   data: void;
   status: 204;
@@ -23365,6 +23827,135 @@ export const confirmEmail = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(confirmEmailRequest),
+  });
+};
+
+export type listAssetsResponse200 = {
+  data: AssetPageResponse;
+  status: 200;
+};
+
+export type listAssetsResponseSuccess = listAssetsResponse200 & {
+  headers: Headers;
+};
+export type listAssetsResponse = listAssetsResponseSuccess;
+
+export const getListAssetsUrl = (params?: ListAssetsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/assets?${stringifiedParams}` : `/api/v1/assets`;
+};
+
+export const listAssets = async (
+  params?: ListAssetsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAssetsResponse> => {
+  return customFetch<listAssetsResponse>(getListAssetsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type createAssetResponse200 = {
+  data: AssetItemResponse;
+  status: 200;
+};
+
+export type createAssetResponse201 = {
+  data: AssetItemResponse;
+  status: 201;
+};
+
+export type createAssetResponseSuccess = (createAssetResponse200 | createAssetResponse201) & {
+  headers: Headers;
+};
+export type createAssetResponse = createAssetResponseSuccess;
+
+export const getCreateAssetUrl = () => {
+  return `/api/v1/assets`;
+};
+
+export const createAsset = async (
+  assetCreateRequest: AssetCreateRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createAssetResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<createAssetResponse>(getCreateAssetUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(assetCreateRequest),
+  });
+};
+
+export type requestAssetUploadResponse201 = {
+  data: AssetUploadResponse;
+  status: 201;
+};
+
+export type requestAssetUploadResponseSuccess = requestAssetUploadResponse201 & {
+  headers: Headers;
+};
+export type requestAssetUploadResponse = requestAssetUploadResponseSuccess;
+
+export const getRequestAssetUploadUrl = () => {
+  return `/api/v1/assets/uploads`;
+};
+
+export const requestAssetUpload = async (
+  assetUploadRequest: AssetUploadRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<requestAssetUploadResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<requestAssetUploadResponse>(getRequestAssetUploadUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(assetUploadRequest),
   });
 };
 
@@ -25567,6 +26158,131 @@ export const searchAdminChatConversations = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(adminChatConversationSearch),
+  });
+};
+
+export type createAuthLookPeriodResponse200 = {
+  data: AdminAuthLook;
+  status: 200;
+};
+
+export type createAuthLookPeriodResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type createAuthLookPeriodResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type createAuthLookPeriodResponseSuccess = createAuthLookPeriodResponse200 & {
+  headers: Headers;
+};
+export type createAuthLookPeriodResponseError = (
+  createAuthLookPeriodResponse409 | createAuthLookPeriodResponse422
+) & {
+  headers: Headers;
+};
+
+export type createAuthLookPeriodResponse =
+  createAuthLookPeriodResponseSuccess | createAuthLookPeriodResponseError;
+
+export const getCreateAuthLookPeriodUrl = () => {
+  return `/api/v1/admin/auth-look/periods`;
+};
+
+export const createAuthLookPeriod = async (
+  authLookPeriodCreate: AuthLookPeriodCreate,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createAuthLookPeriodResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<createAuthLookPeriodResponse>(getCreateAuthLookPeriodUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(authLookPeriodCreate),
+  });
+};
+
+export type endAuthLookPeriodResponse200 = {
+  data: AdminAuthLook;
+  status: 200;
+};
+
+export type endAuthLookPeriodResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type endAuthLookPeriodResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type endAuthLookPeriodResponseSuccess = endAuthLookPeriodResponse200 & {
+  headers: Headers;
+};
+export type endAuthLookPeriodResponseError = (
+  endAuthLookPeriodResponse404 | endAuthLookPeriodResponse409
+) & {
+  headers: Headers;
+};
+
+export type endAuthLookPeriodResponse =
+  endAuthLookPeriodResponseSuccess | endAuthLookPeriodResponseError;
+
+export const getEndAuthLookPeriodUrl = (id: string) => {
+  return `/api/v1/admin/auth-look/periods/${id}/end`;
+};
+
+export const endAuthLookPeriod = async (
+  id: string,
+  authLookPeriodEnd: AuthLookPeriodEnd,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<endAuthLookPeriodResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<endAuthLookPeriodResponse>(getEndAuthLookPeriodUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(authLookPeriodEnd),
   });
 };
 
@@ -33158,6 +33874,48 @@ export const listBillingPlans = async (
   });
 };
 
+export type getRunningPlanResponse200 = {
+  data: RunningPlanResponse;
+  status: 200;
+};
+
+export type getRunningPlanResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getRunningPlanResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type getRunningPlanResponseSuccess = getRunningPlanResponse200 & {
+  headers: Headers;
+};
+export type getRunningPlanResponseError = (
+  getRunningPlanResponse401 | getRunningPlanResponse503
+) & {
+  headers: Headers;
+};
+
+export type getRunningPlanResponse = getRunningPlanResponseSuccess | getRunningPlanResponseError;
+
+export const getGetRunningPlanUrl = () => {
+  return `/api/v1/billing/plan`;
+};
+
+/**
+ * @summary Read the member's running paid plan
+ */
+export const getRunningPlan = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getRunningPlanResponse> => {
+  return customFetch<getRunningPlanResponse>(getGetRunningPlanUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
 export type getCheckoutOrderResponse200 = {
   data: CheckoutOrderResponse;
   status: 200;
@@ -33628,35 +34386,24 @@ export const me = async (options?: Parameters<typeof customFetch>[1]): Promise<m
   });
 };
 
-export type listAssetsResponse200 = {
-  data: AssetPageResponse;
+export type getAuthLookResponse200 = {
+  data: AuthLook;
   status: 200;
 };
 
-export type listAssetsResponseSuccess = listAssetsResponse200 & {
+export type getAuthLookResponseSuccess = getAuthLookResponse200 & {
   headers: Headers;
 };
-export type listAssetsResponse = listAssetsResponseSuccess;
+export type getAuthLookResponse = getAuthLookResponseSuccess;
 
-export const getListAssetsUrl = (params?: ListAssetsParams) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value));
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0 ? `/api/v1/assets?${stringifiedParams}` : `/api/v1/assets`;
+export const getGetAuthLookUrl = () => {
+  return `/api/v1/auth-look`;
 };
 
-export const listAssets = async (
-  params?: ListAssetsParams,
+export const getAuthLook = async (
   options?: Parameters<typeof customFetch>[1],
-): Promise<listAssetsResponse> => {
-  return customFetch<listAssetsResponse>(getListAssetsUrl(params), {
+): Promise<getAuthLookResponse> => {
+  return customFetch<getAuthLookResponse>(getGetAuthLookUrl(), {
     ...options,
     method: 'GET',
   });
@@ -35210,6 +35957,65 @@ export const readAdminChatConversationPage = async (
       method: 'GET',
     },
   );
+};
+
+export type getAdminAuthLookResponse200 = {
+  data: AdminAuthLook;
+  status: 200;
+};
+
+export type getAdminAuthLookResponseSuccess = getAdminAuthLookResponse200 & {
+  headers: Headers;
+};
+export type getAdminAuthLookResponse = getAdminAuthLookResponseSuccess;
+
+export const getGetAdminAuthLookUrl = () => {
+  return `/api/v1/admin/auth-look`;
+};
+
+export const getAdminAuthLook = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAdminAuthLookResponse> => {
+  return customFetch<getAdminAuthLookResponse>(getGetAdminAuthLookUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listAuthLookHistoryResponse200 = {
+  data: PageViewAuthLookHistoryEntry;
+  status: 200;
+};
+
+export type listAuthLookHistoryResponseSuccess = listAuthLookHistoryResponse200 & {
+  headers: Headers;
+};
+export type listAuthLookHistoryResponse = listAuthLookHistoryResponseSuccess;
+
+export const getListAuthLookHistoryUrl = (params?: ListAuthLookHistoryParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/auth-look/history?${stringifiedParams}`
+    : `/api/v1/admin/auth-look/history`;
+};
+
+export const listAuthLookHistory = async (
+  params?: ListAuthLookHistoryParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAuthLookHistoryResponse> => {
+  return customFetch<listAuthLookHistoryResponse>(getListAuthLookHistoryUrl(params), {
+    ...options,
+    method: 'GET',
+  });
 };
 
 export type listAuditLogResponse200 = {

@@ -341,10 +341,11 @@ apply a change with `docker compose up -d backend`.
 - `FLOWCORTEX_SPACES_ENABLED=false` (the default outside compose): the session space
   answers 503 "This feature is turned off"; personal spaces are still provisioned when
   an account is activated, so nothing is lost when it is turned on.
-- `FLOWCORTEX_TRASH_ENABLED=false` (the default, in compose too): every `/api/v1/trash`
-  route answers 503 "This feature is turned off" and the expiry sweep and reminder jobs
-  do nothing; deletes are still recorded, so nothing is lost when it is turned on.
-  Turning it on also needs `FLOWCORTEX_APP_PUBLIC_URL`, or the backend refuses to start.
+- `FLOWCORTEX_TRASH_ENABLED=false` (the default outside compose; compose turns it on):
+  every `/api/v1/trash` route answers 503 "This feature is turned off" and the expiry sweep
+  and reminder jobs do nothing; deletes are still recorded, so nothing is lost when it is
+  turned on. Turning it on also needs `FLOWCORTEX_APP_PUBLIC_URL`, or the backend refuses
+  to start.
 
 **Demo switches.** Compose turns all five on; `application.yml` keeps the first four
 off for a bare `bootRun` and any environment that does not set them. Same mechanism
@@ -358,7 +359,7 @@ the member app reads it once per session.
 | `FLOWCORTEX_PHONE_VERIFICATION_ENABLED` | the profile offers phone verification by SMS code | the phone endpoints answer 503 and the profile hides the section |
 | `FLOWCORTEX_MEDIA_UPLOAD_CONTENT_CHECK_ENABLED` | an upload whose first bytes do not match its type is refused | the bytes are not checked (the size caps still apply) |
 | `FLOWCORTEX_WORKFLOW_CANCEL_ENABLED` | a member can stop a running run | stopping answers 503 and the button is hidden |
-| `FLOWCORTEX_WORKFLOW_SCHEDULES_ENABLED` | a member can set, pause and run workflow schedules (no timer fires them yet) | every schedule route answers 503 |
+| `FLOWCORTEX_WORKFLOW_SCHEDULES_ENABLED` | a member can set, pause and run workflow schedules and the cluster tick job fires due schedules | every schedule route answers 503 and the cluster tick job is idle |
 | `FLOWCORTEX_COMMUNITY_ENABLED` | a member can turn on a page at `/u/<username>`, follow and block others, and post in the feed at `/community` | every community route answers 503 and the page sends the visitor home |
 | `FLOWCORTEX_CREDITS_ENABLED` | runs are charged per step from a 1000-credit signup grant, and refunded on system failures | no balance check, charge or refund, and no balance in the header |
 
@@ -473,7 +474,7 @@ fix named in each case, when:
 **Upgrading an existing deployment** (a host with its own `.env` and volumes, such
 as the demo server). Compare the host's `.env` with `.env.example` before pulling a
 new release: compose refuses to start **any** service while a required variable is
-missing, and names it. For the Product Video release:
+missing, and names it. For the Ad Video release:
 
 1. Add to `.env`:
    - **required:** `PROVIDER_RABBITMQ_USER` and `PROVIDER_RABBITMQ_PASS` — the provider
@@ -501,9 +502,8 @@ chat and every other text feature fail. Do one of these before `up`:
   `FLOWCORTEX_DUB_TRANSLATE_MODELS`, `FLOWCORTEX_SUPPORT_ASSISTANT_MODEL`,
   `FLOWCORTEX_IMAGE_INSPECTION_MODELS`, `FLOWCORTEX_CV_CHECK_MODELS`,
   `FLOWCORTEX_CV_RANK_MODEL`, `FLOWCORTEX_QA_QUESTIONS_MODELS`,
-  `FLOWCORTEX_RUN_INSIGHT_MODELS` and `FLOWCORTEX_CHAT_MEMORY_MODELS` to Gemini ids. With
-  two ids in `FLOWCORTEX_CV_CHECK_MODELS`, also set `FLOWCORTEX_CV_CHECK_CALL_TIMEOUT=27s`,
-  or a slow answer outlasts the step's 2 minutes; or
+  `FLOWCORTEX_RUN_INSIGHT_MODELS` and `FLOWCORTEX_CHAT_MEMORY_MODELS` to Gemini ids, and
+  `FLOWCORTEX_CV_CHECK_SHORT_REPORT=false` for the full CV report; or
 - use Ollama: set `COMPOSE_PROFILES=local-llm` and
   `OLLAMA_BASE_URL=http://ollama:11434/v1`.
 
@@ -554,7 +554,8 @@ and `FLOWCORTEX_MEDIA_MAX_RUNTIME_FETCH_VIDEO`.
 
 **Upgrading to clips made from the product photo.** Both clip steps now send the run's
 first product photo (`image_1`) to the video provider: Veo receives the bytes, Seedance
-and Wan a 10-minute presigned URL. The provider store user may now read
+and Wan a presigned URL that lives as long as the clip job may run (at most one hour). The
+provider store user may now read
 `runs/*/inputs/image_1` and no other run input, and writes only below a step attempt
 (`runs/*/steps/*/attempts/*`), so it cannot replace a run input it sends to a vendor.
 Re-run `minio-init` so the store applies that policy, or clip jobs fail reading the photo:
@@ -574,7 +575,7 @@ and results now carry the approved script revision and its provenance, and neith
 side accepts the old shape, so an old message must not meet a new service:
 
 1. **Before pulling or building the release**, so the old images are still the ones
-   compose starts: stop new Product Video work by setting
+   compose starts: stop new Ad Video work by setting
    `FLOWCORTEX_PRODUCT_VIDEO_ENABLED=false` and running `docker compose up -d backend`,
    and hold off script approvals for the window.
 2. Keep the **old** backend and provider worker running until both provider queues

@@ -21,8 +21,9 @@ import java.util.UUID;
  */
 public record RunResponse(
         UUID id, UUID workflowId, String status, String input, String errorMessage, Instant startedAt,
-        Instant finishedAt, List<RunStepResponse> steps, Long chargedCredits, RunFeedbackResponse feedback,
-        RunInsightResponse insight, @Schema(requiredMode = RequiredMode.REQUIRED) boolean insightPending) {
+        Instant finishedAt, List<RunStepResponse> steps, @Schema(nullable = true) Long chargedCredits,
+        RunFeedbackResponse feedback, RunInsightResponse insight,
+        @Schema(requiredMode = RequiredMode.REQUIRED) boolean insightPending) {
 
     public static RunResponse from(RunView view, CreditAccounts credits, RunStepCredits stepCredits) {
         Map<UUID, StepCredits> byStep = stepCredits.forRun(view);

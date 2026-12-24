@@ -83,6 +83,31 @@ colors:
   auth-progress-from: '#f4a04a'
   auth-progress-to: '#e25c3a'
   auth-progress-on: '#3a1503'
+  auth-noel-night: '#0a2540'
+  auth-noel-dusk: '#14606b'
+  auth-noel-snow: '#d5e7f1'
+  auth-noel-pine: '#1f7a4d'
+  auth-noel-pine-deep: '#0f5135'
+  auth-noel-pine-light: '#2f9a63'
+  auth-noel-red: '#d0342c'
+  auth-noel-red-deep: '#9c1f1b'
+  auth-noel-gold: '#f2b632'
+  auth-noel-gold-light: '#ffd976'
+  auth-noel-lamp-green: '#2fae66'
+  auth-noel-lamp-blue: '#3d8bff'
+  auth-noel-wood: '#6b4226'
+  auth-tet-red: '#b3202c'
+  auth-tet-deep: '#7a0f1d'
+  auth-tet-gold: '#f2b632'
+  auth-tet-gold-light: '#ffd976'
+  auth-tet-gold-deep: '#a86f0c'
+  auth-tet-lantern: '#e5392f'
+  auth-tet-dao: '#ff9ab5'
+  auth-tet-dao-light: '#ffc4d4'
+  auth-tet-dao-heart: '#c2185b'
+  auth-tet-pine: '#1f7a4d'
+  auth-tet-pine-light: '#2f9a63'
+  auth-tet-wood: '#6b4226'
   nodi-body: '#35e5e0'
   nodi-ink: '#061016'
   nodi-cheek: '#5174ff'
@@ -129,6 +154,8 @@ The public auth screens (sign in, register, confirm email, set password) are a f
 
 The verify-phone page, which a signed-in member the server holds for an unverified number sees before any product page, uses the same card. It reuses the profile phone form, so its root remaps that form's app tokens (`ink`, `input-bg`, `primary`, `red`, `green` and the like) to the auth palette instead of adding colours; the form's own heading stays for screen readers only, and its title is 28px so the card fits a 1366×650 window.
 
+The auth card fits the window by spacing alone. From 640px wide it is centred between equal gaps (`--auth-gap`), never offset, and the mascot rises no further than that gap. Two height steps shrink the `--auth-*` spacing and heading sizes set on `.auth-shell`: compact at 860px tall and below, tight at 700px and below; phones under 640px wide have one step at 780px. Register and any form with the Google button are taller and tighten from 1010px. Controls keep their size (44px or more) and labels and links stay 14px in every step. Content taller than the window scrolls the page: no inner scroller, no clipping, no `zoom` or scale. Sign-in without the Google button fits without scrolling at 1280×585 and 375×667.
+
 | token               | value     | use                                                                |
 | ------------------- | --------- | ------------------------------------------------------------------ |
 | `auth-ocean`        | `#0b57a6` | banner base; `auth-on-ocean` text 7.17:1                           |
@@ -155,6 +182,20 @@ The call to action keeps the `auth-gradient-cta` gradient (`#2a4acc` to `#6f5cff
 
 The auth card is frosted, but its gradient never drops below 90% `auth-card` anywhere from the brand row to the footnote: at 90% over `auth-ink`, taken as the worst-case backdrop, `auth-accent` holds 4.61:1 and `auth-ink-3` 4.94:1. The invalid field edge is `red-strong` at 55% over `auth-ink`, 5.60:1 on `auth-field` and 5.92:1 on `auth-card`.
 
+### Seasonal looks
+
+An administrator can dress every screen on the auth frame as `christmas` or `tet` for a period; `default` is the absence of one. A look replaces the banner image with drawn art (`src/features/auth/looks/`), gives the banner a built-in greeting in Vietnamese and English, decorates the card's edge and puts a hat on the card mascot. It never changes the form, and card and controls keep the default look's position and size at every window size.
+
+- No offer: a seasonal text holds no price, percentage, credit amount or deadline, and the free-credit badge, the feature chips and the promo are not shown.
+- Sign-in never depends on it: a failed, unknown or slow answer (over 3 s) and art that fails to load leave the default look, with no message. The look is read once per page load; a look remembered from the last visit, while its end is ahead, shows its stage colour from the first paint.
+- Decoration is `aria-hidden`, takes no pointer events, never covers text or controls, and nothing moves under reduced motion. The wide layout hides falling things in the lane behind the greeting.
+- The art's sky is an SVG gradient, inside the auth shell's gradient exception; the season's stylesheet uses none.
+
+| tokens        | use                                                                                                             |
+| ------------- | --------------------------------------------------------------------------------------------------------------- |
+| `auth-noel-*` | `night` to `dusk` sky (`auth-on-ocean` text at least 7:1), snow, pine, red, gold, lamps, wood                   |
+| `auth-tet-*`  | `deep` to `red` sky (`auth-on-ocean` and `gold-light` text at least 4.5:1), gold, lantern, blossoms, pine, wood |
+
 ## Typography
 
 One family, `--font-sans`: Google Sans Flex Variable, self-hosted from `@fontsource-variable/google-sans-flex` (latin, latin-ext and vietnamese subsets) and imported once in `main.tsx`, falling back to Inter, then the system sans-serif. Every screen, signed-in and auth, uses it; controls inherit it.
@@ -173,17 +214,17 @@ Pages stay free of horizontal scroll at 375, 768 and 1280px. Vertical and horizo
 
 Overlay and shell layers consume the 9-level `--z-*` scale declared in `packages/ui-kit/src/styles/tokens.css` rather than numeric literals. `.network-status` offsets below `--topbar-h` (`top: calc(var(--topbar-h) + 0.75rem)`) so mobile topbar actions remain reachable.
 
-| token           | value | layer                                                                      |
-| --------------- | ----- | -------------------------------------------------------------------------- |
-| `--z-sticky`    | `100` | sticky table headers and section bars                                      |
-| `--z-header`    | `300` | `.topbar`, sticky app header                                               |
-| `--z-launcher`  | `400` | `.support-launcher-wrap` floating Help Center button                       |
-| `--z-sidebar`   | `450` | `.sidebar` pinned/rail navigation                                          |
-| `--z-drawer`    | `550` | `.run-tray__panel`, `.support-panel`, slide-over drawers                   |
-| `--z-modal`     | `600` | modal dialogs and onboarding overlays                                      |
+| token           | value | layer                                                                        |
+| --------------- | ----- | ---------------------------------------------------------------------------- |
+| `--z-sticky`    | `100` | sticky table headers and section bars                                        |
+| `--z-header`    | `300` | `.topbar`, sticky app header                                                 |
+| `--z-launcher`  | `400` | `.support-launcher-wrap` floating Help Center button                         |
+| `--z-sidebar`   | `450` | `.sidebar` pinned/rail navigation                                            |
+| `--z-drawer`    | `550` | `.run-tray__panel`, `.support-panel`, slide-over drawers                     |
+| `--z-modal`     | `600` | modal dialogs and onboarding overlays                                        |
 | `--z-popover`   | `700` | `.cortex-user-menu__panel`, `.notification-bell__panel`, `.sidebar-nav__tip` |
-| `--z-toast`     | `800` | `.app-toast`, Sonner toaster, `.network-status`                            |
-| `--z-skip-link` | `900` | `.skip-link` keyboard skip navigation                                      |
+| `--z-toast`     | `800` | `.app-toast`, Sonner toaster, `.network-status`                              |
+| `--z-skip-link` | `900` | `.skip-link` keyboard skip navigation                                        |
 
 ## Shapes
 
@@ -312,8 +353,11 @@ Personality: corporate, calm and exact. One curve, `ease-standard`, and three du
 
 ### Home
 
-- Tab Nổi bật ưu tiên CV Checker và các workflow có ảnh bìa. CV Checker vẫn hiển thị khi danh sách workflow tải thành công nhưng rỗng. [Kiểm thử nhãn Nổi bật](src/app/home/HomePage.test.tsx#L153) · [Kiểm thử danh sách rỗng](src/app/home/HomePage.test.tsx#L259)
-- Các mục dùng dữ liệu lượt chạy có trạng thái tải và lỗi kèm nút thử lại. Chỉ hiện thông báo rỗng sau khi tải thành công. Thẻ lượt chạy hiển thị trạng thái từ API tray. [Kiểm thử HomePage](src/app/home/HomePage.test.tsx#L275)
+- Hero: centred layout with `NodiAvatar`, personalized greeting (`33px` from 768px, `24px` below), lede, and a `795px` central stage. When `chat` is enabled, a flat segmented `Agents | Tools` pill switch (`primary` sliding fill, `transform` only) toggles between the embedded chat `Composer` (creates a conversation and navigates to `/chat/:id`) and the `Tools` panel (`paper-2`, `card-edge`, roving-tabindex category tabs, 2-column tool grid); when `chat` is off, the `Tools` panel renders directly with the primary `/workflows` CTA.
+- Decorative node backdrop: on viewports `>= 1024px` with enough side margin around the `795px` stage, two draggable workflow node clusters flank the stage with SVG bezier links in `edge`; marked `aria-hidden="true"` with no focusable controls and hidden below `1024px`.
+- Curated column (`1115px` centred): compact horizontal "Needs your attention" bar (`complementary` landmark), 2-column 16:9 Showcase tiles (`paper-2` badge and `92% paper-2` hover/focus overlay preserving >= 4.5:1 contrast in Light and Dark without gradients or blur), Featured workflows grid (`24px` heading, `Featured / Recently used / Saved` tabs), and Continue recent work grid.
+- Tab Nổi bật ưu tiên CV Checker và các workflow có ảnh bìa. CV Checker vẫn hiển thị khi danh sách workflow tải thành công nhưng rỗng. [Kiểm thử nhãn Nổi bật](src/app/home/HomePage.test.tsx#L156) · [Kiểm thử danh sách rỗng](src/app/home/HomePage.test.tsx#L262)
+- Các mục dùng dữ liệu lượt chạy có trạng thái tải và lỗi kèm nút thử lại. Chỉ hiện thông báo rỗng sau khi tải thành công. Thẻ lượt chạy hiển thị trạng thái từ API tray. [Kiểm thử HomePage](src/app/home/HomePage.test.tsx#L278)
 
 ### Explore
 

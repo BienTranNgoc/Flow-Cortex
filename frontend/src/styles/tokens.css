@@ -2,6 +2,162 @@
 
 /* Public auth palette stays fixed light across themes. */
 :root {
+  color-scheme: light;
+
+  /* Primitive brand scale (Emerald) — consumed via semantic tokens below. */
+  --brand-50: #e5f5f0;
+  --brand-100: #d5efe8;
+  --brand-200: #a8dfd0;
+  --brand-500: #0a967a;
+  --brand-600: #087c65;
+  --brand-700: #06604e;
+  --brand-800: #044639;
+
+  /* Surface — light: paper-2 is chrome and cards, paper the canvas, paper-3 the sunken well. */
+  --paper: #f6f8f7;
+  --paper-2: #ffffff;
+  --paper-3: #eef2f0;
+  --bg: var(--paper);
+  --btn-bg: #ffffff;
+  --btn-bg-hover: #eef2f0;
+  --input-bg: #ffffff;
+  --chrome-hover: #eef2f0;
+  --chrome-active: var(--primary-soft);
+  --chrome-border: #e6ebe8;
+  --border-subtle: #e6ebe8;
+
+  /* Text — light: sage-charcoal ink, softer grays for secondary copy. */
+  --ink: #202b28;
+  --ink-2: #2c3834;
+  --ink-3: #33403b;
+  --ink-4: #4d5c56;
+  --ink-5: #55645e;
+  --nav-ink: #33403b;
+
+  /* Border */
+  --line: #a4b0ab;
+  --line-2: #64736d;
+  --line-3: #bac5c0;
+  --line-soft: #ccd5d0;
+  --card-border: #a4b0ab;
+  --input-border: #586761;
+  --input-border-hover: #3b4943;
+  --edge: #586761;
+
+  /* Brand */
+  --primary: var(--brand-600);
+  --primary-foreground: #ffffff;
+  --primary-hover: var(--brand-700);
+  --accent: var(--primary);
+  --primary-soft: var(--brand-50);
+  --teal: var(--brand-600);
+  --teal-bright: var(--brand-700);
+  --teal-deep: var(--brand-800);
+
+  /* Brand: workflow category tones */
+  --tone-blue-text: #1b5299;
+  --tone-blue-bg: #e6f0fa;
+  --tone-cyan-text: #0b6f7a;
+  --tone-cyan-bg: #dff7fb;
+  --tone-violet-text: #4f3bd6;
+  --tone-violet-bg: #ece6ff;
+  --tone-amber-text: #8a5208;
+  --tone-amber-bg: #fff1d6;
+  --tone-green-bg: #ddf2e8;
+  --tone-rose-text: #b42342;
+  --tone-rose-bg: #fce5e8;
+
+  /* Status (semantic foreground + background) */
+  --status-success-fg: #0b613e;
+  --status-success-bg: #ddf2e8;
+  --status-warning-fg: #8a5208;
+  --status-warning-bg: #fff1d6;
+  --status-danger-fg: #b42342;
+  --status-danger-bg: #fce5e8;
+  --status-info-fg: #1b5299;
+  --status-info-bg: #e6f0fa;
+
+  --red: var(--status-danger-fg);
+  --red-soft: var(--status-danger-bg);
+  --red-strong: #c8284a;
+  --red-light: var(--status-danger-fg);
+  --warning: var(--status-warning-fg);
+  --warning-soft: var(--status-warning-bg);
+  --green: var(--status-success-fg);
+  --green-soft: var(--status-success-bg);
+  --green-bright: var(--status-success-fg);
+  --green-vivid: var(--status-success-fg);
+
+  /* Form controls */
+  --input-text: var(--ink);
+  --input-placeholder: var(--ink-3);
+
+  /* Shadows: ink-tinted, the only place a raw shadow value lives */
+  --shadow-color: #0c1620;
+  --shadow-sm: 0 1px 2px color-mix(in srgb, var(--shadow-color) 6%, transparent);
+  --shadow: 0 8px 24px color-mix(in srgb, var(--shadow-color) 8%, transparent);
+  --shadow-lg: 0 20px 40px color-mix(in srgb, var(--shadow-color) 12%, transparent);
+  --focus-ring: 0 0 0 2px var(--primary);
+  --shadow-ring-soft: 0 0 0 3px var(--primary-soft);
+
+  /* Shape, spacing and size */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+  --radius-pill: var(--radius-full);
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.5rem;
+  --sp-6: 2rem;
+  --sp-7: 3rem;
+  --target-min: 44px;
+  --control-h: 2.25rem;
+  --hit-min: 2.75rem;
+  --run-thumb-size: 1.75rem;
+  --support-launcher-clearance: 88px;
+
+  /* Nodi mascot art */
+  --nodi-body: #35e5e0;
+  --nodi-ink: #061016;
+  --nodi-cheek: #5174ff;
+  --nodi-blush: #ff8fa3;
+  --nodi-eye: #ffffff;
+  --nodi-port: #0b6a80;
+  --nodi-headset: #ff7a59;
+  --nodi-earcup: #ffb46b;
+
+  /* Motion */
+  --dur-quick: 120ms;
+  --dur-standard: 220ms;
+  --dur-slow: 360ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Dashboard tokens (Home redesign) — additive, no change to existing values. */
+  --nav-active-bg: color-mix(in srgb, var(--primary) 16%, transparent);
+  --nav-active-fg: var(--brand-800);
+  --nav-inactive-fg: var(--ink-3);
+
+  --card-surface: #ffffff;
+  --card-edge: #e6ebe8;
+  --card-edge-strong: color-mix(in srgb, var(--primary) 55%, transparent);
+
+  --pill-warning-fg: var(--warning);
+  --pill-warning-bg: var(--warning-soft);
+  --pill-error-fg: var(--red);
+  --pill-error-bg: var(--red-soft);
+
+  --connector: color-mix(in srgb, var(--ink-5) 50%, transparent);
+
+  /* Logo glow — referenced from the header logo + footer mark so they
+     stay in sync, light or dark. */
+
+  /* Auth palette: fixed light surface of the public auth screens, under `color-scheme: light`.
+     The gradient, glow and progress tokens carry a dark override: the auth shell reads them
+     from the root scheme. */
   --auth-ocean: #0b57a6;
   --auth-card: #f1f6f8;
   --auth-ink: #061016;
@@ -22,4 +178,49 @@
   --auth-progress-from: #f4a04a;
   --auth-progress-to: #e25c3a;
   --auth-progress-on: #3a1503;
+
+  /* Seasonal looks of the auth screens: Christmas and Tết art, card edge and mascot hats. */
+  --auth-noel-night: #0a2540;
+  --auth-noel-dusk: #14606b;
+  --auth-noel-snow: #d5e7f1;
+  --auth-noel-pine: #1f7a4d;
+  --auth-noel-pine-deep: #0f5135;
+  --auth-noel-pine-light: #2f9a63;
+  --auth-noel-red: #d0342c;
+  --auth-noel-red-deep: #9c1f1b;
+  --auth-noel-gold: #f2b632;
+  --auth-noel-gold-light: #ffd976;
+  --auth-noel-lamp-green: #2fae66;
+  --auth-noel-lamp-blue: #3d8bff;
+  --auth-noel-wood: #6b4226;
+  --auth-tet-red: #b3202c;
+  --auth-tet-deep: #7a0f1d;
+  --auth-tet-gold: #f2b632;
+  --auth-tet-gold-light: #ffd976;
+  --auth-tet-gold-deep: #a86f0c;
+  --auth-tet-lantern: #e5392f;
+  --auth-tet-dao: #ff9ab5;
+  --auth-tet-dao-light: #ffc4d4;
+  --auth-tet-dao-heart: #c2185b;
+  --auth-tet-pine: #1f7a4d;
+  --auth-tet-pine-light: #2f9a63;
+  --auth-tet-wood: #6b4226;
+
+  /* Typography */
+  --font-sans: 'Google Sans Flex Variable', Inter, ui-sans-serif, system-ui, sans-serif;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.8125rem;
+  --fs-md: 0.9375rem;
+  --fs-lg: 1.125rem;
+  --fs-xl: 1.5rem;
+  --fs-2xl: 1.75rem;
+  --text-body: var(--fs-md);
+  --text-section: var(--fs-lg);
+  --text-card-title: 1rem;
+}
+
+@media (any-pointer: coarse), (max-width: 1023px) {
+  :root {
+    --control-h: var(--hit-min);
+  }
 }

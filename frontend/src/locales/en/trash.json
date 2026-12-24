@@ -1,6 +1,7 @@
 {
   "title": "Trash",
   "lede": "Items stay here for a while after you delete them. Restore what you want to keep.",
+  "uploadsNote": "Until then, files you uploaded to the library still count towards your storage.",
   "loading": "Loading the Trash",
   "loadError": "Could not load the Trash.",
   "empty": "Your Trash is empty.",

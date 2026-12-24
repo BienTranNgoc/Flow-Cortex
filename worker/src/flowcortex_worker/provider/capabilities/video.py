@@ -61,7 +61,7 @@ _DURATION_OVERRIDE_PROVIDERS = frozenset(
     {"minimax", "wan", "fixture", PROVIDER_SEEDANCE, PROVIDER_H3}
 )
 # Resolution and first-frame overrides (the MC clips) are narrower.
-_FULL_OVERRIDE_PROVIDERS = frozenset({"minimax", "wan", "fixture"})
+_FULL_OVERRIDE_PROVIDERS = frozenset({"minimax", "wan", "fixture", PROVIDER_H3})
 
 
 def _split_first_frame(
@@ -69,15 +69,15 @@ def _split_first_frame(
     first_frame_key: str | None,
     images: tuple[bytes, ...],
     image_urls: tuple[str, ...],
-) -> tuple[bytes | None, tuple[bytes, ...], tuple[str, ...]]:
+) -> tuple[bytes | None, str | None, tuple[bytes, ...], tuple[str, ...]]:
     if not job.inputs or not first_frame_key:
-        return None, images, image_urls
+        return None, None, images, image_urls
     for idx, ref in enumerate(job.inputs):
         if ref.key == first_frame_key and idx < len(images):
             ref_images = tuple(img for i, img in enumerate(images) if i != idx)
             ref_urls = tuple(u for i, u in enumerate(image_urls) if i != idx)
-            return images[idx], ref_images, ref_urls
-    return None, images, image_urls
+            return images[idx], image_urls[idx] if image_urls else None, ref_images, ref_urls
+    return None, None, images, image_urls
 
 
 def _build_video_request(
@@ -115,7 +115,7 @@ def _build_video_request(
     images, image_urls = _resolve_reference_images(
         job, context, by_url=identity.provider in _URL_REFERENCE_PROVIDERS
     )
-    first_frame_bytes, ref_images, ref_urls = _split_first_frame(
+    first_frame_bytes, first_frame_url, ref_images, ref_urls = _split_first_frame(
         job, payload.firstFrameKey, images, image_urls
     )
     request = VideoRequest(
@@ -129,6 +129,7 @@ def _build_video_request(
         duration_seconds=payload.durationSeconds,
         resolution=payload.resolution,
         first_frame_image_bytes=first_frame_bytes,
+        first_frame_image_url=first_frame_url,
     )
     return identity, request
 

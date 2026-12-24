@@ -69,7 +69,11 @@ export function TrashPage() {
 
   return (
     <PageContainer variant="directory" className="trash-page">
-      <PageHeading ref={headingRef} title={t('trash.title')} lede={t('trash.lede')} />
+      <PageHeading
+        ref={headingRef}
+        title={t('trash.title')}
+        lede={`${t('trash.lede')} ${t('trash.uploadsNote')}`}
+      />
       <div className="page-toolbar trash-toolbar">
         <label htmlFor={typeId}>{t('trash.filter')}</label>
         <select

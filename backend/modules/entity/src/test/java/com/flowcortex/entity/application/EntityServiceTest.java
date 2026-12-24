@@ -88,6 +88,23 @@ class EntityServiceTest {
     }
 
     @Test
+    void createRefusesADocumentAsAPicturePartAndAsAVoice() {
+        UUID asset = UUID.randomUUID();
+        when(spaceAssets.findInSpace(eq(space), any()))
+                .thenReturn(List.of(new SpaceAssetSummary(asset, "document", "Brief", "application/pdf")));
+
+        for (NewEntityInput input : List.of(
+                new NewEntityInput("brand", "Nodi", null, null, List.of(new PartInput(asset, "logo", null)), null,
+                        null),
+                new NewEntityInput("voice", "Lan", null, null, List.of(new PartInput(asset, "voice_sample", null)),
+                        null, null))) {
+            assertThatThrownBy(() -> service.create(user, space, input)).isInstanceOfSatisfying(
+                    EntityValidationException.class, e -> assertThat(e.errors()).containsKey("parts"));
+        }
+        verify(store, never()).insert(any());
+    }
+
+    @Test
     void aGivenHandleThatIsTakenIs409AtOnce() {
         when(store.insert(any())).thenReturn(Optional.empty());
         NewEntityInput input = new NewEntityInput("brand", "Nodi", "nodi", null, null, null, null);

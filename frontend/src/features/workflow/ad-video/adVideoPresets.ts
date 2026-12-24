@@ -37,6 +37,7 @@ export const AdVideoTemplatesCatalogSchema = z.object({
       coldStartNotice: z.boolean().optional(),
     })
     .optional(),
+  mcUploadEnabled: z.boolean().optional(),
 });
 
 export type AdVideoTemplateId = 'showroom-v1' | 'mc-v1';

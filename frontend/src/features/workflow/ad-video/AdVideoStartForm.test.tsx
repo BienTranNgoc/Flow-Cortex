@@ -501,6 +501,71 @@ describe('AdVideoStartForm', () => {
     expect(start.body).toMatchObject({ autoApprove: true });
   });
 
+  const mcCatalog = (extra: Record<string, unknown>) => ({
+    'GET /api/v1/ad-videos/templates': {
+      status: 200,
+      body: {
+        ...CATALOG,
+        templates: CATALOG.templates.map((tpl) => ({ ...tpl, available: true })),
+        ...extra,
+      },
+    },
+  });
+
+  async function enterMc(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('button', { name: /MC presents the product/ }));
+    await screen.findByLabelText('Product name *');
+  }
+
+  it.each([{ mcUploadEnabled: false }, {}])(
+    'offers only the ready MCs and keeps the background upload (%o)',
+    async (extra) => {
+      const user = userEvent.setup();
+      renderForm(mcCatalog(extra));
+      await enterMc(user);
+
+      const mcTabs = screen.getByRole('tablist', { name: 'MC presenter' });
+      expect(within(mcTabs).queryByRole('tab', { name: 'Upload' })).not.toBeInTheDocument();
+      expect(document.getElementById('pv-mc-upload')).toBeNull();
+
+      await user.click(screen.getByRole('button', { name: 'Customize' }));
+      const bgTabs = screen.getByRole('tablist', { name: 'Background (optional)' });
+      expect(within(bgTabs).getByRole('tab', { name: 'Upload' })).toBeInTheDocument();
+    },
+  );
+
+  it('offers the MC photo upload when the catalogue says it is on', async () => {
+    const user = userEvent.setup();
+    renderForm(mcCatalog({ mcUploadEnabled: true }));
+    await enterMc(user);
+
+    const mcTabs = screen.getByRole('tablist', { name: 'MC presenter' });
+    await user.click(within(mcTabs).getByRole('tab', { name: 'Upload' }));
+    expect(document.getElementById('pv-mc-upload')).not.toBeNull();
+  });
+
+  it('says an MC run on auto-approve still stops at the opening picture', async () => {
+    const user = userEvent.setup();
+    renderForm(mcCatalog({}));
+    await enterMc(user);
+
+    await user.click(screen.getByRole('radio', { name: 'Auto-approve' }));
+
+    expect(screen.getByText(/still stops at the opening picture/)).toBeInTheDocument();
+    expect(screen.getByText('Auto-approve script, review opening picture')).toBeInTheDocument();
+  });
+
+  it('says a showroom run on auto-approve does not pause', async () => {
+    const user = userEvent.setup();
+    renderForm();
+    await enterShowroom(user);
+
+    await user.click(screen.getByRole('radio', { name: 'Auto-approve' }));
+
+    expect(screen.getByText(/end to end without pausing/)).toBeInTheDocument();
+    expect(screen.queryByText(/opening picture/)).not.toBeInTheDocument();
+  });
+
   it('disables mc-v1 by default until enabled by catalog', async () => {
     renderForm();
     const mcCard = await screen.findByRole('button', { name: /MC presents the product/ });

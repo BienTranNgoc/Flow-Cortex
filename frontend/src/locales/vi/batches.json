@@ -22,7 +22,7 @@
     "skipFirstLine": "Bỏ qua dòng đầu tiên",
     "name": "Tên (không bắt buộc)",
     "concurrency": "Số lượt chạy cùng lúc",
-    "cost": "Tôi chấp nhận lượt chạy hàng loạt này tốn credit, kể cả khi số dư sắp hết",
+    "cost": "Tôi chấp nhận lượt chạy hàng loạt này tốn điểm, kể cả khi số dư sắp hết",
     "start": "Bắt đầu chạy hàng loạt",
     "starting": "Đang bắt đầu",
     "close": "Đóng"
@@ -54,9 +54,9 @@
   },
   "pause": {
     "member": "Bạn đã tạm dừng lượt chạy hàng loạt này.",
-    "insufficientCredits": "Đã tạm dừng vì bạn hết credit",
+    "insufficientCredits": "Đã tạm dừng vì bạn hết điểm",
     "unavailable": "Đã tạm dừng vì hiện chưa thể bắt đầu lượt chạy",
-    "topUp": "Nạp thêm credit"
+    "topUp": "Nạp thêm điểm"
   },
   "cancel": {
     "member": "Bạn đã hủy lượt chạy hàng loạt này.",
@@ -73,7 +73,7 @@
     "formRows": "Một số dòng không khớp với biểu mẫu đầu vào. Chưa có lượt chạy nào được bắt đầu.",
     "formAnswer": "Dòng {{row}}, {{field}}: {{reason}}",
     "adVideo": "Hãy bắt đầu Ad Video từ trang riêng của nó.",
-    "credits": "Không đủ credit cho lượt chạy hàng loạt này.",
+    "credits": "Không đủ điểm cho lượt chạy hàng loạt này.",
     "workflowGone": "Quy trình này không còn khả dụng.",
     "tooManyActive": "Bạn đang có 5 lượt chạy hàng loạt chưa xong. Hãy chờ một lượt xong hoặc hủy một lượt.",
     "textInputOnly": "Quy trình này bắt đầu từ một tệp tải lên nên không thể chạy hàng loạt theo các dòng văn bản.",
@@ -91,7 +91,7 @@
     "noFailedRows": "Lượt chạy hàng loạt này không còn dòng thất bại nào để chạy lại.",
     "failed": "Đã xảy ra lỗi. Hãy thử lại.",
     "retry": "Thử lại",
-    "topUp": "Nạp thêm credit",
+    "topUp": "Nạp thêm điểm",
     "openList": "Mở danh sách chạy hàng loạt",
     "unfinishedLink": "Xem các lượt chạy hàng loạt"
   },

@@ -8,11 +8,14 @@ import { authPromo, type AuthPromo } from './authPromo';
 import { NodiMark } from '@flow-cortex/ui-kit';
 import { NodiPeek } from './NodiPeek';
 import type { NodiPose } from './nodiPeekState';
+import type { Season } from './looks/season';
 import './AuthShell.css';
 
 interface AuthShellProps {
   pose?: NodiPose;
   promo?: AuthPromo | null;
+  /** The live seasonal look; null is the default look. */
+  season?: Season | null;
   children: ReactNode;
 }
 
@@ -81,20 +84,30 @@ function FocusHeadingOnArrival({ card }: { card: RefObject<HTMLElement> }) {
 }
 
 /** Public auth frame: ocean banner stage plus the light card that wraps a page's form. */
-export function AuthShell({ pose = 'idle', promo = authPromo, children }: AuthShellProps) {
+export function AuthShell({
+  pose = 'idle',
+  promo = authPromo,
+  season = null,
+  children,
+}: AuthShellProps) {
   const [bannerFailed, setBannerFailed] = useState(false);
   const card = useRef<HTMLElement>(null);
   const inRouter = useInRouterContext();
   const { t } = useTranslation();
-  const headline = [t('auth.shell.headline.line1'), t('auth.shell.headline.line2')];
+  const art = season?.art;
+  const words = season ? `auth.shell.season.${season.look}` : 'auth.shell';
+  const headline = [t(`${words}.headline.line1`), t(`${words}.headline.line2`)];
   const tagline = [t('auth.shell.tagline.line1'), t('auth.shell.tagline.line2')];
   const brandName = t('auth.shell.brandName');
+  // While a remembered look's art loads, the stage shows only its colour: no default banner flash.
+  const pending = season !== null && !art;
 
   return (
-    <div className="auth-shell">
+    <div className="auth-shell" data-look={season?.look}>
       <aside className="auth-shell__stage" aria-label={t('auth.shell.stageLabel')}>
         <div className="auth-stage">
-          {!bannerFailed && (
+          {art && <art.Stage />}
+          {!season && !bannerFailed && (
             <img
               className="auth-stage__art"
               src={banner1x}
@@ -107,30 +120,39 @@ export function AuthShell({ pose = 'idle', promo = authPromo, children }: AuthSh
               {...highPriority}
             />
           )}
-          <div className="auth-stage__copy">
-            <span className="auth-stage__badge">
-              <span>{t('auth.shell.badge.label')}</span>
-              <i aria-hidden="true" />
-              <span>{t('auth.shell.badge.offer')}</span>
-            </span>
-            <p className="auth-stage__brandline">{t('auth.shell.brandLine')}</p>
-            <p className="auth-stage__headline">
-              {headline.map((line, index) => (
-                <Fragment key={line}>
-                  {index > 0 && ' '}
-                  <span>{line}</span>
-                </Fragment>
-              ))}
-            </p>
-            <p className="auth-stage__lede">{t('auth.shell.lede')}</p>
-          </div>
-          {chips.map(({ key, label }, index) => (
-            <span key={key} className={`auth-stage__chip auth-stage__chip--${index + 1}`}>
-              {chipIcons[index]}
-              {t(label)}
-            </span>
-          ))}
-          {promo && (
+          {!pending && (
+            <div className="auth-stage__copy">
+              <span className="auth-stage__badge">
+                {season ? (
+                  <span>{t(`auth.shell.season.${season.look}.badge`)}</span>
+                ) : (
+                  <>
+                    <span>{t('auth.shell.badge.label')}</span>
+                    <i aria-hidden="true" />
+                    <span>{t('auth.shell.badge.offer')}</span>
+                  </>
+                )}
+              </span>
+              <p className="auth-stage__brandline">{t('auth.shell.brandLine')}</p>
+              <p className="auth-stage__headline">
+                {headline.map((line, index) => (
+                  <Fragment key={line}>
+                    {index > 0 && ' '}
+                    <span>{line}</span>
+                  </Fragment>
+                ))}
+              </p>
+              <p className="auth-stage__lede">{t(`${words}.lede`)}</p>
+            </div>
+          )}
+          {!season &&
+            chips.map(({ key, label }, index) => (
+              <span key={key} className={`auth-stage__chip auth-stage__chip--${index + 1}`}>
+                {chipIcons[index]}
+                {t(label)}
+              </span>
+            ))}
+          {!season && promo && (
             <div className="auth-promo">
               <div>
                 <span className="auth-promo__tag">{promo.tag}</span>
@@ -173,7 +195,8 @@ export function AuthShell({ pose = 'idle', promo = authPromo, children }: AuthSh
       <div className="auth-shell__zone">
         <main className="auth-card" ref={card}>
           {inRouter && <FocusHeadingOnArrival card={card} />}
-          <NodiPeek pose={pose} />
+          {art && <art.Edge />}
+          <NodiPeek pose={pose} hat={art && <art.Hat />} />
           <div className="auth-brand">
             <span className="auth-brand__name">
               <NodiMark size={34} />
