@@ -1,0 +1,39 @@
+# Runs as staging-edge (compose.staging.yaml), behind the live stack's Caddy, which
+# terminates TLS. DOMAIN is staging's own here. As in Caddyfile, the Host header
+# passes through unchanged: presigned URLs are signed for media.{$DOMAIN}.
+{
+	auto_https off
+	servers {
+		# Keep the X-Forwarded-For and X-Forwarded-Proto the live Caddy sets.
+		trusted_proxies static private_ranges
+	}
+}
+
+http://app.{$DOMAIN}:8080 {
+	# Out of encode for the reason given in Caddyfile.
+	@realtime path /api/v1/realtime/*
+	handle @realtime {
+		reverse_proxy frontend:8080
+	}
+
+	handle {
+		encode zstd gzip
+		reverse_proxy frontend:8080
+	}
+}
+
+http://admin.{$DOMAIN}:8080 {
+	@realtime path /api/v1/realtime/*
+	handle @realtime {
+		reverse_proxy admin:8080
+	}
+
+	handle {
+		encode zstd gzip
+		reverse_proxy admin:8080
+	}
+}
+
+http://media.{$DOMAIN}:8080 {
+	reverse_proxy minio:9000
+}

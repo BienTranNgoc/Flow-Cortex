@@ -1,6 +1,7 @@
 name: compose-smoke
 
-# Checks egress isolation, builds every image, checks the admin console's CSP names the store
+# Checks egress isolation and that the staging overlay stays apart from the live stack
+# (scripts/check-staging-overlay.sh), builds every image, checks the admin console's CSP names the store
 # origin (scripts/check-admin-csp.sh), starts the whole compose stack and runs
 # scripts/smoke-probe.sh: upload a clip, check it on the worker, download the
 # report, see the run in the admin list, fail a text file with probe_failed, and
@@ -48,6 +49,9 @@ jobs:
 
       - name: Egress isolation
         run: scripts/check-egress-isolation.sh
+
+      - name: Staging overlay
+        run: scripts/check-staging-overlay.sh
 
       - name: Check alert rules
         # Same promtool image as the observability overlay's Prometheus.

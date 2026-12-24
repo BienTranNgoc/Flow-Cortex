@@ -17,6 +17,9 @@ services:
     image: caddy:2.11.6-alpine
     environment:
       DOMAIN: ${DOMAIN:?Set DOMAIN (see .env.example)}
+    # edge leads to a staging stack on the same host (compose.staging.yaml). No other
+    # service joins it: staging could then reach that service by name.
+    networks: [default, edge]
     ports:
       - "80:80"
       - "443:443"
@@ -88,6 +91,10 @@ services:
   provider-video-worker:
     environment:
       S3_PUBLIC_ENDPOINT: https://media.${DOMAIN:?Set DOMAIN (see .env.example)}
+
+networks:
+  edge:
+    name: flow-cortex-edge
 
 volumes:
   # Certificates and the ACME account: losing them re-requests every certificate.

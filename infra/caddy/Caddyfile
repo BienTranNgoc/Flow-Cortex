@@ -31,3 +31,10 @@ admin.{$DOMAIN} {
 media.{$DOMAIN} {
 	reverse_proxy minio:9000
 }
+
+# The staging stack on the same host (compose.staging.yaml). Its name is looked up per
+# request, so without that stack these sites answer 502 and the others are unaffected.
+# No encode: staging-edge compresses, and leaves the event stream alone.
+app.staging.{$DOMAIN}, admin.staging.{$DOMAIN}, media.staging.{$DOMAIN} {
+	reverse_proxy staging-edge:8080
+}

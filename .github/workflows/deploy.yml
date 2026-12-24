@@ -1,49 +1,98 @@
 name: deploy
 
-# Deploys main to the EC2 host once ci passes on it. The job runs on a
-# self-hosted runner installed on that host (label flow-cortex-ec2), which
-# connects out to GitHub: no inbound port and no cloud credentials. It checks
-# out the commit ci passed in the host's checkout and rebuilds with
-# docker-compose.yml + compose.aws.yaml; the host's .env never leaves it.
+# Deploys to the EC2 host once ci passes on a push: main to the staging stack,
+# production to the live stack. The job runs on a self-hosted runner installed on
+# that host (label flow-cortex-ec2), which connects out to GitHub: no inbound port
+# and no cloud credentials. It checks out the commit ci passed in the environment's
+# own checkout and rebuilds there; the host's .env files never leave it. When a
+# deploy fails, the previous commit and images are started again and the run ends red.
 #
-# Repository variable: DEPLOY_URL (the member app, checked after the deploy).
+# GitHub reads this file from the default branch for workflow_run events.
+#
+# Repository variables: DEPLOY_URL (the live member app) and STAGING_DEPLOY_URL (the
+# staging one), checked after the deploy.
 on:
   workflow_run:
     workflows: [ci]
     types: [completed]
-    branches: [main]
+    branches: [main, production]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# A deploy never cancels another mid-build; the next one waits.
-concurrency:
-  group: deploy-aws
-  cancel-in-progress: false
-
 jobs:
   deploy:
     if: >-
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' &&
+       (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/production')) ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push')
+    # A deploy never cancels another mid-build; the next one of that environment waits.
+    # Set on the job, not the workflow: a run the condition above skips (a failed ci, or the
+    # ci of a pull request from main) would otherwise replace a waiting deploy.
+    concurrency:
+      group: deploy-${{ (github.event.workflow_run.head_branch || github.ref_name) == 'production' && 'live' || 'staging' }}
+      cancel-in-progress: false
     runs-on: [self-hosted, flow-cortex-ec2]
-    timeout-minutes: 45
+    # Longer than the build step's own limit, which leaves time to put the old version back.
+    timeout-minutes: 60
     env:
+      BRANCH: ${{ github.event.workflow_run.head_branch || github.ref_name }}
       SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
-      COMPOSE_FILE: docker-compose.yml:compose.aws.yaml
+      COMPOSE_FILE: ${{ (github.event.workflow_run.head_branch || github.ref_name) == 'production' && 'docker-compose.yml:compose.aws.yaml' || 'docker-compose.yml:compose.aws.yaml:compose.staging.yaml' }}
     defaults:
       run:
-        working-directory: /home/ubuntu/flow-cortex
+        working-directory: ${{ (github.event.workflow_run.head_branch || github.ref_name) == 'production' && '/home/ubuntu/flow-cortex' || '/home/ubuntu/flow-cortex-staging' }}
     steps:
-      - name: Check out the commit ci passed
+      - name: Choose the URL to check
+        # In the shell, not in an expression: there an empty DEPLOY_URL would fall through to
+        # the staging URL, and a live deploy would pass on staging's answer.
+        id: target
+        env:
+          LIVE_URL: ${{ vars.DEPLOY_URL }}
+          STAGING_URL: ${{ vars.STAGING_DEPLOY_URL }}
         run: |
-          git fetch --quiet origin main
+          if [ "$BRANCH" = production ]; then
+            name=DEPLOY_URL url="$LIVE_URL"
+          else
+            name=STAGING_DEPLOY_URL url="$STAGING_URL"
+          fi
+          if [ -z "$url" ]; then
+            echo "::error::the repository variable $name is not set"
+            exit 1
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the running version
+        # Live's image names are a prefix of staging's, hence the second pattern.
+        id: previous
+        run: |
+          if [ "$BRANCH" = production ]; then
+            ours='^flow-cortex-' others='^flow-cortex-staging-'
+          else
+            ours='^flow-cortex-staging-' others='^$'
+          fi
+          all="$(docker image ls --filter 'reference=flow-cortex-*:local' --format '{{.Repository}}')"
+          images="$(awk -v ours="$ours" -v others="$others" '$0 ~ ours && $0 !~ others' <<<"$all" | xargs)"
+          for image in $images; do
+            docker image tag "$image:local" "$image:previous"
+          done
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "images=$images" >> "$GITHUB_OUTPUT"
+          echo "kept: ${images:-no image yet}"
+
+      - name: Check out the commit ci passed
+        id: checkout
+        run: |
+          git fetch --quiet origin "refs/heads/$BRANCH"
           git checkout --quiet --detach "$SHA"
 
       - name: Build and start
-        # Old containers keep serving until their replacements are healthy.
+        # The old containers serve during the build. Compose then stops each one whose image or
+        # settings changed before it starts the replacement, so that service is away until the
+        # new container is up.
+        timeout-minutes: 45
         run: docker compose up -d --build --remove-orphans --wait --wait-timeout 300
 
       - name: Show service status
@@ -51,10 +100,28 @@ jobs:
         run: |
           docker compose ps --format '{{.Service}}: {{.Status}}'
 
-      - name: Drop dangling images
-        run: docker image prune -f
-
       - name: Check the member app answers
         env:
-          DEPLOY_URL: ${{ vars.DEPLOY_URL }}
-        run: curl -fsS --retry 5 --retry-delay 5 --retry-all-errors -o /dev/null "$DEPLOY_URL"
+          URL: ${{ steps.target.outputs.url }}
+        run: curl -fsS --retry 5 --retry-delay 5 --retry-all-errors -o /dev/null "$URL"
+
+      - name: Put the previous version back
+        # The run stays red: a step before this one failed. Database migrations are not undone.
+        if: (failure() || cancelled()) && steps.checkout.outcome == 'success'
+        env:
+          PREVIOUS_SHA: ${{ steps.previous.outputs.sha }}
+          IMAGES: ${{ steps.previous.outputs.images }}
+        run: |
+          if [ -z "$IMAGES" ]; then
+            echo "::error::the deploy failed and there is no previous version to go back to"
+            exit 0
+          fi
+          git checkout --quiet --detach "$PREVIOUS_SHA"
+          for image in $IMAGES; do
+            docker image tag "$image:previous" "$image:local"
+          done
+          docker compose up -d --no-build --remove-orphans --wait --wait-timeout 300
+          echo "::error::the deploy failed; $PREVIOUS_SHA is running again"
+
+      - name: Drop dangling images
+        run: docker image prune -f

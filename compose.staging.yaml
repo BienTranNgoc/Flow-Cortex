@@ -1,0 +1,121 @@
+# Staging overlay: a second stack on the host that runs the live one, from its own
+# checkout and .env. Goes on top of the public deploy overlay:
+#
+#   COMPOSE_FILE=docker-compose.yml:compose.aws.yaml:compose.staging.yaml
+#
+# DOMAIN is staging.<the live DOMAIN> here. The live stack's Caddy owns ports 80 and
+# 443 and the certificates; it hands app., admin. and media.$DOMAIN to staging-edge
+# over the network flow-cortex-edge, which the live stack creates, so that stack
+# must have been started first. Setup: LOCAL_SETUP.md, "Staging and live on one host".
+#
+# A service added to docker-compose.yml needs an entry here: its own image name when
+# it has a build, no host port, and the oom_score_adj that makes the kernel end
+# staging before live when memory runs out. scripts/check-staging-overlay.sh checks it.
+
+# Fixed, so that a run from another folder cannot take over the live project.
+name: flow-cortex-staging
+
+services:
+  # The only staging service on the shared network: compose makes a service name an
+  # alias on each network it joins, so a `frontend` there would also answer live's Caddy.
+  staging-edge:
+    image: caddy:2.11.6-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN (see .env.example)}
+    networks: [default, edge]
+    volumes:
+      - ./infra/caddy/Caddyfile.staging:/etc/caddy/Caddyfile:ro
+    depends_on:
+      frontend:
+        condition: service_healthy
+      admin:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    oom_score_adj: 800
+    restart: unless-stopped
+
+  # Not run on staging: they exist to publish host ports, which the live stack holds.
+  caddy:
+    profiles: [not-on-staging]
+    networks: !override [default]
+    ports: !reset []
+    oom_score_adj: 800
+  api-publish:
+    profiles: [not-on-staging]
+    ports: !reset []
+    oom_score_adj: 800
+
+  egress-proxy:
+    image: flow-cortex-staging-egress-proxy:local
+    oom_score_adj: 800
+  egress-fetch:
+    image: flow-cortex-staging-egress-proxy:local
+    oom_score_adj: 800
+
+  postgres:
+    ports: !reset []
+    oom_score_adj: 800
+  rabbitmq:
+    ports: !reset []
+    oom_score_adj: 800
+  rabbitmq-init:
+    oom_score_adj: 800
+  minio:
+    ports: !reset []
+    oom_score_adj: 800
+  minio-init:
+    oom_score_adj: 800
+  mailpit:
+    ports: !reset []
+    oom_score_adj: 800
+
+  backend:
+    image: flow-cortex-staging-backend:local
+    oom_score_adj: 800
+
+  worker:
+    image: flow-cortex-staging-worker:local
+    oom_score_adj: 800
+  render-worker:
+    image: flow-cortex-staging-worker:local
+    oom_score_adj: 800
+  fetch-worker:
+    image: flow-cortex-staging-worker:local
+    oom_score_adj: 800
+  overlay-worker:
+    image: flow-cortex-staging-overlay-worker:local
+    oom_score_adj: 800
+  audio-worker:
+    image: flow-cortex-staging-audio-worker:local
+    oom_score_adj: 800
+  provider-worker:
+    image: flow-cortex-staging-provider-worker:local
+    oom_score_adj: 800
+  provider-video-worker:
+    image: flow-cortex-staging-provider-worker:local
+    oom_score_adj: 800
+
+  frontend:
+    image: flow-cortex-staging-frontend:local
+    ports: !reset []
+    oom_score_adj: 800
+  admin:
+    image: flow-cortex-staging-admin:local
+    ports: !reset []
+    oom_score_adj: 800
+
+  # Behind profiles, off unless staging's .env names them.
+  ollama:
+    oom_score_adj: 800
+  tts:
+    image: flow-cortex-staging-tts:local
+    oom_score_adj: 800
+  image-server:
+    image: flow-cortex-staging-image-server:local
+    oom_score_adj: 800
+
+networks:
+  edge: !override
+    name: flow-cortex-edge
+    external: true
