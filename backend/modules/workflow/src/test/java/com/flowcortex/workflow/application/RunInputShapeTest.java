@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flowcortex.media.api.MediaJobInput;
+import com.flowcortex.workflow.api.ComposedVideoWorkflow;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class RunInputShapeTest {
@@ -38,6 +40,36 @@ class RunInputShapeTest {
         assertThat(json).hasSize(2);
         assertThat(json.get(0).get("key").asText()).isEqualTo("image_1");
         assertThat(json.get(1).get("key").asText()).isEqualTo("image_2");
+    }
+
+    @Test
+    void aPhotoSceneOfAComposedRunReadsOnlyItsOwnPhotoAsImage() throws Exception {
+        String stored = RunInputShape.forStep(ComposedVideoWorkflow.ID, "{\"runInput\":\"image_2\"}", true,
+                "upload", List.of(input("image_1"), input("image_2")));
+
+        JsonNode json = MAPPER.readTree(stored);
+        assertThat(json).hasSize(1);
+        assertThat(json.get(0).get("key").asText()).isEqualTo("image");
+        assertThat(json.get(0).get("objectKey").asText()).isEqualTo("runs/r/inputs/image_2");
+    }
+
+    @Test
+    void aGeneratedSceneAndTheJoinOfAComposedRunReadNoUpload() {
+        List<MediaJobInput> photos = List.of(input("image_1"), input("image_2"));
+        for (String config : new String[] {"{\"motion\":\"zoom_in\",\"outputInputs\":[]}",
+                "{\"aspectRatio\":\"9:16\"}", null}) {
+            assertThat(RunInputShape.forStep(ComposedVideoWorkflow.ID, config, true, "upload", photos)).isNull();
+        }
+    }
+
+    @Test
+    void anyOtherRunKeepsTheUploadRuleWhateverItsConfigSays() {
+        UUID other = UUID.randomUUID();
+        List<MediaJobInput> photos = List.of(input("image_1"), input("image_2"));
+        String config = "{\"runInput\":\"image_2\"}";
+
+        assertThat(RunInputShape.forStep(other, config, true, "upload", photos)).isEqualTo("upload");
+        assertThat(RunInputShape.forStep(other, config, false, "upload", photos)).isNull();
     }
 
     @Test

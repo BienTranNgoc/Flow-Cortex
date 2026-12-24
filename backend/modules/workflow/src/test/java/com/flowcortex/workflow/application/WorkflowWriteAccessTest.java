@@ -14,9 +14,11 @@ import com.flowcortex.llm.api.CapabilityState;
 import com.flowcortex.llm.api.ModelCatalog;
 import com.flowcortex.llm.api.ModelOption;
 import com.flowcortex.media.api.MediaJobs;
+import com.flowcortex.shared.web.ConflictException;
 import com.flowcortex.shared.web.LocalizedStatusException;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.workflow.api.AdVideoWorkflow;
+import com.flowcortex.workflow.api.ComposedVideoWorkflow;
 import com.flowcortex.workflow.api.NewWorkflowStep;
 import com.flowcortex.workflow.domain.Workflow;
 import com.flowcortex.workflow.infrastructure.WorkflowRepository;
@@ -104,6 +106,15 @@ class WorkflowWriteAccessTest {
         when(workflowRepository.findVisibleTo(AdVideoWorkflow.ID, ownerId)).thenReturn(Optional.of(adVideo));
 
         assertThat(access.requireOwned(Caller.member(ownerId), AdVideoWorkflow.ID)).isSameAs(adVideo);
+    }
+
+    @Test
+    void anAdminCannotChangeTheComposedVideoWorkflow() {
+        Workflow composed = new Workflow(ComposedVideoWorkflow.ID, UUID.randomUUID(), "Composed", false);
+        when(workflowRepository.findByIdAndDeletedAtIsNull(ComposedVideoWorkflow.ID)).thenReturn(Optional.of(composed));
+
+        assertThatThrownBy(() -> access.lockForWrite(Caller.admin(UUID.randomUUID()), ComposedVideoWorkflow.ID))
+                .isInstanceOf(ConflictException.class);
     }
 
     private static ModelOption row(String key) {

@@ -35,6 +35,8 @@ import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.credit.api.RateLine;
 import com.flowcortex.credit.api.TextCall;
 import com.flowcortex.credit.api.TextModel;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
+import com.flowcortex.workflow.api.ComposedVideoWorkflow;
 import com.flowcortex.workflow.application.provider.ProviderStepPool;
 import com.flowcortex.workflow.application.vendor.VendorJobLedger;
 import com.flowcortex.workflow.domain.RunStep;
@@ -1283,6 +1285,47 @@ class RunAdvancerTest {
         verify(runStepRepository).failIfRunning(step.getId(), runId, (short) 1, "speech_too_long",
                 "The approved script reads for 13.4 s, longer than the 10 s video. "
                         + "Start a new run with a shorter script.", NOW);
+    }
+
+    @Test
+    void speechLongerThanTenSecondsCompletesInAComposedVideoRun() {
+        RunStep step = speechStepOf(ComposedVideoWorkflow.ID);
+        when(runStepRepository.completeIfRunning(any(), any(), anyShort(), any(), any(), any())).thenReturn(1);
+        when(runStepRepository.countTopLevelNotCompleted(runId)).thenReturn(0L);
+
+        advancer.onRemoteCompleted(new MediaJobCompleted(result(step, MediaResult.Status.COMPLETED, null,
+                speechData("durationMs", 24_000), null)));
+
+        verify(runStepRepository).completeIfRunning(eq(step.getId()), eq(runId), eq((short) 1), any(), any(),
+                eq(NOW));
+        verify(runStepRepository, never()).failIfRunning(any(), any(), anyShort(), any(), any(), any());
+    }
+
+    /** An Ad Video run of either kind and a member's own workflow; a dubbing run voices with tts, not this step. */
+    @ParameterizedTest
+    @MethodSource("tenSecondWorkflows")
+    void speechLongerThanTenSecondsStillFailsEveryOtherRun(UUID otherWorkflow) {
+        RunStep step = speechStepOf(otherWorkflow);
+        when(runStepRepository.failIfRunning(any(), any(), anyShort(), any(), any(), any())).thenReturn(1);
+
+        advancer.onRemoteCompleted(new MediaJobCompleted(result(step, MediaResult.Status.COMPLETED, null,
+                speechData("durationMs", 10_100), null)));
+
+        verify(runStepRepository).failIfRunning(eq(step.getId()), eq(runId), eq((short) 1), eq("speech_too_long"),
+                any(), eq(NOW));
+        verify(runStepRepository, never()).completeIfRunning(any(), any(), anyShort(), any(), any(), any());
+    }
+
+    private static Stream<UUID> tenSecondWorkflows() {
+        return Stream.of(AdVideoWorkflow.ID, AdVideoWorkflow.MC_ID, UUID.randomUUID());
+    }
+
+    /** A running voice step of a run of {@code workflow}. */
+    private RunStep speechStepOf(UUID workflow) {
+        RunStep step = speechStep("{\"script\":\"Xin chào\",\"sourceRevisionId\":\"" + SPEECH_REVISION + "\"}");
+        when(workflowRunRepository.findById(runId))
+                .thenReturn(Optional.of(new WorkflowRun(runId, workflow, UUID.randomUUID(), "{}", NOW)));
+        return step;
     }
 
     @Test
