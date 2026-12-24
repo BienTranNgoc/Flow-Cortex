@@ -63,6 +63,18 @@ class RunCancellationTest {
     }
 
     @Test
+    void aMemberCannotStopAFilmRun() {
+        when(runs.findByIdAndOwnerId(runId, ownerId)).thenReturn(Optional.of(
+                new com.flowcortex.workflow.domain.WorkflowRun(runId,
+                        com.flowcortex.workflow.api.FilmWorkflow.ID, ownerId, "in", java.time.Instant.EPOCH)));
+
+        assertThatThrownBy(() -> cancellation.cancelRun(ownerId, runId))
+                .isInstanceOf(LocalizedStatusException.class);
+
+        verify(runs, never()).requestCancel(any(), any());
+    }
+
+    @Test
     void aMemberStopIsRefusedWith503WhileTheSwitchIsOffAndChangesNothing() {
         assertThatThrownBy(() -> switchedOff.cancelRun(ownerId, runId))
                 .isInstanceOfSatisfying(LocalizedStatusException.class,

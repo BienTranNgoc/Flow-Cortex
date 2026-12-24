@@ -1417,6 +1417,45 @@ erDiagram
 
 Mọi khóa ngoại tới `app_user` là `ON DELETE CASCADE`, trừ `community_report.closed_by`. Mỗi dòng `community_report` có đúng một trong `post_id` và `reply_id`. View `community_member` là nơi duy nhất quyết định ai có trang hồ sơ (trang bật, có tên người dùng, tài khoản hoạt động, đã xác nhận email, không chờ xóa) kèm ba lựa chọn riêng tư từ `account_preference`. `V2026.12.23.501` thêm `notification.group_size` (`int`, mặc định 1) và `notification_preference.new_follower` (`boolean`, mặc định true). `V2026.12.23.502` thêm hàm `app_user_public_name(name, username, email)`, quy tắc duy nhất cho tên mà người khác đọc được (tên lấy từ email được thay bằng tên người dùng, `NULL` khi chưa có); tạo lại `community_member` theo hàm này, và thêm view `community_account` (mọi thành viên từng có trang, chỉ dùng để bỏ theo dõi và để tác giả thấy bài của chính mình). `community_post.workflow_id` không có khóa ngoại để quy trình đã xóa vẫn hiện là không còn khả dụng. `V2026.12.23.504` thêm `notification_preference.post_reply` và `post_like` (`boolean`, mặc định true).
 
+## Xưởng phim (`V2026.12.24.191`)
+
+```mermaid
+erDiagram
+  film ||--o{ film_character : "nhân vật"
+  film ||--o{ film_place : "bối cảnh"
+  film ||--o{ film_scene : "cảnh"
+  film_place ||--o{ film_scene : "nơi diễn ra"
+  film_scene ||--o{ film_line : "lời thoại"
+  film_character |o--o{ film_line : "người nói"
+  film ||--o{ film_take : "lần làm"
+  film {
+    uuid id PK
+    uuid owner_id "UNIQUE cùng request_key"
+    varchar request_key
+    varchar title
+    jsonb given_input
+    jsonb input
+    jsonb models
+    varchar script_state "writing, written, failed"
+    bigint ceiling_credits
+    bigint shoot_agreed_credits
+    boolean moving "false: chờ chủ phim bấm"
+    smallint script_attempts "tối đa 3"
+    timestamptz swept_at
+  }
+  film_take {
+    uuid id PK
+    uuid film_id FK
+    varchar item_kind
+    uuid item_id
+    int try_number
+    varchar status
+    uuid run_id
+  }
+```
+
+`owner_id` và `run_id` không có khóa ngoại sang module khác; các bảng con xóa theo `film`. Người kể chuyện không phải nhân vật: dòng thoại của người kể có `speaker_id` rỗng. `film_take` là một lần làm một mục (nhân vật, bối cảnh, ảnh cảnh, lời thoại, clip, bản dựng); mỗi mục có nhiều nhất một lần đang mở và mỗi số thứ tự chỉ một lần.
+
 ## Các bảng dự kiến
 
 | Bảng | Mục đích | Hạng mục triển khai |

@@ -68,6 +68,10 @@
     "simulatedTopups": {
       "label": "Simulated top-ups",
       "help": "Members can buy credits with a test VietQR transfer. No real money moves."
+    },
+    "filmStudio": {
+      "label": "Film studio",
+      "help": "Members can make a film from a story. Turning it off blocks new films; started ones are still finished."
     }
   }
 }

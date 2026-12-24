@@ -75,6 +75,8 @@ public class RunCancellation {
         if (!settings.get(WorkflowSettingKeys.RUN_CANCELLATION_ENABLED).effective()) {
             throw new LocalizedStatusException(HttpStatus.SERVICE_UNAVAILABLE, new LocalizedMessage("feature.turnedOff"));
         }
+        workflowRunRepository.findByIdAndOwnerId(runId, currentUserId)
+                .ifPresent(run -> SystemWorkflows.refuseFilmRunChange(run.getWorkflowId()));
         stop(currentUserId, runId, "member", currentUserId);
         return currentView(currentUserId, runId);
     }

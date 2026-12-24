@@ -3,6 +3,7 @@ package com.flowcortex.workflow.application;
 import com.flowcortex.media.api.MediaAssetInput;
 import com.flowcortex.media.api.MediaJobInput;
 import com.flowcortex.media.api.MediaJobs;
+import com.flowcortex.workflow.api.FilmWorkflow;
 import com.flowcortex.workflow.api.RerunOf;
 import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.domain.RunStep;
@@ -41,33 +42,42 @@ class RunCreation {
     record NewRun(UUID runId, UUID workflowId, UUID ownerId, List<WorkflowStep> steps, String input,
             String optionsJson, String stepInputJson, List<MediaAssetInput> copies, UUID parentRunId,
             UUID parentStepId, Short parentStepAttempt, short callDepth, String requestKey, RerunOf rerunOf,
-            String inputValues, String title) {
+            String inputValues, String title, boolean keepResult) {
 
         static NewRun started(UUID runId, UUID workflowId, UUID ownerId, List<WorkflowStep> steps, String input,
                 String optionsJson, String stepInputJson, List<MediaAssetInput> copies, String requestKey) {
             return new NewRun(runId, workflowId, ownerId, steps, input, optionsJson, stepInputJson, copies, null,
-                    null, null, (short) 0, requestKey, null, null, null);
+                    null, null, (short) 0, requestKey, null, null, null, false);
         }
 
         NewRun repeating(RerunOf earlier) {
             return new NewRun(runId, workflowId, ownerId, steps, input, optionsJson, stepInputJson, copies,
-                    parentRunId, parentStepId, parentStepAttempt, callDepth, requestKey, earlier, inputValues, title);
+                    parentRunId, parentStepId, parentStepAttempt, callDepth, requestKey, earlier, inputValues, title,
+                    keepResult);
         }
 
         NewRun withInputValues(String values) {
             return new NewRun(runId, workflowId, ownerId, steps, input, optionsJson, stepInputJson, copies,
-                    parentRunId, parentStepId, parentStepAttempt, callDepth, requestKey, rerunOf, values, title);
+                    parentRunId, parentStepId, parentStepAttempt, callDepth, requestKey, rerunOf, values, title,
+                    keepResult);
         }
 
         NewRun titled(String name) {
             return new NewRun(runId, workflowId, ownerId, steps, input, optionsJson, stepInputJson, copies,
-                    parentRunId, parentStepId, parentStepAttempt, callDepth, requestKey, rerunOf, inputValues, name);
+                    parentRunId, parentStepId, parentStepAttempt, callDepth, requestKey, rerunOf, inputValues, name,
+                    keepResult);
+        }
+
+        NewRun keepingResult(boolean keep) {
+            return new NewRun(runId, workflowId, ownerId, steps, input, optionsJson, stepInputJson, copies,
+                    parentRunId, parentStepId, parentStepAttempt, callDepth, requestKey, rerunOf, inputValues, title,
+                    keep);
         }
 
         static NewRun child(UUID workflowId, UUID ownerId, List<WorkflowStep> steps, String input,
                 String optionsJson, UUID parentRunId, UUID parentStepId, short parentStepAttempt, short callDepth) {
             return new NewRun(UUID.randomUUID(), workflowId, ownerId, steps, input, optionsJson, null, List.of(),
-                    parentRunId, parentStepId, parentStepAttempt, callDepth, null, null, null, null);
+                    parentRunId, parentStepId, parentStepAttempt, callDepth, null, null, null, null, false);
         }
     }
 
@@ -101,11 +111,17 @@ class RunCreation {
         String traceId = CurrentTrace.idFor(tracer.getIfAvailable(() -> Tracer.NOOP));
         return transactionTemplate.execute(status -> {
             Map<String, Deque<RunStep>> earlier = deliveriesOfEarlierRun(newRun);
-            WorkflowRun unsaved = toRun(newRun).withInputValues(newRun.inputValues()).withTraceId(traceId);
+            WorkflowRun unsaved = toRun(newRun).withInputValues(newRun.inputValues()).withTraceId(traceId)
+                    .withKeepResult(newRun.keepResult());
             unsaved.rename(newRun.title());
             WorkflowRun run = workflowRunRepository.save(unsaved);
             if (!newRun.copies().isEmpty()) {
-                mediaJobs.bindRunInputs(run.getId(), newRun.copies());
+                // A film run is given files of earlier runs, more than a member may upload for one run.
+                if (FilmWorkflow.ID.equals(newRun.workflowId())) {
+                    mediaJobs.bindRunSources(run.getId(), newRun.copies());
+                } else {
+                    mediaJobs.bindRunInputs(run.getId(), newRun.copies());
+                }
             }
             List<RunStep> runSteps = new ArrayList<>();
             List<StepReferences.Step> referenceSteps = newRun.steps().stream()

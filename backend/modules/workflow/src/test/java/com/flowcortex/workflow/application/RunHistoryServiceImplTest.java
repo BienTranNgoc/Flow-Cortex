@@ -160,6 +160,19 @@ class RunHistoryServiceImplTest {
     }
 
     @Test
+    void aFilmRunCannotBeDeletedFromTheHistory() {
+        UUID runId = UUID.randomUUID();
+        WorkflowRun film = mock(WorkflowRun.class);
+        when(film.getWorkflowId()).thenReturn(com.flowcortex.workflow.api.FilmWorkflow.ID);
+        when(runs.findByIdAndOwnerId(runId, userId)).thenReturn(Optional.of(film));
+
+        assertThatThrownBy(() -> service.delete(userId, runId))
+                .isInstanceOf(com.flowcortex.shared.web.LocalizedStatusException.class);
+
+        verify(runs, never()).softDelete(any(), any(), any());
+    }
+
+    @Test
     void usageSummaryAndTrayWorkWithCreditsEnabledAndDisabled() {
         UUID runId = UUID.randomUUID();
         when(runs.findUsageRows(eq(userId), any(Instant.class)))

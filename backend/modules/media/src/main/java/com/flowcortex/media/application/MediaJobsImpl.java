@@ -262,13 +262,27 @@ class MediaJobsImpl implements MediaJobs {
     @Override
     @Transactional(propagation = Propagation.NEVER)
     public List<MediaAssetInput> copyRunInputs(UUID runId, List<MediaAssetInput> inputs) {
-        return copyRunInputs(runId, inputs, null);
+        return copyRunInputs(runId, inputs, null, MAX_BOUND_INPUTS);
     }
 
     @Override
     @Transactional(propagation = Propagation.NEVER)
     public List<MediaAssetInput> copyDistinctImageRunInputs(UUID runId, List<MediaAssetInput> inputs) {
-        return copyRunInputs(runId, inputs, new HashSet<>());
+        return copyRunInputs(runId, inputs, new HashSet<>(), MAX_BOUND_INPUTS);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NEVER)
+    public List<MediaAssetInput> copyRunSources(UUID runId, List<MediaAssetInput> inputs) {
+        return copyRunInputs(runId, inputs, null, MAX_RUN_SOURCES);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<MediaAssetInput> outputAsset(UUID ownerId, String bucket, String objectKey) {
+        return assets.findByOwnerIdAndBucketAndObjectKey(ownerId, bucket, objectKey)
+                .map(asset -> new MediaAssetInput(asset.getId(),
+                        new MediaJobInput(UPLOAD_INPUT_KEY, bucket, objectKey)));
     }
 
     @Override
@@ -288,8 +302,9 @@ class MediaJobsImpl implements MediaJobs {
         return new CheckedUploadImage(image.contentType(), image.bytes(), image.fingerprint());
     }
 
-    private List<MediaAssetInput> copyRunInputs(UUID runId, List<MediaAssetInput> inputs, Set<String> fingerprints) {
-        requireBindable(inputs);
+    private List<MediaAssetInput> copyRunInputs(UUID runId, List<MediaAssetInput> inputs, Set<String> fingerprints,
+            int limit) {
+        requireBindable(inputs, limit);
         String bucket = properties.s3().bucket();
         if (fingerprints == null) {
             List<MediaAssetInput> copies = new java.util.ArrayList<>(inputs.size());
@@ -881,7 +896,17 @@ class MediaJobsImpl implements MediaJobs {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void bindRunInputs(UUID runId, List<MediaAssetInput> copies) {
-        requireBindable(copies);
+        bind(runId, copies, MAX_BOUND_INPUTS);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void bindRunSources(UUID runId, List<MediaAssetInput> copies) {
+        bind(runId, copies, MAX_RUN_SOURCES);
+    }
+
+    private void bind(UUID runId, List<MediaAssetInput> copies, int limit) {
+        requireBindable(copies, limit);
         Instant now = Instant.now();
         List<MediaAssetBinding> rows = new java.util.ArrayList<>();
         Set<UUID> owners = new java.util.HashSet<>();
@@ -905,9 +930,9 @@ class MediaJobsImpl implements MediaJobs {
         events.publishEvent(new RunInputsBound(runId, owners.iterator().next()));
     }
 
-    private static void requireBindable(List<MediaAssetInput> inputs) {
-        if (inputs == null || inputs.isEmpty() || inputs.size() > 10) {
-            throw new IllegalArgumentException("A run must bind between 1 and 10 assets");
+    private static void requireBindable(List<MediaAssetInput> inputs, int limit) {
+        if (inputs == null || inputs.isEmpty() || inputs.size() > limit) {
+            throw new IllegalArgumentException("A run must bind between 1 and " + limit + " assets");
         }
     }
 

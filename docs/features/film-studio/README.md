@@ -1,0 +1,50 @@
+# Xưởng Phim
+
+Thành viên viết một câu chuyện, xem bảng phân cảnh, đồng ý giá rồi nhận một phim hoạt hình 3D khung 16:9 có lời thoại. Tính năng nằm sau công tắc `filmStudio` (`FLOWCORTEX_FILM_ENABLED`), mặc định tắt.
+
+## Sơ đồ
+
+![Use case Xưởng Phim](diagrams/images/use-case.svg)
+
+[Nguồn PlantUML](diagrams/source/use-case.puml)
+
+![Activity Xưởng Phim](diagrams/images/activity.svg)
+
+[Nguồn PlantUML](diagrams/source/activity.puml)
+
+## UC-FS-01 — Từ câu chuyện tới phim
+
+- **Tác nhân** — Thành viên đã đăng nhập.
+- **Điều kiện trước** — Công tắc bật. Khi tắt, menu không có mục, địa chỉ `/films` và `/films/{id}` chỉ hiện một câu, mọi API phim từ chối và không tạo gì. Việc đang làm dở vẫn chạy tiếp.
+- **Luồng chính** — Ở `/films` thành viên viết câu chuyện (hoặc chọn một trong bốn truyện gợi ý) và bấm nút có giá ước tính. Hệ thống viết kịch bản, vẽ nhân vật, bối cảnh, hình các cảnh và đọc lời thoại. Trang `/films/{id}` hiện bảng phân cảnh kèm giá phần còn lại và số dư. Thành viên bấm quay. Các clip được quay lần lượt, sau đó được ghép cùng lời thoại thành một phim để xem và tải.
+- **Câu chuyện được gửi ra ngoài** — Kịch bản và hình do nhà cung cấp mô hình bên ngoài thực hiện. Trang bắt đầu nói rõ điều này.
+- **Giá** — Nút bắt đầu ghi giá dự kiến của bảng phân cảnh và gửi kèm mức cao nhất làm trần. Phim chỉ quay khi thành viên bấm đúng giá đang hiện. Giá đổi thì trang hiện giá mới và chờ bấm lại. Chưa biết giá thì nút quay không bấm được và nói lý do.
+- **Bấm một lần** — Mỗi lần gửi có một khóa. Khi mất phản hồi của lệnh tạo phim, trang tự gửi lại đúng một lần với cùng nội dung và khóa: máy chủ trả về phim đầu tiên nên không tạo và không tính điểm lần hai. Nếu vẫn mất, trang mới báo lỗi. Câu chuyện đã sửa sau đó không làm mất phim đầu: trang gửi lại lần bấm cũ trước, có phim thì mở phim đó. Khóa mới sau khi thành công hoặc khi câu chuyện đổi. Trang không tự gửi lại lệnh tốn điểm trên trang phim; khi mất phản hồi của lệnh đó, trang đọc lại phim rồi mới báo lỗi.
+- **Bảng giá** — Trước khi quay, giá làm tiếp bảng phân cảnh được gọi đúng là phần còn lại của bảng phân cảnh, giá quay tính riêng. Giá quay được tách thành phần clip (số cảnh, số giây) và phần hoàn thiện khi máy chủ cho biết cả hai. Chỉ nói «hơn mức đã đồng ý» khi có mức trần và giá vượt mức đó.
+- **Phát bảng phân cảnh** — Mỗi câu phát theo độ dài của nó, bắt đầu sau 0,25 giây và cách nhau 0,2 giây như phim hoàn chỉnh; cảnh kéo dài đủ cho các câu. Chưa biết độ dài thì chia đều. Nghe âm thanh khác thì bảng phân cảnh dừng.
+- **Lỗi** — Một phần lỗi thì phim dừng. Trang nêu lý do một lần, phía trên trình phát, giữ mọi phần đã làm và cho làm tiếp với giá phần còn lại. Cảnh lỗi có màu và biểu tượng lỗi trong dải cảnh; khi phim đang nghỉ vì lỗi, trang mở sẵn cảnh lỗi đầu tiên nếu thành viên chưa chọn cảnh khác.
+- **Ảnh chờ của video** — Trước khi phát, phim hoàn chỉnh hiện hình cảnh đầu, clip hiện hình của cảnh đó.
+- **Cập nhật** — Trang đọc lại phim mỗi 4 giây trong khi phim chưa xong hoặc còn phần đang làm, không đọc khi tab bị ẩn, và ngừng khi phim đã xong hoặc đã lỗi. Đọc lại không làm video hay tiếng đang phát bắt đầu lại.
+
+### Trang phim
+
+| Trạng thái | Màn hình |
+|---|---|
+| `DRAFTING` | Chỉ tiến độ từng loại phần việc |
+| `STORYBOARD` | Trình phát bảng phân cảnh, dải cảnh, bảng giá, thẻ Cảnh, Kịch bản, Vai và bối cảnh, nút quay hoặc làm tiếp |
+| `SHOOTING` | Số cảnh đã quay, clip đã xong xem được ngay |
+| `FINISHING` | Đang ghép phim |
+| `DONE` | Trình phát cả phim, chọn cảnh để xem clip, nút tải |
+| `FAILED` | Lý do và nút làm tiếp |
+
+### Máy chủ
+
+- `POST /api/v1/films`, `GET /api/v1/films/estimate`, `GET /api/v1/films/{id}`, `POST /api/v1/films/{id}/storyboard`, `/shoot`, `/resume`. Hợp đồng: [OpenAPI](../../openapi.yaml). Dữ liệu: [ERD](../../ERD.md).
+- Phim của người khác được trả lời như phim không tồn tại.
+- Phần việc chạy qua quy trình hệ thống: lượt chạy của phim không hiện trong lịch sử, khay và số liệu sử dụng. Chỉ video hoàn chỉnh vào Kho.
+
+## Chưa có
+
+Khung dọc, phong cách khác, ảnh tham khảo, nhạc, hiệu ứng, phụ đề, sửa bảng phân cảnh, làm lại từng cảnh song song, danh sách phim, đổi tên, xóa, phim mẫu và trợ lý. Đây là các phần dự kiến.
+
+[Ca kiểm thử](testing.md)

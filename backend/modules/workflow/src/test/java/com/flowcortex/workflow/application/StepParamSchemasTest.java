@@ -339,13 +339,16 @@ class StepParamSchemasTest {
         Set<String> holdable = new HashSet<>(new StepExecutorRegistry(mock(MediaJobs.class), Clock.systemUTC())
                 .knownTypes());
         holdable.addAll(HumanSteps.TYPES);
+        // ALL_TYPES is what GET /step-types publishes; a system-only type is declared but not published.
+        Set<String> declared = new HashSet<>(ALL_TYPES);
+        declared.addAll(StepTypesView.SYSTEM_ONLY);
 
-        assertThat(ALL_TYPES).hasSize(57);
-        assertThat(ALL_TYPES).containsAll(holdable);
-        for (String type : ALL_TYPES) {
+        assertThat(ALL_TYPES).hasSize(57).doesNotContainAnyElementsOf(StepTypesView.SYSTEM_ONLY);
+        assertThat(declared).containsAll(holdable);
+        for (String type : declared) {
             assertThat(StepParamSchemas.schemaOf(type).declared()).as(type).isTrue();
         }
-        assertThat(StepParamSchemas.declaredTypes()).containsExactlyInAnyOrderElementsOf(ALL_TYPES);
+        assertThat(StepParamSchemas.declaredTypes()).containsExactlyInAnyOrderElementsOf(declared);
     }
 
     private static String url(int length) {

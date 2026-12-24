@@ -8,6 +8,7 @@ Xem [Phân tích hệ thống](SYSTEM-ANALYSIS.md) để hiểu tác nhân và p
 - [Giao diện đăng nhập theo mùa](features/auth-seasonal-look/README.md) — quản trị viên bật ngay hoặc hẹn giờ giao diện Giáng sinh, Tết cho các trang công khai dùng chung khung đăng nhập; hết giờ trang tự về Mặc định.
 - [Thanh toán, thông báo, tích hợp và tài liệu](features/account-system/README.md) — điều hướng, dữ liệu hiện có và kiểm thử giao diện thành viên.
 - [Tạo video quảng cáo](features/product-video/README.md) — có định nghĩa workflow và test tích hợp.
+- [Xưởng Phim](features/film-studio/README.md) — từ câu chuyện tới bảng phân cảnh rồi phim có lời thoại, sau công tắc mặc định tắt.
 - [Dịch video tiếng Trung](features/video-translation/README.md) — có các bước dịch và lồng tiếng trong mã nguồn. Phạm vi ghép bước và cấu hình chạy được ghi trong đặc tả.
 - [Video theo kịch bản cảnh](features/composed-video/README.md) — cổng backend biến kịch bản đã duyệt thành một lượt chạy có giá biết trước và một video dọc, sau công tắc mặc định tắt. Chưa có endpoint hay màn hình.
 - [Trình soạn quy trình](features/workflow-builder/README.md) — lát soạn theo danh sách đã có mã và test frontend. Các lát canvas, biểu mẫu theo schema và xuất bản là dự kiến.

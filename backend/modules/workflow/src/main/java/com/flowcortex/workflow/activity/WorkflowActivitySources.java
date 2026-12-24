@@ -4,6 +4,7 @@ import com.flowcortex.user.api.ActivityCursor;
 import com.flowcortex.user.api.ActivityCursor.Bound;
 import com.flowcortex.user.api.UserActivityItem;
 import com.flowcortex.user.api.UserActivitySource;
+import com.flowcortex.workflow.api.FilmWorkflow;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -74,9 +75,12 @@ public final class WorkflowActivitySources {
             Bound bound = ActivityCursor.boundFor(after, SOURCE);
             MapSqlParameterSource params = new MapSqlParameterSource(bound.params())
                     .addValue("owner", accountId)
+                    .addValue("film", FilmWorkflow.ID)
                     .addValue("limit", limit);
             return jdbc.query("SELECT r.id, r.status, r.started_at, r.workflow_id, w.name "
                     + "FROM workflow_run r JOIN workflow w ON w.id = r.workflow_id WHERE r.owner_id = :owner"
+                    // A film is many runs, shown through the film.
+                    + " AND r.workflow_id <> :film"
                     + bound.clause("r.started_at", "r.id")
                     + " ORDER BY r.started_at DESC, r.id DESC LIMIT :limit", params,
                     (rs, row) -> new UserActivityItem(rs.getObject("id", UUID.class), SOURCE, "workflow_run.start",

@@ -224,6 +224,33 @@ class RunStepTransactionsTest {
         verify(credits).refundStep(runId, stepId, (short) 1, code);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"input_rejected", "probe_failed", "APPROVAL_REJECTED", "run_timeout"})
+    void aFilmStepGivesItsChargeBackWhateverFailedAndKeepsTheErrorCode(String code) {
+        WorkflowRun film = new WorkflowRun(runId, com.flowcortex.workflow.api.FilmWorkflow.ID, UUID.randomUUID(),
+                "in", NOW);
+        when(runStepRepository.failIfRunning(stepId, runId, (short) 1, code, "no", NOW)).thenReturn(1);
+        when(workflowRunRepository.findById(runId)).thenReturn(Optional.of(film));
+
+        assertThat(transactions.fail(runId, stepId, (short) 1, code, "no", NOW)).isTrue();
+
+        verify(runStepRepository).failIfRunning(stepId, runId, (short) 1, code, "no", NOW);
+        verify(credits).refundStep(runId, stepId, (short) 1, null);
+    }
+
+    @Test
+    void aFilmStepRefusedForLackOfCreditsKeepsThatCodeForTheRefund() {
+        WorkflowRun film = new WorkflowRun(runId, com.flowcortex.workflow.api.FilmWorkflow.ID, UUID.randomUUID(),
+                "in", NOW);
+        when(runStepRepository.failIfRunning(stepId, runId, (short) 1, "INSUFFICIENT_CREDITS", "no", NOW))
+                .thenReturn(1);
+        when(workflowRunRepository.findById(runId)).thenReturn(Optional.of(film));
+
+        transactions.fail(runId, stepId, (short) 1, "INSUFFICIENT_CREDITS", "no", NOW);
+
+        verify(credits).refundStep(runId, stepId, (short) 1, "INSUFFICIENT_CREDITS");
+    }
+
     @Test
     void aLostFailureLeavesTheRunAlone() {
         when(runStepRepository.failIfRunning(any(), any(), anyShort(), any(), any(), any())).thenReturn(0);

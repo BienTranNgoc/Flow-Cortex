@@ -1,0 +1,354 @@
+package com.flowcortex.film.infrastructure;
+
+import com.flowcortex.film.domain.Film;
+import com.flowcortex.film.domain.FilmTake;
+import com.flowcortex.film.domain.Layout;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.UUID;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * The film tables. Every change of state is a conditional write and says whether it was this caller's, so two servers
+ * never both take the same step.
+ */
+@Repository
+public class FilmStore {
+
+    /** Stored settings are read strictly: one that cannot be read is an error, never ignored. */
+    private static final JsonMapper JSON = JsonMapper.builder()
+            .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .build();
+
+    private static final RowMapper<Film> FILMS = (rs, i) -> new Film(
+            rs.getObject("id", UUID.class), rs.getObject("owner_id", UUID.class), rs.getString("title"),
+            JSON.readValue(rs.getString("input"), Film.Input.class), rs.getString("style"), rs.getString("frame"),
+            JSON.readValue(rs.getString("models"), Film.Models.class), rs.getInt("recipe_version"),
+            rs.getObject("ceiling_credits", Long.class),
+            Film.ScriptState.valueOf(rs.getString("script_state").toUpperCase(Locale.ROOT)),
+            rs.getString("narrator_voice"), strings(rs.getString("left_out")), rs.getString("failure_code"),
+            instant(rs, "failed_at"), rs.getObject("shoot_agreed_credits", Long.class),
+            instant(rs, "shoot_started_at"), instant(rs, "created_at"), instant(rs, "updated_at"));
+
+    private static final RowMapper<Film.Cast> CHARACTERS = (rs, i) -> new Film.Cast(
+            rs.getObject("id", UUID.class), rs.getInt("position"), rs.getString("script_key"), rs.getString("name"),
+            rs.getString("look"), rs.getString("voice"));
+
+    private static final RowMapper<Film.Place> PLACES = (rs, i) -> new Film.Place(rs.getObject("id", UUID.class),
+            rs.getInt("position"), rs.getString("script_key"), rs.getString("name"), rs.getString("look"));
+
+    private static final RowMapper<Film.Scene> SCENES = (rs, i) -> new Film.Scene(rs.getObject("id", UUID.class),
+            rs.getInt("position"), rs.getObject("place_id", UUID.class), rs.getInt("seconds"),
+            rs.getString("time_of_day"), rs.getString("summary"), rs.getString("picture_description"),
+            rs.getString("motion_description"),
+            Arrays.asList(JSON.readValue(rs.getString("character_ids"), UUID[].class)));
+
+    private static final RowMapper<Film.Line> LINES = (rs, i) -> new Film.Line(rs.getObject("id", UUID.class),
+            rs.getObject("scene_id", UUID.class), rs.getInt("position"), rs.getObject("speaker_id", UUID.class),
+            rs.getString("words"), rs.getString("manner"));
+
+    private static final RowMapper<FilmTake> TAKES = (rs, i) -> new FilmTake(
+            rs.getObject("id", UUID.class),
+            FilmTake.Kind.valueOf(rs.getString("item_kind").toUpperCase(Locale.ROOT)),
+            rs.getObject("item_id", UUID.class), rs.getInt("try_number"),
+            FilmTake.Status.valueOf(rs.getString("status").toUpperCase(Locale.ROOT)),
+            rs.getObject("run_id", UUID.class), rs.getString("failure_code"), rs.getString("failure_message"),
+            rs.getString("output_key") == null ? null : new FilmTake.Output(rs.getString("output_bucket"),
+                    rs.getString("output_key"), rs.getString("output_mime")),
+            rs.getObject("duration_ms", Integer.class), rs.getObject("credits", Long.class),
+            instant(rs, "created_at"), instant(rs, "finished_at"));
+
+    private final NamedParameterJdbcTemplate jdbc;
+
+    public FilmStore(NamedParameterJdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    /** False when the owner's request key already made a film, also in a race. */
+    public boolean insert(Film.New film) {
+        return jdbc.update("""
+                INSERT INTO film (id, owner_id, request_key, given_input, input, style, frame, models, recipe_version,
+                                  ceiling_credits, script_state, created_at, updated_at)
+                VALUES (:film, :owner, :key, CAST(:given AS jsonb), CAST(:input AS jsonb), :style, :frame,
+                        CAST(:models AS jsonb), :recipe, :ceiling, 'writing', :now, :now)
+                ON CONFLICT (owner_id, request_key) DO NOTHING""",
+                params("film", film.id()).addValue("owner", film.ownerId()).addValue("key", film.requestKey())
+                        .addValue("given", film.givenInput()).addValue("input", JSON.writeValueAsString(film.input()))
+                        .addValue("style", film.style()).addValue("frame", film.frame())
+                        .addValue("models", JSON.writeValueAsString(film.models()))
+                        .addValue("recipe", film.recipeVersion()).addValue("ceiling", film.ceilingCredits())
+                        .addValue("now", Timestamp.from(film.createdAt()))) == 1;
+    }
+
+    public Optional<UUID> findIdByRequestKey(UUID ownerId, String requestKey) {
+        return jdbc.queryForList("SELECT id FROM film WHERE owner_id = :owner AND request_key = :key",
+                params("owner", ownerId).addValue("key", requestKey), UUID.class).stream().findFirst();
+    }
+
+    /** A film of any owner; a caller acting for a member compares the owner. */
+    public Optional<Film> find(UUID filmId) {
+        return jdbc.query("SELECT * FROM film WHERE id = :film", params("film", filmId), FILMS).stream().findFirst();
+    }
+
+    public Film.Content content(Film film) {
+        MapSqlParameterSource of = params("film", film.id());
+        return new Film.Content(film,
+                jdbc.query("SELECT * FROM film_character WHERE film_id = :film ORDER BY position", of, CHARACTERS),
+                jdbc.query("SELECT * FROM film_place WHERE film_id = :film ORDER BY position", of, PLACES),
+                jdbc.query("SELECT * FROM film_scene WHERE film_id = :film ORDER BY position", of, SCENES),
+                jdbc.query("SELECT * FROM film_line WHERE film_id = :film ORDER BY position", of, LINES),
+                jdbc.query("SELECT * FROM film_take WHERE film_id = :film ORDER BY created_at, try_number", of,
+                        TAKES));
+    }
+
+    /**
+     * Takes the writing of a script, from nobody or from a holder whose claim is older than {@code staleBefore}, and
+     * counts the attempt. Gives the attempt's number, or empty when the writing was not taken.
+     */
+    public OptionalInt claimWriting(UUID filmId, UUID claim, Instant now, Instant staleBefore) {
+        return jdbc.queryForList("""
+                UPDATE film SET writing_claim = :claim, writing_claimed_at = :now, updated_at = :now,
+                                script_attempts = script_attempts + 1
+                WHERE id = :film AND script_state = 'writing'
+                  AND (writing_claimed_at IS NULL OR writing_claimed_at < :stale)
+                RETURNING script_attempts""",
+                params("film", filmId).addValue("claim", claim).addValue("now", Timestamp.from(now))
+                        .addValue("stale", Timestamp.from(staleBefore)), Integer.class)
+                .stream().mapToInt(Integer::intValue).findFirst();
+    }
+
+    /** Gives the claim back, only its holder's; {@code uncounted} takes the attempt off the count too. */
+    public void releaseWriting(UUID filmId, UUID claim, boolean uncounted, Instant now) {
+        jdbc.update("""
+                UPDATE film SET writing_claim = NULL, writing_claimed_at = NULL, updated_at = :now,
+                                script_attempts = script_attempts - :off
+                WHERE id = :film AND script_state = 'writing' AND writing_claim = :claim""",
+                params("film", filmId).addValue("claim", claim).addValue("off", uncounted ? 1 : 0)
+                        .addValue("now", Timestamp.from(now)));
+    }
+
+    /** Stores the script and every item of it at once, only for the holder of the claim. */
+    @Transactional
+    public boolean saveStoryboard(UUID filmId, UUID claim, Layout layout, Instant now) {
+        int rows = jdbc.update("""
+                UPDATE film SET script_state = 'written', title = :title, narrator_voice = :narrator,
+                                left_out = CAST(:leftOut AS jsonb), script = CAST(:script AS jsonb), updated_at = :now
+                WHERE id = :film AND script_state = 'writing' AND writing_claim = :claim""",
+                params("film", filmId).addValue("claim", claim).addValue("title", layout.title())
+                        .addValue("narrator", layout.narratorVoice())
+                        .addValue("leftOut", JSON.writeValueAsString(layout.leftOut()))
+                        .addValue("script", layout.scriptJson()).addValue("now", Timestamp.from(now)));
+        if (rows == 0) {
+            return false;
+        }
+        layout.characters().forEach(character -> jdbc.update("""
+                INSERT INTO film_character (id, film_id, position, script_key, name, look, voice)
+                VALUES (:id, :film, :position, :key, :name, :look, :voice)""",
+                params("film", filmId).addValue("id", character.id()).addValue("position", character.position())
+                        .addValue("key", character.key()).addValue("name", character.name())
+                        .addValue("look", character.look()).addValue("voice", character.voice())));
+        layout.places().forEach(place -> jdbc.update("""
+                INSERT INTO film_place (id, film_id, position, script_key, name, look)
+                VALUES (:id, :film, :position, :key, :name, :look)""",
+                params("film", filmId).addValue("id", place.id()).addValue("position", place.position())
+                        .addValue("key", place.key()).addValue("name", place.name())
+                        .addValue("look", place.look())));
+        layout.scenes().forEach(scene -> jdbc.update("""
+                INSERT INTO film_scene (id, film_id, position, place_id, seconds, time_of_day, summary,
+                                        picture_description, motion_description, character_ids)
+                VALUES (:id, :film, :position, :place, :seconds, :time, :summary, :picture, :motion,
+                        CAST(:characters AS jsonb))""",
+                params("film", filmId).addValue("id", scene.id()).addValue("position", scene.position())
+                        .addValue("place", scene.placeId()).addValue("seconds", scene.seconds())
+                        .addValue("time", scene.timeOfDay()).addValue("summary", scene.summary())
+                        .addValue("picture", scene.picture()).addValue("motion", scene.motion())
+                        .addValue("characters", JSON.writeValueAsString(scene.characterIds()))));
+        layout.lines().forEach(line -> jdbc.update("""
+                INSERT INTO film_line (id, film_id, scene_id, position, speaker_id, words, manner)
+                VALUES (:id, :film, :scene, :position, :speaker, :words, :manner)""",
+                params("film", filmId).addValue("id", line.id()).addValue("scene", line.sceneId())
+                        .addValue("position", line.position()).addValue("speaker", line.speakerId())
+                        .addValue("words", line.words()).addValue("manner", line.manner())));
+        return true;
+    }
+
+    /** Marks a film whose script will not be written, only for the holder of the claim. */
+    public boolean failScript(UUID filmId, UUID claim, String code, Instant now) {
+        return jdbc.update("""
+                UPDATE film SET script_state = 'failed', failure_code = :code, failed_at = :now, updated_at = :now,
+                                moving = FALSE
+                WHERE id = :film AND script_state = 'writing' AND writing_claim = :claim""",
+                params("film", filmId).addValue("claim", claim).addValue("code", code)
+                        .addValue("now", Timestamp.from(now))) == 1;
+    }
+
+    /** Records the accepted shoot of the owner's written film; false for any press after the first. */
+    public boolean markShootStarted(UUID ownerId, UUID filmId, long agreedCredits, Instant now) {
+        return jdbc.update("""
+                UPDATE film SET shoot_agreed_credits = :credits, shoot_started_at = :now, updated_at = :now,
+                                moving = TRUE
+                WHERE id = :film AND owner_id = :owner AND script_state = 'written' AND shoot_started_at IS NULL""",
+                params("film", filmId).addValue("owner", ownerId).addValue("credits", agreedCredits)
+                        .addValue("now", Timestamp.from(now))) == 1;
+    }
+
+    /**
+     * Records the total the owner agreed to for the storyboard ({@code shoot} false) or for the shoot, and sets the
+     * film moving again.
+     */
+    public void agree(UUID filmId, boolean shoot, long totalCredits, Instant now) {
+        jdbc.update("UPDATE film SET " + (shoot ? "shoot_agreed_credits" : "ceiling_credits") + " = :credits, "
+                + "updated_at = :now, moving = TRUE WHERE id = :film",
+                params("film", filmId).addValue("credits", totalCredits).addValue("now", Timestamp.from(now)));
+    }
+
+    /** As {@link #agree} and takes the next try of a failed item; false when another press already took it. */
+    @Transactional
+    public boolean retake(UUID filmId, boolean shoot, long totalCredits, FilmTake failed, Instant now) {
+        agree(filmId, shoot, totalCredits, now);
+        return startTake(filmId, failed.kind(), failed.itemId(), failed.tryNumber() + 1, now).isPresent();
+    }
+
+    /** Sends a failed script back to the writer; false when it is not failed (any more). */
+    public boolean rewriteScript(UUID filmId, Instant now) {
+        return jdbc.update("""
+                UPDATE film SET script_state = 'writing', writing_claim = NULL, writing_claimed_at = NULL,
+                                script_attempts = 0, failure_code = NULL, failed_at = NULL, updated_at = :now, moving = TRUE
+                WHERE id = :film AND script_state = 'failed'""",
+                params("film", filmId).addValue("now", Timestamp.from(now))) == 1;
+    }
+
+    /**
+     * The films the server still has something to do with, the longest unswept first, marked as swept at
+     * {@code now}. {@code updated_at} stays, so {@link #rest} still knows whether a press came in between.
+     */
+    public List<UUID> findMoving(int limit, Instant now) {
+        return jdbc.queryForList("""
+                UPDATE film SET swept_at = :now WHERE id IN (
+                    SELECT id FROM film WHERE moving ORDER BY swept_at NULLS FIRST, created_at LIMIT :limit)
+                RETURNING id""",
+                params("limit", limit).addValue("now", Timestamp.from(now)), UUID.class);
+    }
+
+    /**
+     * Leaves the film to its owner, unless a press touched it after {@code seenUpdatedAt}, the value the caller
+     * decided on.
+     */
+    public void rest(UUID filmId, Instant seenUpdatedAt) {
+        jdbc.update("UPDATE film SET moving = FALSE WHERE id = :film AND updated_at = :seen",
+                params("film", filmId).addValue("seen", Timestamp.from(seenUpdatedAt)));
+    }
+
+    /**
+     * The owner's films that may be waiting for {@code runId}: a try holds it, or a try was taken and its run not
+     * stored yet.
+     */
+    public List<UUID> findAwaiting(UUID ownerId, UUID runId) {
+        return jdbc.queryForList("""
+                SELECT DISTINCT f.id FROM film_take t JOIN film f ON f.id = t.film_id
+                WHERE f.owner_id = :owner AND t.finished_at IS NULL AND (t.run_id = :run OR t.run_id IS NULL)""",
+                params("owner", ownerId).addValue("run", runId), UUID.class);
+    }
+
+    /**
+     * Takes try number {@code tryNumber} of an item and gives the take's id. Empty when somebody else has that
+     * number or another try of the item is still open.
+     */
+    public Optional<UUID> startTake(UUID filmId, FilmTake.Kind kind, UUID itemId, int tryNumber, Instant now) {
+        UUID id = UUID.randomUUID();
+        int rows = jdbc.update("""
+                INSERT INTO film_take (id, film_id, item_kind, item_id, try_number, status, created_at)
+                VALUES (:take, :film, :kind, :item, :try, 'starting', :now)
+                ON CONFLICT DO NOTHING""",
+                params("film", filmId).addValue("take", id).addValue("kind", stored(kind)).addValue("item", itemId)
+                        .addValue("try", tryNumber).addValue("now", Timestamp.from(now)));
+        return rows == 1 ? Optional.of(id) : Optional.empty();
+    }
+
+    /**
+     * Records the run of a try, also of one given up while its start was still under way: a run that exists is paid
+     * for, so the try is settled from it. Such a try is open again, unless a newer try of the item is open; then it
+     * stays failed and unfinished until its run has ended. False when the try already has a run.
+     */
+    public boolean takeRunning(UUID takeId, UUID runId, Instant now) {
+        try {
+            return recordRun(takeId, runId, now);
+        } catch (DuplicateKeyException newerTryTakenMeanwhile) {
+            return recordRun(takeId, runId, now);
+        }
+    }
+
+    private boolean recordRun(UUID takeId, UUID runId, Instant now) {
+        MapSqlParameterSource of = params("take", takeId).addValue("run", runId).addValue("now", Timestamp.from(now));
+        int rows = jdbc.update("""
+                UPDATE film_take t SET run_id = :run, finished_at = NULL, credits = NULL,
+                    status = CASE WHEN EXISTS (
+                        SELECT 1 FROM film_take o WHERE o.item_id = t.item_id AND o.item_kind = t.item_kind
+                            AND o.id <> t.id AND o.status IN ('starting', 'running'))
+                        THEN 'failed' ELSE 'running' END
+                WHERE t.id = :take AND t.run_id IS NULL AND t.status IN ('starting', 'failed')""", of);
+        if (rows == 1) {
+            // A film that came to rest on the given-up try is moved again.
+            jdbc.update("UPDATE film SET moving = TRUE, updated_at = :now "
+                    + "WHERE id = (SELECT film_id FROM film_take WHERE id = :take)", of);
+        }
+        return rows == 1;
+    }
+
+    /** Gives up a try that has no run; false when it has one or has ended. */
+    public boolean failStart(UUID takeId, String code, Instant now) {
+        return jdbc.update("""
+                UPDATE film_take SET status = 'failed', failure_code = :code, credits = 0, finished_at = :now
+                WHERE id = :take AND status = 'starting'""",
+                params("take", takeId).addValue("code", code).addValue("now", Timestamp.from(now))) == 1;
+    }
+
+    /** Ends an open try, or one whose run was recorded after it was given up; false when it had already ended. */
+    public boolean settleTake(UUID takeId, FilmTake.Settled end, Instant now) {
+        FilmTake.Output output = end.output();
+        return jdbc.update("""
+                UPDATE film_take SET status = :status, failure_code = :code, failure_message = :message,
+                                     output_bucket = :bucket, output_key = :key, output_mime = :mime,
+                                     duration_ms = :duration, credits = :credits, finished_at = :now
+                WHERE id = :take AND (status IN ('starting', 'running')
+                                      OR run_id IS NOT NULL AND finished_at IS NULL)""",
+                params("take", takeId).addValue("status", stored(end.status())).addValue("code", end.failureCode())
+                        .addValue("message", end.failureMessage())
+                        .addValue("bucket", output == null ? null : output.bucket())
+                        .addValue("key", output == null ? null : output.objectKey())
+                        .addValue("mime", output == null ? null : output.mime())
+                        .addValue("duration", end.durationMs()).addValue("credits", end.credits())
+                        .addValue("now", Timestamp.from(now))) == 1;
+    }
+
+    private static MapSqlParameterSource params(String name, Object value) {
+        return new MapSqlParameterSource(name, value);
+    }
+
+    private static String stored(Enum<?> value) {
+        return value.name().toLowerCase(Locale.ROOT);
+    }
+
+    private static List<String> strings(String json) {
+        return json == null ? List.of() : Arrays.asList(JSON.readValue(json, String[].class));
+    }
+
+    private static Instant instant(ResultSet rs, String column) throws SQLException {
+        Timestamp stored = rs.getTimestamp(column);
+        return stored == null ? null : stored.toInstant();
+    }
+}

@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import base64
 import json
+import logging
 from collections.abc import Callable
+from dataclasses import replace
+from typing import Any, Literal
 
 from ...contracts.media_progress import VendorTaskReport
 from ...errors import PermanentError, StaleDelivery
@@ -44,6 +48,7 @@ from .checkpoints import (
     _VideoTaskContext,
 )
 from .media_helpers import _resolve_reference_images, _video_idempotency_key
+from .opening_frame import check_opening_frame, fit_opening_picture
 from .types import (
     _CLIP_FILENAME,
     ExecutionContext,
@@ -51,6 +56,8 @@ from .types import (
     ProviderOutcome,
     UnsupportedCapability,
 )
+
+log = logging.getLogger("flowcortex_provider_worker.vendor_jobs")
 
 # Providers that fetch the reference image themselves from a URL instead of taking its bytes.
 _URL_REFERENCE_PROVIDERS = frozenset({PROVIDER_SEEDANCE, PROVIDER_H3})
@@ -62,6 +69,18 @@ _DURATION_OVERRIDE_PROVIDERS = frozenset(
 )
 # Resolution and first-frame overrides (the MC clips) are narrower.
 _FULL_OVERRIDE_PROVIDERS = frozenset({"minimax", "wan", "fixture", PROVIDER_H3})
+
+# Providers that take a per-job shape and a fitted first frame.
+_FILM_PROVIDERS = frozenset({"fixture", PROVIDER_H3})
+
+# H3 shrinks a first frame of any other size and paints black borders and areas into the clip.
+_H3_OUTPUT_SIZES = {
+    ("9:16", "480p"): (480, 832),
+    ("9:16", "720p"): (768, 1344),
+    # Not measured: the portrait 480p size turned on its side.
+    ("16:9", "480p"): (832, 480),
+    ("16:9", "720p"): (1344, 768),
+}
 
 
 def _split_first_frame(
@@ -104,11 +123,20 @@ def _build_video_request(
             f"Provider '{provider}' does not support vertical_ad_clip_v2 "
             "overrides (durationSeconds/resolution/firstFrameKey)",
         )
+    aspect_ratio = payload.aspectRatio or base_identity.aspect_ratio
+    fit_first_frame = bool(payload.fitFirstFrame)
+    if provider not in _FILM_PROVIDERS and (
+        fit_first_frame or aspect_ratio != base_identity.aspect_ratio
+    ):
+        raise PermanentError(
+            "provider_capability_unavailable",
+            f"Provider '{provider}' does not support the aspectRatio and fitFirstFrame options",
+        )
     identity = VideoIdentity(
         base_identity.provider,
         base_identity.model,
         payload.durationSeconds or base_identity.duration_seconds,
-        base_identity.aspect_ratio,
+        aspect_ratio,
         payload.resolution or base_identity.resolution,
         base_identity.generate_audio,
     )
@@ -118,6 +146,11 @@ def _build_video_request(
     first_frame_bytes, first_frame_url, ref_images, ref_urls = _split_first_frame(
         job, payload.firstFrameKey, images, image_urls
     )
+    # Without this the first reference would silently stand in for the named picture.
+    if fit_first_frame and payload.firstFrameKey is not None and first_frame_bytes is None:
+        raise PermanentError(
+            "contract_violation", f"firstFrameKey '{payload.firstFrameKey}' names no input"
+        )
     request = VideoRequest(
         payload.prompt,
         payload.sourceRevisionId,
@@ -130,6 +163,8 @@ def _build_video_request(
         resolution=payload.resolution,
         first_frame_image_bytes=first_frame_bytes,
         first_frame_image_url=first_frame_url,
+        aspect_ratio=payload.aspectRatio,
+        fit_first_frame=fit_first_frame,
     )
     return identity, request
 
@@ -226,6 +261,25 @@ def _await_video_or_cancel(
         _cancel_on_no_capacity(task, task_id, exc.message, attached=attached)
 
 
+def _report_ended(
+    task: _VideoTaskContext,
+    task_id: str,
+    attached: VendorCandidate | None,
+    status: Literal["failed", "expired"],
+) -> None:
+    if attached is not None:
+        _report_verdict(task.context, attached, status)
+    elif task.ledger is not None:
+        task.context.report(
+            VendorTaskReport(
+                vendor=task.identity.provider,
+                model=task.identity.model,
+                vendorJobId=task_id,
+                status=status,
+            )
+        )
+
+
 def _await_video_with_replacement(
     task: _VideoTaskContext,
     task_id: str,
@@ -237,17 +291,7 @@ def _await_video_with_replacement(
     try:
         return _await_video_or_cancel(task, task_id, active_abort, attached=attached), task_id
     except VendorJobEnded as exc:
-        if attached is not None:
-            _report_verdict(task.context, attached, exc.status)
-        elif task.ledger is not None:
-            task.context.report(
-                VendorTaskReport(
-                    vendor=task.identity.provider,
-                    model=task.identity.model,
-                    vendorJobId=task_id,
-                    status=exc.status,
-                )
-            )
+        _report_ended(task, task_id, attached, exc.status)
         raise
     except VendorJobTimeout as exc:
         if attached is not None:
@@ -259,6 +303,101 @@ def _await_video_with_replacement(
         _report_verdict(task.context, attached, "gone")
         replacement_id = replace_task()
         return _await_video_or_cancel(task, replacement_id, active_abort), replacement_id
+
+
+def _sent_first_frame(request: VideoRequest) -> bytes | None:
+    """The picture H3 opens the clip on; mirrors `h3_adapter._image_content`."""
+    if request.first_frame_image_bytes:
+        return request.first_frame_image_bytes
+    return request.reference_images[0] if request.reference_images else None
+
+
+def _output_size(identity: VideoIdentity) -> tuple[int, int] | None:
+    return _H3_OUTPUT_SIZES.get((identity.aspect_ratio, identity.resolution.lower()))
+
+
+def _with_fitted_first_frame(request: VideoRequest, identity: VideoIdentity) -> VideoRequest:
+    """A `fit_first_frame` job sends one picture, inline at the output size, or fails here.
+
+    Any other job is returned unchanged.
+    """
+    if not request.fit_first_frame:
+        return request
+    size = _output_size(identity)
+    picture = _sent_first_frame(request)
+    fitted = fit_opening_picture(picture, size) if size and picture else None
+    if fitted is None:
+        raise PermanentError(
+            "input_rejected",
+            f"the first frame picture cannot be brought to the {identity.aspect_ratio} "
+            f"{identity.resolution} clip size",
+        )
+    return replace(
+        request,
+        reference_images=(),
+        reference_image_urls=(),
+        reference_image_bytes=None,
+        reference_image_url=None,
+        first_frame_image_bytes=fitted,
+        first_frame_image_url="data:image/jpeg;base64," + base64.b64encode(fitted).decode(),
+    )
+
+
+def _opens_broken(
+    task: _VideoTaskContext, request: VideoRequest, video: VideoArtifact, render: int
+) -> bool:
+    picture = _sent_first_frame(request) if task.identity.provider == PROVIDER_H3 else None
+    if picture is None:
+        return False
+    check = check_opening_frame(picture, video.body, task.context.abort)
+    log.log(
+        logging.INFO if check.verdict == "ok" else logging.WARNING,
+        "vendor_job outcome=opening_frame_%s vendor=%s vendorTaskId=%s brokenShare=%s render=%d",
+        check.verdict,
+        task.identity.provider,
+        video.provider_task_id,
+        "-" if check.share is None else f"{check.share:.3f}",
+        render,
+    )
+    return check.verdict == "broken"
+
+
+def _await_matching_video(
+    task: _VideoTaskContext,
+    task_id: str,
+    attached: VendorCandidate | None,
+    active_abort: WaitReportingAbort,
+    request: VideoRequest,
+    *,
+    replace_task: Callable[[VideoRequest], str],
+) -> tuple[VideoArtifact, str]:
+    """Waits for the clip. A `fit_first_frame` clip must open on the sent picture, with at most one
+    replacement in all.
+    """
+    if not request.fit_first_frame:
+        return _await_video_with_replacement(
+            task, task_id, attached, active_abort, replace_task=lambda: replace_task(request)
+        )
+    # shortcut: one replacement per delivery; count it in the checkpoint if crashes make it add up.
+    replaced = False
+    broken = 0
+    while True:
+        video, final_id = _await_video_with_replacement(
+            task, task_id, attached, active_abort, replace_task=lambda: replace_task(request)
+        )
+        if final_id != task_id:
+            attached, replaced = None, True
+        if not _opens_broken(task, request, video, render=2 if replaced else 1):
+            return video, final_id
+        broken += 1
+        _report_ended(task, final_id, attached, "failed")
+        if replaced:
+            raise PermanentError(
+                "provider_response_invalid",
+                "The opening frame of the clip did not match the sent picture"
+                + (" twice" if broken > 1 else ""),
+            )
+        task_id, attached, replaced = replace_task(request), None, True
 
 
 def _generate_video(
@@ -276,6 +415,8 @@ def _generate_video(
     fingerprint = (
         vendor_fingerprint(identity, adapter.vendor_scope(), request) if ledger else None
     )
+    # After the keys: they identify the ask by its original pictures.
+    sent_request = _with_fitted_first_frame(request, identity)
     session: JobControlSession | None = (
         context.control.open_session(job.runId, job.jobId, job.attempt, abort=context.abort)
         if context.control is not None
@@ -293,18 +434,19 @@ def _generate_video(
         task_id, attached = _acquire_video_task(
             task,
             resumed_task_id,
-            request,
+            sent_request,
             idempotency_key,
             fingerprint,
             session,
         )
-        video, task_id = _await_video_with_replacement(
+        video, task_id = _await_matching_video(
             task,
             task_id,
             attached,
             active_abort,
-            replace_task=lambda: _submit_and_checkpoint(
-                task, request, idempotency_key, fingerprint, session
+            sent_request,
+            replace_task=lambda replacement: _submit_and_checkpoint(
+                task, replacement, idempotency_key, fingerprint, session
             ),
         )
     finally:
@@ -330,14 +472,15 @@ def _generate_video(
     if ledger is not None and fingerprint is not None:
         data["fingerprint"] = fingerprint
         data["requestKey"] = ledger.requestKey
-    effective_duration = identity.duration_seconds
-    normalized = (
-        capabilities_pkg._normalize_video(video.body, context)
-        if effective_duration == 5
-        else capabilities_pkg._normalize_video(
-            video.body, context, duration_seconds=effective_duration
-        )
-    )
+    normalise_options: dict[str, Any] = {}
+    if identity.duration_seconds != 5:
+        normalise_options["duration_seconds"] = identity.duration_seconds
+    if request.fit_first_frame:
+        # The delivered size is kept, so a join that fills its frame shows no bars.
+        normalise_options["size"] = _output_size(identity)
+    elif request.aspect_ratio is not None:
+        normalise_options["aspect_ratio"] = request.aspect_ratio
+    normalized = capabilities_pkg._normalize_video(video.body, context, **normalise_options)
     manifest = json.dumps(data, ensure_ascii=False, sort_keys=True).encode()
     return ProviderOutcome(
         data=data,

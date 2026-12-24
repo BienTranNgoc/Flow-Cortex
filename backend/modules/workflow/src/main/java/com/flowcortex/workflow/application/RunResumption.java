@@ -19,7 +19,6 @@ import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.UnprocessableEntityException;
 import com.flowcortex.workflow.api.IterateStepConfig;
 import com.flowcortex.workflow.api.AdVideoWorkflow;
-import com.flowcortex.workflow.api.ComposedVideoWorkflow;
 import com.flowcortex.workflow.api.RunStartGuard.StartContext;
 import com.flowcortex.workflow.api.RunStartGuard.StepDef;
 import com.flowcortex.workflow.api.RunView;
@@ -140,6 +139,7 @@ public class RunResumption {
         WorkflowRun run = workflowRunRepository.findByIdAndOwnerId(runId, callerId)
                 .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.run.notFound", runId),
                         "workflow.run.notFound"));
+        SystemWorkflows.refuseFilmRunChange(run.getWorkflowId());
         List<RunStep> steps = runStepRepository.findByRunIdOrderByStepOrderAsc(runId);
         List<StepState> states = steps.stream()
                 .map(step -> new StepState(step.getId(), step.getStepOrder(), step.getType(), step.getStatus(),
@@ -303,6 +303,7 @@ public class RunResumption {
             throw new LocalizedStatusException(HttpStatus.BAD_REQUEST,
                     new LocalizedMessage("workflow.run.retry.adVideo"));
         }
+        SystemWorkflows.refuseFilmRunChange(original.getWorkflowId());
         List<RunStep> steps = runStepRepository.findByRunIdOrderByStepOrderAsc(runId);
         List<StepState> states = steps.stream()
                 .map(step -> new StepState(step.getId(), step.getStepOrder(), step.getType(), step.getStatus(),
@@ -315,8 +316,8 @@ public class RunResumption {
         }
         int from = ((RunResumeRules.Allowed) verdict).fromStepOrder();
 
-        // No member can see the composed video workflow: owning the run, checked above, is enough for its retry.
-        if (!ComposedVideoWorkflow.ID.equals(original.getWorkflowId())) {
+        // No member can see a system-made workflow: owning the run, checked above, is enough for its retry.
+        if (!SystemWorkflows.isSystemMade(original.getWorkflowId())) {
             workflowRepository.findVisibleTo(original.getWorkflowId(), callerId)
                     .orElseThrow(() -> new NotFoundException(
                             new LocalizedMessage("workflow.notFound", original.getWorkflowId()), "workflow.notFound"));
@@ -356,8 +357,8 @@ public class RunResumption {
                     callerId, original.getInput(), options, Instant.now())
                     .withRepeatConfirmedAt(acknowledgeRepeat ? now : null)
                     .withInputValues(original.getInputValues());
-            if (ComposedVideoWorkflow.ID.equals(original.getWorkflowId())) {
-                // Every composed video shares one workflow name, so the title is what tells them apart.
+            if (SystemWorkflows.isSystemMade(original.getWorkflowId())) {
+                // Every run of a system-made workflow shares its name, so the title is what tells them apart.
                 unsaved.rename(original.getTitle());
             }
             WorkflowRun created = workflowRunRepository.save(unsaved);

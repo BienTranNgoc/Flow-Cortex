@@ -1,0 +1,166 @@
+import type { Film } from '@flow-cortex/api-client';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useParams } from 'react-router-dom';
+import { BusyRegion } from '../../app/BusyRegion';
+import { Skeleton } from '../../app/Skeleton';
+import { StatusBlock } from '../../app/StatusBlock';
+import { invalidateBalance } from '../credits/useBalance';
+import { FilmCost } from './FilmCost';
+import { FilmDraftingCard } from './FilmDraftingCard';
+import { FilmHeader } from './FilmHeader';
+import { failedScene, failureText, filmLang, statusText } from './filmModel';
+import { FilmPanel } from './FilmPanel';
+import { FilmPlayer } from './FilmPlayer';
+import { FilmStopNotes } from './FilmStopNotes';
+import { FilmStrip } from './FilmStrip';
+import { isGone, useFilmPress, useFilmQuery } from './useFilm';
+import './film.css';
+
+/** Starting one video or line stops the others; a muted one neither stops nor is stopped. */
+function onlyOneSounds(event: SyntheticEvent<HTMLDivElement>) {
+  const started = event.target as HTMLMediaElement;
+  if (started.muted) return;
+  event.currentTarget.querySelectorAll<HTMLMediaElement>('audio, video').forEach((media) => {
+    if (media !== started && !media.muted && !media.paused) media.pause();
+  });
+}
+
+/** What is announced: each status change once, never the status found on opening. */
+function useAnnouncement(film: Film) {
+  const { t } = useTranslation();
+  const failure = film.failureCode ? failureText(film.failureCode, t) : '';
+  const now = [statusText({ ...film, progress: { ...film.progress, clipsDone: 0 } }, t), failure]
+    .filter(Boolean)
+    .join('. ');
+  const [said, setSaid] = useState({ now, text: '' });
+  if (said.now !== now) setSaid({ now, text: now });
+  return said.text;
+}
+
+function FilmView({ film, read }: Readonly<{ film: Film; read: () => Promise<Film | undefined> }>) {
+  const { t } = useTranslation();
+  // `undefined` until the member picks: the page then opens where the film rests.
+  const [choice, setChoice] = useState<number | null>();
+  const picked = choice === undefined ? failedScene(film) : choice;
+  const pressing = useFilmPress(film.id);
+  const title = useRef<HTMLHeadingElement>(null);
+  const player = useRef<HTMLDivElement>(null);
+  const focused = useRef<Element | null>(null);
+  const announcement = useAnnouncement(film);
+  const queryClient = useQueryClient();
+  const done = film.status === 'DONE';
+  const onExpired = () => void read();
+
+  // The balance beside the price is read again whenever the film spent or moved on.
+  useEffect(() => {
+    void invalidateBalance(queryClient);
+  }, [queryClient, film.spentCredits, film.status]);
+
+  // A film that becomes done goes to the whole film.
+  useEffect(() => {
+    if (done) setChoice(undefined);
+  }, [done]);
+
+  // A focused button that went away hands the focus to the film's name, not to the page body.
+  useEffect(() => {
+    const last = focused.current;
+    if (last && !last.isConnected && document.activeElement === document.body) {
+      title.current?.focus({ preventScroll: true });
+    }
+  }, [film]);
+
+  const pick = (index: number) => {
+    setChoice(done && picked === index ? null : index);
+    player.current?.scrollIntoView?.({ block: 'nearest' });
+  };
+
+  const board = film.status !== 'DRAFTING' && film.scenes.length > 0;
+  return (
+    <div
+      className="film-page"
+      onPlayCapture={onlyOneSounds}
+      onFocus={(event) => (focused.current = event.target)}
+    >
+      <FilmHeader film={film} titleRef={title} pressing={pressing} onRead={read} />
+      <p className="visually-hidden" role="status">
+        {announcement}
+      </p>
+      {pressing.problem && (
+        <div role="alert" className="film-note film-note--bad">
+          <p>{pressing.problem.message}</p>
+          {pressing.problem.credits && (
+            <Link to="/billing/topup" className="action-link">
+              {t('film.action.addCredits')}
+            </Link>
+          )}
+        </div>
+      )}
+      {film.leftOut.length > 0 && board && (
+        <div className="film-note">
+          <p>
+            {t('film.page.leftOut')} <span lang={filmLang(film)}>{film.leftOut.join('; ')}</span>
+          </p>
+        </div>
+      )}
+      {film.status === 'DRAFTING' ? (
+        <FilmDraftingCard film={film} />
+      ) : (
+        <FilmStopNotes film={film} />
+      )}
+      {board && (
+        <div className="film-work">
+          <div className="film-stage">
+            <div ref={player}>
+              <FilmPlayer
+                film={film}
+                picked={picked}
+                onWhole={() => setChoice(null)}
+                onExpired={onExpired}
+              />
+            </div>
+            <FilmStrip film={film} selected={picked} onPick={pick} onExpired={onExpired} />
+            <FilmCost film={film} />
+          </div>
+          <FilmPanel film={film} selected={picked ?? 0} onOpen={pick} onExpired={onExpired} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FilmById({ id }: Readonly<{ id: string }>) {
+  const { t } = useTranslation();
+  const query = useFilmQuery(id);
+  const read = async () => (await query.refetch()).data;
+  if (isGone(query.error)) {
+    return (
+      <StatusBlock
+        kind="empty"
+        message={t('film.page.notFound')}
+        action={{ label: t('film.page.newFilm'), to: '/films' }}
+      />
+    );
+  }
+  if (query.data) return <FilmView film={query.data} read={read} />;
+  if (query.isError) {
+    return (
+      <StatusBlock
+        kind="error"
+        message={t('film.page.readFailed')}
+        action={{ label: t('film.page.retry'), onClick: () => void query.refetch() }}
+      />
+    );
+  }
+  return (
+    <BusyRegion label={t('film.loading')}>
+      <Skeleton shape="card" count={2} />
+    </BusyRegion>
+  );
+}
+
+export function FilmPage() {
+  const { id = '' } = useParams();
+  return <FilmById key={id} id={id} />;
+}

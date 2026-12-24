@@ -545,6 +545,8 @@
     "body": "Nội dung gửi",
     "bodyFromInput": "Lấy nội dung gửi từ đầu vào",
     "child": "Bước con",
+    "clipSeconds": "Độ dài từng clip (giây)",
+    "fit": "Cách đặt clip vào khung",
     "concurrency": "Số mục chạy song song",
     "config": "Cấu hình",
     "connector": "Kết nối",
@@ -654,6 +656,10 @@
     }
   },
   "paramChoices": {
+    "concat_video": {
+      "pad": "Giữ cả hình, thêm viền đen",
+      "cover": "Lấp đầy khung, cắt phần thừa"
+    },
     "table": {
       "compute": {
         "eq": "bằng",

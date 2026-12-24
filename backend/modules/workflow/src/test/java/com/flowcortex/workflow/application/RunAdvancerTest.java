@@ -1301,6 +1301,18 @@ class RunAdvancerTest {
         verify(runStepRepository, never()).failIfRunning(any(), any(), anyShort(), any(), any(), any());
     }
 
+    @Test
+    void speechLongerThanTenSecondsCompletesInAFilmRun() {
+        RunStep step = speechStepOf(com.flowcortex.workflow.api.FilmWorkflow.ID);
+        when(runStepRepository.completeIfRunning(any(), any(), anyShort(), any(), any(), any())).thenReturn(1);
+        when(runStepRepository.countTopLevelNotCompleted(runId)).thenReturn(0L);
+
+        advancer.onRemoteCompleted(new MediaJobCompleted(result(step, MediaResult.Status.COMPLETED, null,
+                speechData("durationMs", 24_000), null)));
+
+        verify(runStepRepository, never()).failIfRunning(any(), any(), anyShort(), any(), any(), any());
+    }
+
     /** An Ad Video run of either kind and a member's own workflow; a dubbing run voices with tts, not this step. */
     @ParameterizedTest
     @MethodSource("tenSecondWorkflows")

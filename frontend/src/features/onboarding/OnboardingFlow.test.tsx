@@ -23,6 +23,7 @@ const FEATURES = {
   emailDelivery: false,
   slackDelivery: false,
   simulatedTopups: false,
+  filmStudio: false,
 };
 
 const ANSWERED = {

@@ -1,0 +1,182 @@
+{
+  "closed": "Xưởng Phim chưa mở cho tài khoản này.",
+  "loading": "Đang tải phim",
+  "start": {
+    "title": "Hôm nay bạn muốn kể chuyện gì?",
+    "lede": "Viết vài câu. Bạn xem bảng phân cảnh trước, rồi mới quay.",
+    "story": "Câu chuyện",
+    "placeholder": "Ví dụ: Một cô bé mang ngọn đèn ra bến sông trong đêm mưa…",
+    "options": "Phong cách và khung hình",
+    "style": "Phong cách: hoạt hình 3D",
+    "frame": "Khung hình: ngang 16:9",
+    "submit": "Làm bảng phân cảnh",
+    "sending": "Đang gửi câu chuyện",
+    "needStory": "Hãy kể câu chuyện của bạn trước.",
+    "tooLong": "Câu chuyện quá dài. Hãy bớt {{count, number}} ký tự.",
+    "boardPrice": "Bảng phân cảnh khoảng {{price}} điểm.",
+    "secondPrice": "Khi quay, mỗi giây phim khoảng {{price}} điểm.",
+    "provider": "Câu chuyện của bạn được gửi tới nhà cung cấp mô hình AI bên ngoài để viết kịch bản, vẽ hình và đọc lời thoại.",
+    "lost": "Chưa chắc phim đã được tạo. Bạn cứ bấm lại: cùng một lần gửi không bao giờ tạo hai phim.",
+    "examples": "Truyện gợi ý"
+  },
+  "ideas": {
+    "lamp": {
+      "title": "Ngọn đèn bến sông",
+      "story": "Đêm mưa, bé Mây mang ngọn đèn dầu ra bến sông chờ ông chèo đò về. Gió tắt đèn, con vịt tên Mực dẫn em đi xin lửa qua ba nhà hàng xóm."
+    },
+    "kite": {
+      "title": "Con diều biết nói",
+      "story": "Cậu bé Tí làm con diều bằng giấy báo cũ. Khi bay lên, diều kể lại những tin vui nó đọc được cho cả xóm nghe."
+    },
+    "bakery": {
+      "title": "Lò bánh lúc bốn giờ",
+      "story": "Bà Năm dậy nhóm lò bánh mì từ bốn giờ sáng. Một chú mèo lạc chui vào tiệm và học cách canh mẻ bánh đầu tiên cùng bà."
+    },
+    "robot": {
+      "title": "Người máy trồng rau",
+      "story": "Một người máy nhỏ được giao chăm vườn rau trên sân thượng. Nó chưa biết mưa là gì, cho tới chiều đầu tiên trời đổ cơn giông."
+    }
+  },
+  "page": {
+    "back": "Về Xưởng Phim",
+    "untitled": "Phim chưa có tên",
+    "scenes": "{{count, number}} cảnh",
+    "seconds": "{{count, number}} giây",
+    "spent": "Đã dùng {{price}} điểm",
+    "balance": "Còn {{price}} điểm",
+    "notFound": "Không có phim này.",
+    "newFilm": "Làm phim mới",
+    "readFailed": "Chưa đọc được phim.",
+    "retry": "Thử lại",
+    "leftOut": "Kịch bản đã bỏ bớt:"
+  },
+  "status": {
+    "DRAFTING": "Đang làm bảng phân cảnh",
+    "STORYBOARD": "Chờ bạn duyệt",
+    "partShot": "Đã quay {{done, number}} trên {{total, number}} cảnh",
+    "SHOOTING": "Đang quay",
+    "FINISHING": "Đang ghép phim",
+    "DONE": "Đã xong",
+    "FAILED": "Chưa làm được"
+  },
+  "action": {
+    "storyboard": "Làm tiếp bảng phân cảnh",
+    "shoot": "Quay phim {{seconds, number}} giây",
+    "resume": "Làm tiếp",
+    "resumeShoot": "Quay tiếp",
+    "resumeFinish": "Ghép lại phim",
+    "rewrite": "Viết lại kịch bản",
+    "download": "Tải phim",
+    "noPrice": "Chưa bấm được vì chưa biết giá lúc này.",
+    "sending": "Đang gửi yêu cầu.",
+    "priceChanged": "Giá đã thay đổi. Hãy xem giá mới rồi bấm lại.",
+    "failed": "Yêu cầu chưa thực hiện được. Bạn có thể bấm lại.",
+    "addCredits": "Nạp điểm",
+    "points": "{{price}} điểm"
+  },
+  "drafting": {
+    "title": "Đang làm bảng phân cảnh",
+    "lede": "Xong là trang tự mở bảng cho bạn xem. Bạn có thể đóng trang.",
+    "script": "Viết kịch bản",
+    "characters": "Vẽ nhân vật",
+    "places": "Vẽ bối cảnh",
+    "pictures": "Vẽ hình các cảnh",
+    "lines": "Đọc lời thoại",
+    "done": "Xong",
+    "waiting": "Chờ",
+    "running": "Đang làm",
+    "count": "{{done, number}}/{{total, number}}",
+    "notShot": "Chưa quay cảnh nào. Bạn xem bảng phân cảnh rồi mới quay."
+  },
+  "cost": {
+    "toFilm": "Từ bảng phân cảnh tới phim",
+    "rest": "Phần còn lại",
+    "restBoard": "Phần còn lại của bảng phân cảnh",
+    "shootApart": "Quay phim được tính giá riêng.",
+    "shootApartPrice": "Quay phim được tính giá riêng: {{price}} điểm.",
+    "clips": "Quay {{count, number}} cảnh, tổng {{seconds, number}} giây",
+    "finishing": "Hoàn thiện: ghép tiếng và nối phim",
+    "boardCheck": "Hãy xem giá trước khi làm tiếp bảng phân cảnh.",
+    "boardUnknown": "Hiện chưa biết giá phần còn lại của bảng phân cảnh.",
+    "total": "Tổng, tối đa",
+    "have": "Bạn đang có",
+    "after": "Còn lại sau đó, ít nhất",
+    "short": "Còn thiếu",
+    "points": "{{price}} điểm",
+    "shot": "Đã quay {{done, number}} trên {{total, number}} cảnh. Giá gồm phần còn lại và ghép phim.",
+    "stopped": "Đã dừng khi còn {{count, number}} cảnh chưa quay. Các cảnh đã quay được giữ nguyên, bạn quay tiếp lúc nào cũng được.",
+    "kept": "Mọi phần đã làm xong được giữ nguyên.",
+    "boardOver": "Bảng phân cảnh tốn hơn mức bạn đã đồng ý. Xem giá phần còn lại rồi bấm làm tiếp."
+  },
+  "progress": {
+    "label": "Tiến độ quay",
+    "shot": "Đã quay {{done, number}} trên {{total, number}} cảnh",
+    "running": "{{count, number}} cảnh đang quay",
+    "failed": "{{count, number}} cảnh chưa quay được",
+    "close": "Bạn có thể đóng trang, phim vẫn quay tiếp.",
+    "finishing": "Đang ghép phim"
+  },
+  "player": {
+    "label": "Màn hình xem phim",
+    "play": "Phát",
+    "pause": "Tạm dừng",
+    "mute": "Tắt tiếng",
+    "unmute": "Bật tiếng",
+    "position": "Vị trí phát",
+    "time": "{{current}} trên {{total}}",
+    "whole": "Xem cả phim",
+    "board": "Bảng phân cảnh, cảnh {{n}}",
+    "film": "Cả phim",
+    "clip": "Clip cảnh {{n}}",
+    "noPicture": "Chưa có hình"
+  },
+  "strip": {
+    "label": "Các cảnh",
+    "scene": "Cảnh {{n}}",
+    "drawing": "Đang vẽ",
+    "drawFailed": "Chưa vẽ được",
+    "lineFailed": "Chưa đọc được",
+    "shooting": "Đang quay",
+    "shot": "Đã quay",
+    "shootFailed": "Chưa quay được",
+    "waiting": "Chưa quay"
+  },
+  "times": {
+    "morning": "buổi sáng",
+    "noon": "buổi trưa",
+    "afternoon": "buổi chiều",
+    "sunset": "hoàng hôn",
+    "night": "ban đêm"
+  },
+  "tabs": {
+    "label": "Chi tiết phim",
+    "scene": "Cảnh",
+    "script": "Kịch bản",
+    "cast": "Vai và bối cảnh"
+  },
+  "panel": {
+    "lines": "Lời thoại",
+    "noLines": "Cảnh này không có lời thoại.",
+    "narrator": "Người dẫn chuyện",
+    "voice": "giọng {{voice}}",
+    "listen": "Nghe",
+    "stop": "Dừng",
+    "listenTo": "Nghe câu của {{who}}, cảnh {{n}}",
+    "stopOf": "Dừng câu của {{who}}, cảnh {{n}}",
+    "noSound": "Chưa có tiếng",
+    "open": "Mở cảnh",
+    "openScene": "Mở cảnh {{n}}",
+    "characters": "Nhân vật",
+    "places": "Bối cảnh",
+    "inScenes": "Cảnh {{list}}"
+  },
+  "failure": {
+    "script_rejected": "Chưa viết được kịch bản đạt yêu cầu. Hãy thử lại hoặc viết câu chuyện khác.",
+    "story_refused": "Người viết kịch bản từ chối câu chuyện này.",
+    "writer_busy": "Người viết kịch bản đang bận. Hãy thử lại sau.",
+    "writer_unavailable": "Hiện chưa dùng được người viết kịch bản.",
+    "insufficient_credits": "Không đủ điểm để làm tiếp.",
+    "picture_unfit": "Có hình cảnh không dùng để quay được. Làm tiếp để vẽ lại hình đó.",
+    "code": "{{sentence}} Mã lỗi: {{code}}."
+  }
+}

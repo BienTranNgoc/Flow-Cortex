@@ -1,0 +1,42 @@
+package com.flowcortex.film.domain;
+
+import java.util.List;
+
+/** The numbers of a script. The writer's schema, both instructions and the answer check read them from here. */
+public final class ScriptRules {
+
+    public static final int RECIPE_VERSION = 1;
+
+    public static final int MAX_CHARACTERS = 6;
+    public static final int MAX_PLACES = 8;
+    public static final int MIN_SCENES = 4;
+    public static final int MAX_SCENES = 21;
+    public static final int MAX_LINES = 40;
+    public static final int MIN_SCENE_SECONDS = 4;
+    public static final int MAX_SCENE_SECONDS = 8;
+
+    public static final int MAX_KEY = 40;
+    public static final int MAX_SUMMARY = 160;
+    public static final int MAX_LINE = 240;
+    public static final int MAX_MANNER = 40;
+    public static final int MAX_TITLE = 120;
+    public static final int MAX_NAME = 80;
+    public static final int MAX_DESCRIPTION = 800;
+    public static final int MAX_LEFT_OUT = 10;
+
+    /** The most syllables of one line in a scene of 4, 5, 6, 7 and 8 seconds; one fewer for each further line. */
+    public static final List<Integer> SYLLABLES = List.of(8, 10, 12, 15, 17);
+
+    public static final int USUAL_MIN_FILM_SECONDS = 60;
+    public static final int USUAL_MAX_FILM_SECONDS = 150;
+    public static final int LOWEST_WISHED_SECONDS = 15;
+    public static final int HIGHEST_WISHED_SECONDS = 170;
+
+    public static final List<String> TIMES = List.of("morning", "noon", "afternoon", "sunset", "night");
+
+    /** The speaker who is heard and never seen. */
+    public static final String NARRATOR = "narrator";
+
+    private ScriptRules() {
+    }
+}

@@ -22,8 +22,11 @@ import org.springframework.transaction.annotation.Transactional;
  */
 public interface WorkflowRunRepository extends JpaRepository<WorkflowRun, UUID> {
 
+    /** A film's many runs are shown through the film, so no member list, count or result holds one. */
+    String NOT_FILM_RUN = "r.workflowId <> :#{T(com.flowcortex.workflow.api.FilmWorkflow).ID}";
+
     /** The one JPQL predicate that decides which runs are member results; every result query uses it. */
-    String MEMBER_RESULT_RUN = "r.status = com.flowcortex.workflow.domain.RunStatus.COMPLETED";
+    String MEMBER_RESULT_RUN = "r.status = com.flowcortex.workflow.domain.RunStatus.COMPLETED AND " + NOT_FILM_RUN;
 
     /** The owner's run; a soft-deleted run is not found, so every owner-scoped caller answers 404 for it. */
     @Query("SELECT r FROM WorkflowRun r WHERE r.id = :id AND r.ownerId = :ownerId AND r.deletedAt IS NULL")
@@ -45,7 +48,7 @@ public interface WorkflowRunRepository extends JpaRepository<WorkflowRun, UUID> 
      */
     @Query(value = "SELECT new com.flowcortex.workflow.infrastructure.RunHistoryRow(r, w.name) "
             + "FROM WorkflowRun r JOIN Workflow w ON w.id = r.workflowId "
-            + "WHERE r.ownerId = :ownerId AND r.deletedAt IS NULL "
+            + "WHERE r.ownerId = :ownerId AND r.deletedAt IS NULL AND " + NOT_FILM_RUN + " "
             + "AND (:status IS NULL OR r.status = :status) "
             + "AND (:workflowId IS NULL OR r.workflowId = :workflowId) "
             + "AND (cast(:startedFrom as Instant) IS NULL OR r.startedAt >= :startedFrom) "
@@ -53,7 +56,7 @@ public interface WorkflowRunRepository extends JpaRepository<WorkflowRun, UUID> 
             + "AND (:favoriteOnly = false OR r.favorite = true) "
             + "ORDER BY r.startedAt DESC, r.id DESC",
             countQuery = "SELECT count(r) FROM WorkflowRun r "
-                    + "WHERE r.ownerId = :ownerId AND r.deletedAt IS NULL "
+                    + "WHERE r.ownerId = :ownerId AND r.deletedAt IS NULL AND " + NOT_FILM_RUN + " "
                     + "AND (:status IS NULL OR r.status = :status) "
                     + "AND (:workflowId IS NULL OR r.workflowId = :workflowId) "
                     + "AND (cast(:startedFrom as Instant) IS NULL OR r.startedAt >= :startedFrom) "
@@ -67,7 +70,7 @@ public interface WorkflowRunRepository extends JpaRepository<WorkflowRun, UUID> 
     /** Every workflow the owner has a live run of, once each, by name; a deleted workflow is kept. */
     @Query("SELECT DISTINCT new com.flowcortex.workflow.infrastructure.WorkflowChoice(w.id, w.name) "
             + "FROM WorkflowRun r JOIN Workflow w ON w.id = r.workflowId "
-            + "WHERE r.ownerId = :ownerId AND r.deletedAt IS NULL ORDER BY w.name, w.id")
+            + "WHERE r.ownerId = :ownerId AND r.deletedAt IS NULL AND " + NOT_FILM_RUN + " ORDER BY w.name, w.id")
     List<WorkflowChoice> findHistoryWorkflows(@Param("ownerId") UUID ownerId, Pageable page);
 
     /** The owner's live runs that have not finished, newest start first (the tray's active bucket). */
@@ -76,7 +79,7 @@ public interface WorkflowRunRepository extends JpaRepository<WorkflowRun, UUID> 
             + "WHERE r.ownerId = :ownerId AND r.deletedAt IS NULL AND r.status IN ("
             + "com.flowcortex.workflow.domain.RunStatus.RUNNING, "
             + "com.flowcortex.workflow.domain.RunStatus.WAITING_APPROVAL, "
-            + "com.flowcortex.workflow.domain.RunStatus.CANCELLING) "
+            + "com.flowcortex.workflow.domain.RunStatus.CANCELLING) AND " + NOT_FILM_RUN + " "
             + "ORDER BY r.startedAt DESC, r.id DESC")
     List<RunHistoryRow> findTrayActive(@Param("ownerId") UUID ownerId, Pageable page);
 
@@ -87,14 +90,15 @@ public interface WorkflowRunRepository extends JpaRepository<WorkflowRun, UUID> 
             + "com.flowcortex.workflow.domain.RunStatus.COMPLETED, "
             + "com.flowcortex.workflow.domain.RunStatus.ERROR, "
             + "com.flowcortex.workflow.domain.RunStatus.CANCELLED) "
-            + "AND r.finishedAt >= :finishedSince ORDER BY r.finishedAt DESC, r.id DESC")
+            + "AND r.finishedAt >= :finishedSince AND " + NOT_FILM_RUN + " ORDER BY r.finishedAt DESC, r.id DESC")
     List<RunHistoryRow> findTrayRecent(@Param("ownerId") UUID ownerId, @Param("finishedSince") Instant finishedSince,
             Pageable page);
 
     /** The owner's runs started at or after {@code since}, deleted ones included: their credits were spent. */
     @Query("SELECT new com.flowcortex.workflow.infrastructure.RunUsageRow(r.id, r.workflowId, w.name, r.status, "
             + "r.startedAt) FROM WorkflowRun r JOIN Workflow w ON w.id = r.workflowId "
-            + "WHERE r.ownerId = :ownerId AND r.startedAt >= :since ORDER BY r.startedAt DESC, r.id DESC")
+            + "WHERE r.ownerId = :ownerId AND r.startedAt >= :since AND " + NOT_FILM_RUN + " "
+            + "ORDER BY r.startedAt DESC, r.id DESC")
     List<RunUsageRow> findUsageRows(@Param("ownerId") UUID ownerId, @Param("since") Instant since);
 
     boolean existsByOwnerIdAndStatus(UUID ownerId, RunStatus status);

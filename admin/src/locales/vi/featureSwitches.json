@@ -68,6 +68,10 @@
     "simulatedTopups": {
       "label": "Nạp credit thử nghiệm",
       "help": "Thành viên có thể mua credit bằng chuyển khoản VietQR thử nghiệm. Không có tiền thật."
+    },
+    "filmStudio": {
+      "label": "Xưởng phim",
+      "help": "Thành viên có thể làm phim từ một câu chuyện. Tắt thì không tạo phim mới; phim đã bắt đầu vẫn được làm xong."
     }
   }
 }

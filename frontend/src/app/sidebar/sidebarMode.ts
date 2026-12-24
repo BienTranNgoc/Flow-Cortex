@@ -37,11 +37,13 @@ export function useSidebarMode() {
 }
 
 /**
- * The mode the shell shows. Chat has a list of its own, so there the sidebar starts as the rail;
- * a toggle in chat holds until the app reloads and leaves the stored choice alone.
+ * The mode the shell shows. Chat has a list of its own and a film page needs the width, so there the
+ * sidebar starts as the rail; a toggle there holds until the app reloads and leaves the stored
+ * choice alone. `inChat` is true on both.
  */
 export function useShownSidebarMode(stored: SidebarMode, pathname: string) {
-  const inChat = pathname === '/chat' || pathname.startsWith('/chat/');
+  const inChat =
+    pathname === '/chat' || pathname.startsWith('/chat/') || /^\/films\/./.test(pathname);
   const [chatMode, setChatMode] = useState<SidebarMode>('rail');
   const toggleInChat = useCallback(
     () => setChatMode((mode) => (mode === 'pinned' ? 'rail' : 'pinned')),
