@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { imageFileProblem } from '../../workflow/ad-video/adVideoUpload';
+import { imageUploadName } from '../../workflow/imageUploadName';
 import { startProblem } from '../../workflow/startProblem';
 import { uploadFile } from '../../workflow/uploadFile';
 import { useCreateUploadMutation } from '../../workflow/useWorkflows';
@@ -52,7 +53,10 @@ export function useAttachments(max: number): Attachments {
   const upload = useCallback(
     async (localId: number, file: File) => {
       try {
-        const grant = await requestUpload({ fileName: file.name, size: file.size });
+        const grant = await requestUpload({
+          fileName: await imageUploadName(file),
+          size: file.size,
+        });
         await uploadFile(grant.url, file, grant.headers, () => undefined);
         patch(localId, { status: 'ready', uploadId: grant.uploadId });
       } catch (error) {

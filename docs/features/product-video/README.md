@@ -32,6 +32,10 @@ Khung xem trước 9:16 hiển thị toàn bộ ảnh sản phẩm đầu tiên.
 - Khi Admin bật `image.inspect`, AI xem ảnh theo vai trò và đối chiếu thông tin sản phẩm hoặc bối cảnh. Cảnh báo mở dialog Nodi, cho phép quay về ảnh hoặc **Vẫn tiếp tục**. Nếu AI chưa kiểm tra được, thành viên có thể **Thử lại**. Lỗi tệp phải được sửa trước khi tạo. Bước kiểm tra không tạo lượt chạy hoặc trừ tín dụng tạo video. [Ca kiểm thử](testing.md#pv-input-01)
 - Migration `V2026.12.21.201` bật `image.inspect` trên cả cơ sở dữ liệu mới và cơ sở dữ liệu đã áp dụng `V2026.12.21.200`. Sau đó, quản trị viên có thể tắt trong AI Catalog và kiểm tra tệp vẫn hoạt động. LLM slot `image-inspection` mặc định dùng model Ollama cục bộ, không cần khóa; đổi model bằng `FLOWCORTEX_IMAGE_INSPECTION_MODELS`. Mỗi yêu cầu có 16 giây cho AI, nên máy chạy model chỉ bằng CPU có thể trả "chưa kiểm tra được".
 
+## Bối cảnh và góc quay của mẫu Showroom
+
+Khi thành viên không chọn bối cảnh, không ghi chú và không gửi ảnh bối cảnh, storyboard Showroom lấy bối cảnh, màu sắc và ánh sáng từ ảnh sản phẩm đầu tiên. Video chỉ quay các mặt sản phẩm có trong ảnh: nếu không ảnh nào chụp mặt sau thì máy quay và sản phẩm không xoay tới mặt sau. Đây là chỉ dẫn gửi cho mô hình, không phải bảo đảm về video tạo ra. [Ca kiểm thử](testing.md#pv-ut-15)
+
 ## Ảnh gửi tới dịch vụ H3
 
 Khi `VIDEO_PROVIDER=h3`, worker gửi mọi ảnh của bước tạo clip dưới dạng liên kết ký sẵn, hết hạn sau đúng thời gian chạy tối đa của tác vụ clip và không quá một giờ ([PV-UT-14](testing.md#pv-ut-14)). Ảnh được chỉ định bằng `firstFrameKey` (keyframe của mẫu MC) là khung hình đầu, các ảnh còn lại là ảnh tham chiếu. Khi không có `firstFrameKey`, ảnh sản phẩm đầu tiên là khung hình đầu. Dịch vụ nhận tối đa 9 ảnh tham chiếu và không có độ phân giải `768p`; yêu cầu vượt các giới hạn này bị từ chối với `contract_violation` trước khi gọi dịch vụ. Clip H3 cũ tạo từ nhiều ảnh nhưng chỉ dùng ảnh đầu tiên không được dùng lại. [Ca kiểm thử](testing.md#pv-ut-12)
