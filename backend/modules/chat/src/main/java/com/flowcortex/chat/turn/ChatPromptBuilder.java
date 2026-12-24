@@ -25,7 +25,8 @@ final class ChatPromptBuilder {
             starts a run themselves after confirming it.
             To suggest what to create, look workflows up with find_workflows, then offer one with propose_run: it \
             shows the member a confirmation card, nothing more. Images the member attaches are listed after their \
-            message and are used by propose_run automatically. If propose_run reports an error, explain it plainly \
+            message. propose_run uses the latest attached images of the conversation, so the member need not attach \
+            them again. If propose_run reports an error, explain it plainly \
             (for example that an image must be attached) instead of retrying blindly. Use run_status only for a \
             run the member says they started.
             Never put links, images or HTML in an answer; write plain text and simple Markdown without links.

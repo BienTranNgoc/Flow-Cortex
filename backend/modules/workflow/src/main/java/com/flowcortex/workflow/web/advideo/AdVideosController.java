@@ -14,6 +14,7 @@ import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -39,10 +40,13 @@ class AdVideosController {
     private final CreditAccounts creditAccounts;
     private final ClipAvailabilityReader clipAvailability;
     private final RunStepCredits stepCredits;
+    private final boolean mcUploadEnabled;
 
     AdVideosController(AdVideoService adVideos, AdVideoPresetCatalog presetCatalog,
             CurrentUserResolver currentUserResolver, CreditAccounts creditAccounts,
-            ClipAvailabilityReader clipAvailability, RunStepCredits stepCredits) {
+            ClipAvailabilityReader clipAvailability, RunStepCredits stepCredits,
+            @Value("${flowcortex.ad-video.mc-upload-enabled:false}") boolean mcUploadEnabled) {
+        this.mcUploadEnabled = mcUploadEnabled;
         this.stepCredits = stepCredits;
         this.adVideos = adVideos;
         this.presetCatalog = presetCatalog;
@@ -55,7 +59,8 @@ class AdVideosController {
             List<AdVideoPresetCatalog.TemplateSpec> templates,
             List<AdVideoPresetCatalog.McPreset> mcPresets,
             List<AdVideoPresetCatalog.BackgroundPreset> backgroundPresets,
-            ClipAvailability clipAvailability) {
+            ClipAvailability clipAvailability,
+            boolean mcUploadEnabled) {
     }
 
     /** Public, so a caller without a token is judged by region alone. */
@@ -66,7 +71,8 @@ class AdVideosController {
                 presetCatalog.templates(creditAccounts),
                 presetCatalog.mcPresets(),
                 presetCatalog.backgroundPresets(),
-                clipAvailability.forOwner(ownerId)));
+                clipAvailability.forOwner(ownerId),
+                mcUploadEnabled));
     }
 
     @GetMapping(value = "/presets/{category}/{id}", produces = MediaType.IMAGE_JPEG_VALUE)
