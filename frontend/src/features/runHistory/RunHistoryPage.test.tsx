@@ -413,7 +413,7 @@ describe('RunHistoryPage', () => {
     expect(trigger).toHaveFocus();
   });
 
-  it('renders CV Checker runs without detail link, keeps actions menu, and normalizes workflow name', async () => {
+  it('renders CV Checker runs with a detail link, keeps actions menu, and normalizes workflow name', async () => {
     const cvRun = {
       ...COMPLETED,
       id: 'cv-1',
@@ -423,8 +423,10 @@ describe('RunHistoryPage', () => {
     stubHistory([cvRun, COMPLETED]);
     renderPage();
 
-    expect(await screen.findByText('CV_Nguyen_An.pdf')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /CV_Nguyen_An\.pdf/i })).not.toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /CV_Nguyen_An\.pdf/i })).toHaveAttribute(
+      'href',
+      '/runs/cv-1',
+    );
     expect(screen.getByRole('button', { name: 'Actions for CV_Nguyen_An.pdf' })).toBeInTheDocument();
     expect(screen.getByText('CV Checker')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Launch cut/i })).toHaveAttribute('href', `/runs/${COMPLETED.id}`);
