@@ -17,3 +17,4 @@ export { configureClientErrorReporting, reportClientError } from './reportClient
 export { Pagination, type PaginationLabels, type PaginationProps } from './Pagination';
 export { runThemeReveal } from './themeReveal';
 export { ThemeToggle, type ThemeToggleLabels, type ThemeToggleProps } from './ThemeToggle';
+export * from './primitives';
