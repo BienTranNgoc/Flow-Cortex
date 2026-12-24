@@ -1876,6 +1876,21 @@ describe('RunProgressPage', () => {
       ]);
     });
 
+    it('refreshes the reviews of its workflow on completion when opened at /runs/<id>', async () => {
+      const summaryKey = ['workflows', 'w1', 'reviews', 'summary'];
+      let current = run([step()]);
+      stubApi({ 'GET /api/v1/runs/r1': () => ({ status: 200, body: current }) });
+      const { queryClient } = renderRoute('/runs/:runId', '/runs/r1', <RunProgressPage />);
+      await screen.findByRole('heading', { name: 'Run in progress' });
+      queryClient.setQueryData(summaryKey, { canReview: false });
+
+      current = completedCheck();
+      push();
+
+      await screen.findByRole('heading', { name: 'Run completed' });
+      expect(queryClient.getQueryState(summaryKey)?.isInvalidated).toBe(true);
+    });
+
     it('announces the step the page selects after a pushed update, and nothing on first render', async () => {
       const user = userEvent.setup();
       let current = checkpointRun({ status: 'pending' }, { status: 'running' });

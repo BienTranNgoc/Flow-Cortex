@@ -1,6 +1,6 @@
 import { ListWorkflowReviewsSort, type ReviewSummaryResponse } from '@flow-cortex/api-client';
 import { ArrowRight, ArrowUp, Lock, PencilSimple, Star, X } from '@phosphor-icons/react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BusyRegion } from '../../../app/BusyRegion';
 import { LazyDialog } from '../../../app/LazyDialog';
@@ -9,6 +9,7 @@ import { StatusBlock } from '../../../app/StatusBlock';
 import { formatNumber } from '../../../lib/format';
 import { activeLocale } from '../../../lib/i18n';
 import { problemDetailOf } from '../../../lib/problemMessage';
+import { useModalDialog } from '../../../lib/useModalDialog';
 import type { WorkflowSlotProps } from '../detailSlots/slotProps';
 import { ReviewForm } from './ReviewForm';
 import { ReviewImages, ReviewItem, Stars } from './ReviewItem';
@@ -113,16 +114,15 @@ export function WorkflowReviews({
         </div>
       </div>
 
-      {modalMode !== 'closed' && (
-        <ReviewsModal
-          workflowId={workflowId}
-          owned={Boolean(workflow.owned)}
-          summary={summary}
-          startWriting={modalMode === 'write'}
-          onClose={() => setModalMode('closed')}
-          onScrollToRun={handleScrollToRun}
-        />
-      )}
+      <ReviewsModal
+        open={modalMode !== 'closed'}
+        workflowId={workflowId}
+        owned={Boolean(workflow.owned)}
+        summary={summary}
+        startWriting={modalMode === 'write'}
+        onClose={() => setModalMode('closed')}
+        onScrollToRun={handleScrollToRun}
+      />
     </section>
   );
 }
@@ -134,118 +134,126 @@ export function CompletedRunReviews({ workflowId }: Readonly<{ workflowId: strin
   return <WorkflowReviews workflow={workflowQuery.data} emphasizeWrite />;
 }
 
-interface ReviewsModalProps {
+interface ReviewsModalContentProps {
   readonly workflowId: string;
   readonly owned: boolean;
   readonly summary: ReviewSummaryResponse | undefined;
   readonly startWriting: boolean;
+  readonly titleId: string;
+  readonly closeRef: RefObject<HTMLButtonElement>;
   readonly onClose: () => void;
   readonly onScrollToRun: () => void;
 }
 
-function ReviewsModal({
+interface ReviewsModalProps extends Omit<ReviewsModalContentProps, 'titleId' | 'closeRef'> {
+  readonly open: boolean;
+}
+
+/** The content is mounted only while open, so filters and the form start fresh and nothing loads before. */
+function ReviewsModal({ open, onClose, ...content }: Readonly<ReviewsModalProps>) {
+  const titleId = useId();
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useModalDialog(open, closeRef);
+  // Text selected in the form and released on the backdrop also ends in a click on the dialog; it must not close.
+  const pressedBackdrop = useRef(false);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="reviews-modal"
+      aria-labelledby={titleId}
+      // The cancel of the file picker and of dialogs opened inside this one arrives here too; only its own counts.
+      onCancel={(event) => {
+        if (event.target !== event.currentTarget) return;
+        event.preventDefault();
+        onClose();
+      }}
+      // A browser may close the dialog on a repeated Escape despite `preventDefault`.
+      onClose={(event) => {
+        if (open && event.target === event.currentTarget) onClose();
+      }}
+      onPointerDown={(event) => {
+        pressedBackdrop.current = event.target === event.currentTarget;
+      }}
+      onClick={(event) => {
+        if (pressedBackdrop.current && event.target === event.currentTarget) onClose();
+      }}
+    >
+      {open && (
+        <ReviewsModalContent {...content} titleId={titleId} closeRef={closeRef} onClose={onClose} />
+      )}
+    </dialog>
+  );
+}
+
+function ReviewsModalContent({
   workflowId,
   owned,
   summary,
   startWriting,
+  titleId,
+  closeRef,
   onClose,
   onScrollToRun,
-}: Readonly<ReviewsModalProps>) {
+}: Readonly<ReviewsModalContentProps>) {
   const { t } = useTranslation();
   const locale = activeLocale();
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
   const [ratingFilter, setRatingFilter] = useState<number | null>(null);
   const total = summary?.total ?? 0;
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (!dialog.open) {
-      if (typeof dialog.showModal === 'function') {
-        dialog.showModal();
-      } else {
-        dialog.setAttribute('open', '');
-      }
-    }
-
-    const handleCancel = (event: Event) => {
-      event.preventDefault();
-      onClose();
-    };
-    const handleBackdrop = (event: MouseEvent) => {
-      if (event.target === dialog) onClose();
-    };
-
-    dialog.addEventListener('cancel', handleCancel);
-    dialog.addEventListener('click', handleBackdrop);
-    return () => {
-      dialog.removeEventListener('cancel', handleCancel);
-      dialog.removeEventListener('click', handleBackdrop);
-      if (dialog.open) {
-        if (typeof dialog.close === 'function') {
-          dialog.close();
-        } else {
-          dialog.removeAttribute('open');
-        }
-      }
-    };
-  }, [onClose]);
 
   const toggleStar = (star: number) => {
     setRatingFilter((current) => (current === star ? null : star));
   };
 
   return (
-    <dialog ref={dialogRef} className="reviews-modal" aria-labelledby={titleId}>
-      <div className="reviews-modal__card">
-        <div className="reviews-modal__head">
-          <div className="reviews-modal__title">
-            <h2 id={titleId}>{t('reviews.heading')}</h2>
-            <span className="review-count-pill">
-              {t('reviews.count', { count: total, n: formatNumber(total, locale) })}
-            </span>
-          </div>
-          <button
-            type="button"
-            className="review-icon-btn"
-            aria-label={t('reviews.close')}
-            onClick={onClose}
-          >
-            <X size={16} aria-hidden="true" />
-          </button>
+    <div className="reviews-modal__card">
+      <div className="reviews-modal__head">
+        <div className="reviews-modal__title">
+          <h2 id={titleId}>{t('reviews.heading')}</h2>
+          <span className="review-count-pill">
+            {t('reviews.count', { count: total, n: formatNumber(total, locale) })}
+          </span>
         </div>
+        <button
+          ref={closeRef}
+          type="button"
+          className="review-icon-btn"
+          aria-label={t('reviews.close')}
+          onClick={onClose}
+        >
+          <X size={16} aria-hidden="true" />
+        </button>
+      </div>
 
-        <div className="reviews-modal__grid">
-          <div className="reviews-modal__left">
-            <ReviewSummaryPanel
-              summary={summary}
-              activeRating={ratingFilter}
-              onToggleRating={toggleStar}
-            />
-            {!owned && (
-              <>
-                <hr className="review-divider" />
-                <MyReview
-                  workflowId={workflowId}
-                  canReview={summary?.canReview ?? true}
-                  startWriting={startWriting}
-                  onScrollToRun={onScrollToRun}
-                />
-              </>
-            )}
-          </div>
-          <div className="reviews-modal__right">
-            <ReviewList
-              workflowId={workflowId}
-              totalReviews={total}
-              rating={ratingFilter}
-              onClearRating={() => setRatingFilter(null)}
-            />
-          </div>
+      <div className="reviews-modal__grid">
+        <div className="reviews-modal__left">
+          <ReviewSummaryPanel
+            summary={summary}
+            activeRating={ratingFilter}
+            onToggleRating={toggleStar}
+          />
+          {!owned && (
+            <>
+              <hr className="review-divider" />
+              <MyReview
+                workflowId={workflowId}
+                canReview={summary?.canReview ?? true}
+                startWriting={startWriting}
+                onScrollToRun={onScrollToRun}
+              />
+            </>
+          )}
+        </div>
+        <div className="reviews-modal__right">
+          <ReviewList
+            workflowId={workflowId}
+            totalReviews={total}
+            rating={ratingFilter}
+            onClearRating={() => setRatingFilter(null)}
+          />
         </div>
       </div>
-    </dialog>
+    </div>
   );
 }
 

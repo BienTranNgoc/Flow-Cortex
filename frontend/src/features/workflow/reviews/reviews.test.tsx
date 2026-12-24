@@ -1,5 +1,5 @@
 import { setToken, type WorkflowResponse } from '@flow-cortex/api-client';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderRoute, settled, stubApi, type Handler } from '../../../test/fakeApi';
 import { FakeXhr } from '../../../test/fakeXhr';
@@ -258,6 +258,68 @@ describe('workflow reviews', () => {
 
     await userEvent.click(within(lightbox).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: 'Review image' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the modal and the typed text when the file picker is dismissed', async () => {
+    show({});
+    const modal = await openReviewsModal();
+    await userEvent.click(await within(modal).findByRole('button', { name: 'Write a review' }));
+    await userEvent.type(within(modal).getByLabelText('Comment (optional)'), 'Draft');
+
+    fireEvent(
+      within(modal).getByLabelText('Images (optional)'),
+      new Event('cancel', { bubbles: true }),
+    );
+
+    expect(screen.getByRole('dialog', { name: 'Reviews' })).toBeInTheDocument();
+    expect(within(modal).getByLabelText('Comment (optional)')).toHaveValue('Draft');
+  });
+
+  it('gives focus back to the control that opened the lightbox or the modal', async () => {
+    show({ [`GET ${REVIEWS}`]: pageOf({ ...THEIRS, images: MINE.images }) });
+    const modal = await openReviewsModal();
+    const zoom = await within(modal).findByRole('button', { name: 'Zoom image 1' });
+    await userEvent.click(zoom);
+    const lightbox = await screen.findByRole('dialog', { name: 'Review image' });
+    await userEvent.click(within(lightbox).getByRole('button', { name: 'Close' }));
+    expect(zoom).toHaveFocus();
+
+    await userEvent.click(within(modal).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog', { name: 'Reviews' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /View all/ })).toHaveFocus();
+  });
+
+  it('does not open the modal again when the summary changes', async () => {
+    let total = 11;
+    const { queryClient } = show({
+      [`GET ${REVIEWS}/summary`]: () => ({
+        status: 200,
+        body: { average: 4, total, distribution: { '4': total }, canReview: true },
+      }),
+    });
+    const showModal = vi.spyOn(HTMLDialogElement.prototype, 'showModal');
+    const modal = await openReviewsModal();
+    await within(modal).findByText('11 reviews');
+
+    total = 12;
+    await act(() => queryClient.invalidateQueries({ queryKey: ['workflows', 'w1', 'reviews'] }));
+
+    expect(await within(modal).findByText('12 reviews')).toBeInTheDocument();
+    expect(showModal).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes on a backdrop click only when the press began on the backdrop', async () => {
+    show({});
+    const modal = await openReviewsModal();
+    await userEvent.click(await within(modal).findByRole('button', { name: 'Write a review' }));
+
+    fireEvent.pointerDown(within(modal).getByLabelText('Comment (optional)'));
+    fireEvent.click(modal);
+    expect(screen.getByRole('dialog', { name: 'Reviews' })).toBeInTheDocument();
+
+    fireEvent.pointerDown(modal);
+    fireEvent.click(modal);
+    expect(screen.queryByRole('dialog', { name: 'Reviews' })).not.toBeInTheDocument();
   });
 
   it('marks a review helpful and shows the new count', async () => {

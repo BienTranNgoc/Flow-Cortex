@@ -775,7 +775,7 @@ export function RunProgressPage() {
   const runQuery = useRunQuery(runId);
   const { t } = useTranslation();
   useRefreshOnboardingOnCompletion(runQuery.data?.status);
-  useRefreshReviewsOnCompletion(workflowId, runQuery.data?.status);
+  useRefreshReviewsOnCompletion(workflowId ?? runQuery.data?.workflowId, runQuery.data?.status);
 
   if (!runId) {
     return <p role="alert">{t('workflow.run.noRun')}</p>;
