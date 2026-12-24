@@ -68,6 +68,10 @@
     "simulatedTopups": {
       "label": "Simulated top-ups",
       "help": "Members can buy credits with a test VietQR transfer. No real money moves."
+    },
+    "cvStudio": {
+      "label": "CV studio",
+      "help": "Members can keep and edit a copy of a checked CV. When off, they can still delete their copies."
     }
   }
 }

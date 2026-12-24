@@ -755,6 +755,63 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/cv-check/documents/{id}:
+    get:
+      tags:
+      - cv-document-controller
+      operationId: getCvDocument
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CvDocumentView"
+    put:
+      tags:
+      - cv-document-controller
+      operationId: saveCvDocument
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveCvDocumentRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CvDocumentView"
+    delete:
+      tags:
+      - cv-document-controller
+      operationId: deleteCvDocument
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
   /api/v1/community/posts/{postId}:
     get:
       tags:
@@ -6269,6 +6326,133 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/JsonNode"
+  /api/v1/cv-check/documents:
+    get:
+      tags:
+      - cv-document-controller
+      operationId: listCvDocuments
+      parameters:
+      - name: runId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CvDocumentSummary"
+    post:
+      tags:
+      - cv-document-controller
+      operationId: openCvDocument
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/OpenCvDocumentForm"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CvDocumentView"
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CvDocumentView"
+    delete:
+      tags:
+      - cv-document-controller
+      operationId: deleteAllCvDocuments
+      responses:
+        "204":
+          description: No Content
+  /api/v1/cv-check/documents/{id}/versions:
+    get:
+      tags:
+      - cv-document-controller
+      operationId: listCvDocumentVersions
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CvVersionSummary"
+    post:
+      tags:
+      - cv-document-controller
+      operationId: keepCvDocumentVersion
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CvDocumentContent"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CvVersionSummary"
+  /api/v1/cv-check/documents/{id}/versions/{versionId}/restore:
+    post:
+      tags:
+      - cv-document-controller
+      operationId: restoreCvDocumentVersion
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: versionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RestoreCvVersionRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CvDocumentView"
   /api/v1/connectors/telegram/refresh-chats:
     post:
       tags:
@@ -13733,6 +13917,31 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MemoryTextResponse"
+  /api/v1/cv-check/documents/{id}/versions/{versionId}:
+    get:
+      tags:
+      - cv-document-controller
+      operationId: getCvDocumentVersion
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: versionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CvVersionView"
   /api/v1/credits/topups/{paymentId}:
     get:
       tags:
@@ -18001,6 +18210,174 @@ components:
         expiresIn:
           type: integer
           format: int64
+    CvItem:
+      type: object
+      properties:
+        id:
+          type: string
+        bullet:
+          type: boolean
+        text:
+          type: string
+      required:
+      - bullet
+      - id
+      - text
+    CvSection:
+      type: object
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+        title:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CvItem"
+      required:
+      - id
+      - items
+      - kind
+      - title
+    CvSuggestionState:
+      type: object
+      properties:
+        suggestionId:
+          type: string
+        status:
+          type: string
+        itemId:
+          type:
+          - string
+          - "null"
+        before:
+          type:
+          - string
+          - "null"
+        after:
+          type:
+          - string
+          - "null"
+      required:
+      - status
+      - suggestionId
+    SaveCvDocumentRequest:
+      type: object
+      properties:
+        revision:
+          type: integer
+          format: int32
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/CvSection"
+        states:
+          type: array
+          items:
+            $ref: "#/components/schemas/CvSuggestionState"
+        keepVersion:
+          type: string
+          enum:
+          - BEFORE_APPLY_ALL
+          - BEFORE_OVERWRITE
+      required:
+      - revision
+      - sections
+    CvDocumentView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        runId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        revision:
+          type: integer
+          format: int32
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/CvSection"
+        states:
+          type: array
+          items:
+            $ref: "#/components/schemas/CvSuggestionState"
+        suggestions:
+          type: array
+          items:
+            $ref: "#/components/schemas/CvSuggestion"
+      required:
+      - createdAt
+      - id
+      - revision
+      - runId
+      - sections
+      - states
+      - suggestions
+      - title
+      - updatedAt
+    CvSuggestion:
+      type: object
+      properties:
+        id:
+          type: string
+        section:
+          type: string
+        original:
+          type: string
+        improved:
+          type: string
+        reason:
+          type: string
+        places:
+          type: array
+          items:
+            $ref: "#/components/schemas/CvSuggestionPlace"
+        openedItemId:
+          type:
+          - string
+          - "null"
+        hasBlank:
+          type: boolean
+        unsupportedNumbers:
+          type: array
+          items:
+            type: string
+      required:
+      - hasBlank
+      - id
+      - improved
+      - original
+      - places
+      - reason
+      - section
+      - unsupportedNumbers
+    CvSuggestionPlace:
+      type: object
+      properties:
+        itemId:
+          type: string
+        start:
+          type: integer
+          format: int32
+        length:
+          type: integer
+          format: int32
+      required:
+      - itemId
+      - length
+      - start
     CommunityPostText:
       type: object
       properties:
@@ -22138,6 +22515,57 @@ components:
           type: string
         lang:
           type: string
+    OpenCvDocumentForm:
+      type: object
+      properties:
+        runId:
+          type: string
+          format: uuid
+        cvFile:
+          type: string
+          format: binary
+        cvText:
+          type: string
+      required:
+      - runId
+    CvDocumentContent:
+      type: object
+      properties:
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/CvSection"
+        states:
+          type: array
+          items:
+            $ref: "#/components/schemas/CvSuggestionState"
+    CvVersionSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        revision:
+          type: integer
+          format: int32
+        reason:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - createdAt
+      - id
+      - reason
+      - revision
+    RestoreCvVersionRequest:
+      type: object
+      properties:
+        revision:
+          type: integer
+          format: int32
+      required:
+      - revision
     TelegramRefreshChatsRequest:
       type: object
       properties:
@@ -27227,10 +27655,13 @@ components:
           type: boolean
         simulatedTopups:
           type: boolean
+        cvStudio:
+          type: boolean
       required:
       - chat
       - community
       - credits
+      - cvStudio
       - drive
       - emailConfirmation
       - emailDelivery
@@ -27583,6 +28014,58 @@ components:
           type: string
       required:
       - text
+    CvDocumentSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        runId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        revision:
+          type: integer
+          format: int32
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - revision
+      - runId
+      - title
+      - updatedAt
+    CvVersionView:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        revision:
+          type: integer
+          format: int32
+        reason:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/CvSection"
+        states:
+          type: array
+          items:
+            $ref: "#/components/schemas/CvSuggestionState"
+      required:
+      - createdAt
+      - id
+      - reason
+      - revision
+      - sections
+      - states
     TopupCreditResponse:
       type: object
       properties:
