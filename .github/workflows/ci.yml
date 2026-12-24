@@ -68,7 +68,7 @@ jobs:
           area worker_trend "${worker_shared}|^worker/(src/flowcortex_worker/(trend_studio/|video_analysis/|engines/(__init__|role_suggest|track_roles)\.py$)|src/flowcortex_worker/handlers/(role_suggest|track_roles|_audio_input)\.py$|engines/requirements-(torch-cpu|trend|trend-build)\.txt$|engines/requirements-trend\.in$|tests/engines/(test_trend_engine\.py$|test_track_engine\.py$|fixtures/)|scripts/(role_suggest|track_roles)_bench\.py$|docker/TREND-LICENSES\.md$)"
           area worker_preview "${worker_shared}|^worker/(src/flowcortex_worker/preview/|src/flowcortex_worker/handlers/preview_video\.py$|blender/|docker/preview|fonts/be-vietnam-pro/|tests/test_preview_(scene|motions)\.py$|tests/blender/|tests/fixtures/preview/|scripts/preview_bench\.py$)"
           area infra '^(infra/(tts|image-server)/|\.github/workflows/infra-ci\.yml$)'
-          area smoke '^(backend/|worker/|contracts/|frontend/|admin/|packages/|infra/|docker-compose\.yml$|compose\.(aws|gpu|observability)\.yaml$|observability/|\.env\.example$|package\.json$|package-lock\.json$|scripts/smoke-probe\.sh$|scripts/check-egress-isolation\.sh$|scripts/check-admin-csp\.sh$|\.github/workflows/compose-smoke\.yml$)|(^|/)Dockerfile$'
+          area smoke '^(backend/|worker/|contracts/|frontend/|admin/|packages/|infra/|docker-compose\.yml$|compose\.(aws|gpu|observability)\.yaml$|observability/|\.env\.example$|package\.json$|package-lock\.json$|scripts/generate-env\.sh$|scripts/smoke-probe\.sh$|scripts/check-egress-isolation\.sh$|scripts/check-admin-csp\.sh$|\.github/workflows/compose-smoke\.yml$)|(^|/)Dockerfile$'
 
   backend:
     needs: changes
