@@ -1,5 +1,5 @@
 import { setToken, type WorkflowResponse } from '@flow-cortex/api-client';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderRoute, settled, stubApi, type Handler } from '../../../test/fakeApi';
 import { FakeXhr } from '../../../test/fakeXhr';
@@ -14,7 +14,10 @@ const MINE = {
   id: 'r0',
   rating: 4,
   body: 'Good',
-  images: [{ id: 'img1', url: 'https://files.test/1.png', expiresAt: '2099-01-01T00:00:00Z' }],
+  images: [
+    { id: 'img1', url: 'https://files.test/1.png', expiresAt: '2099-01-01T00:00:00Z' },
+    { id: 'img2', url: 'https://files.test/2.png', expiresAt: '2099-01-01T00:00:00Z' },
+  ],
   helpfulCount: 0,
   createdAt: '2026-12-01T00:00:00Z',
   updatedAt: '2026-12-01T00:00:00Z',
@@ -37,7 +40,10 @@ function pageOf(...data: unknown[]): Handler {
 const BASE: Record<string, Handler> = {
   [`GET ${REVIEWS}`]: pageOf(),
   [`GET ${REVIEWS}/mine`]: NONE,
-  [`GET ${REVIEWS}/summary`]: { status: 200, body: { average: null, total: 0, distribution: {} } },
+  [`GET ${REVIEWS}/summary`]: {
+    status: 200,
+    body: { average: null, total: 0, distribution: {}, canReview: true },
+  },
 };
 
 function show(routes: Record<string, Handler>, workflow: Partial<WorkflowResponse> = {}) {
@@ -50,6 +56,11 @@ function show(routes: Record<string, Handler>, workflow: Partial<WorkflowRespons
     />,
   );
   return { calls, queryClient };
+}
+
+async function openReviewsModal() {
+  await userEvent.click(await screen.findByRole('button', { name: /View all/ }));
+  return screen.findByRole('dialog', { name: 'Reviews' });
 }
 
 describe('workflow reviews', () => {
@@ -68,10 +79,25 @@ describe('workflow reviews', () => {
     vi.unstubAllGlobals();
   });
 
+  it('loads only summary until the reviews modal is opened', async () => {
+    const { calls, queryClient } = show({
+      [`GET ${REVIEWS}/summary`]: {
+        status: 200,
+        body: { average: 4.8, total: 12, distribution: { '5': 10, '4': 2 }, canReview: true },
+      },
+    });
+    await settled(queryClient);
+
+    expect(screen.getByText('4.8')).toBeInTheDocument();
+    expect(screen.getByText('12 reviews')).toBeInTheDocument();
+    expect(calls.map((call) => call.path)).toEqual([`${REVIEWS}/summary`]);
+  });
+
   it('asks for a rating, then sends it as a number with the comment', async () => {
     const { calls } = show({ [`PUT ${REVIEWS}/mine`]: { status: 200, body: MINE } });
-    await userEvent.click(await screen.findByRole('button', { name: 'Write a review' }));
-    const form = screen.getByRole('form', { name: 'Write a review' });
+    const modal = await openReviewsModal();
+    await userEvent.click(await within(modal).findByRole('button', { name: 'Write a review' }));
+    const form = within(modal).getByRole('form', { name: 'Write a review' });
 
     await userEvent.click(within(form).getByRole('button', { name: 'Save review' }));
     expect(within(form).getByRole('alert')).toHaveTextContent('Choose a rating.');
@@ -80,12 +106,30 @@ describe('workflow reviews', () => {
     await userEvent.type(within(form).getByLabelText('Comment (optional)'), ' Great ');
     await userEvent.click(within(form).getByRole('button', { name: 'Save review' }));
 
-    expect(await screen.findByText('Review saved.')).toBeInTheDocument();
+    expect(await within(modal).findByText('Review saved.')).toBeInTheDocument();
     expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
       rating: 5,
       body: 'Great',
       images: [],
     });
+  });
+
+  it('locks the write button when canReview is false', async () => {
+    const scrollTo = vi.fn();
+    vi.stubGlobal('scrollTo', scrollTo);
+    show({
+      [`GET ${REVIEWS}/summary`]: {
+        status: 200,
+        body: { average: null, total: 0, distribution: {}, canReview: false },
+      },
+    });
+    const modal = await openReviewsModal();
+
+    expect(await within(modal).findByRole('button', { name: 'Write a review' })).toBeDisabled();
+    await userEvent.click(
+      within(modal).getByRole('button', { name: 'Scroll up to try this workflow' }),
+    );
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
   });
 
   it('keeps the form and shows the reason when the server refuses the review', async () => {
@@ -95,40 +139,44 @@ describe('workflow reviews', () => {
         body: { status: 403, detail: 'Complete a run before reviewing' },
       },
     });
-    await userEvent.click(await screen.findByRole('button', { name: 'Write a review' }));
-    await userEvent.click(screen.getByRole('radio', { name: '3 stars' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Save review' }));
+    const modal = await openReviewsModal();
+    await userEvent.click(await within(modal).findByRole('button', { name: 'Write a review' }));
+    await userEvent.click(within(modal).getByRole('radio', { name: '3 stars' }));
+    await userEvent.click(within(modal).getByRole('button', { name: 'Save review' }));
 
-    expect(await screen.findByText('Complete a run before reviewing')).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: '3 stars' })).toBeChecked();
+    expect(await within(modal).findByText('Complete a run before reviewing')).toBeInTheDocument();
+    expect(within(modal).getByRole('radio', { name: '3 stars' })).toBeChecked();
   });
 
   it('keeps the current images of an edited review and adds the uploaded one', async () => {
     const { calls } = show({
-      [`GET ${REVIEWS}/mine`]: { status: 200, body: MINE },
+      [`GET ${REVIEWS}/mine`]: { status: 200, body: { ...MINE, images: [MINE.images[0]] } },
       [`POST ${REVIEWS}/image-uploads`]: {
         status: 201,
         body: { uploadId: 'up1', url: 'https://store.test/put', headers: {} },
       },
       [`PUT ${REVIEWS}/mine`]: { status: 200, body: MINE },
     });
-    await userEvent.click(await screen.findByRole('button', { name: 'Edit review' }));
+    const modal = await openReviewsModal();
+    await userEvent.click(await within(modal).findByRole('button', { name: 'Edit review' }));
     await userEvent.upload(
-      screen.getByLabelText('Images (optional)'),
+      within(modal).getByLabelText('Images (optional)'),
       new File(['x'], 'shot.png', { type: 'image/png' }),
     );
     await waitFor(() => expect(FakeXhr.instances).toHaveLength(1));
-    expect(screen.getByRole('button', { name: 'Save review' })).toBeDisabled();
+    expect(within(modal).getByRole('button', { name: 'Save review' })).toBeDisabled();
 
     const upload = FakeXhr.instances[0] as FakeXhr;
     act(() => {
       upload.status = 200;
       upload.onload?.();
     });
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Save review' })).toBeEnabled());
-    await userEvent.click(screen.getByRole('button', { name: 'Save review' }));
+    await waitFor(() =>
+      expect(within(modal).getByRole('button', { name: 'Save review' })).toBeEnabled(),
+    );
+    await userEvent.click(within(modal).getByRole('button', { name: 'Save review' }));
 
-    await screen.findByText('Review saved.');
+    await within(modal).findByText('Review saved.');
     expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({
       images: ['img1', 'up1'],
     });
@@ -136,12 +184,13 @@ describe('workflow reviews', () => {
 
   it('refuses a file over the image limit without an upload', async () => {
     const { calls } = show({});
-    await userEvent.click(await screen.findByRole('button', { name: 'Write a review' }));
+    const modal = await openReviewsModal();
+    await userEvent.click(await within(modal).findByRole('button', { name: 'Write a review' }));
     const big = new File(['x'], 'big.png', { type: 'image/png' });
     Object.defineProperty(big, 'size', { value: 5 * 1024 * 1024 + 1 });
-    await userEvent.upload(screen.getByLabelText('Images (optional)'), big);
+    await userEvent.upload(within(modal).getByLabelText('Images (optional)'), big);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('larger than 5 MB');
+    expect(await within(modal).findByRole('alert')).toHaveTextContent('larger than 5 MB');
     expect(calls.some((call) => call.method === 'POST')).toBe(false);
   });
 
@@ -154,12 +203,123 @@ describe('workflow reviews', () => {
         return { status: 204 };
       },
     });
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete review' }));
+    const modal = await openReviewsModal();
+    await userEvent.click(await within(modal).findByRole('button', { name: 'Delete review' }));
     const dialog = await screen.findByRole('dialog', { name: 'Delete your review?' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Delete review' }));
 
-    expect(await screen.findByRole('button', { name: 'Write a review' })).toBeInTheDocument();
-    expect(screen.getByText('Review deleted.')).toBeInTheDocument();
+    expect(await within(modal).findByRole('button', { name: 'Write a review' })).toBeInTheDocument();
+    expect(within(modal).getByText('Review deleted.')).toBeInTheDocument();
+  });
+
+  it('filters by clickable star bars, withComment, and withImages chips', async () => {
+    show({
+      [`GET ${REVIEWS}/summary`]: {
+        status: 200,
+        body: { average: 4.5, total: 2, distribution: { '5': 1, '4': 1 }, canReview: true },
+      },
+      [`GET ${REVIEWS}`]: pageOf(THEIRS),
+    });
+    const modal = await openReviewsModal();
+    await within(modal).findByText('Saved me hours');
+
+    await userEvent.click(within(modal).getByRole('button', { name: /5 stars/ }));
+    await userEvent.click(within(modal).getByRole('button', { name: 'With comment' }));
+    await userEvent.click(within(modal).getByRole('button', { name: 'With images' }));
+
+    await waitFor(() =>
+      expect(
+        vi.mocked(fetch).mock.calls.some(([url]) => {
+          const href = String(url);
+          const params = new URL(href, 'https://test.local').searchParams;
+          return (
+            href.startsWith(`${REVIEWS}?`) &&
+            params.get('rating') === '5' &&
+            params.get('withComment') === 'true' &&
+            params.get('withImages') === 'true'
+          );
+        }),
+      ).toBe(true),
+    );
+  });
+
+  it('opens the image lightbox and navigates between images', async () => {
+    show({
+      [`GET ${REVIEWS}`]: pageOf({ ...THEIRS, images: MINE.images }),
+    });
+    const modal = await openReviewsModal();
+    await userEvent.click(await within(modal).findByRole('button', { name: 'Zoom image 1' }));
+
+    const lightbox = await screen.findByRole('dialog', { name: 'Review image' });
+    expect(within(lightbox).getByText('Image 1 / 2')).toBeInTheDocument();
+
+    await userEvent.click(within(lightbox).getByRole('button', { name: 'Next image' }));
+    expect(within(lightbox).getByText('Image 2 / 2')).toBeInTheDocument();
+
+    await userEvent.click(within(lightbox).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog', { name: 'Review image' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the modal and the typed text when the file picker is dismissed', async () => {
+    show({});
+    const modal = await openReviewsModal();
+    await userEvent.click(await within(modal).findByRole('button', { name: 'Write a review' }));
+    await userEvent.type(within(modal).getByLabelText('Comment (optional)'), 'Draft');
+
+    fireEvent(
+      within(modal).getByLabelText('Images (optional)'),
+      new Event('cancel', { bubbles: true }),
+    );
+
+    expect(screen.getByRole('dialog', { name: 'Reviews' })).toBeInTheDocument();
+    expect(within(modal).getByLabelText('Comment (optional)')).toHaveValue('Draft');
+  });
+
+  it('gives focus back to the control that opened the lightbox or the modal', async () => {
+    show({ [`GET ${REVIEWS}`]: pageOf({ ...THEIRS, images: MINE.images }) });
+    const modal = await openReviewsModal();
+    const zoom = await within(modal).findByRole('button', { name: 'Zoom image 1' });
+    await userEvent.click(zoom);
+    const lightbox = await screen.findByRole('dialog', { name: 'Review image' });
+    await userEvent.click(within(lightbox).getByRole('button', { name: 'Close' }));
+    expect(zoom).toHaveFocus();
+
+    await userEvent.click(within(modal).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog', { name: 'Reviews' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /View all/ })).toHaveFocus();
+  });
+
+  it('does not open the modal again when the summary changes', async () => {
+    let total = 11;
+    const { queryClient } = show({
+      [`GET ${REVIEWS}/summary`]: () => ({
+        status: 200,
+        body: { average: 4, total, distribution: { '4': total }, canReview: true },
+      }),
+    });
+    const showModal = vi.spyOn(HTMLDialogElement.prototype, 'showModal');
+    const modal = await openReviewsModal();
+    await within(modal).findByText('11 reviews');
+
+    total = 12;
+    await act(() => queryClient.invalidateQueries({ queryKey: ['workflows', 'w1', 'reviews'] }));
+
+    expect(await within(modal).findByText('12 reviews')).toBeInTheDocument();
+    expect(showModal).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes on a backdrop click only when the press began on the backdrop', async () => {
+    show({});
+    const modal = await openReviewsModal();
+    await userEvent.click(await within(modal).findByRole('button', { name: 'Write a review' }));
+
+    fireEvent.pointerDown(within(modal).getByLabelText('Comment (optional)'));
+    fireEvent.click(modal);
+    expect(screen.getByRole('dialog', { name: 'Reviews' })).toBeInTheDocument();
+
+    fireEvent.pointerDown(modal);
+    fireEvent.click(modal);
+    expect(screen.queryByRole('dialog', { name: 'Reviews' })).not.toBeInTheDocument();
   });
 
   it('marks a review helpful and shows the new count', async () => {
@@ -167,15 +327,16 @@ describe('workflow reviews', () => {
       [`GET ${REVIEWS}`]: pageOf(THEIRS),
       [`PUT ${REVIEWS}/r1/helpful`]: { status: 200, body: { helpful: true, helpfulCount: 3 } },
     });
-    await userEvent.click(await screen.findByRole('button', { name: /by Mai is helpful/ }));
+    const modal = await openReviewsModal();
+    await userEvent.click(await within(modal).findByRole('button', { name: /by Mai is helpful/ }));
 
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /by Mai is helpful/ })).toHaveAttribute(
+      expect(within(modal).getByRole('button', { name: /by Mai is helpful/ })).toHaveAttribute(
         'aria-pressed',
         'true',
       ),
     );
-    expect(screen.getByText('Helpful (3)')).toBeInTheDocument();
+    expect(within(modal).getByText('Helpful (3)')).toBeInTheDocument();
     expect(calls.find((call) => call.path.endsWith('/helpful'))?.body).toEqual({ helpful: true });
   });
 
@@ -184,7 +345,10 @@ describe('workflow reviews', () => {
       [`GET ${REVIEWS}`]: pageOf(THEIRS),
       [`POST ${REVIEWS}/r1/report`]: { status: 200, body: { reported: true } },
     });
-    await userEvent.click(await screen.findByRole('button', { name: 'Report the review by Mai' }));
+    const modal = await openReviewsModal();
+    await userEvent.click(
+      await within(modal).findByRole('button', { name: 'Report the review by Mai' }),
+    );
     await userEvent.click(await screen.findByRole('radio', { name: 'Harassment' }));
     await userEvent.click(screen.getByRole('button', { name: 'Send report' }));
 
@@ -197,18 +361,20 @@ describe('workflow reviews', () => {
 
   it('gives the member no helpful or report button on their own review', async () => {
     show({ [`GET ${REVIEWS}`]: pageOf({ ...THEIRS, mine: true, authorName: 'Me' }) });
-    await screen.findByText('Saved me hours');
+    const modal = await openReviewsModal();
+    await within(modal).findByText('Saved me hours');
 
-    expect(screen.queryByRole('button', { name: /is helpful/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Report/ })).not.toBeInTheDocument();
+    expect(within(modal).queryByRole('button', { name: /is helpful/ })).not.toBeInTheDocument();
+    expect(within(modal).queryByRole('button', { name: /Report/ })).not.toBeInTheDocument();
   });
 
   it('lets the owner read reviews but not write one', async () => {
     const { calls, queryClient } = show({}, { owned: true });
+    const modal = await openReviewsModal();
     await settled(queryClient);
 
-    expect(screen.getByText('No reviews yet.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Write a review' })).not.toBeInTheDocument();
+    expect(within(modal).getByText('No reviews yet')).toBeInTheDocument();
+    expect(within(modal).queryByRole('button', { name: 'Write a review' })).not.toBeInTheDocument();
     expect(calls.some((call) => call.path.endsWith('/mine'))).toBe(false);
   });
 
@@ -220,12 +386,13 @@ describe('workflow reviews', () => {
           answer = resolve;
         }),
     });
-    expect(await screen.findByText('Loading your review')).toBeInTheDocument();
+    const modal = await openReviewsModal();
+    expect(await within(modal).findByText('Loading your review')).toBeInTheDocument();
 
     answer(NONE);
 
-    expect(await screen.findByRole('button', { name: 'Write a review' })).toBeInTheDocument();
-    expect(screen.queryByText('Loading your review')).not.toBeInTheDocument();
+    expect(await within(modal).findByRole('button', { name: 'Write a review' })).toBeInTheDocument();
+    expect(within(modal).queryByText('Loading your review')).not.toBeInTheDocument();
   });
 
   it('shows nothing on a private workflow', () => {
@@ -233,6 +400,31 @@ describe('workflow reviews', () => {
 
     expect(screen.queryByRole('heading')).not.toBeInTheDocument();
     expect(calls).toHaveLength(0);
+  });
+
+  it('emphasizes the write button when emphasizeWrite is set and opens directly into the form', async () => {
+    stubApi({
+      ...BASE,
+      [`GET ${REVIEWS}/summary`]: {
+        status: 200,
+        body: { average: 4.5, total: 2, distribution: { '5': 1, '4': 1 }, canReview: true },
+      },
+    });
+    renderRoute(
+      '/',
+      '/',
+      <WorkflowReviews
+        workflow={{ id: 'w1', visibility: 'public', owned: false } as WorkflowResponse}
+        emphasizeWrite
+      />,
+    );
+
+    const writeBtn = await screen.findByRole('button', { name: 'Write a review' });
+    expect(writeBtn).toHaveClass('cortex-btn--primary');
+
+    await userEvent.click(writeBtn);
+    const modal = await screen.findByRole('dialog', { name: 'Reviews' });
+    expect(await within(modal).findByRole('form', { name: 'Write a review' })).toBeInTheDocument();
   });
 });
 
