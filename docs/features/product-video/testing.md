@@ -70,7 +70,7 @@ Giả lập thiếu credit ở clip đầu hoặc clip thứ hai. Kỳ vọng cl
 
 ### PV-UT-15
 
-**UC-PV-01 · Unit (worker).** Chỉ dẫn hệ thống gửi cho mô hình viết storyboard Showroom yêu cầu: bối cảnh theo mẫu bối cảnh hoặc ghi chú, rồi ảnh bối cảnh, rồi ảnh sản phẩm đầu tiên, và chỉ dùng phòng trưng bày tối khi không có ảnh nào; mô tả sản phẩm đúng như ảnh; không quay tới mặt sau khi không ảnh nào chụp mặt sau. Mẫu MC vẫn nhận đúng chỉ dẫn riêng của mẫu MC. Ca này kiểm tra chỉ dẫn được gửi, không kiểm tra video tạo ra. [Showroom](../../../worker/tests/test_openai_adapter.py#L1170) · [MC](../../../worker/tests/test_openai_adapter.py#L1193)
+**UC-PV-01 · Unit (worker).** Chỉ dẫn hệ thống gửi cho mô hình viết storyboard Showroom yêu cầu: bối cảnh theo mẫu bối cảnh hoặc ghi chú, rồi ảnh bối cảnh, rồi ảnh sản phẩm đầu tiên, và chỉ dùng phòng trưng bày tối khi không có ảnh nào; mô tả sản phẩm đúng như ảnh; không quay tới mặt sau khi không ảnh nào chụp mặt sau; giữ một hình trên màn hình theo ảnh đầu tiên. Mẫu MC vẫn nhận đúng chỉ dẫn riêng của mẫu MC. Ca này kiểm tra chỉ dẫn được gửi, không kiểm tra video tạo ra. [Showroom](../../../worker/tests/test_openai_adapter.py#L1170) · [MC](../../../worker/tests/test_openai_adapter.py#L1195)
 
 ## Component test
 
