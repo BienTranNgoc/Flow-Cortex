@@ -6,6 +6,7 @@ import { useTransitionNavigate } from '../../../app/useTransitionNavigate';
 import { activeLocale } from '../../../lib/i18n';
 import { CreditsRefusal } from '../../credits/CreditsRefusal';
 import { invalidateBalance } from '../../credits/useBalance';
+import { imageUploadName } from '../imageUploadName';
 import { startProblem, type IncompleteWorkflow } from '../startProblem';
 import { uploadFile } from '../uploadFile';
 import { useCreateUploadMutation, useStartRunMutation } from '../useWorkflows';
@@ -85,7 +86,10 @@ export function FieldsStartForm({
     const known = uploaded.current.get(file);
     if (known) return known;
     setPhase({ kind: 'uploading', percent: 0 });
-    const grant = await createUpload.mutateAsync({ fileName: file.name, size: file.size });
+    const grant = await createUpload.mutateAsync({
+      fileName: await imageUploadName(file),
+      size: file.size,
+    });
     await uploadFile(grant.url, file, grant.headers, (percent) =>
       setPhase({ kind: 'uploading', percent }),
     );
