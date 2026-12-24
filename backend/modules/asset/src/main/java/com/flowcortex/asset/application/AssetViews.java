@@ -27,7 +27,7 @@ public class AssetViews {
     }
 
     /** Assets under each kind, under every filter but kind; {@code total} also applies the kind filter. */
-    public record Counts(long all, long video, long image, long audio, long favorite) {
+    public record Counts(long all, long video, long image, long audio, long document, long favorite) {
     }
 
     /** One page of the list; {@code nextCursor} is null on the last page. */
@@ -46,8 +46,12 @@ public class AssetViews {
     public record Usage(long count, long bytes) {
     }
 
+    /** The bytes direct uploads hold, the Trash included, and the most they may hold. */
+    public record Uploads(long usedBytes, long maxBytes) {
+    }
+
     /** Storage use of the whole space. */
-    public record SpaceUsage(Usage total, Usage video, Usage image, Usage audio) {
+    public record SpaceUsage(Usage total, Usage video, Usage image, Usage audio, Usage document, Uploads uploads) {
     }
 
     /** A tag in use. */

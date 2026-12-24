@@ -22,10 +22,12 @@ final class UploadPurposePolicy {
     static final String PROFILE_IMAGE_PREFIX = "profile-image/";
     static final String REVIEW_IMAGE_PREFIX = "review-image/";
     static final String CONTENT_MEDIA_PREFIX = "content-media/";
+    static final String LIBRARY_ASSET_PREFIX = "library-asset/";
 
     private static final long MEGABYTE = 1024L * 1024;
     /** Insertion order is the order formats are listed to the member. */
     private static final Map<String, String> SUPPORT_MIME_TYPES = supportMimeTypes();
+    private static final Map<String, String> LIBRARY_MIME_TYPES = libraryMimeTypes();
 
     /** What a granted upload may be: its canonical content type, kind and the byte cap of that kind. */
     record Allowed(String contentType, String kind, long maxBytes) {
@@ -43,6 +45,20 @@ final class UploadPurposePolicy {
         types.put("jpg", "image/jpeg");
         types.put("jpeg", "image/jpeg");
         types.put("webp", "image/webp");
+        return Collections.unmodifiableMap(types);
+    }
+
+    /** Fixed rather than configured: documents are read after upload, and every browser shows the rest. */
+    private static Map<String, String> libraryMimeTypes() {
+        Map<String, String> types = new LinkedHashMap<>(SUPPORT_MIME_TYPES);
+        types.put("mp4", "video/mp4");
+        types.put("mov", "video/quicktime");
+        types.put("mp3", "audio/mpeg");
+        types.put("wav", "audio/wav");
+        types.put("m4a", "audio/mp4");
+        types.put("pdf", MediaProperties.Upload.DOCUMENT_MIME_TYPES.get("pdf"));
+        types.put("docx", MediaProperties.Upload.DOCUMENT_MIME_TYPES.get("docx"));
+        types.put("pptx", MediaProperties.Upload.PPTX_MIME_TYPE);
         return Collections.unmodifiableMap(types);
     }
 
@@ -71,6 +87,7 @@ final class UploadPurposePolicy {
             case PROFILE_IMAGE -> PROFILE_IMAGE_PREFIX;
             case REVIEW_IMAGE -> REVIEW_IMAGE_PREFIX;
             case CONTENT_MEDIA -> CONTENT_MEDIA_PREFIX;
+            case LIBRARY_ASSET -> LIBRARY_ASSET_PREFIX;
         };
         return prefix + ownerId + "/" + uploadId;
     }
@@ -78,7 +95,7 @@ final class UploadPurposePolicy {
     /** The size cap of {@code kind} under {@code purpose}, or 0 for a kind the purpose never accepts. */
     long maxBytes(UploadPurpose purpose, String kind) {
         return switch (purpose) {
-            case RUN_INPUT -> MediaProperties.Upload.DOCUMENT.equals(kind)
+            case RUN_INPUT, LIBRARY_ASSET -> MediaProperties.Upload.DOCUMENT.equals(kind)
                     ? MediaProperties.Upload.DOCUMENT_MAX_BYTES : upload.maxBytesOf(kind);
             case DRIVE_ITEM -> upload.maxBytesOf(kind);
             case SUPPORT_ATTACHMENT -> "image".equals(kind) ? UploadPurpose.SUPPORT_ATTACHMENT_MAX_BYTES : 0L;
@@ -104,6 +121,7 @@ final class UploadPurposePolicy {
             case DRIVE_ITEM -> upload.mimeTypes();
             case SUPPORT_ATTACHMENT, PROFILE_IMAGE, REVIEW_IMAGE -> SUPPORT_MIME_TYPES;
             case CONTENT_MEDIA -> contentMediaMimeTypes();
+            case LIBRARY_ASSET -> LIBRARY_MIME_TYPES;
         };
     }
 
@@ -152,7 +170,7 @@ final class UploadPurposePolicy {
             case RUN_INPUT, DRIVE_ITEM -> MediaProperties.Upload.DOCUMENT.equals(kind)
                     ? List.copyOf(MediaProperties.Upload.DOCUMENT_MIME_TYPES.keySet()) : upload.extensionsOf(kind);
             case SUPPORT_ATTACHMENT, PROFILE_IMAGE, REVIEW_IMAGE -> List.copyOf(SUPPORT_MIME_TYPES.keySet());
-            case CONTENT_MEDIA -> contentMediaMimeTypes().entrySet().stream()
+            case CONTENT_MEDIA, LIBRARY_ASSET -> mimeTypes(purpose).entrySet().stream()
                     .filter(entry -> MediaProperties.Upload.kindOf(entry.getValue()).equals(kind))
                     .map(Map.Entry::getKey)
                     .toList();

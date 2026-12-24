@@ -108,6 +108,7 @@ class VideoRequest:
     duration_seconds: int | None = None
     resolution: str | None = None
     first_frame_image_bytes: bytes | None = None
+    first_frame_image_url: str | None = None
 
 
 @dataclass(frozen=True)

@@ -80,6 +80,14 @@ class AssetQueryTest {
     }
 
     @Test
+    void documentsAndDirectUploadsAreFilters() {
+        ListQuery query = list("kind", "document", "source", "library");
+
+        assertThat(query.filters().kinds()).containsExactly(Kind.DOCUMENT);
+        assertThat(query.filters().sources()).containsExactly(Source.LIBRARY);
+    }
+
+    @Test
     void unknownKindSourceSortTimeOrGroupByIsRejectedNamingIt() {
         assertRejects(() -> list("kind", "image,pdf"), "kind");
         assertRejects(() -> list("source", "cloud"), "source");

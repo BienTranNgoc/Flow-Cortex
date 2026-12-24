@@ -31,6 +31,11 @@ class RegistrableMediaImpl implements RegistrableMedia {
             "runs/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/inputs/[^/]+");
     /** Retention tag value the media bucket's lifecycle rules leave alone. */
     private static final String KEPT = "asset";
+    private static final Pattern LIBRARY_KEY = Pattern.compile(
+            "drive/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+                    + "/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+    /** The tag a Drive or library file carries until it is confirmed, and again once it is released. */
+    private static final String LIBRARY_RELEASED = "drive-pending";
 
     private final S3MediaStore store;
     private final MediaAssetRepository assets;
@@ -105,6 +110,22 @@ class RegistrableMediaImpl implements RegistrableMedia {
         } catch (SdkException e) {
             LOG.warn("Releasing a run input failed: bucket={} key={}", bucket, objectKey, e);
             throw new MediaStoreUnavailableException("The object store did not release the run input", e);
+        }
+    }
+
+    @Override
+    public void releaseLibraryFile(String bucket, String objectKey) {
+        if (!properties.s3().bucket().equals(bucket) || objectKey == null
+                || !LIBRARY_KEY.matcher(objectKey).matches()) {
+            throw new IllegalArgumentException("Not a library file: " + bucket + "/" + objectKey);
+        }
+        try {
+            store.retag(bucket, objectKey, LIBRARY_RELEASED);
+        } catch (NoSuchKeyException e) {
+            LOG.debug("Library file already gone, nothing to release: bucket={} key={}", bucket, objectKey);
+        } catch (SdkException e) {
+            LOG.warn("Releasing a library file failed: bucket={} key={}", bucket, objectKey, e);
+            throw new MediaStoreUnavailableException("The object store did not release the library file", e);
         }
     }
 
