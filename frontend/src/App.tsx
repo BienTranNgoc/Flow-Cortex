@@ -21,11 +21,8 @@ import { useFeatures } from './app/useFeatures';
 import { AuthLayout } from './features/auth/AuthLayout';
 import { AcceptedTermsPage } from './features/billing/AcceptedTermsPage';
 import { BillingProfilesPage } from './features/billing/BillingProfilesPage';
-import { CheckoutResultPage } from './features/billing/CheckoutResultPage';
 import { PaymentHistoryPage } from './features/billing/PaymentHistoryPage';
 import { PlansPage } from './features/billing/PlansPage';
-import { PricingPage } from './features/billing/PricingPage';
-import { TestGatewayPage } from './features/billing/TestGatewayPage';
 import { TopupEntryPage } from './features/billing/TopupEntryPage';
 import { TopupPaymentPage } from './features/billing/TopupPaymentPage';
 import { TransactionDetailPage } from './features/billing/TransactionDetailPage';
@@ -256,8 +253,6 @@ export function App() {
               <Route path="billing/profiles" element={<BillingProfilesPage />} />
               <Route path="billing/transactions" element={<PaymentHistoryPage />} />
               <Route path="billing/credits" element={<CreditLedgerPage />} />
-              <Route path="billing/test-gateway/:orderRef" element={<TestGatewayPage />} />
-              <Route path="billing/return" element={<CheckoutResultPage />} />
               <Route
                 path="billing/transactions/:transactionId"
                 element={<TransactionDetailPage />}
@@ -266,7 +261,7 @@ export function App() {
                 path="billing/transactions/:transactionId/terms"
                 element={<AcceptedTermsPage />}
               />
-              <Route path="pricing" element={<PricingPage />} />
+              <Route path="pricing" element={<Navigate to="/billing/plans" replace />} />
               <Route path="builder/dashboard" element={<BuilderDashboardPage />} />
               <Route path="check-cv" element={<CvCheckPage />} />
               <Route path="check-cv/run" element={<CvCheckRunPage />} />

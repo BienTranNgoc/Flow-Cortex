@@ -9,7 +9,7 @@ import { TransactionDetailPage } from './TransactionDetailPage';
 const row = (overrides: Record<string, unknown>) => ({
   id: 'o1',
   kind: 'topup',
-  description: 'Nạp 50.000 credit',
+  description: 'Nạp 50.000 Điểm',
   amountVnd: 300000,
   status: 'succeeded',
   openedAt: '2026-12-23T10:00:00Z',

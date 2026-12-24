@@ -26,6 +26,7 @@ import { FieldsStartForm } from './inputForm/FieldsStartForm';
 import { MediaStartForm } from './MediaStartForm';
 import { Pipeline } from './Pipeline';
 import { AdVideoStartForm } from './ad-video/AdVideoStartForm';
+import type { AdVideoWizardStep } from './ad-video/AdVideoStepper';
 import { AD_VIDEO_MC_WORKFLOW_ID } from './ad-video/adVideoSchemas';
 import { isDubWorkflow } from './dubWorkflow';
 import { stepKey, stepName } from './stepDisplay';
@@ -201,6 +202,7 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
   // Until the capabilities settle, no form renders: guessing would briefly show the generic form
   // (4 steps + plain input) before switching to the 5-field product form. If they fail, the
   // generic form is safe — the server refuses a Ad Video start through the generic route.
+  const [adVideoStep, setAdVideoStep] = useState<AdVideoWizardStep>('choose');
   const adVideoWorkflowId = capabilitiesQuery.data?.adVideoWorkflowId;
   const isMcWorkflow = workflowId === AD_VIDEO_MC_WORKFLOW_ID;
   const isAdVideo =
@@ -217,6 +219,7 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
         }
         disabled={startDisabled}
         onIncomplete={setIncomplete}
+        onStepChange={setAdVideoStep}
         initialTemplateId={isMcWorkflow ? 'mc-v1' : 'showroom-v1'}
         defaultEstimatedCredits={workflow?.estimatedCredits ?? undefined}
       />
@@ -350,7 +353,13 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
         )
       )}
       {workflow && <SimilarWorkflows workflowId={workflowId} />}
-      {workflow && <WorkflowAfterStart workflow={workflow} adVideo={isAdVideo} />}
+      {workflow && (
+        <WorkflowAfterStart
+          workflow={workflow}
+          adVideo={isAdVideo}
+          showReviews={!isAdVideo || adVideoStep === 'choose'}
+        />
+      )}
     </div>
   );
 }

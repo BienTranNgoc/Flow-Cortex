@@ -46,6 +46,10 @@ public final class ReviewViews {
     public record HelpfulResult(boolean helpful, int helpfulCount) {
     }
 
+    /** Rating totals together with whether the caller may create a review for this workflow. */
+    public record ReviewSummaryView(RatingSummary ratings, boolean canReview) {
+    }
+
     static ReviewView view(MediaJobs mediaJobs, WorkflowReview review, List<WorkflowReviewImage> images) {
         return new ReviewView(review.getId(), review.getRating(), review.getBody(), signed(mediaJobs, images),
                 review.getHelpfulCount(), review.getCreatedAt(), review.getUpdatedAt());

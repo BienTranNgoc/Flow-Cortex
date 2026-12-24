@@ -38,7 +38,7 @@ const conflict = {
     status: 409,
     code: 'open_order_exists',
     orderId: 'o-old',
-    description: 'Nạp 10.000 credit',
+    description: 'Nạp 10.000 Điểm',
     amount: 60000,
     expiresAt: '2026-12-23T10:15:00Z',
   },
@@ -92,7 +92,7 @@ describe('TopupPage', () => {
     show();
 
     expect(
-      await screen.findByRole('button', { name: 'Chọn gói Nạp 50.000 credit' }),
+      await screen.findByRole('button', { name: 'Chọn gói Nạp 50.000 Điểm' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Mô tả p2')).toBeInTheDocument();
   });
@@ -120,11 +120,14 @@ describe('TopupPage', () => {
     expect(await screen.findAllByRole('listitem')).toHaveLength(3);
   });
 
-  it('shows the packages without buttons when payment is switched off', async () => {
+  it('shows the packages and sells none when payment is switched off', async () => {
     show({ [FEATURES]: features({ simulatedTopups: false }) });
 
     expect(await screen.findByText(/Payment is not open yet/)).toBeInTheDocument();
     expect(await screen.findAllByRole('listitem')).toHaveLength(3);
+    expect(
+      screen.getByRole('button', { name: 'Top up 10,000 credits: coming soon' }),
+    ).toBeDisabled();
     expect(screen.queryByRole('button', { name: /^Choose/ })).not.toBeInTheDocument();
   });
 

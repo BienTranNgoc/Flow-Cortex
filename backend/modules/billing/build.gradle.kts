@@ -43,9 +43,6 @@ tasks.withType<Test> {
     inputs.dir(rootProject.projectDir.parentFile.resolve("contracts"))
         .withPropertyName("contracts")
         .withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.file(rootProject.projectDir.parentFile.resolve("compose.aws.yaml"))
-        .withPropertyName("awsCompose")
-        .withPathSensitivity(PathSensitivity.NONE)
 }
 
 // Rebuilds the committed VN address snapshot from the five registries, or from a directory of
