@@ -79,6 +79,19 @@ class RemoteStepExecutorTest {
     }
 
     @Test
+    void runInputStaysOutOfTheParams() {
+        when(mediaJobs.isEnabled()).thenReturn(true);
+        when(mediaJobs.limitsFor("render_video"))
+                .thenReturn(new MediaLimits(Duration.ofMinutes(30), Duration.ofMinutes(10), 1_000L));
+
+        executor.execute(context(inputs(1), "{\"seconds\":3,\"runInput\":\"image_2\"}"));
+
+        ArgumentCaptor<MediaJob> sent = ArgumentCaptor.forClass(MediaJob.class);
+        verify(mediaJobs).enqueue(sent.capture());
+        assertThat(sent.getValue().params()).containsExactly(Map.entry("seconds", 3));
+    }
+
+    @Test
     void otherConfigKeysAreKept() {
         when(mediaJobs.isEnabled()).thenReturn(true);
         when(mediaJobs.limitsFor("render_video"))
