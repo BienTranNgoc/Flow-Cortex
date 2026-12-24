@@ -571,6 +571,13 @@
   margin: 0 0 0.75rem;
 }
 
+.wb-publish__reason {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .wb-publish__reason,
 .wb-palette__off {
   font-size: 0.85rem;
