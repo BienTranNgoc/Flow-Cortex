@@ -18,7 +18,7 @@ public final class PatRoutePolicy {
             "/api/v1/ad-videos",
             "/api/v1/credits");
 
-    private static final String IDENTITY = "/api/v1/auth/me";
+    private static final List<String> READ_ONLY = List.of("/api/v1/auth/me", "/api/v1/features");
 
     private PatRoutePolicy() {
     }
@@ -27,7 +27,7 @@ public final class PatRoutePolicy {
         if (method == null || pattern == null) {
             return false;
         }
-        if (IDENTITY.equals(pattern)) {
+        if (READ_ONLY.contains(pattern)) {
             return HttpMethod.GET.equals(method);
         }
         return ANY_METHOD_PREFIXES.stream()

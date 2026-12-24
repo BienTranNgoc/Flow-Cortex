@@ -30,6 +30,7 @@ class VietqrSwitchTest {
             VietqrProperties properties = c.getBean(VietqrProperties.class);
             assertThat(properties.enabled()).isFalse();
             assertThat(properties.orderLifetime()).isEqualTo(Duration.ofMinutes(15));
+            assertThat(properties.allowedEmails()).isEmpty();
         });
     }
 
@@ -40,15 +41,24 @@ class VietqrSwitchTest {
     }
 
     @Test
-    void switchedOnOutsideDevStartupFailsNamingTheVariable() {
-        profile("prod").withPropertyValues(PREFIX + "enabled=true").run(c -> assertThat(c).hasFailed()
-                .getFailure().rootCause().hasMessageContaining("FLOWCORTEX_BILLING_VIETQR_SIMULATION_ENABLED"));
+    void switchedOnOutsideDevWithABlankListItStarts() {
+        profile("prod").withPropertyValues(PREFIX + "enabled=true", PREFIX + "allowed-emails=").run(c -> {
+            assertThat(c).hasSingleBean(VietqrSimulatedProvider.class);
+            assertThat(c.getBean(VietqrProperties.class).allowedEmails()).isEmpty();
+        });
+    }
+
+    @Test
+    void theListIsTrimmedAndLowerCasedWithoutBlankEntries() {
+        context.withPropertyValues(PREFIX + "allowed-emails= A@Example.com ,, b@example.com,,")
+                .run(c -> assertThat(c.getBean(VietqrProperties.class).allowedEmails())
+                        .containsExactly("a@example.com", "b@example.com"));
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"PT0S", "-PT1M"})
     void aLifetimeThatIsNotPositiveIsRefused(String lifetime) {
-        profile("dev").withPropertyValues(PREFIX + "enabled=true", PREFIX + "order-lifetime=" + lifetime)
+        profile("prod").withPropertyValues(PREFIX + "enabled=true", PREFIX + "order-lifetime=" + lifetime)
                 .run(c -> assertThat(c).hasFailed().getFailure().rootCause()
                         .hasMessageContaining("FLOWCORTEX_BILLING_VIETQR_ORDER_LIFETIME"));
     }

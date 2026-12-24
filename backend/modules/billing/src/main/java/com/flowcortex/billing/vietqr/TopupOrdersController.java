@@ -69,7 +69,7 @@ class TopupOrdersController {
     @PostMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     TopupOrderResponse open(Principal principal, @Valid @RequestBody OpenTopupRequest body,
             HttpServletRequest request) {
-        orders.requireOn();
+        orders.requireOn(caller(principal));
         return view(orders.open(caller(principal), body.packageId(), body.replaceOrderId()), request);
     }
 
@@ -82,7 +82,7 @@ class TopupOrdersController {
             content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     @GetMapping(value = "/{orderId}", produces = MediaType.APPLICATION_JSON_VALUE)
     TopupOrderResponse read(Principal principal, @PathVariable String orderId, HttpServletRequest request) {
-        orders.requireOn();
+        orders.requireOn(caller(principal));
         return view(orders.find(caller(principal), orderId), request);
     }
 
@@ -102,7 +102,7 @@ class TopupOrdersController {
     @PostMapping(value = "/{orderId}/simulated-notices", produces = MediaType.APPLICATION_JSON_VALUE)
     SimulatedNoticeResponse simulate(Principal principal, @PathVariable String orderId,
             @Valid @RequestBody SimulateNoticeRequest body, HttpServletRequest request) {
-        orders.requireOn();
+        orders.requireOn(caller(principal));
         UUID member = caller(principal);
         NoticeOutcome outcome =
                 bank.send(orders.find(member, orderId), body.kind(), request.getRemoteAddr());

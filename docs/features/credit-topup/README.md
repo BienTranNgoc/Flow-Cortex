@@ -1,6 +1,6 @@
 # Nạp credit bằng VietQR mô phỏng
 
-**Đây là mô phỏng: không có ngân hàng và không có tiền.** Thành viên mở đơn nạp, thấy mã VietQR của đơn, rồi tự bấm một "thông báo ngân hàng" giả cho chính đơn đó. Thông báo đi qua sổ thanh toán như một callback của nhà cung cấp, và đơn đã trả được cộng credit vào ví đúng một lần. Trong môi trường bật tính năng, thành viên nào cũng tự đánh dấu được đơn của mình là đã trả, nên nó chỉ chạy được với profile `dev`.
+**Đây là mô phỏng: không có ngân hàng và không có tiền.** Thành viên mở đơn nạp, thấy mã VietQR của đơn, rồi tự bấm một "thông báo ngân hàng" giả cho chính đơn đó. Thông báo đi qua sổ thanh toán như một callback của nhà cung cấp, và đơn đã trả được cộng credit vào ví đúng một lần. Người dùng được tính năng này tự đánh dấu được đơn của mình là đã trả, nên ngoài profile `dev` chỉ các email trong danh sách cho phép dùng được.
 
 Phần máy chủ nằm trong `backend/modules/billing/` (gói `vietqr`) và `backend/modules/credit/`. Phần giao diện nằm trong `frontend/src/features/billing/`.
 
@@ -9,9 +9,13 @@ Phần máy chủ nằm trong `backend/modules/billing/` (gói `vietqr`) và `ba
 Cần cả hai điều kiện:
 
 1. `FLOWCORTEX_BILLING_VIETQR_SIMULATION_ENABLED=true` (thuộc tính `flowcortex.billing.vietqr-simulation.enabled`, mặc định `false`).
-2. Profile `dev` đang hoạt động (`SPRING_PROFILES_ACTIVE` có `dev`). Bật công tắc mà thiếu `dev` thì máy chủ không khởi động và nêu tên biến.
+2. Người gọi được phép trả:
+   - Có profile `dev` (`SPRING_PROFILES_ACTIVE` có `dev`): mọi thành viên; danh sách bị bỏ qua.
+   - Không có `dev`: chỉ thành viên có email trong `FLOWCORTEX_BILLING_VIETQR_ALLOWED_EMAILS` (cách nhau bằng dấu phẩy, không phân biệt hoa thường và khoảng trắng hai đầu). Danh sách trống thì không ai dùng được, máy chủ vẫn khởi động. Chỉ liệt kê email **đã đăng ký và đã xác nhận**, vì ai cũng có thể đăng ký lại bằng một địa chỉ chưa xác nhận.
 
-Màn hình nạp còn cần credit được bật (`FLOWCORTEX_CREDITS_ENABLED=true`): giao diện chỉ coi là có nạp credit khi `GET /api/v1/features` trả cả `credits: true` và `simulatedTopups: true`. `simulatedTopups` chỉ đọc từ biến môi trường.
+Người không được phép (và khách) thấy đúng như khi công tắc tắt. Trang quản trị vẫn hiện trạng thái của chính công tắc.
+
+Màn hình nạp còn cần credit được bật (`FLOWCORTEX_CREDITS_ENABLED=true`): giao diện chỉ coi là có nạp credit khi `GET /api/v1/features` trả cả `credits: true` và `simulatedTopups: true`. `simulatedTopups` tính theo người gọi; công tắc và danh sách chỉ đọc từ biến môi trường, đổi thì phải khởi động lại.
 
 `FLOWCORTEX_BILLING_VIETQR_ORDER_LIFETIME` (mặc định `PT15M`, phải lớn hơn 0) là thời gian một đơn còn mở. Các bước chạy thử ở [hướng dẫn cài đặt cục bộ](../../../LOCAL_SETUP.md#trying-the-simulated-credit-top-up).
 

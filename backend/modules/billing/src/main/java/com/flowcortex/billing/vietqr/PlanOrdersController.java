@@ -27,7 +27,7 @@ import org.springframework.web.servlet.LocaleResolver;
 
 /**
  * The member's plan orders and running plan. An order opened here is read and paid at the top-up order routes.
- * Both answer 503 while the simulation is off.
+ * Both answer 503 while the simulation is off or not open to the member.
  */
 @RestController
 @RequestMapping("/api/v1/billing")
@@ -84,7 +84,7 @@ class PlanOrdersController {
     @PostMapping(value = "/plan-orders", produces = MediaType.APPLICATION_JSON_VALUE)
     TopupOrderResponse open(Principal principal, @Valid @RequestBody OpenPlanOrderRequest body,
             HttpServletRequest request) {
-        orders.requireOn();
+        orders.requireOn(caller(principal));
         VietqrOrder order = orders.openPlan(caller(principal), body.planId(), body.replaceOrderId());
         return orders.view(order, messages.getMessage("billing.topupTestBank", null,
                 localeResolver.resolveLocale(request)));
@@ -97,7 +97,7 @@ class PlanOrdersController {
             content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     @GetMapping(value = "/plan", produces = MediaType.APPLICATION_JSON_VALUE)
     RunningPlanResponse running(Principal principal) {
-        orders.requireOn();
+        orders.requireOn(caller(principal));
         return new RunningPlanResponse(periods.running(caller(principal), clock.instant())
                 .map(p -> new RunningPlan(p.tierId(), p.name(), p.nameEn(), p.startedAt(), p.endsAt()))
                 .orElse(null));
