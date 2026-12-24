@@ -34,7 +34,7 @@ class AdVideosControllerTest {
     private final ClipAvailabilityReader clipAvailability = mock(ClipAvailabilityReader.class);
     private final RunStepCredits stepCredits = mock(RunStepCredits.class);
     private final AdVideosController controller = new AdVideosController(
-            adVideos, catalog, users, credits, clipAvailability, stepCredits);
+            adVideos, catalog, users, credits, clipAvailability, stepCredits, false);
     private final Jwt jwt = Jwt.withTokenValue("t").header("alg", "none").subject(UUID.randomUUID().toString()).build();
 
     private static RunView run(UUID runId, UUID ownerId) {

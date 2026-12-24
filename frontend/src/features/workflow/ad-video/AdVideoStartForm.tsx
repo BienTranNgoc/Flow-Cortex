@@ -155,7 +155,9 @@ export function AdVideoStartForm({
   const [audioMode, setAudioMode] = useState<'voice_bgm' | 'music_only'>('voice_bgm');
   const [voiceGender, setVoiceGender] = useState<VoiceGender>('male');
   const [autoApprove, setAutoApprove] = useState(false);
-  const [mcMode, setMcMode] = useState<AssetMode>('preset');
+  const [pickedMcMode, setMcMode] = useState<AssetMode>('preset');
+  const mcUploadAllowed = catalog?.mcUploadEnabled === true;
+  const mcMode: AssetMode = mcUploadAllowed ? pickedMcMode : 'preset';
   const [mcPresetId, setMcPresetId] = useState<string>('mc-nu-tre');
   const [mcFile, setMcFile] = useState<File | null>(null);
   const [bgMode, setBgMode] = useState<AssetMode>('preset');
@@ -733,6 +735,7 @@ export function AdVideoStartForm({
                         setValidationToastKeys(null);
                       }
                     }}
+                    allowUpload={mcUploadAllowed}
                     errorMessage={fieldErrors.mcUpload ? t(fieldErrors.mcUpload) : null}
                     disabled={phase !== null}
                   />

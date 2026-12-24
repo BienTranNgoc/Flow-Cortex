@@ -1,0 +1,178 @@
+{
+  "eyebrow": "Administration",
+  "title": "Sign-in appearance",
+  "description": "Choose the look of sign-in, registration and the other public pages that share the frame. When the time is up, the page returns to the default.",
+  "readOnly": "You can view the looks but not change them.",
+  "retry": "Retry",
+  "load": {
+    "loading": "Loading the current look…",
+    "failedTitle": "Could not load the current look",
+    "failedBody": "Visitors are not affected. Retry to see which look is showing.",
+    "forbiddenTitle": "You do not have permission to change the look",
+    "forbiddenBody": "Ask a main administrator for access if you need to change it. The current look is unchanged."
+  },
+  "now": {
+    "label": "Status",
+    "showing": "Showing now:",
+    "next": "Next:",
+    "until": "{{look}}, until {{time}}",
+    "from": "{{look}}, from {{time}}",
+    "none": "nothing scheduled",
+    "guest": "Open as a visitor",
+    "off": "Back to default now",
+    "hint": "Visitors see a change at most 60 seconds after saving. A signed-in account goes straight to the app, so use a private window to look as a visitor."
+  },
+  "looks": {
+    "title": "Choose a look",
+    "preview": "Preview",
+    "turnOn": "Turn on now",
+    "schedule": "Schedule",
+    "previewLabel": "Preview {{look}}",
+    "turnOnLabel": "Turn on {{look}} now",
+    "scheduleLabel": "Schedule {{look}}",
+    "default": {
+      "name": "Default",
+      "text": "Nodi's usual blue sea. The page returns here when a period ends."
+    },
+    "christmas": {
+      "name": "Christmas",
+      "text": "Nodi in a Santa hat, a light string on the card edge, slow snow."
+    },
+    "tet": {
+      "name": "Tết",
+      "text": "Nodi in a turban holding a red envelope, apricot and peach blossom, lanterns."
+    }
+  },
+  "state": {
+    "LIVE": "Showing now",
+    "UPCOMING": "Coming",
+    "ENDED": "Ended {{time}}"
+  },
+  "periods": {
+    "title": "Periods",
+    "columns": {
+      "look": "Look",
+      "start": "Start",
+      "end": "End",
+      "state": "State",
+      "actions": "Actions"
+    },
+    "changeEnd": "Change end",
+    "changeEndLabel": "Change the end of {{look}}",
+    "delete": "Delete",
+    "deleteLabel": "Delete the {{look}} period",
+    "empty": "Nothing scheduled. Use Turn on now or Schedule on a look above.",
+    "emptyReadOnly": "Nothing scheduled.",
+    "zone": "Every time on this page is Vietnam time (UTC+7)."
+  },
+  "history": {
+    "title": "Change history",
+    "loading": "Loading the history…",
+    "loadFailed": "Could not load the history.",
+    "empty": "No changes yet.",
+    "columns": {
+      "time": "When",
+      "actor": "Who",
+      "action": "Change",
+      "before": "Before",
+      "after": "After"
+    },
+    "actions": {
+      "turnedOn": "Turned on {{look}}",
+      "scheduled": "Scheduled {{look}}",
+      "endChanged": "Changed the end of {{look}}",
+      "endedNow": "Ended {{look}} now",
+      "deleted": "Deleted the {{look}} period"
+    },
+    "until": "{{look}} until {{end}}",
+    "range": "{{start}} to {{end}}",
+    "noSchedule": "nothing scheduled",
+    "removed": "removed",
+    "deletedAccount": "Deleted account",
+    "noun_one": "change",
+    "noun_other": "changes"
+  },
+  "form": {
+    "title": {
+      "now": "Turn on {{look}} now",
+      "plan": "Schedule {{look}}",
+      "end": "Change the end of {{look}}"
+    },
+    "replaces": "{{look}} is showing and will end as soon as you save.",
+    "start": "Start",
+    "end": "End",
+    "startNow": "Now ({{time}}, Vietnam time)",
+    "startFixed": "{{time}}, Vietnam time",
+    "zone": "Vietnam time (UTC+7)",
+    "reading": "Read as {{time}} on {{date}}, Vietnam time",
+    "summary": "{{look}} shows from {{from}} {{until}} (Vietnam time), then returns to the default.",
+    "fromNow": "now",
+    "untilDay": "until the end of {{value}}",
+    "untilTime": "until {{value}}",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saving": "Saving…"
+  },
+  "errors": {
+    "startRequired": "A start time is required.",
+    "startPast": "The start time has passed. Choose a time after {{time}}.",
+    "endRequired": "An end time is required so the page returns to the default.",
+    "endPast": "The end time has passed. Choose a time after {{time}}.",
+    "endBeforeStart": "The end time must be after the start time.",
+    "overlap": "Overlaps {{look}} (until {{end}}).",
+    "overlapFrom": "Overlaps {{look}} (from {{start}} to {{end}})."
+  },
+  "failure": {
+    "someone": "Someone else",
+    "stale": "{{who}} changed this period at {{time}}.",
+    "staleEnd": "The end is now {{end}}. Your change was not saved.",
+    "take": "Load the new values",
+    "reload": "Reload the status",
+    "notSaved": "Not saved.",
+    "tryAgain": "Try again later.",
+    "changed": {
+      "title": "Not saved.",
+      "body": "This period has changed, so that action is no longer possible."
+    },
+    "session": {
+      "title": "Not saved.",
+      "body": "Your session had ended. Save again; the times you chose are still here.",
+      "confirmBody": "Your session had ended. Repeat the last action."
+    },
+    "forbidden": {
+      "title": "Not saved.",
+      "body": "You do not have permission to change the look."
+    },
+    "unconfirmed": {
+      "title": "The save is not confirmed.",
+      "body": "The connection was lost on the way. Reload the status to see the schedule in use."
+    }
+  },
+  "saved": {
+    "now": "Saved. {{look}} is showing until {{end}}.",
+    "plan": "Saved. {{look}} will show from {{start}}.",
+    "end": "Saved. {{look}} ends {{end}}.",
+    "off": "Saved. The default look is showing.",
+    "delete": "Period deleted."
+  },
+  "confirm": {
+    "off": {
+      "title": "Back to default now?",
+      "body": "{{look}} will stop now, earlier than the scheduled {{end}}. Visitors who reload see the default look.",
+      "yes": "Stop {{look}}"
+    },
+    "delete": {
+      "title": "Delete the {{look}} period?",
+      "body": "The period from {{start}} to {{end}} will not run. The page visitors see now does not change.",
+      "yes": "Delete"
+    }
+  },
+  "preview": {
+    "badge": "Preview, not visible to visitors",
+    "sizeLabel": "Screen size",
+    "desktop": "Desktop",
+    "phone": "Phone",
+    "close": "Close",
+    "alt": "The sign-in page in the {{look}} look, {{size}} size"
+  }
+}

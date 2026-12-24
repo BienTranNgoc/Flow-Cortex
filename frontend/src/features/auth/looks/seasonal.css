@@ -1,0 +1,169 @@
+/* Seasonal looks of the auth frame. Colours only via tokens.css; nothing here may move the card. */
+
+.auth-shell[data-look='christmas'] {
+  --auth-halo: var(--auth-noel-night);
+}
+
+.auth-shell[data-look='tet'] {
+  --auth-halo: var(--auth-tet-deep);
+}
+
+.auth-season__art,
+.auth-deco {
+  pointer-events: none;
+}
+
+.auth-shell[data-look] .auth-stage__badge {
+  background: color-mix(in srgb, var(--auth-halo) 70%, transparent);
+  box-shadow: none;
+}
+
+.auth-shell[data-look] .auth-stage__brandline {
+  text-shadow:
+    0 0.18cqw 0 var(--auth-halo),
+    0 0 1.6cqw color-mix(in srgb, var(--auth-halo) 80%, transparent);
+  -webkit-text-stroke: 0;
+}
+
+.auth-shell[data-look='tet'] .auth-stage__brandline {
+  color: var(--auth-tet-gold-light);
+}
+
+.auth-shell[data-look] .auth-stage__headline {
+  text-shadow: 0 0.1cqw 0.5cqw color-mix(in srgb, var(--auth-halo) 70%, transparent);
+}
+
+.auth-shell[data-look] .auth-stage__lede {
+  text-shadow: 0 0.08cqw 0.4cqw color-mix(in srgb, var(--auth-halo) 85%, transparent);
+}
+
+/* ===== Card edge ======================================================== */
+
+.auth-deco {
+  position: absolute;
+  display: block;
+  overflow: visible;
+}
+
+/* A whole number of repeats between the corner piece and the mascot. */
+.auth-deco--edge {
+  top: -10px;
+  left: 52px;
+  width: calc(100% - 48px - var(--auth-peek-inset) - var(--auth-peek));
+  width: round(down, calc(100% - 48px - var(--auth-peek-inset) - var(--auth-peek)), 60px);
+  height: 32px;
+  overflow: hidden;
+}
+
+.auth-shell[data-look='tet'] .auth-deco--edge {
+  width: round(down, calc(100% - 48px - var(--auth-peek-inset) - var(--auth-peek)), 56px);
+}
+
+.auth-deco--corner {
+  top: -60px;
+  left: -36px;
+  width: 200px;
+  height: 170px;
+}
+
+@media (max-width: 1279px), (max-height: 860px) {
+  .auth-deco--corner {
+    top: -46px;
+    left: -20px;
+    width: 150px;
+    height: 128px;
+  }
+}
+
+/* The card's own top padding is smallest here, so the decoration sits higher and smaller. */
+@media (min-width: 640px) and (max-height: 700px) {
+  .auth-deco--edge {
+    top: -17px;
+  }
+
+  .auth-deco--corner {
+    top: -36px;
+    left: -16px;
+    width: 120px;
+    height: 102px;
+  }
+}
+
+/* The gap under the top bar is small on a short phone. */
+@media (max-width: 639px) and (max-height: 780px) {
+  .auth-deco--corner {
+    top: -32px;
+    left: -16px;
+    width: 120px;
+    height: 102px;
+  }
+}
+
+/* ===== Motion: only transform and opacity, and none under reduced motion === */
+
+@media (prefers-reduced-motion: no-preference) {
+  .auth-season__fall--1 {
+    animation: auth-season-fall 34s linear infinite;
+  }
+
+  .auth-season__fall--2 {
+    animation: auth-season-fall 52s linear infinite;
+  }
+
+  .auth-season__fall--3 {
+    animation: auth-season-fall 74s linear infinite;
+  }
+
+  .auth-season__twinkle--1 {
+    animation: auth-season-twinkle 4s ease-in-out infinite;
+  }
+
+  .auth-season__twinkle--2 {
+    animation: auth-season-twinkle 4s ease-in-out -2s infinite;
+  }
+
+  .auth-season__sway {
+    transform-box: fill-box;
+    transform-origin: 50% 0;
+    animation: auth-season-sway 7s ease-in-out infinite;
+  }
+
+  .auth-season__sway--late {
+    animation-delay: -3.5s;
+  }
+
+  .auth-season__blink {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: auth-blink 6s linear infinite;
+  }
+}
+
+/* The wide layout puts the greeting over the middle of the stage. */
+@media (min-width: 1280px) and (min-aspect-ratio: 4/3) {
+  .auth-season__mid {
+    display: none;
+  }
+}
+
+@keyframes auth-season-fall {
+  to {
+    transform: translateY(1080px);
+  }
+}
+
+@keyframes auth-season-twinkle {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes auth-season-sway {
+  0%,
+  100% {
+    transform: rotate(-2deg);
+  }
+  50% {
+    transform: rotate(2deg);
+  }
+}

@@ -76,6 +76,55 @@ def test_fingerprint_separates_model_prompt_and_image() -> None:
     assert fingerprint(with_image) != fingerprint(other_image)
 
 
+H3_IDENTITY = VideoIdentity("h3", "minimax-h3", 5, "9:16", "480p", False)
+MINIMAX_IDENTITY = VideoIdentity("minimax", "minimax/h3-lite", 5, "9:16", "480P", False)
+# Fingerprints recorded while the h3 adapter still sent only the first image.
+OLD_H3_ONE_IMAGE = "f1ba7b072a23caa702e9eedcb9845c5362ab1e5ee644d5fe713ec20adcc388bc"
+OLD_H3_TWO_IMAGES = "7b8d95c1e6fecc8e17804b2f51fff0251eddf6a128ed9cd05fdd6710ee777d82"
+OLD_MINIMAX_TWO_IMAGES = "9989f70ddf9177f99883c171e0c4a12af3301278dc2b22ccb517a94644a0ebf7"
+
+
+def with_images(*images: bytes, first_frame: bytes | None = None) -> VideoRequest:
+    return VideoRequest(
+        "a cap",
+        REVISION_A,
+        reference_image_bytes=images[0],
+        reference_images=images,
+        first_frame_image_bytes=first_frame,
+    )
+
+
+def test_a_multi_image_h3_ask_does_not_match_a_clip_made_from_the_first_image_only() -> None:
+    current = fingerprint(with_images(b"one", b"two"), H3_IDENTITY)
+    probes = Probes({"cgt-1": "succeeded"})
+
+    picked = select_attach(
+        [candidate(fp=OLD_H3_TWO_IMAGES, vendor="h3")],
+        current,
+        probes.registry("h3"),
+        lambda c, status: None,
+    )
+
+    assert current != OLD_H3_TWO_IMAGES
+    assert picked is None
+    assert probes.calls == []
+
+
+def test_other_fingerprints_keep_their_recorded_value() -> None:
+    assert fingerprint(with_images(b"one"), H3_IDENTITY) == OLD_H3_ONE_IMAGE
+    assert fingerprint(with_images(b"one", b"two"), MINIMAX_IDENTITY) == OLD_MINIMAX_TWO_IMAGES
+
+
+def test_only_a_multi_image_h3_ask_without_a_first_frame_carries_the_marker() -> None:
+    def marked(request: VideoRequest, identity: VideoIdentity) -> bool:
+        return "extraImagesSent" in fingerprint_document(identity, scope(), request)
+
+    assert marked(with_images(b"one", b"two"), H3_IDENTITY)
+    assert not marked(with_images(b"one"), H3_IDENTITY)
+    assert not marked(with_images(b"one", b"two", first_frame=b"kf"), H3_IDENTITY)
+    assert not marked(with_images(b"one", b"two"), MINIMAX_IDENTITY)
+
+
 def test_canonical_json_ignores_key_order() -> None:
     assert canonical_json({"b": 1, "a": {"y": 2, "x": 3}}) == canonical_json(
         {"a": {"x": 3, "y": 2}, "b": 1}
