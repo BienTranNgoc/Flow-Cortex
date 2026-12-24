@@ -68,6 +68,10 @@ Giả lập thiếu credit ở clip đầu hoặc clip thứ hai. Kỳ vọng cl
 
 **UC-PV-01 · Unit (worker).** Liên kết ảnh cho dịch vụ clip sống bằng thời gian chạy tối đa của tác vụ, tối đa 3600 giây, mặc định 600 giây; dịch vụ nhận dữ liệu ảnh thì không ký liên kết. [Theo thời gian tác vụ](../../../worker/tests/test_video_adapters.py#L756) · [Mặc định và trần](../../../worker/tests/test_storage.py#L458) · [Không ký](../../../worker/tests/test_video_adapters.py#L727)
 
+### PV-UT-15
+
+**UC-PV-01 · Unit (worker).** Chỉ dẫn hệ thống gửi cho mô hình viết storyboard Showroom yêu cầu: bối cảnh theo mẫu bối cảnh hoặc ghi chú, rồi ảnh bối cảnh, rồi ảnh sản phẩm đầu tiên, và chỉ dùng phòng trưng bày tối khi không có ảnh nào; mô tả sản phẩm đúng như ảnh; không quay tới mặt sau khi không ảnh nào chụp mặt sau. Mẫu MC vẫn nhận đúng chỉ dẫn riêng của mẫu MC. Ca này kiểm tra chỉ dẫn được gửi, không kiểm tra video tạo ra. [Showroom](../../../worker/tests/test_openai_adapter.py#L1170) · [MC](../../../worker/tests/test_openai_adapter.py#L1193)
+
 ## Component test
 
 ### PV-CT-01
