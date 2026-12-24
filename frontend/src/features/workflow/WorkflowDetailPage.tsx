@@ -261,6 +261,30 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
     }
   }
 
+  const pipeline = workflow?.steps && workflow.steps.length > 0 && (
+    <Pipeline
+      steps={workflow.steps.map((step, _, steps) => ({
+        id: stepKey(step),
+        name: stepName(step, t, steps),
+        order: step.stepOrder,
+      }))}
+      problemOrder={incomplete?.firstOrder ?? undefined}
+      stacked={!isAdVideo}
+    />
+  );
+  const incompleteAlert = incomplete && (
+    <div role="alert" className="form-error">
+      <p>{incomplete.summary}</p>
+      {incomplete.steps.length > 0 && (
+        <ul>
+          {incomplete.steps.map((step) => (
+            <li key={step.order}>{incompleteLine(step, workflow?.steps, t)}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+
   return (
     <div>
       {(!isAdVideo || workflowQuery.isError) && (
@@ -302,35 +326,31 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
           <Skeleton shape="row" count={3} />
         </BusyRegion>
       )}
-      {workflow?.steps && workflow.steps.length > 0 && (!isAdVideo || incomplete) && (
-        <Pipeline
-          steps={workflow.steps.map((step, _, steps) => ({
-            id: stepKey(step),
-            name: stepName(step, t, steps),
-            order: step.stepOrder,
-          }))}
-          problemOrder={incomplete?.firstOrder ?? undefined}
-        />
-      )}
-      {incomplete && (
-        <div role="alert" className="form-error">
-          <p>{incomplete.summary}</p>
-          {incomplete.steps.length > 0 && (
-            <ul>
-              {incomplete.steps.map((step) => (
-                <li key={step.order}>{incompleteLine(step, workflow?.steps, t)}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-      {startForm}
-      {startForm && !isAdVideo && typeof workflow?.estimatedCredits === 'number' && (
-        <p className="field-hint">
-          {t('credits.estimatedCost', {
-            amount: formatCredits(workflow.estimatedCredits, activeLocale()),
-          })}
-        </p>
+      {isAdVideo ? (
+        <>
+          {incomplete && pipeline}
+          {incompleteAlert}
+          {startForm}
+        </>
+      ) : (
+        (startForm || pipeline) && (
+          <div className="workflow-detail">
+            {startForm && (
+              <div className="workflow-detail__run">
+                {typeof workflow?.estimatedCredits === 'number' && (
+                  <p className="workflow-detail__cost">
+                    {t('credits.estimatedCost', {
+                      amount: formatCredits(workflow.estimatedCredits, activeLocale()),
+                    })}
+                  </p>
+                )}
+                {incompleteAlert}
+                {startForm}
+              </div>
+            )}
+            {pipeline}
+          </div>
+        )
       )}
       {workflow && <SimilarWorkflows workflowId={workflowId} />}
       {workflow && (
