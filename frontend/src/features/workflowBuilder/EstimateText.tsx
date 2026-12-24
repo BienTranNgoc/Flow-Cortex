@@ -39,7 +39,7 @@ export function StepPriceLine({ workflowId, stepId, type }: Readonly<StepPriceLi
 }
 
 /**
- * The per-run total beside the readiness block. A polite live region, so a changed number is announced;
+ * The per-run total in the builder toolbar. A polite live region, so a changed number is announced;
  * hidden for a workflow with no steps, while credits are off and when the read failed.
  */
 export function WorkflowTotal({ workflowId }: Readonly<{ workflowId: string }>) {

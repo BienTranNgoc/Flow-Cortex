@@ -743,26 +743,28 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
           </>
         }
       />
-      <StatusLine workflow={workflow} />
+      <div className="wb-toolbar">
+        <StatusLine workflow={workflow} />
+        <WorkflowTotal workflowId={workflowId} />
+        <InputFormDialog
+          workflowId={workflowId}
+          fields={workflow.inputFields ?? []}
+          enqueue={enqueue}
+        />
+        <SaveVersionDialog workflowId={workflowId} flush={settlePanelEdits} enqueue={enqueue} />
+        <PublishControl
+          workflow={workflow}
+          readiness={readiness}
+          flush={settlePanelEdits}
+          enqueue={enqueue}
+          hasPendingEdits={() => panelDirtyRef.current || drafts.count > 0}
+        />
+      </div>
       <ReadinessChecklist
         workflowId={workflowId}
         steps={ordered}
         onGoToStep={setSelectedId}
         onAddStep={openPalette}
-      />
-      <WorkflowTotal workflowId={workflowId} />
-      <InputFormDialog
-        workflowId={workflowId}
-        fields={workflow.inputFields ?? []}
-        enqueue={enqueue}
-      />
-      <SaveVersionDialog workflowId={workflowId} flush={settlePanelEdits} enqueue={enqueue} />
-      <PublishControl
-        workflow={workflow}
-        readiness={readiness}
-        flush={settlePanelEdits}
-        enqueue={enqueue}
-        hasPendingEdits={() => panelDirtyRef.current || drafts.count > 0}
       />
       <div className="wb-layout" ref={layoutRef}>
         <section className="wb-list" aria-labelledby={headingId}>
@@ -770,32 +772,45 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
             <h2 id={headingId} className="wb-list__title">
               {t('workflowBuilder.page.stepsHeading')}
             </h2>
+            <fieldset className="wb-view">
+              <legend className="visually-hidden">{t('workflowBuilder.view.label')}</legend>
+              <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>
+                {t('workflowBuilder.view.list')}
+              </button>
+              <button
+                type="button"
+                aria-pressed={view === 'canvas'}
+                onClick={() => setView('canvas')}
+              >
+                {t('workflowBuilder.view.canvas')}
+              </button>
+            </fieldset>
+            <fieldset className="wb-history">
+              <legend className="visually-hidden">{t('workflowBuilder.history.group')}</legend>
+              <button
+                type="button"
+                aria-disabled={!history.canUndo || undefined}
+                onClick={() => history.canUndo && void runHistory('undo')}
+              >
+                {t('workflowBuilder.history.undo')}
+              </button>
+              <button
+                type="button"
+                aria-disabled={!history.canRedo || undefined}
+                onClick={() => history.canRedo && void runHistory('redo')}
+              >
+                {t('workflowBuilder.history.redo')}
+              </button>
+              <button type="button" onClick={() => setShortcutsOpen(true)}>
+                {t('workflowBuilder.shortcuts.open')}
+              </button>
+            </fieldset>
             {ordered.length > 0 && (
               <button type="button" onClick={openPalette}>
                 {t('workflowBuilder.list.addStep')}
               </button>
             )}
           </div>
-          <fieldset className="wb-history">
-            <legend className="visually-hidden">{t('workflowBuilder.history.group')}</legend>
-            <button
-              type="button"
-              aria-disabled={!history.canUndo || undefined}
-              onClick={() => history.canUndo && void runHistory('undo')}
-            >
-              {t('workflowBuilder.history.undo')}
-            </button>
-            <button
-              type="button"
-              aria-disabled={!history.canRedo || undefined}
-              onClick={() => history.canRedo && void runHistory('redo')}
-            >
-              {t('workflowBuilder.history.redo')}
-            </button>
-            <button type="button" onClick={() => setShortcutsOpen(true)}>
-              {t('workflowBuilder.shortcuts.open')}
-            </button>
-          </fieldset>
           {listRefusal?.key === `${KEY}orderStale` ? (
             <StatusBlock
               kind="error"
@@ -812,19 +827,6 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
               onReload={() => void reloadSteps()}
             />
           )}
-          <fieldset className="wb-view">
-            <legend className="visually-hidden">{t('workflowBuilder.view.label')}</legend>
-            <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>
-              {t('workflowBuilder.view.list')}
-            </button>
-            <button
-              type="button"
-              aria-pressed={view === 'canvas'}
-              onClick={() => setView('canvas')}
-            >
-              {t('workflowBuilder.view.canvas')}
-            </button>
-          </fieldset>
           {view === 'canvas' && ordered.length > 0 && (
             <>
               <RefusalLine
