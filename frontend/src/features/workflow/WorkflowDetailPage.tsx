@@ -28,7 +28,7 @@ import { Pipeline } from './Pipeline';
 import { AdVideoStartForm } from './ad-video/AdVideoStartForm';
 import { AD_VIDEO_MC_WORKFLOW_ID } from './ad-video/adVideoSchemas';
 import { isDubWorkflow } from './dubWorkflow';
-import { stepKey } from './stepDisplay';
+import { stepKey, stepName } from './stepDisplay';
 import { startProblem, type IncompleteStep, type IncompleteWorkflow } from './startProblem';
 import {
   linkProblem,
@@ -182,9 +182,13 @@ function incompleteLine(
   steps: readonly WorkflowStepResponse[] | undefined,
   t: TFunction,
 ): string {
-  const name = steps?.find((candidate) => candidate.stepOrder === step.order)?.name;
-  return name
-    ? t('workflow.incomplete.lineNamed', { order: step.order, name, reason: step.reason })
+  const found = steps?.find((candidate) => candidate.stepOrder === step.order);
+  return found?.name
+    ? t('workflow.incomplete.lineNamed', {
+        order: step.order,
+        name: stepName(found, t, steps),
+        reason: step.reason,
+      })
     : t('workflow.incomplete.line', { order: step.order, reason: step.reason });
 }
 
@@ -297,9 +301,9 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
       )}
       {workflow?.steps && workflow.steps.length > 0 && (!isAdVideo || incomplete) && (
         <Pipeline
-          steps={workflow.steps.map((step) => ({
+          steps={workflow.steps.map((step, _, steps) => ({
             id: stepKey(step),
-            name: step.name ?? t('workflow.step.fallback', { order: step.stepOrder }),
+            name: stepName(step, t, steps),
             order: step.stepOrder,
           }))}
           problemOrder={incomplete?.firstOrder ?? undefined}

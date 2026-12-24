@@ -229,7 +229,10 @@
       "speechSpeed": "Speed",
       "aspectRatio": "Aspect ratio",
       "resolution": "Resolution",
-      "format": "Format"
+      "format": "Format",
+      "voicedLines": "Lines voiced",
+      "spedUpLines": "Lines sped up",
+      "cutLines": "Lines cut short"
     },
     "showRaw": "Show raw",
     "hideRaw": "Hide raw"

@@ -204,7 +204,7 @@ async function switchTheme(page, theme, canReload) {
   throw new Error(`the page did not switch to the ${theme} theme`);
 }
 
-async function shootViews(page, record, canReload) {
+async function shootViews(page, record, canReload, beforeView) {
   // A select laid out before the web font arrived can keep that width: resize once with the font in.
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await page.setViewportSize(VIEWPORTS.at(-1));
@@ -215,6 +215,7 @@ async function shootViews(page, record, canReload) {
     for (const viewport of VIEWPORTS) {
       await page.setViewportSize(viewport);
       await sleep(250);
+      await beforeView?.();
       const view = `${viewport.width}-${theme}`;
       record.views[view] = await page.evaluate(probe);
       await page.screenshot({
@@ -230,7 +231,7 @@ async function shootViews(page, record, canReload) {
 const results = [];
 
 /** Runs `open`, then captures every view; a failure is recorded and the next route goes on. */
-async function shoot(page, app, route, open, { needsSession, canReload }) {
+async function shoot(page, app, route, open, { needsSession, canReload, beforeView }) {
   const slug = `${app}-${route.name}`;
   const record = { app, route: route.path, slug, views: {} };
   const pageErrors = new Set();
@@ -256,7 +257,7 @@ async function shoot(page, app, route, open, { needsSession, canReload }) {
     if (needsSession && pathname.startsWith('/login')) throw new Error('the session was lost');
     if (!(await page.locator('body').innerText()).trim()) throw new Error('the page is empty');
     if (pathname !== route.path) record.redirectedTo = pathname;
-    await shootViews(page, record, canReload);
+    await shootViews(page, record, canReload, beforeView);
   } catch (error) {
     record.fail = error.message.slice(0, 300);
   } finally {
@@ -326,6 +327,83 @@ async function shootCvRuns(page) {
   }
 }
 
+/** Two seconds of moving shapes, recorded by the browser itself: the seed has no video to upload. */
+async function sampleClip(page) {
+  const base64 = await page.evaluate(async () => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 360, height: 480 });
+    const pen = canvas.getContext('2d');
+    const recorder = new MediaRecorder(canvas.captureStream(12), { mimeType: 'video/webm' });
+    const parts = [];
+    recorder.ondataavailable = (event) => parts.push(event.data);
+    const stopped = new Promise((resolve) => (recorder.onstop = resolve));
+    recorder.start();
+    for (let frame = 0; frame < 24; frame += 1) {
+      pen.fillStyle = '#7d8f7f';
+      pen.fillRect(0, 0, 360, 480);
+      pen.fillStyle = '#b8714f';
+      pen.fillRect(120, 180 + frame, 120, 180);
+      await new Promise((resolve) => setTimeout(resolve, 80));
+    }
+    recorder.stop();
+    await stopped;
+    const bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
+    return btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''));
+  });
+  return Buffer.from(base64, 'base64');
+}
+
+/** The dubbing review as it is with an uploaded video, on a line of the video and with one edit. */
+async function shootDubReview(page) {
+  const review = extra.member.find((route) => route.name === 'run-waiting-approval');
+  if (!review) return;
+  const clip = await sampleClip(page);
+  const clipUrl = `${MEMBER_URL}/capture-sample.webm`;
+  const input = {
+    bindingKey: 'video',
+    kind: 'video',
+    mimeType: 'video/webm',
+    url: clipUrl,
+    expiresAt: '2999-01-01T00:00:00Z',
+  };
+  // A player can move in a video only when the server answers byte ranges.
+  await page.route(clipUrl, (route) => {
+    const asked = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range ?? '');
+    const from = asked ? Number(asked[1]) : 0;
+    const to = asked?.[2] ? Math.min(Number(asked[2]), clip.length - 1) : clip.length - 1;
+    return route.fulfill({
+      status: asked ? 206 : 200,
+      contentType: 'video/webm',
+      headers: {
+        'accept-ranges': 'bytes',
+        ...(asked && { 'content-range': `bytes ${from}-${to}/${clip.length}` }),
+      },
+      body: clip.subarray(from, to + 1),
+    });
+  });
+  await page.route('**/api/v1/runs/*/inputs', (route) => route.fulfill(json(200, [input])));
+  const lines = page.locator('.dub-segment textarea');
+  const open = async () => {
+    await page.goto(MEMBER_URL + review.path, { waitUntil: 'domcontentloaded', timeout: 20_000 });
+    await settle(page);
+    await lines.nth(1).fill('Đất được nhào thật đều tay để không còn sót lại một bọt khí nào bên trong.');
+  };
+  // The run page builds the review anew when its width changes, and the chosen line goes with it.
+  const beforeView = async () => {
+    await lines.nth(1).focus();
+    await lines.first().focus();
+    await settle(page);
+  };
+  const route = { path: review.path, name: 'run-waiting-approval-video' };
+  await shoot(page, 'member', route, open, { needsSession: true, canReload: false, beforeView });
+  // The kept edit must not reach the plain capture of the same review.
+  await page.evaluate(() => {
+    for (const key of Object.keys(sessionStorage)) {
+      if (key.startsWith('flow-cortex:dub-draft:')) sessionStorage.removeItem(key);
+    }
+  });
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+}
+
 const browser = await chromium.launch();
 
 async function withPage(work) {
@@ -362,6 +440,7 @@ const jobs = await Promise.allSettled([
   withPage(async (page) => {
     await signIn(page, MEMBER_URL, MEMBER);
     await shootCvRuns(page);
+    await shootDubReview(page);
     await shootRoutes(page, 'member', MEMBER_URL, half(1), true);
   }),
   withPage(async (page) => {

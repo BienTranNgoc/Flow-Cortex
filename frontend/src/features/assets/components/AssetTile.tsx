@@ -52,7 +52,7 @@ export function AssetTile({
   const { t } = useTranslation();
   const locale = activeLocale();
   const [thumbFailed, setThumbFailed] = useState(false);
-  const showThumb = asset.thumbnailUrl !== undefined && !asset.missing && !thumbFailed;
+  const showThumb = Boolean(asset.thumbnailUrl) && !asset.missing && !thumbFailed;
   const to = `/assets/${asset.id}`;
 
   const actions: MenuAction[] = [
