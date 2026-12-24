@@ -295,12 +295,15 @@ describe('WorkflowBuilderPage estimate', () => {
     expect(screen.queryByText(/About \d+ credit/)).toBeNull();
   });
 
-  it('shows the workflow total in a polite live region beside the readiness block', async () => {
+  it('shows the workflow total in a polite live region, on one row with Save version and Publish', async () => {
     stubBuilderApi({ steps: [ASK, SAY], stepTypes: pinnableStepTypes(), estimate: () => [22, 1] });
     open();
 
     const line = await total('Estimate per run: about 23 credits');
     expect(line).toHaveAttribute('aria-live', 'polite');
+    const row = screen.getByRole('button', { name: 'Publish' }).closest('.wb-toolbar');
+    expect(row).toContainElement(line);
+    expect(row).toContainElement(screen.getByRole('button', { name: 'Save version' }));
   });
 
   it('reads a partial total as at least N plus the steps without a price, never N alone', async () => {

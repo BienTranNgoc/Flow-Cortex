@@ -36,6 +36,20 @@ export function useSidebarMode() {
   return { mode, setMode: updateMode, toggle };
 }
 
+/**
+ * The mode the shell shows. Chat has a list of its own, so there the sidebar starts as the rail;
+ * a toggle in chat holds until the app reloads and leaves the stored choice alone.
+ */
+export function useShownSidebarMode(stored: SidebarMode, pathname: string) {
+  const inChat = pathname === '/chat' || pathname.startsWith('/chat/');
+  const [chatMode, setChatMode] = useState<SidebarMode>('rail');
+  const toggleInChat = useCallback(
+    () => setChatMode((mode) => (mode === 'pinned' ? 'rail' : 'pinned')),
+    [],
+  );
+  return { shown: inChat ? chatMode : stored, inChat, toggleInChat };
+}
+
 function canMatchMedia(): boolean {
   return typeof window.matchMedia === 'function';
 }

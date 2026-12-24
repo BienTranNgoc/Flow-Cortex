@@ -124,6 +124,17 @@ export function stepLabel(
   return key ? t(key) : t('workflow.step.fallback', { order: step.stepOrder });
 }
 
+const CODE_NAME = /^[a-z0-9]+(_[a-z0-9]+)+$/;
+
+/** A step's own name, or its type label when it has none or the name is a code such as `check_video`. */
+export function stepName(
+  step: StepIdentity & { name?: string },
+  t: TFunction,
+  steps?: readonly StepIdentity[],
+): string {
+  return step.name && !CODE_NAME.test(step.name) ? step.name : stepLabel(step, t, steps);
+}
+
 /** Formats non-negative elapsed seconds into `MM:SS` (or `H:MM:SS` beyond an hour). */
 export function formatElapsedClock(totalSeconds: number): string {
   const clamped = Math.max(0, Math.floor(totalSeconds));
