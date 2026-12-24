@@ -22905,6 +22905,45 @@ components:
           - period_end
       required:
       - to
+    EndedPlan:
+      type: object
+      properties:
+        periodId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        nameEn:
+          type: string
+        endedAt:
+          type: string
+          format: date-time
+      required:
+      - endedAt
+      - name
+      - nameEn
+      - periodId
+    NextPlan:
+      type: object
+      properties:
+        planId:
+          type: string
+        name:
+          type: string
+        nameEn:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+      required:
+      - endsAt
+      - name
+      - nameEn
+      - planId
+      - startsAt
     RunningPlan:
       type: object
       properties:
@@ -22937,45 +22976,6 @@ components:
       - planId
       - renewalOpensAt
       - startedAt
-    NextPlan:
-      type: object
-      properties:
-        planId:
-          type: string
-        name:
-          type: string
-        nameEn:
-          type: string
-        startsAt:
-          type: string
-          format: date-time
-        endsAt:
-          type: string
-          format: date-time
-      required:
-      - endsAt
-      - name
-      - nameEn
-      - planId
-      - startsAt
-    EndedPlan:
-      type: object
-      properties:
-        periodId:
-          type: string
-          format: uuid
-        name:
-          type: string
-        nameEn:
-          type: string
-        endedAt:
-          type: string
-          format: date-time
-      required:
-      - endedAt
-      - name
-      - nameEn
-      - periodId
     RunningPlanResponse:
       type: object
       properties:
@@ -27802,18 +27802,6 @@ components:
           - "null"
       required:
       - items
-    PlanExpiry:
-      type: object
-      properties:
-        periodId:
-          type: string
-          format: uuid
-        amount:
-          type: integer
-          format: int64
-      required:
-      - amount
-      - periodId
     BalanceResponse:
       type: object
       properties:
@@ -27831,6 +27819,18 @@ components:
           - object
           - "null"
           $ref: "#/components/schemas/PlanExpiry"
+    PlanExpiry:
+      type: object
+      properties:
+        periodId:
+          type: string
+          format: uuid
+        amount:
+          type: integer
+          format: int64
+      required:
+      - amount
+      - periodId
     LegalIndex:
       type: object
       properties:

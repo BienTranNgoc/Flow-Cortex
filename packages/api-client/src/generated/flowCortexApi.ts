@@ -3723,15 +3723,11 @@ export interface SkipPlanTimeRequest {
   to: SkipPlanTimeRequestTo;
 }
 
-export interface RunningPlan {
-  planId: string;
+export interface EndedPlan {
+  periodId: string;
   name: string;
   nameEn: string;
-  startedAt: string;
-  endsAt: string;
-  paymentId: string;
-  renewalOpensAt: string;
-  boughtAhead: boolean;
+  endedAt: string;
 }
 
 export interface NextPlan {
@@ -3742,11 +3738,15 @@ export interface NextPlan {
   endsAt: string;
 }
 
-export interface EndedPlan {
-  periodId: string;
+export interface RunningPlan {
+  planId: string;
   name: string;
   nameEn: string;
-  endedAt: string;
+  startedAt: string;
+  endsAt: string;
+  paymentId: string;
+  renewalOpensAt: string;
+  boughtAhead: boolean;
 }
 
 export interface RunningPlanResponse {
