@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Flow-Cortex CV Check API Tests",
-    "description": "API test suite for the cvcheck module: Auth (401), Validation/Boundary (400/422), and Happy Path (200). Run with: npx newman run api/cv-check.postman_collection.json -e api/local.postman_environment.json --env-var memberPassword=<password>",
+    "description": "Expanded API test suite for the cvcheck module covering all 3 endpoints (/cv-check, /cv-check/jobs, /cv-check/translate): Auth (200), Security (401), Validation & Boundary (400/422), 5xx Server Error Guard, and Happy Path (200). Run with: newman run api/cv-check.postman_collection.json -e api/local.postman_environment.json --env-var memberPassword=<password>",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -100,6 +100,33 @@
             },
             "url": "{{baseUrl}}/api/v1/cv-check/jobs"
           }
+        },
+        {
+          "name": "04. Translate Report without Token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Unauthenticated /cv-check/translate returns 401', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"report\": { \"overallScore\": 80 },\n  \"lang\": \"en\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/cv-check/translate"
+          }
         }
       ]
     },
@@ -107,7 +134,7 @@
       "name": "3. Validation & Boundary (400 / 422)",
       "item": [
         {
-          "name": "04. Evaluate CV with Blank cvText (400)",
+          "name": "05. Evaluate CV with Blank cvText (400)",
           "event": [
             {
               "listen": "test",
@@ -135,7 +162,38 @@
           }
         },
         {
-          "name": "05. Evaluate CV with Invalid JD (422 cv-invalid-jd)",
+          "name": "06. Evaluate CV with Non-CV Text (422 cv-not-a-cv)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Non-CV text returns 422 Unprocessable Entity', function () {",
+                  "  pm.response.to.have.status(422);",
+                  "});",
+                  "pm.test('Problem detail identifies cv-not-a-cv', function () {",
+                  "  pm.expect(pm.response.text()).to.include('cv-not-a-cv');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cvText\": \"Day la mot doan ghi chu ngan khong phai la ho so xin viec hay CV ung vien.\",\n  \"lang\": \"vi\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/cv-check"
+          }
+        },
+        {
+          "name": "07. Evaluate CV with Invalid JD (422 cv-invalid-jd)",
           "event": [
             {
               "listen": "test",
@@ -166,7 +224,7 @@
           }
         },
         {
-          "name": "06. Recommend Jobs with Blank primaryRole (400)",
+          "name": "08. Recommend Jobs with Blank primaryRole (400)",
           "event": [
             {
               "listen": "test",
@@ -192,15 +250,148 @@
             },
             "url": "{{baseUrl}}/api/v1/cv-check/jobs"
           }
+        },
+        {
+          "name": "09. Translate Report Missing overallScore (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Missing overallScore returns 400 Bad Request', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"report\": {},\n  \"lang\": \"en\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/cv-check/translate"
+          }
+        },
+        {
+          "name": "10. Translate Report Unsupported lang (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Unsupported lang returns 400 Bad Request', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"report\": { \"overallScore\": 80 },\n  \"lang\": \"fr\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/cv-check/translate"
+          }
         }
       ]
     },
     {
-      "name": "4. Happy Path (200)",
+      "name": "4. 5xx Resilience / Server Error Guard",
       "item": [
         {
-          "name": "07. Recommend Jobs Valid Request (200)",
+          "name": "11. Evaluate CV Malformed JSON (400, no 500)",
           "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Malformed JSON returns 400 and never 5xx', function () {",
+                  "  pm.expect(pm.response.code).to.be.below(500);",
+                  "  pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{invalid-json-payload"
+            },
+            "url": "{{baseUrl}}/api/v1/cv-check"
+          }
+        },
+        {
+          "name": "12. Translate Report Malformed JSON (400, no 500)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Malformed JSON on /translate returns 400 and never 5xx', function () {",
+                  "  pm.expect(pm.response.code).to.be.below(500);",
+                  "  pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{invalid-json-payload"
+            },
+            "url": "{{baseUrl}}/api/v1/cv-check/translate"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Happy Path (200)",
+      "item": [
+        {
+          "name": "13. Recommend Jobs Valid Request (200)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// cvcheck enforces member-per-minute=6; folder 3 used 6 calls, so wait 61s for the window to reset",
+                  "const waitMs = Number(pm.environment.get('cvRateLimitWaitMs') || 61000);",
+                  "if (waitMs > 0) {",
+                  "  console.log('Waiting ' + (waitMs / 1000) + 's for cv-check per-minute rate-limit window to reset...');",
+                  "  setTimeout(function () {}, waitMs);",
+                  "}"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -232,7 +423,7 @@
           }
         },
         {
-          "name": "08. Evaluate CV Valid Text + Valid JD (200)",
+          "name": "14. Evaluate CV Valid Text + Valid JD (200)",
           "event": [
             {
               "listen": "test",
@@ -246,10 +437,15 @@
                   "pm.test('overallScore is bounded in [0, 100]', function () {",
                   "  pm.expect(body.overallScore).to.be.a('number').within(0, 100);",
                   "});",
-                  "pm.test('Report contains deterministic atsChecks and strengths', function () {",
+                  "pm.test('Report contains deterministic atsChecks, rubric and strengths', function () {",
                   "  pm.expect(body).to.have.property('atsChecks').that.is.an('array').and.not.empty;",
+                  "  pm.expect(body).to.have.property('rubric').that.is.an('object');",
                   "  pm.expect(body).to.have.property('strengths').that.is.an('array');",
-                  "});"
+                  "});",
+                  "if (pm.response.code === 200 && body && body.overallScore !== undefined) {",
+                  "  pm.collectionVariables.set('cvReportJson', JSON.stringify(body));",
+                  "  pm.collectionVariables.set('cvOverallScore', String(body.overallScore));",
+                  "}"
                 ]
               }
             }
@@ -268,7 +464,60 @@
           }
         },
         {
-          "name": "09. Recommend Jobs Semantic RAG Cross-Lingual Hit (200)",
+          "name": "15. Translate CV Report vi -> en (200)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('cvReportJson')) {",
+                  "  const fallback = {",
+                  "    overallScore: 82,",
+                  "    strengths: ['Kinh nghiem tot voi Spring Boot va PostgreSQL.'],",
+                  "    weaknesses: ['Thieu chung chi AWS hoac Kubernetes.'],",
+                  "    rewrittenBullets: [{ section: 'Kinh nghiem', original: 'Built APIs', improved: 'Architected REST APIs serving 50k DAU', reason: 'Bo sung quy mo he thong.' }],",
+                  "    interviewQuestions: [{ question: 'Ban toi uu truy van PostgreSQL nhu the nao?', suggestedAnswer: 'Su dung EXPLAIN ANALYZE va danh index phu hop.' }]",
+                  "  };",
+                  "  pm.collectionVariables.set('cvReportJson', JSON.stringify(fallback));",
+                  "  pm.collectionVariables.set('cvOverallScore', '82');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('Translated report preserves overallScore and structure', function () {",
+                  "  pm.expect(String(body.overallScore)).to.eql(pm.collectionVariables.get('cvOverallScore'));",
+                  "  pm.expect(body).to.have.property('strengths').that.is.an('array').and.not.empty;",
+                  "  pm.expect(body).to.have.property('weaknesses').that.is.an('array').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"report\": {{cvReportJson}},\n  \"lang\": \"en\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/cv-check/translate"
+          }
+        },
+        {
+          "name": "16. Recommend Jobs Semantic RAG Cross-Lingual Hit (200)",
           "event": [
             {
               "listen": "test",
