@@ -1090,6 +1090,13 @@ html:has(dialog.cortex-admin-nav--drawer[open]) {
   align-items: center;
 }
 
+/* The actions keep one row; the description wraps instead. */
+@media (min-width: 1024px) {
+  .cortex-admin-page-heading__actions {
+    flex: none;
+  }
+}
+
 .cortex-admin-page-description {
   margin: 0;
   color: var(--admin-ink-3);
@@ -1173,7 +1180,7 @@ html:has(dialog.cortex-admin-nav--drawer[open]) {
   }
 }
 
-@media (min-width: 1360px) {
+@media (min-width: 1680px) {
   .cortex-admin-metric-grid--six {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
