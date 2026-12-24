@@ -289,7 +289,7 @@ Legacy `ConfirmDialog` remains exported from `@flow-cortex/ui-kit` until UI-2..U
 ### Help Center
 
 - Launcher: a 56px button fixed bottom-right (20px from the edges, safe-area aware), `paper-2` fill, `chrome-border` outline, fully rounded, `shadow`. It holds the headset mascot, painted only from the `nodi-*` tokens (`nodi-headset` and `nodi-earcup` belong to the launcher alone); from 640px up the label "Trợ giúp" shows beside it in `ink`. Its accessible name is "Trợ giúp" at every width, and it reports `aria-expanded`.
-- Clearance: while the widget is on, pages outside `.app-shell` gain `support-launcher-clearance` (88px) of bottom padding on `body`; inside `.app-shell` the clearance moves onto the footer, so the launcher never covers a footer control and the sticky sidebar stays pinned on bottom scroll.
+- Clearance: while the widget is on, pages outside `.app-shell` gain `support-launcher-clearance` (88px) of bottom padding on `body`; inside `.app-shell` the clearance moves onto the footer, so the launcher never covers a footer control and the sticky sidebar stays pinned on bottom scroll. The chat page has no footer: its pane keeps the clearance, except from 1440px with the rail, where the centred composer ends left of the launcher.
 - Panel: a `role="dialog"` labelled "Trung tâm trợ giúp", 400 × min(640px, 100svh − 96px), sitting above the launcher; `paper` body, `paper-2` header and tab bar with `border-subtle` dividers, `xl` radius, `shadow-lg`. It enters with `opacity` and an 8px rise over `dur-standard`. Below 640px it fills the screen with no radius and a 44px close button. Escape or the close button closes it and returns focus to the launcher.
 - Tabs: a `role="tablist"` with a roving tabindex; arrow keys, Home and End move and select. A guest sees Trang chủ and Trợ lý; a member also sees Hướng dẫn and Yêu cầu. Tabs are `control-h` pills in `ink-3`; the selected one takes `primary` on `primary-soft`.
 - Lists (Bắt đầu articles, suggested questions, guide groups, search results): full-width 44px rows in the button style, section titles in small uppercase `ink-3`.
@@ -361,6 +361,11 @@ Legacy `ConfirmDialog` remains exported from `@flow-cortex/ui-kit` until UI-2..U
 - Duplicate: a "Copy" text button beside Edit and Delete on each row, a "Duplicate step" button in the panel header and the `D` key; the copy is selected and announced in the polite status line.
 - Save status: one line in `ink` at the start of the step panel's action row, a polite live region that reads the saved, saving, unsaved, not-saved-fix-the-field or could-not-save state in words; a failed save adds a Retry button beside it and the typed text stays. State is never carried by colour alone.
 
+### Chat
+
+- The chat page fills the window under the topbar: the list and the thread scroll on their own, the page does not, and no footer follows. The app menu starts as the rail on every chat page; opening it there does not change the stored choice.
+- The composer is one box: its border and `focus-ring` belong to the box, never to the text area inside it. An icon in a button keeps a gap from its label.
+
 ### Home
 
 - Hero: centred layout with `NodiAvatar`, personalized greeting (`33px` from 768px, `24px` below), lede, and a `795px` central stage. When `chat` is enabled, a flat segmented `Agents | Tools` pill switch (`primary` sliding fill, `transform` only) toggles between the embedded chat `Composer` (creates a conversation and navigates to `/chat/:id`) and the `Tools` panel (`paper-2`, `card-edge`, roving-tabindex category tabs, 2-column tool grid); when `chat` is off, the `Tools` panel renders directly with the primary `/workflows` CTA.
@@ -373,7 +378,8 @@ Legacy `ConfirmDialog` remains exported from `@flow-cortex/ui-kit` until UI-2..U
 
 - Page: as wide as `--content-max` and centred, like the Workflows list. Tabs are a row of buttons on a `card-edge` rule, the selected one with a `primary` underline and `ink` text; a count sits beside each label in a `paper-3` pill.
 - Toolbar: a `paper-2` bar with a `card-edge` edge and `md` radius holding the search field and the order select. The search field grows from a 240px basis (the Workflows list toolbar's value) and wraps above the select on a narrow screen.
-- Chips: `control-h` tall, fully rounded, `card-edge` edge; pressed is a `primary` fill with `primary-foreground` text.
+- Chips: one row by what a member wants to make (All, Video, Audio, Documents, Text), one pressed at a time, never the names of steps; a job no published workflow does is left out. `control-h` tall, fully rounded, `card-edge` edge; pressed is a `primary` fill with `primary-foreground` text.
+- For you: the row shows only when it has three cards to fill it.
 - Cards: `paper-2` fill, `card-edge` edge, `shadow-sm`, `lg` radius, in a grid of `repeat(auto-fill, minmax(min(100%, 280px), 1fr))`, so a narrow screen stacks them. A focused card takes `focus-ring`.
 
 ### Integrations
