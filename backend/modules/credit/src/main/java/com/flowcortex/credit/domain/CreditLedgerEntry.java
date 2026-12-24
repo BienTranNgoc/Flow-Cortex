@@ -10,9 +10,10 @@ import java.util.UUID;
 
 /**
  * One movement of credits: a signup {@code grant}, a step's {@code debit}, its {@code refund}, an admin's
- * {@code adjustment}, a VietQR {@code topup}, a checkout {@code purchase} or its {@code reversal}, a paid
- * {@code plan} and the {@code expiry} of unspent plan credit. Append-only; {@code amount} is positive and the kind
- * gives the direction, except that an adjustment that took credit away, a reversal and an expiry are negative.
+ * {@code adjustment}, a VietQR {@code topup}, a paid {@code plan} and the {@code expiry} of unspent plan credit.
+ * A {@code purchase} and its {@code reversal} are only read: nothing writes them any more. Append-only;
+ * {@code amount} is positive and the kind gives the direction, except that an adjustment that took credit away, a
+ * reversal and an expiry are negative.
  */
 @Entity
 @Table(name = "credit_ledger")

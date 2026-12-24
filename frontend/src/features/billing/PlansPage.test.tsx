@@ -272,14 +272,21 @@ describe('PlansPage', () => {
   });
 
   it.each([{ credits: false }, { simulatedTopups: false }])(
-    'says payment is off and shows no plan when %o',
+    'shows the prices and sells nothing when %o',
     async (flags) => {
       const { queryClient } = show({ [FEATURES]: features(flags) });
 
       expect(await screen.findByText(/Payment is not open yet/)).toBeInTheDocument();
+      expect(within(await card('Advanced Plan')).getByText('1,099,000 ₫')).toBeInTheDocument();
       await settled(queryClient);
-      expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument();
-      expect(screen.queryByRole('link', { name: 'Monthly plans' })).not.toBeInTheDocument();
+      for (const name of ['Starter', 'Advanced', 'Professional']) {
+        expect(screen.getByRole('button', { name: `${name}: coming soon` })).toBeDisabled();
+      }
+      expect(within(await card('Free')).queryByRole('button')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Upgrade to/ })).not.toBeInTheDocument();
+      expect(screen.queryByText(/Test mode/)).not.toBeInTheDocument();
+      expect(screen.queryByText('Your current plan could not be loaded.')).not.toBeInTheDocument();
+      expect(calls.some((call) => `${call.method} ${call.path}` === RUNNING)).toBe(false);
     },
   );
 });

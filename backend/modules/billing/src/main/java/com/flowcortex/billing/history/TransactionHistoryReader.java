@@ -88,16 +88,10 @@ public class TransactionHistoryReader {
         Optional<Detail> payment = jdbc.query("""
                 SELECT t.id, t.kind, t.description, t.amount_vnd, t.status, t.created_at, t.succeeded_at, t.order_ref,
                     t.provider, t.instrument, t.provider_pay_type, t.provider_transaction_id, t.expires_at,
-                    t.provider_status_at, COALESCE(t.credits, o.credits) AS credits, held.plan_held,
+                    t.provider_status_at, t.credits, held.plan_held,
                     CASE WHEN t.kind = 'plan_purchase' THEN split_part(t.item_ref, ':', 1) END AS plan_id,
-                    CASE WHEN held.plan_held THEN 'held'
-                        WHEN o.held_at IS NOT NULL AND t.status IN ('refunded', 'disputed') THEN NULL
-                        WHEN o.held_at IS NOT NULL THEN 'held'
-                        WHEN o.transaction_id IS NULL OR t.status IN ('pending', 'failed', 'expired') THEN NULL
-                        WHEN o.fulfilled_status IS DISTINCT FROM t.status THEN 'waiting'
-                        WHEN t.status IN ('refunded', 'disputed') THEN 'taken_back'
-                        ELSE 'added' END AS credit_status
-                FROM payment_transaction t LEFT JOIN payment_checkout_order o ON o.transaction_id = t.id
+                    CASE WHEN held.plan_held THEN 'held' END AS credit_status
+                FROM payment_transaction t
                 CROSS JOIN LATERAL (SELECT\s""" + PLAN_HELD + "t.id) AS plan_held) held WHERE " + condition,
                 params, (rs, i) -> detail(rs, now)).stream().findFirst();
         return payment.map(this::withTimeline);

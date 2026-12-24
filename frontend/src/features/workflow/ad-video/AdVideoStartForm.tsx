@@ -114,6 +114,7 @@ export function AdVideoStartForm({
   headerActions,
   disabled,
   onIncomplete,
+  onStepChange,
   initialTemplateId = 'showroom-v1',
   defaultEstimatedCredits,
 }: Readonly<{
@@ -121,6 +122,7 @@ export function AdVideoStartForm({
   headerActions?: ReactNode;
   disabled: boolean;
   onIncomplete: (problem: IncompleteWorkflow | null) => void;
+  onStepChange?: (step: AdVideoWizardStep) => void;
   initialTemplateId?: AdVideoTemplateId | undefined;
   defaultEstimatedCredits?: number | undefined;
 }>) {
@@ -146,6 +148,9 @@ export function AdVideoStartForm({
   const [step, setStep] = useState<AdVideoWizardStep>(() =>
     hasProductDraftState(location.state) ? 'setup' : 'choose',
   );
+  useEffect(() => {
+    onStepChange?.(step);
+  }, [step, onStepChange]);
   const [templateId, setTemplateId] = useState<AdVideoTemplateId>(initialTemplateId);
   const [audioMode, setAudioMode] = useState<'voice_bgm' | 'music_only'>('voice_bgm');
   const [voiceGender, setVoiceGender] = useState<VoiceGender>('male');
