@@ -67,7 +67,7 @@ class CatalogueEndpointIT extends AbstractPostgresBootTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         JsonNode data = JSON.readTree(response.getBody()).get("data");
         assertThat(data).extracting(p -> p.get("name").asString())
-                .containsExactly("Nạp 10.000 credit", "Nạp 50.000 credit", "Nạp 100.000 credit");
+                .containsExactly("Nạp 10.000 Điểm", "Nạp 50.000 Điểm", "Nạp 100.000 Điểm");
         assertThat(data).allSatisfy(p -> assertThat(p.get("groupKey").isNull()).isTrue());
         assertThat(data.get(0).get("nameEn").asString()).isEqualTo("Top up 10,000 credits");
         assertThat(data.get(0).get("priceVnd").asLong()).isEqualTo(60_000);

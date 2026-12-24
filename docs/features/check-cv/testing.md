@@ -1,6 +1,20 @@
 # Kiểm thử Check CV
 
-Các ca sau thuộc **UC-CV-01** và đang ở trạng thái **Chưa tự động hóa**. Khi triển khai, gắn liên kết tới assertion tương ứng và dùng mẫu CV tổng hợp trong fixture.
+## Xem trước PDF tại `/check-cv`
+
+- **CV-UI-01 · Tự động.** PDF mặc định vừa cả trang theo rộng và cao của khung. Đổi kích thước khung, phóng to, chọn **Vừa trang**, chuyển trang rồi đổi tệp. Kỳ vọng giữ tỷ lệ trang, chỉ cuộn vùng PDF khi chuyển trang và trở về trang đầu ở mức vừa trang khi đổi tệp. [Kiểm thử CvPdfPreview](../../../frontend/src/features/cvCheck/CvPdfPreview.test.tsx)
+- **CV-UI-02 · Trình duyệt.** Thử PDF tổng hợp một trang và nhiều trang ở 375, 916 và 1440 px. Kỳ vọng PDF hiển thị trọn trang ở mức mặc định, thanh điều khiển nằm dưới vùng cuộn và không làm đổi chiều cao vùng này khi PDF tải xong.
+- **CV-UI-03 · Tự động.** Mở PDF 12 trang. Kỳ vọng chỉ dựng 8 trang đầu, thanh thông tin vẫn ghi 12 trang và có ghi chú dưới trang cuối. [Kiểm thử CvPdfPreview](../../../frontend/src/features/cvCheck/CvPdfPreview.test.tsx)
+
+## Báo cáo đã lưu tại `/runs/:runId`
+
+- **CV-UI-04 · Tự động.** Mở thẻ việc làm rồi bấm đúp **Tìm việc phù hợp**. Kỳ vọng mở thẻ không gửi yêu cầu tính điểm và bấm đúp chỉ gửi một yêu cầu. [Kiểm thử CvCheckHistoryView](../../../frontend/src/features/cvCheck/CvCheckHistoryView.test.tsx)
+- **CV-UI-05 · Tự động.** Mở lượt kiểm tra thất bại với mã `unavailable`, `busy` hoặc `blocked`. Kỳ vọng hiện thông báo theo ngôn ngữ giao diện, không hiện mã lỗi và không khẳng định đã hoàn điểm. [Kiểm thử CvCheckHistoryView](../../../frontend/src/features/cvCheck/CvCheckHistoryView.test.tsx)
+- **CV-UI-06 · Tự động.** Mở báo cáo tiếng Anh có nhắc tên riêng tiếng Việt và báo cáo tiếng Việt. Kỳ vọng chỉ gửi yêu cầu dịch khi ngôn ngữ báo cáo khác ngôn ngữ giao diện. [Kiểm thử CvCheckHistoryView](../../../frontend/src/features/cvCheck/CvCheckHistoryView.test.tsx)
+
+## UC-CV-01
+
+Các ca dưới đây đang ở trạng thái **Chưa tự động hóa**. Khi triển khai, gắn liên kết tới assertion tương ứng và dùng mẫu CV tổng hợp trong fixture.
 
 - **CV-IT-01 · Integration.** Nộp PDF có lớp văn bản và JD hợp lệ. Kỳ vọng trích xuất đủ dữ liệu và chuyển sang đánh giá.
 - **CV-IT-02 · Integration.** Nộp PDF scan với nội dung hợp lệ. Kỳ vọng đi qua nhánh fallback theo cấu hình và trả dữ liệu trích xuất hoặc lỗi có thể hiển thị nếu xử lý thất bại.

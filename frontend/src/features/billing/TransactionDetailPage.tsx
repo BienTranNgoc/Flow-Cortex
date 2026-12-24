@@ -16,18 +16,14 @@ import { activeLocale } from '../../lib/i18n';
 import { paymentName } from './paymentName';
 import { RefundBlock } from './RefundBlock';
 import { StatusChip } from './StatusChip';
-import { TestPaymentNotice } from './TestPaymentNotice';
 import { TOPUPS_PATH } from './topups';
-import { resultPath } from './useCheckout';
 import { usePlans } from './usePlans';
 import { useTopupsAvailable } from './useTopups';
 import { useTransaction } from './useTransactions';
 import './billing.css';
-import './checkout.css';
 import './topups.css';
 
 const HISTORY_PATH = '/billing/transactions';
-const TEST_PROVIDER = 'test';
 const CODED_EVENTS: ReadonlySet<string> = new Set(['payment_failed', 'payment_expired']);
 const EVENT_TIME_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'medium' };
 
@@ -71,28 +67,10 @@ export function TransactionDetailPage() {
           />
         )}
         {lookup.data?.kind === 'found' && (
-          <>
-            {lookup.data.transaction.provider === TEST_PROVIDER && <TestPaymentNotice />}
-            <TransactionDetails transaction={lookup.data.transaction} />
-          </>
+          <TransactionDetails transaction={lookup.data.transaction} />
         )}
       </section>
     </div>
-  );
-}
-
-/** What the payment buys and, once money arrived, where that credit is. */
-function Credits({ of }: Readonly<{ of: TransactionDetailResponse }>) {
-  const { t } = useTranslation();
-  return (
-    <>
-      {t('billing.checkout.credits', { amount: formatNumber(of.credits ?? 0, activeLocale()) })}
-      {of.creditStatus && (
-        <span className="billing-detail__credit-status">
-          {t(`billing.detail.creditStatus.${of.creditStatus}`)}
-        </span>
-      )}
-    </>
   );
 }
 
@@ -143,7 +121,7 @@ function TransactionDetails({ transaction }: Readonly<{ transaction: Transaction
       key: 'amount',
       value: t('billing.amount', { amount: formatNumber(transaction.amountVnd, locale) }),
     },
-    ...(simulated && credits != null
+    ...(credits != null
       ? [
           {
             key: 'credits',
@@ -165,15 +143,6 @@ function TransactionDetails({ transaction }: Readonly<{ transaction: Transaction
         ]
       : []),
     { key: 'status', value: <Status transaction={transaction} /> },
-    ...(!simulated && credits != null
-      ? [
-          {
-            key: 'credits',
-            label: t('billing.checkout.fact.credits'),
-            value: <Credits of={transaction} />,
-          },
-        ]
-      : []),
     { key: 'openedAt', value: dateTime(transaction.openedAt) },
     { key: 'paidAt', value: transaction.succeededAt ? dateTime(transaction.succeededAt) : none },
     {
@@ -210,12 +179,7 @@ function TransactionDetails({ transaction }: Readonly<{ transaction: Transaction
               </Link>
             </div>
           )}
-          <nav className="checkout-actions" aria-label={t('billing.result.next')}>
-            {!simulated && transaction.status === 'pending' && credits != null && (
-              <Link to={resultPath(transaction.orderRef)} className="action-link">
-                {t('billing.detail.openOrder')}
-              </Link>
-            )}
+          <nav className="topup-actions" aria-label={t('billing.detail.next')}>
             <Link to={`${HISTORY_PATH}/${transaction.id}/terms`} className="action-link">
               {t('billing.terms.link')}
             </Link>

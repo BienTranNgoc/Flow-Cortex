@@ -29,7 +29,12 @@ class TopupCreditListener {
 
     @ApplicationModuleListener
     void on(PaymentStatusChangedEvent event) {
-        if (!"topup".equals(event.kind()) || !"succeeded".equals(event.toStatus()) || event.credits() == null) {
+        if (!"topup".equals(event.kind()) || !"succeeded".equals(event.toStatus())) {
+            return;
+        }
+        if (event.credits() == null) {
+            LOG.error("Credits: outcome=topup_without_credits userId={} paymentId={}; no credit was added",
+                    event.userId(), event.transactionId());
             return;
         }
         boolean added = ledger.topup(UUID.randomUUID(), event.userId(), event.transactionId(), event.credits(),
