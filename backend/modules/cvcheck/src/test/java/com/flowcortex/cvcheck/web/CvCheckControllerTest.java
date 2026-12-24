@@ -122,8 +122,8 @@ class CvCheckControllerTest {
         when(metering.charge(member, Capability.CHECK)).thenReturn(charge);
         when(service.check(any(), any(), anyInt(), any())).thenReturn(new Outcome.Report(report()));
 
-        assertThat(controller.check(jwt, new CvCheckController.CheckRequest(CV, null, "en")).path("overallScore")
-                .asInt()).isEqualTo(80);
+        assertThat(controller.check(jwt, new CvCheckController.CheckRequest(CV, null, "en")).getBody()
+                .path("overallScore").asInt()).isEqualTo(80);
 
         verify(metering, never()).refund(any());
         verify(metering, never()).refundCredits(any());
@@ -216,7 +216,7 @@ class CvCheckControllerTest {
         when(metering.charge(member, Capability.CHECK)).thenReturn(charge);
         when(service.check(any(), any(), anyInt(), any())).thenReturn(new Outcome.Report(report()));
         String validJd = "Looking for a Java Backend Developer with Spring Boot, PostgreSQL, and Docker.";
-        assertThat(controller.check(jwt, new CvCheckController.CheckRequest(CV, validJd, "en"))
+        assertThat(controller.check(jwt, new CvCheckController.CheckRequest(CV, validJd, "en")).getBody()
                 .path("overallScore").asInt()).isEqualTo(80);
     }
 
@@ -367,16 +367,25 @@ class CvCheckControllerTest {
         when(metering.charge(member, Capability.CHECK)).thenReturn(charge);
         when(service.check(any(), any(), anyInt(), any())).thenReturn(new Outcome.Report(okReport));
 
-        assertThat(wiredController.check(jwt, new CvCheckController.CheckRequest(CV, null, "vi")))
-                .isEqualTo(okReport);
+        var recorded = wiredController.check(jwt, new CvCheckController.CheckRequest(CV, null, "vi"));
+        assertThat(recorded.getBody()).isEqualTo(okReport);
+        assertThat(recorded.getHeaders().getFirst("X-Run-Id")).isEqualTo(charge.chargeId().toString());
         verify(recorder).recordCompleted(
                 eq(charge.chargeId()), eq(member), eq("CV Checker"), eq("CV Checker"),
                 eq(okReport.toString()), any(), any());
 
+        var uploaded = wiredController.checkMultipart(jwt, null, CV, null, "vi");
+        assertThat(uploaded.getHeaders().getFirst("X-Run-Id")).isEqualTo(charge.chargeId().toString());
+
+        var withoutRecorder = controller.check(jwt, new CvCheckController.CheckRequest(CV, null, "vi"));
+        assertThat(withoutRecorder.getBody()).isEqualTo(okReport);
+        assertThat(withoutRecorder.getHeaders().getFirst("X-Run-Id")).isNull();
+
         doThrow(new RuntimeException("db hiccup"))
                 .when(recorder).recordCompleted(any(), any(), any(), any(), any(), any(), any());
-        assertThat(wiredController.check(jwt, new CvCheckController.CheckRequest(CV, null, "vi")))
-                .isEqualTo(okReport);
+        var unrecorded = wiredController.check(jwt, new CvCheckController.CheckRequest(CV, null, "vi"));
+        assertThat(unrecorded.getBody()).isEqualTo(okReport);
+        assertThat(unrecorded.getHeaders().getFirst("X-Run-Id")).isNull();
 
         when(service.check(any(), any(), anyInt(), any())).thenReturn(new Outcome.Refused(Refusal.UNAVAILABLE));
         assertThatThrownBy(() -> wiredController.check(jwt, new CvCheckController.CheckRequest(CV, null, "vi")))

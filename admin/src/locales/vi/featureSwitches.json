@@ -68,6 +68,10 @@
     "simulatedTopups": {
       "label": "Nạp credit thử nghiệm",
       "help": "Thành viên có thể mua credit bằng chuyển khoản VietQR thử nghiệm. Không có tiền thật."
+    },
+    "cvStudio": {
+      "label": "CV studio",
+      "help": "Thành viên có thể lưu và sửa một bản CV đã được đánh giá. Khi tắt, họ vẫn xóa được các bản đã lưu."
     }
   }
 }

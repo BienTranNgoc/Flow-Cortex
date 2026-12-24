@@ -22,6 +22,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -43,6 +44,7 @@ class CvCheckController {
 
     private static final Logger LOG = LoggerFactory.getLogger(CvCheckController.class);
     private static final String DEFAULT_RUN_TITLE = "CV Checker";
+    static final String RUN_ID_HEADER = "X-Run-Id";
 
     private final CvCheckService service;
     private final CvJobRecommendationService jobService;
@@ -84,7 +86,7 @@ class CvCheckController {
 
     @Operation(operationId = "checkCv")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    JsonNode check(@AuthenticationPrincipal Jwt jwt, @RequestBody CheckRequest request) {
+    ResponseEntity<JsonNode> check(@AuthenticationPrincipal Jwt jwt, @RequestBody CheckRequest request) {
         UUID userId = admit(jwt);
         String cv = clean(request.cvText(), CvCheckService.MAX_CV_CHARS, "cvText", true, "cv-too-long");
         String jd = clean(request.jobDescription(), CvCheckService.MAX_JD_CHARS, "jobDescription", false, "jd-too-long");
@@ -95,7 +97,7 @@ class CvCheckController {
 
     @Operation(operationId = "checkCvMultipart")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    JsonNode checkMultipart(
+    ResponseEntity<JsonNode> checkMultipart(
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam(value = "cvFile", required = false) MultipartFile cvFile,
             @RequestParam(value = "cvText", required = false) String cvText,
@@ -232,7 +234,8 @@ class CvCheckController {
         }
     }
 
-    private JsonNode evaluate(UUID userId, String cv, String jd, int pageCount, String lang, String runTitle) {
+    /** The report, naming its run in {@code X-Run-Id} only when the run was recorded. */
+    private ResponseEntity<JsonNode> evaluate(UUID userId, String cv, String jd, int pageCount, String lang, String runTitle) {
         CvCheckMetering.Charge charge = metering.charge(userId, Capability.CHECK);
         Instant startedAt = Instant.now();
         Outcome outcome;
@@ -246,9 +249,12 @@ class CvCheckController {
         }
         return switch (outcome) {
             case Outcome.Report ok -> {
-                recordCompletedSafely(charge.chargeId(), userId, runTitle, ok.report().toString(),
-                        startedAt, Instant.now());
-                yield ok.report();
+                ResponseEntity.BodyBuilder response = ResponseEntity.ok();
+                if (recordCompletedSafely(charge.chargeId(), userId, runTitle, ok.report().toString(),
+                        startedAt, Instant.now())) {
+                    response.header(RUN_ID_HEADER, charge.chargeId().toString());
+                }
+                yield response.body(ok.report());
             }
             case Outcome.Refused refused -> {
                 if (refused.reason() == CvCheckService.Refusal.BUSY
@@ -269,15 +275,17 @@ class CvCheckController {
         };
     }
 
-    private void recordCompletedSafely(
+    private boolean recordCompletedSafely(
             UUID runId, UUID ownerId, String title, String reportJson, Instant startedAt, Instant finishedAt) {
         if (runRecorder == null) {
-            return;
+            return false;
         }
         try {
             runRecorder.recordCompleted(runId, ownerId, title, title, reportJson, startedAt, finishedAt);
+            return true;
         } catch (RuntimeException e) {
             LOG.warn("Failed to record completed CV check run {}: {}", runId, e.getMessage());
+            return false;
         }
     }
 
