@@ -189,6 +189,52 @@ class RegistrableMediaImplTest {
         assertThat(inputs).extracting(BoundRunInput::mediaAssetId).containsExactly(first, second);
     }
 
+    private static String libraryKey() {
+        return "drive/" + UUID.randomUUID() + "/" + UUID.randomUUID();
+    }
+
+    @Test
+    void releaseOfALibraryFileRetagsItPending() {
+        String key = libraryKey();
+
+        media.releaseLibraryFile(BUCKET, key);
+
+        verify(store).retag(BUCKET, key, "drive-pending");
+    }
+
+    @Test
+    void releaseOfALibraryFileRefusesAnythingButADriveKeyOfTheMediaBucket() {
+        String runInput = copyKey(UUID.randomUUID(), "media");
+        for (String key : List.of(runInput, "drive/s/i", libraryKey() + "/more", "content/" + UUID.randomUUID())) {
+            assertThatThrownBy(() -> media.releaseLibraryFile(BUCKET, key))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+        assertThatThrownBy(() -> media.releaseLibraryFile("other-bucket", libraryKey()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> media.releaseLibraryFile(BUCKET, null)).isInstanceOf(IllegalArgumentException.class);
+        verify(store, never()).retag(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void releaseOfALibraryFileThatIsGoneSucceeds() {
+        String key = libraryKey();
+        doThrow(NoSuchKeyException.builder().build()).when(store).retag(BUCKET, key, "drive-pending");
+
+        media.releaseLibraryFile(BUCKET, key);
+
+        verify(store).retag(BUCKET, key, "drive-pending");
+    }
+
+    @Test
+    void releaseOfALibraryFileTurnsAStoreFailureIntoStoreUnavailable() {
+        String key = libraryKey();
+        doThrow(AwsServiceException.builder().message("slow down").build())
+                .when(store).retag(BUCKET, key, "drive-pending");
+
+        assertThatThrownBy(() -> media.releaseLibraryFile(BUCKET, key))
+                .isInstanceOf(MediaStoreUnavailableException.class);
+    }
+
     private static MediaAsset upload(UUID id, UUID owner, String mime) {
         return new MediaAsset(id, owner, UUID.randomUUID(), "image", "flowcortex-uploads", owner + "/" + id, mime,
                 7L, null, Instant.now());

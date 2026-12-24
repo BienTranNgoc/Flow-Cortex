@@ -68,7 +68,7 @@ function InputItem({ input, imageNumber, onLoadError }: Readonly<InputItemProps>
   );
 }
 
-/** The files the member uploaded for this run, shown above the pipeline. */
+/** The files the member uploaded for this run. */
 export function RunInputs({ runId }: Readonly<RunInputsProps>) {
   const { t } = useTranslation();
   const headingId = useId();

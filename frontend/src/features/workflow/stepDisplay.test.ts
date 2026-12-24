@@ -12,6 +12,7 @@ import {
   stepDuration,
   stepKey,
   stepLabel,
+  stepName,
   stepState,
   formatTime,
   inputPicked,
@@ -99,6 +100,40 @@ describe('stepLabel', () => {
     ['echo', 3, 'Step 3'],
   ])('names type %s at order %i "%s"', (type, stepOrder, label) => {
     expect(stepLabel(step({ type, stepOrder }), i18n.getFixedT('en'))).toBe(label);
+  });
+});
+
+describe('stepName', () => {
+  const vi = i18n.getFixedT('vi');
+
+  it.each([
+    ['check_video', 'probe', 'workflow.step.label.probe'],
+    ['compose_dub', 'compose_sales_dub', 'workflow.step.label.compose_sales_dub'],
+  ])('shows the type label instead of the code %s', (name, type, key) => {
+    expect(stepName({ stepOrder: 1, name, type }, vi)).toBe(vi(key));
+  });
+
+  it('numbers the scenes of a workflow with several video steps', () => {
+    const scenes = ['generate_mc_scene1_video', 'generate_mc_scene2_video'].map((name, at) => ({
+      id: name,
+      stepOrder: at + 1,
+      name,
+      type: 'generate_video',
+    }));
+    expect(scenes.map((scene) => stepName(scene, vi, scenes))).toEqual([
+      vi('workflow.step.label.generate_video_numbered', { n: 1 }),
+      vi('workflow.step.label.generate_video_numbered', { n: 2 }),
+    ]);
+  });
+
+  it('keeps a name the member wrote and numbers a step with neither', () => {
+    expect(stepName({ stepOrder: 1, name: 'Kiểm tra video', type: 'probe' }, vi)).toBe(
+      'Kiểm tra video',
+    );
+    expect(stepName({ stepOrder: 1, name: 'intro', type: 'probe' }, vi)).toBe('intro');
+    expect(stepName({ stepOrder: 3, type: 'echo' }, vi)).toBe(
+      vi('workflow.step.fallback', { order: 3 }),
+    );
   });
 });
 
@@ -403,6 +438,16 @@ describe('stepDuration', () => {
     expect(outputFields({ durationMs: 11300, sourceBytes: 12.3 * 1024 * 1024 }, vi, 'vi')).toEqual([
       { label: vi('workflow.output.field.duration'), value: '11,3 giây' },
       { label: 'Source', value: '12,3 MB' },
+    ]);
+  });
+
+  it('labels the line counts of a dubbed video in vi, zero included', () => {
+    expect(
+      outputFields({ voicedLines: 12, spedUpLines: 2, cutLines: 0 }, i18n.getFixedT('vi'), 'vi'),
+    ).toEqual([
+      { label: 'Số câu đã đọc', value: '12' },
+      { label: 'Số câu đọc nhanh hơn', value: '2' },
+      { label: 'Số câu bị cắt ngắn', value: '0' },
     ]);
   });
 

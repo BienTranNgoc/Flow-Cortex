@@ -1397,3 +1397,30 @@ whichever change merges first takes it.
 `image.inspect` là capability do Admin quản trị. Ad Video gọi service kiểm tra ảnh qua API trước khi tạo lượt chạy. Các tính năng khác có thể thêm bộ tiêu chí và dùng cùng service. LLM slot quản lý model và giới hạn thời gian. API khởi chạy giữ hợp đồng cũ và kiểm tra dữ liệu tệp một lần nữa trên chính ảnh dùng để tạo bản sao.
 
 Lỗi tệp chặn khởi chạy. Nhận xét AI là cảnh báo có thể bỏ qua sau khi xác nhận. Capability mặc định tắt để có thể đo chất lượng trên môi trường thử nghiệm trước khi bật rộng. [Kiến trúc](ARCHITECTURE.md#kiểm-tra-ảnh-đầu-vào-bằng-ai)
+
+## ADR-0045 — One library for every file a space keeps
+
+**Context.** A member has two places that hold files: the asset library (run results and run inputs) and Drive. Neither
+lets a file be put into the library without running a workflow.
+
+**Decision.** The asset library is the one library. This step adds direct uploads to it; Drive items, routes and quota
+are unchanged.
+
+- A direct upload is `space_asset.source = 'library'`, and documents are `kind = 'document'`. `upload` keeps meaning a
+  run input: its purge follows run-input retention, and reusing it would mix files that count towards upload storage
+  with files that do not.
+- The file is stored at `drive/<spaceId>/<assetId>` with the `drive-pending` and `drive-file` retention tags. The store
+  policy and lifecycle already cover that prefix, and the later merge needs no object move.
+- Saving copies and verifies the content outside a transaction, then inserts the row under a per-space advisory lock
+  and publishes an event in the same transaction. A module listener locks the row and confirms the copy after the
+  commit; a failure is retried for about the day a pending copy lives, the release after a purge for a week. No request
+  deletes a row it has written. A pending copy without a row expires by itself, and every attempt has its own key.
+- Direct uploads of a space are capped at `flowcortex.assets.upload-max-bytes-per-space` (default 5 GB), the Trash
+  included, checked at the grant and again inside the insert transaction.
+
+**Later steps.** (1) One list: Drive items move into the library, and the two quotas become one. (2) Each file shows
+where it came from, where it is used and the consent recorded for it. (3) One picker over the library for workflows,
+entities and chat.
+
+**Consequences.** `runId` of an asset is optional in the API. Until step 1 a space has two separate storage limits. A
+backend from before this change must not serve a space that already holds direct uploads to a new client.

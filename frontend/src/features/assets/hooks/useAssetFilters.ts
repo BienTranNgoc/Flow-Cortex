@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { SEARCH_MAX } from '../assetsApi';
 
-export const KINDS = ['video', 'image', 'audio'] as const;
-export const SOURCES = ['run', 'upload'] as const;
+export const KINDS = ['video', 'image', 'audio', 'document'] as const;
+export const SOURCES = ['run', 'upload', 'library'] as const;
 export const TIMES = ['7d', '30d'] as const;
 export const SORTS = ['newest', 'oldest', 'size_desc', 'size_asc'] as const;
 export const GROUP_BYS = ['workflow', 'day'] as const;
