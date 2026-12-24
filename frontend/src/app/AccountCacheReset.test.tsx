@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { writeDraft, writeQueue } from '../features/chat/chatStorage';
 import { SupportWidget } from '../features/support/SupportWidget';
+import { keepDubDraft, readDubDraft } from '../features/workflow/dubDraft';
 import { stubApi } from '../test/fakeApi';
 import { jwt } from '../test/jwt';
 import { AccountCacheReset } from './AccountCacheReset';
@@ -63,6 +64,23 @@ describe('AccountCacheReset', () => {
     act(() => setToken(null));
 
     expect(chatEntries()).toEqual([]);
+  });
+
+  it('keeps the unsent lines of a dub review when the session is lost, for the same member only', () => {
+    setToken(jwt('a'), true);
+    renderReset();
+    keepDubDraft('t1', ['Xin chào']);
+
+    act(() => setToken(null));
+    expect(readDubDraft('t1', 1)).toBeNull();
+    act(() => setToken(jwt('a', 2), true));
+    expect(readDubDraft('t1', 1)).toEqual(['Xin chào']);
+
+    act(() => setToken(null));
+    act(() => setToken(jwt('b'), true));
+    expect(readDubDraft('t1', 1)).toBeNull();
+    act(() => setToken(jwt('a', 3), true));
+    expect(readDubDraft('t1', 1)).toBeNull();
   });
 
   it('drops the cache when another account replaces the token', () => {
