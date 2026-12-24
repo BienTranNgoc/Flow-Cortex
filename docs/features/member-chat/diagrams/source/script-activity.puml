@@ -1,0 +1,56 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+|Thành viên|
+start
+:Nhắn yêu cầu làm video,\nkèm ảnh nếu có;
+|Trợ lý|
+if (Đã biết video nói về gì?) then (Chưa)
+  :Hỏi đúng một câu;
+  stop
+else (Rồi)
+endif
+|Máy chủ|
+:Báo "Đang soạn kịch bản…";
+:Gọi mô hình viết kịch bản;
+if (Kịch bản trong giới hạn?) then (Không)
+  :Gọi lại một lần, nêu chỗ sai;
+else (Có)
+endif
+if (Thành viên đã bấm "Dừng"?) then (Rồi)
+  :Kết thúc, không lưu thẻ;
+  stop
+else (Chưa)
+endif
+if (Có kịch bản dùng được?) then (Không)
+  :Báo lỗi, hoàn hạn mức tin;
+  |Thành viên|
+  :Có thể bấm "Thử lại";
+  stop
+else (Có)
+endif
+|Máy chủ|
+if (Thẻ gốc bị sửa ở nơi khác\ntrong lúc soạn?) then (Có)
+  :Không lưu bản mới;
+  |Trợ lý|
+  :Nhờ thành viên nói lại thay đổi;
+  stop
+else (Không)
+endif
+|Máy chủ|
+:Lưu thẻ mới, gập thẻ đang mở;
+|Thành viên|
+:Đọc, sửa trên thẻ;
+|Trình duyệt|
+:Tự lưu sau 800 ms;
+|Thành viên|
+if (Muốn gì tiếp?) then (Đổi bằng lời)
+  :Nhắn thay đổi;
+  :Quay lại bước soạn\nvới kịch bản hiện tại;
+elseif (Bấm "Để sau") then (Có)
+  :Thẻ gập lại, "Mở lại" được;
+else (Giữ nguyên)
+  :Thẻ vẫn mở;
+endif
+stop
+@enduml

@@ -1,4 +1,4 @@
-# Trò chuyện: sửa tin, hàng đợi, nháp, đánh giá, chỉ dẫn, ghi nhớ và lượt chạy
+# Trò chuyện: sửa tin, hàng đợi, nháp, đánh giá, chỉ dẫn, ghi nhớ, lượt chạy và kịch bản video
 
 Trong một cuộc trò chuyện (`/chat/:conversationId`), thành viên sửa tin đã gửi để hỏi lại từ đó, viết tiếp trong lúc trợ lý đang trả lời, giữ nháp đang soạn, chấm điểm câu trả lời, theo dõi lượt chạy và chạy lại bước lỗi. Ở `/chat/profile` họ xem mọi thứ Nodi biết về mình và viết chỉ dẫn riêng; ở `/chat/memory` họ quản lý những điều Nodi nhớ. Các thao tác này không có cờ riêng: chúng theo công tắc trò chuyện sẵn có (`flowcortex.chat.enabled` và công tắc trong trang quản trị). Đánh giá vẫn dùng được khi việc gửi tin đang tạm tắt.
 
@@ -76,6 +76,27 @@ Phần học chạy khi `flowcortex.chat.memory.enabled` bật (mặc định t�
 - **Ảnh được dùng** — Ảnh của tin đang được trả lời; tin đó không có ảnh thì lấy ảnh của tin mới nhất có ảnh mà thành viên đã gửi, trong 20 tin gần nhất mô hình nhìn thấy. Thành viên trả lời thêm bằng chữ không phải đính kèm lại. Tin đã thay thế và cuộc trò chuyện khác không được dùng.
 - **Số ảnh** — Ad Video nhận 1 đến 3 ảnh, quy trình ảnh khác nhận 1 đến 10. Nút "Chạy" chỉ bật khi đủ ảnh.
 - **Ad Video MC** — Chưa bắt đầu được từ trò chuyện. Trợ lý nói rõ và chỉ thành viên tới trang của quy trình. Thẻ MC đã lưu từ trước bị từ chối với `409` `chat-card-expired`, không tạo lượt chạy và không trừ Credit; "Hỏi lại" đưa thành viên về câu trả lời đó.
+
+## UC-CHAT-08 — Soạn kịch bản video
+
+Thành viên nhờ làm một video; trợ lý viết kịch bản từ lời và ảnh của họ rồi đưa ra một **thẻ kịch bản** để đọc và sửa. Soạn kịch bản không tạo lượt chạy và không trừ Credit. Giá và nút chạy chưa có trên thẻ.
+
+- **Điều kiện** — Chỉ có khi `FLOWCORTEX_COMPOSED_VIDEO_ENABLED` bật (mặc định tắt), cùng công tắc workflow và media ([video theo kịch bản cảnh](../composed-video/README.md)). Khi tắt, trợ lý không có công cụ này và trò chuyện hoạt động như cũ.
+- **Hỏi lại** — Chỉ khi chưa biết video nói về gì, và chỉ một câu. Thiếu tên, giá hay chi tiết thì vẫn soạn.
+- **Giới hạn** — 1 đến 6 cảnh, tên 1 đến 120 ký tự, lời đọc tối đa 300 ký tự mỗi cảnh, thẻ chứa tối đa 10 ảnh. Kịch bản của mô hình sai giới hạn được gọi lại một lần; vẫn sai thì báo lỗi. Cả hai lần gọi nằm trong 120 giây.
+- **Điều tự giả định** — Thẻ liệt kê những gì trợ lý tự giả định, và với video kinh doanh thêm mọi con số trong lời đọc không có trong tin của thành viên. Đây là cảnh báo, không cần đánh dấu. Mục biến mất khi lời đọc không còn chữ đó, trở lại khi chữ trở lại (ví dụ hoàn tác xoá cảnh), và theo sang bản mới nếu bản mới còn giữ chữ đó. Mã nguồn không phát hiện được thông tin bịa không phải con số, nên thẻ luôn nhắc kiểm tra giá, địa chỉ, giờ mở cửa và ưu đãi.
+- **Chưa làm được** — Nhạc nền, phụ đề, clip AI và khung ngang được ghi rõ trên thẻ khi thành viên yêu cầu; xin quá 6 cảnh cũng vậy.
+- **Sửa trên thẻ** — Tên, giọng đọc, lời, nguồn hình, mô tả ảnh, ảnh, thứ tự, thêm, xoá và khôi phục cảnh vừa xoá. Thẻ tự lưu 800 ms sau lần sửa cuối (`PUT .../cards/{messageId}/script`) và nhận cả bản chưa xong. Bản lưu dựa trên phiên bản cũ, hoặc thẻ không còn mở, bị từ chối với `409` `chat-card-changed`; không có gì bị ghi đè.
+- **Đổi bằng lời** — Trợ lý viết bản mới từ thẻ hiện tại, gồm cả chỗ thành viên đã sửa. Mỗi cuộc trò chuyện có nhiều nhất một thẻ kịch bản đang mở; thẻ cũ gập thành một dòng. Sửa chính tin đã nhờ đổi thì bản mới bị thay cùng tin đó và thẻ trước mở lại, còn nguyên chỗ đã sửa.
+- **Gác lại** — "Để sau" và "Mở lại" (`PUT .../cards/{messageId}/parked`). Mở lại một thẻ sẽ gập thẻ đang mở. Trợ lý không nhắc lại thẻ đã gác trừ khi thành viên nói tới video.
+- **Chờ, lỗi, dừng** — Luồng tin ghi "Đang soạn kịch bản…", kể cả sau khi tải lại trang. Lỗi thì ghi rõ chưa trừ Credit, hoàn hạn mức tin và có "Thử lại". "Dừng" không để lại thẻ nào.
+- **Mô hình** — `FLOWCORTEX_CHAT_SCRIPT_MODELS` (danh sách, mô hình sau dự phòng cho mô hình trước) và `FLOWCORTEX_CHAT_SCRIPT_CALL_TIMEOUT` (mặc định 40 giây).
+- **Đủ 10 ảnh** — Thẻ nói rõ và cho bỏ ảnh đang chọn để đính kèm ảnh khác. Ảnh mới gửi trong trò chuyện thay những ảnh cũ mà không cảnh nào dùng.
+- **Ảnh xem trước** — Chỉ ảnh vừa đính trên thẻ trong lần mở trang này hiện hình; ảnh khác hiện biểu tượng và tên tệp.
+
+![Hoạt động soạn kịch bản video](diagrams/images/script-activity.svg)
+
+[Nguồn PlantUML](diagrams/source/script-activity.puml) · [Kiểm thử](testing.md)
 
 ## UC-CHAT-07 — Quản trị viên đọc cuộc trò chuyện có kiểm soát
 

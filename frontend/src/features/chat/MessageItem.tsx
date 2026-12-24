@@ -10,6 +10,14 @@ import { readCard, readRunId } from './cards/cardModel';
 import { ConfirmCard } from './cards/ConfirmCard';
 import type { ListedStatus } from './cards/finishedRuns';
 import { RunCard } from './cards/RunCard';
+import { ScriptCard } from './cards/ScriptCard';
+import {
+  isScriptFailure,
+  isScriptPayload,
+  isWritingScript,
+  readScriptCard,
+} from './cards/scriptModel';
+import { Skeleton } from '../../app/Skeleton';
 import { chatProblem } from './chatProblem';
 import { EditMessageForm } from './EditMessageForm';
 import { useRetryMessage } from './useConversations';
@@ -38,13 +46,19 @@ function FailedNotice({
   conversationId,
   messageId,
   canRetry,
-}: Readonly<{ conversationId: string; messageId?: string | undefined; canRetry: boolean }>) {
+  text,
+}: Readonly<{
+  conversationId: string;
+  messageId?: string | undefined;
+  canRetry: boolean;
+  text: string;
+}>) {
   const { t } = useTranslation();
   const retry = useRetryMessage(conversationId, messageId ?? '');
   const problem = retry.isError ? chatProblem(retry.error, t) : null;
   return (
     <div className="chat-message__failed">
-      <p className="chat-message__notice">{t('chat.thread.failed')}</p>
+      <p className="chat-message__notice">{text}</p>
       {messageId !== undefined && canRetry && (
         <button
           type="button"
@@ -148,6 +162,10 @@ interface MessageItemProps {
   liveText?: string | undefined;
   /** Whether this is the last message of the thread: only then can a failed answer be retried. */
   isLast: boolean;
+  /** An answer is being written in this thread. */
+  answering?: boolean;
+  /** That answer is a new video script. */
+  writingScript?: boolean;
 }
 
 export function MessageItem({
@@ -158,6 +176,8 @@ export function MessageItem({
   listedStatus,
   liveText,
   isLast,
+  answering = false,
+  writingScript = false,
 }: Readonly<MessageItemProps>) {
   const { t } = useTranslation();
   if (message.role === 'user') {
@@ -168,6 +188,27 @@ export function MessageItem({
         canEdit={canEdit}
         onEdited={onEdited}
       />
+    );
+  }
+  if (message.kind === 'card' && message.id !== undefined && isScriptPayload(message.payload)) {
+    const script = readScriptCard(message.payload);
+    if (script === null) return null;
+    return (
+      <li className="chat-message chat-message--assistant chat-message--script">
+        <div className="chat-message__gutter" aria-hidden="true">
+          <NodiAvatar size={36} mood="idle" decorative />
+        </div>
+        <div className="chat-message__content">
+          <Speaker role="assistant" />
+          <ScriptCard
+            conversationId={conversationId}
+            messageId={message.id}
+            card={script}
+            answering={answering}
+            writingScript={writingScript}
+          />
+        </div>
+      </li>
     );
   }
   if (message.kind === 'card' && message.id !== undefined) {
@@ -204,9 +245,10 @@ export function MessageItem({
   const streamed = message.status === 'streaming' && (liveText?.length ?? 0) > stored.length;
   const body = streamed ? (liveText ?? '') : stored;
   const failed = message.status === 'failed';
-  const status = failed ? null : notice(message.status, t);
+  const writing = message.status === 'streaming' && isWritingScript(message.payload);
+  const status = failed || writing ? null : notice(message.status, t);
   // A turn that only produced a card ends done with an empty body: nothing to bubble.
-  if (body.trim() === '' && status === null && !failed) return null;
+  if (body.trim() === '' && status === null && !failed && !writing) return null;
   const rateable =
     body.trim() !== '' && (message.status === 'done' || message.status === 'stopped');
   let mood: NodiAvatarMood = 'idle';
@@ -221,9 +263,23 @@ export function MessageItem({
         <Speaker role="assistant" />
         {body.trim() !== '' && <Markdown mode="answer">{body}</Markdown>}
         {failed && (
-          <FailedNotice conversationId={conversationId} messageId={message.id} canRetry={isLast} />
+          <FailedNotice
+            conversationId={conversationId}
+            messageId={message.id}
+            canRetry={isLast}
+            text={t(isScriptFailure(message.payload) ? 'chat.script.failed' : 'chat.thread.failed')}
+          />
         )}
         {status !== null && <p className="chat-message__notice">{status}</p>}
+        {writing && (
+          <>
+            <p className="chat-message__notice">
+              <strong>{t('chat.script.writing')}</strong>
+            </p>
+            <p className="chat-message__notice">{t('chat.script.writingHint')}</p>
+            <Skeleton shape="row" count={2} />
+          </>
+        )}
         {rateable && message.id !== undefined && (
           <AnswerRating
             conversationId={conversationId}

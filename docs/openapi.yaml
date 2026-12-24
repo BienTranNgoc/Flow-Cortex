@@ -1350,6 +1350,104 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/chat/conversations/{conversationId}/cards/{messageId}/script:
+    put:
+      tags:
+      - card-controller
+      operationId: saveChatScript
+      parameters:
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatScriptSave"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatMessage"
+        "400":
+          description: chat-card-invalid (errors per refused field)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: chat-conversation-not-found or chat-message-not-found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: chat-card-changed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/chat/conversations/{conversationId}/cards/{messageId}/parked:
+    put:
+      tags:
+      - card-controller
+      operationId: parkChatCard
+      parameters:
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatCardParked"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatMessage"
+        "400":
+          description: chat-card-invalid (errors per refused field)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: chat-conversation-not-found or chat-message-not-found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: chat-card-changed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/auth/profile:
     get:
       tags:
@@ -18566,6 +18664,86 @@ components:
           maxLength: 500
       required:
       - verdict
+    Attachment:
+      type: object
+      properties:
+        uploadId:
+          type: string
+          format: uuid
+        fileName:
+          type: string
+    ChatScriptSave:
+      type: object
+      properties:
+        revision:
+          type: integer
+          format: int32
+        title:
+          type: string
+        audio:
+          type: string
+        photos:
+          type: array
+          items:
+            $ref: "#/components/schemas/Attachment"
+          maxItems: 10
+        scenes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatScriptScene"
+          maxItems: 6
+    ChatScriptScene:
+      type: object
+      properties:
+        id:
+          type: string
+        narration:
+          type: string
+        source:
+          type: string
+        uploadId:
+          type: string
+          format: uuid
+        picture:
+          type: string
+    ChatMessage:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        seq:
+          type: integer
+          format: int32
+        role:
+          type: string
+        kind:
+          type: string
+        body:
+          type: string
+        payload:
+          type:
+          - object
+          - "null"
+          $ref: "#/components/schemas/JsonNode"
+          description: Card or run payload; shape depends on kind
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        feedback:
+          type: "null"
+          $ref: "#/components/schemas/ChatMessageFeedback"
+          description: The caller's rating of this answer; null without one
+    JsonNode: {}
+    ChatCardParked:
+      type: object
+      properties:
+        parked:
+          type: boolean
+      required:
+      - parked
     ProfileUpdateRequest:
       type: object
       properties:
@@ -22527,7 +22705,6 @@ components:
       - semanticRole
       - source
       - updatedAt
-    JsonNode: {}
     CheckRequest:
       type: object
       properties:
@@ -22765,14 +22942,6 @@ components:
       - id
       - name
       - username
-    Attachment:
-      type: object
-      properties:
-        uploadId:
-          type: string
-          format: uuid
-        fileName:
-          type: string
     ChatConversationCreate:
       type: object
       properties:
@@ -22821,36 +22990,6 @@ components:
         assistantMessageId:
           type: string
           format: uuid
-    ChatMessage:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        seq:
-          type: integer
-          format: int32
-        role:
-          type: string
-        kind:
-          type: string
-        body:
-          type: string
-        payload:
-          type:
-          - object
-          - "null"
-          $ref: "#/components/schemas/JsonNode"
-          description: Card or run payload; shape depends on kind
-        status:
-          type: string
-        createdAt:
-          type: string
-          format: date-time
-        feedback:
-          type: "null"
-          $ref: "#/components/schemas/ChatMessageFeedback"
-          description: The caller's rating of this answer; null without one
     ChatSendMessage:
       type: object
       properties:

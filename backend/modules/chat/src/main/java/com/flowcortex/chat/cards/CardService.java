@@ -93,6 +93,10 @@ public class CardService {
         StoredMessage stored = cards.card(conversationId, messageId)
                 .orElseThrow(ChatProblemException::messageNotFound);
         JsonNode card = payload(stored);
+        if (ScriptCard.TYPE.equals(card.path("type").asString(""))) {
+            throw ChatProblemException.cardInvalid(
+                    Map.of("card", new LocalizedMessage("chat.card.script.notConfirmable")));
+        }
         if (CardStore.STARTED.equals(card.path("state").asString())) {
             return started(stored, card);
         }
