@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { openInCurrentTab } from './browser';
 import './DubResult.css';
+import { dubVideo } from './dubWorkflow';
 import { useOutputUrlMutation } from './useWorkflows';
 
 interface PlayerProps {
@@ -97,19 +98,16 @@ interface DubResultVideoProps {
   steps: readonly RunStepResponse[];
 }
 
-/** A finished dub's result: the first video its last step stored, when it stored one. */
+/** The player and download of a finished dub, when its last step stored a video. */
 export function DubResultVideo({ runId, steps }: Readonly<DubResultVideoProps>) {
   const { t } = useTranslation();
   const titleId = useId();
-  const last = steps.at(-1);
-  const video = last?.outputs?.find((output) => output.mime?.startsWith('video/'));
-  if (!video || last?.stepOrder === undefined) {
-    return null;
-  }
+  const video = dubVideo(steps);
+  if (!video) return null;
   return (
     <section className="dub-result-video" aria-labelledby={titleId}>
       <h2 id={titleId}>{t('dub.run.yourVideo')}</h2>
-      <Player runId={runId} stepOrder={last.stepOrder} name={video.name} />
+      <Player runId={runId} stepOrder={video.stepOrder} name={video.name} />
     </section>
   );
 }

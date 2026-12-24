@@ -65,7 +65,7 @@ class AssetLibraryEndpointsIT extends AbstractWorkflowHttpIT {
             List<String> tags, boolean missing, String thumbnailUrl) {
     }
 
-    record CountsView(long all, long video, long image, long audio, long favorite) {
+    record CountsView(long all, long video, long image, long audio, long document, long favorite) {
     }
 
     record MetaView(long total, CountsView counts, String nextCursor, Instant mark) {
@@ -86,10 +86,13 @@ class AssetLibraryEndpointsIT extends AbstractWorkflowHttpIT {
     record UsageEntryView(long count, long bytes) {
     }
 
-    record ByKindView(UsageEntryView video, UsageEntryView image, UsageEntryView audio) {
+    record ByKindView(UsageEntryView video, UsageEntryView image, UsageEntryView audio, UsageEntryView document) {
     }
 
-    record UsageView(UsageEntryView total, ByKindView byKind) {
+    record UploadsView(long usedBytes, long maxBytes) {
+    }
+
+    record UsageView(UsageEntryView total, ByKindView byKind, UploadsView uploads) {
     }
 
     record TagView(String label, long count) {
@@ -350,7 +353,26 @@ class AssetLibraryEndpointsIT extends AbstractWorkflowHttpIT {
         MetaView meta = member.page("kind=image").meta();
 
         assertThat(meta.total()).isEqualTo(5);
-        assertThat(meta.counts()).isEqualTo(new CountsView(7, 2, 5, 0, 1));
+        assertThat(meta.counts()).isEqualTo(new CountsView(7, 2, 5, 0, 0, 1));
+    }
+
+    @Test
+    void directUploadsAndDocumentsAreCountedFilteredAndGroupedAsUploads() {
+        Member member = member("list-documents");
+        Instant base = Instant.now().minus(Duration.ofHours(2));
+        member.image("input", base);
+        UUID document = member.directUpload("document", "Báo giá", 2_000, base.plusSeconds(1));
+
+        assertThat(member.page("kind=document").items()).extracting(ItemView::id).containsExactly(document);
+        PageView uploaded = member.page("source=library");
+        assertThat(uploaded.items()).extracting(ItemView::id).containsExactly(document);
+        assertThat(uploaded.items().get(0).runId()).isNull();
+        assertThat(uploaded.meta().counts()).isEqualTo(new CountsView(1, 0, 0, 0, 1, 0));
+        assertThat(member.groups("").groups()).extracting(GroupView::key).containsExactly("upload");
+        assertThat(member.groups("").groups().get(0).count()).isEqualTo(2);
+        UsageView usage = member.get("/usage", UsageView.class);
+        assertThat(usage.byKind().document()).isEqualTo(new UsageEntryView(1, 2_000));
+        assertThat(usage.uploads()).isEqualTo(new UploadsView(2_000, 5_368_709_120L));
     }
 
     @Test
@@ -639,6 +661,11 @@ class AssetLibraryEndpointsIT extends AbstractWorkflowHttpIT {
         UUID assetOfRun(String kind, String title, String source, UUID workflowId, String workflowName, UUID runId,
                 Instant createdAt) {
             return assetOfRun(kind, title, source, workflowId, workflowName, runId, createdAt, 1_000);
+        }
+
+        /** A file uploaded straight into the library: no run. */
+        UUID directUpload(String kind, String title, long bytes, Instant createdAt) {
+            return assetOfRun(kind, title, "library", null, null, null, createdAt, bytes);
         }
 
         private UUID assetOfRun(String kind, String title, String source, UUID workflowId, String workflowName,

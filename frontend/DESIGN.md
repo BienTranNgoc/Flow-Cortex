@@ -56,6 +56,8 @@ colors:
   tone-rose-text: '#b8264b'
   tone-rose-bg: '#fde0e6'
   red: '#b8264b'
+  red-foreground: '#ffffff'
+  red-hover: '#8f1c3b'
   red-soft: '#fde0e6'
   red-strong: '#d12d57'
   red-light: '#b8264b'
@@ -83,6 +85,31 @@ colors:
   auth-progress-from: '#f4a04a'
   auth-progress-to: '#e25c3a'
   auth-progress-on: '#3a1503'
+  auth-noel-night: '#0a2540'
+  auth-noel-dusk: '#14606b'
+  auth-noel-snow: '#d5e7f1'
+  auth-noel-pine: '#1f7a4d'
+  auth-noel-pine-deep: '#0f5135'
+  auth-noel-pine-light: '#2f9a63'
+  auth-noel-red: '#d0342c'
+  auth-noel-red-deep: '#9c1f1b'
+  auth-noel-gold: '#f2b632'
+  auth-noel-gold-light: '#ffd976'
+  auth-noel-lamp-green: '#2fae66'
+  auth-noel-lamp-blue: '#3d8bff'
+  auth-noel-wood: '#6b4226'
+  auth-tet-red: '#b3202c'
+  auth-tet-deep: '#7a0f1d'
+  auth-tet-gold: '#f2b632'
+  auth-tet-gold-light: '#ffd976'
+  auth-tet-gold-deep: '#a86f0c'
+  auth-tet-lantern: '#e5392f'
+  auth-tet-dao: '#ff9ab5'
+  auth-tet-dao-light: '#ffc4d4'
+  auth-tet-dao-heart: '#c2185b'
+  auth-tet-pine: '#1f7a4d'
+  auth-tet-pine-light: '#2f9a63'
+  auth-tet-wood: '#6b4226'
   nodi-body: '#35e5e0'
   nodi-ink: '#061016'
   nodi-cheek: '#5174ff'
@@ -119,8 +146,8 @@ Styling and UI primitives share the `@flow-cortex/ui-kit` foundation: Tailwind C
 - Status: each state pairs a foreground with its `-soft` background (`primary`, `warning`, `green`, `red`, `accent`); pending uses `ink-3` on `line`. Running is `primary` on `primary-soft`; `warning` means "Needs you" and nothing else.
 - Links use `primary`; the header navigation uses `nav-ink` on `paper-2`.
 - Translucent fills are `color-mix(in srgb, var(--token) N%, transparent)` over an opaque token (`primary`, `ink`, `red-strong`, `green-bright`), never an `rgba()` literal.
-- Shadows: `shadow-sm`, `shadow` and `shadow-lg` are ink-tinted (black in dark), `focus-ring` is a 2px `primary` ring, and `shadow-ring-soft` is a 3px `primary-soft` halo for the avatar trigger hover state. A stylesheet takes every `box-shadow` from these tokens; raw shadow values live only in `tokens.css`.
-- Primary button: `primary` fill with `primary-foreground` text, `primary-hover` on hover and press; disabled is flat `paper-3` with `ink-4`; success is `green-soft` with `green` text.
+- Shadows: `shadow-sm`, `shadow` and `shadow-lg` are ink-tinted (black in dark), `scrim` (`color-mix(in srgb, var(--shadow-color) 50%, transparent)`) is the flat modal/drawer backdrop with zero blur, `focus-ring` is a 2px `primary` ring, and `shadow-ring-soft` is a 3px `primary-soft` halo for the avatar trigger hover state. A stylesheet takes every `box-shadow` from these tokens; raw shadow values live only in `tokens.css`.
+- Primary & danger buttons: primary uses `primary` fill with `primary-foreground` text and `primary-hover` on hover and press; danger uses `red` fill with `red-foreground` (`#ffffff` light / `#2a0a10` dark) text and `red-hover` (`#8f1c3b` light / `#ffbcbc` dark) on hover and press; disabled is flat `paper-3` with `ink-4`; success is `green-soft` with `green` text.
 - Workflow categories each pair a `tone-*-text` with its `tone-*-bg`.
 
 ### Auth palette
@@ -128,6 +155,8 @@ Styling and UI primitives share the `@flow-cortex/ui-kit` foundation: Tailwind C
 The public auth screens (sign in, register, confirm email, set password) are a fixed light brand surface: a frosted light card on an ocean banner. Their shell root sets `color-scheme: light` and ignores both the operating-system preference and the member's chosen theme; nothing outside that root changes, so signed-in screens keep the chosen theme. The VI | EN toggle sits in the shell's top bar, restyled with the auth tokens, with 44px controls.
 
 The verify-phone page, which a signed-in member the server holds for an unverified number sees before any product page, uses the same card. It reuses the profile phone form, so its root remaps that form's app tokens (`ink`, `input-bg`, `primary`, `red`, `green` and the like) to the auth palette instead of adding colours; the form's own heading stays for screen readers only, and its title is 28px so the card fits a 1366×650 window.
+
+The auth card fits the window by spacing alone. From 640px wide it is centred between equal gaps (`--auth-gap`), never offset, and the mascot rises no further than that gap. Two height steps shrink the `--auth-*` spacing and heading sizes set on `.auth-shell`: compact at 860px tall and below, tight at 700px and below; phones under 640px wide have one step at 780px. Register and any form with the Google button are taller and tighten from 1010px. Controls keep their size (44px or more) and labels and links stay 14px in every step. Content taller than the window scrolls the page: no inner scroller, no clipping, no `zoom` or scale. Sign-in without the Google button fits without scrolling at 1280×585 and 375×667.
 
 | token               | value     | use                                                                |
 | ------------------- | --------- | ------------------------------------------------------------------ |
@@ -155,11 +184,25 @@ The call to action keeps the `auth-gradient-cta` gradient (`#2a4acc` to `#6f5cff
 
 The auth card is frosted, but its gradient never drops below 90% `auth-card` anywhere from the brand row to the footnote: at 90% over `auth-ink`, taken as the worst-case backdrop, `auth-accent` holds 4.61:1 and `auth-ink-3` 4.94:1. The invalid field edge is `red-strong` at 55% over `auth-ink`, 5.60:1 on `auth-field` and 5.92:1 on `auth-card`.
 
+### Seasonal looks
+
+An administrator can dress every screen on the auth frame as `christmas` or `tet` for a period; `default` is the absence of one. A look replaces the banner image with drawn art (`src/features/auth/looks/`), gives the banner a built-in greeting in Vietnamese and English, decorates the card's edge and puts a hat on the card mascot. It never changes the form, and card and controls keep the default look's position and size at every window size.
+
+- No offer: a seasonal text holds no price, percentage, credit amount or deadline, and the free-credit badge, the feature chips and the promo are not shown.
+- Sign-in never depends on it: a failed, unknown or slow answer (over 3 s) and art that fails to load leave the default look, with no message. The look is read once per page load; a look remembered from the last visit, while its end is ahead, shows its stage colour from the first paint.
+- Decoration is `aria-hidden`, takes no pointer events, never covers text or controls, and nothing moves under reduced motion. The wide layout hides falling things in the lane behind the greeting.
+- The art's sky is an SVG gradient, inside the auth shell's gradient exception; the season's stylesheet uses none.
+
+| tokens        | use                                                                                                             |
+| ------------- | --------------------------------------------------------------------------------------------------------------- |
+| `auth-noel-*` | `night` to `dusk` sky (`auth-on-ocean` text at least 7:1), snow, pine, red, gold, lamps, wood                   |
+| `auth-tet-*`  | `deep` to `red` sky (`auth-on-ocean` and `gold-light` text at least 4.5:1), gold, lantern, blossoms, pine, wood |
+
 ## Typography
 
 One family, `--font-sans`: Google Sans Flex Variable, self-hosted from `@fontsource-variable/google-sans-flex` (latin, latin-ext and vietnamese subsets) and imported once in `main.tsx`, falling back to Inter, then the system sans-serif. Every screen, signed-in and auth, uses it; controls inherit it.
 
-The signed-in scale is driven by `--fs-xs` (12px), `--fs-sm` (14px), `--fs-md` / `--text-body` (15px, the `body` size), `--text-card-title` (16px, weight 600), `--fs-lg` / `--text-section` (18px, weight 600), `--fs-xl` (24px) and `--fs-2xl` (28px). Page titles are 24–28px/700 with `-0.02em` tracking; section heads take `-0.01em` tracking. Counts, credits, durations and step numbers use `font-variant-numeric: tabular-nums`.
+The signed-in scale is driven by `--fs-xs` (12px), `--fs-sm` (14px), `--fs-md` / `--text-body` (15px, the `body` size), `--text-card-title` (16px, weight 600), `--fs-lg` / `--text-section` (18px, weight 600), `--fs-xl` (24px) and `--fs-2xl` (28px). Form inputs use `--fs-input` (`--fs-md` on desktop, scaling to `--fs-base` / 16px on `(any-pointer: coarse)` or below 1024px to prevent iOS Safari auto-zoom). Page titles are 24–28px/700 with `-0.02em` tracking; section heads take `-0.01em` tracking. Counts, credits, durations and step numbers use `font-variant-numeric: tabular-nums`.
 
 ## States
 
@@ -167,23 +210,23 @@ Every signed-in page shows the same three states for its primary data, built fro
 
 ## Layout
 
-Pages stay free of horizontal scroll at 375, 768 and 1280px. Vertical and horizontal rhythm follows the `--sp-1..7` scale (4, 8, 12, 16, 24, 32, 48px). Controls (inputs, the search field, buttons, icon buttons and topbar pills) are `control-h` tall: 36px on desktop, and `hit-min` (44px) on `(any-pointer: coarse)` or below 1024px. Sidebar entries stay `hit-min` everywhere, collapsing cleanly into centered 44×44px buttons in the 72px rail without vertical shift. Adjacent controls keep at least 8px apart.
+Pages stay free of horizontal scroll at 375, 768 and 1280px. Vertical and horizontal rhythm follows the `--sp-1..7` scale (4, 8, 12, 16, 24, 32, 48px). Controls (inputs, the search field, buttons, icon buttons and topbar pills) are `control-h` tall (36px on desktop; compact buttons use `control-h-sm` at 32px), and both scale to `hit-min` (44px) alongside `--fs-input` (`--fs-base`, 16px) on `(any-pointer: coarse)` or below 1024px. Sidebar entries stay `hit-min` everywhere, collapsing cleanly into centered 44×44px buttons in the 72px rail without vertical shift. Adjacent controls keep at least 8px apart.
 
 ## Z-Index Scale
 
 Overlay and shell layers consume the 9-level `--z-*` scale declared in `packages/ui-kit/src/styles/tokens.css` rather than numeric literals. `.network-status` offsets below `--topbar-h` (`top: calc(var(--topbar-h) + 0.75rem)`) so mobile topbar actions remain reachable.
 
-| token           | value | layer                                                                      |
-| --------------- | ----- | -------------------------------------------------------------------------- |
-| `--z-sticky`    | `100` | sticky table headers and section bars                                      |
-| `--z-header`    | `300` | `.topbar`, sticky app header                                               |
-| `--z-launcher`  | `400` | `.support-launcher-wrap` floating Help Center button                       |
-| `--z-sidebar`   | `450` | `.sidebar` pinned/rail navigation                                          |
-| `--z-drawer`    | `550` | `.run-tray__panel`, `.support-panel`, slide-over drawers                   |
-| `--z-modal`     | `600` | modal dialogs and onboarding overlays                                      |
+| token           | value | layer                                                                        |
+| --------------- | ----- | ---------------------------------------------------------------------------- |
+| `--z-sticky`    | `100` | sticky table headers and section bars                                        |
+| `--z-header`    | `300` | `.topbar`, sticky app header                                                 |
+| `--z-launcher`  | `400` | `.support-launcher-wrap` floating Help Center button                         |
+| `--z-sidebar`   | `450` | `.sidebar` pinned/rail navigation                                            |
+| `--z-drawer`    | `550` | `.run-tray__panel`, `.support-panel`, slide-over drawers                     |
+| `--z-modal`     | `600` | modal dialogs and onboarding overlays                                        |
 | `--z-popover`   | `700` | `.cortex-user-menu__panel`, `.notification-bell__panel`, `.sidebar-nav__tip` |
-| `--z-toast`     | `800` | `.app-toast`, Sonner toaster, `.network-status`                            |
-| `--z-skip-link` | `900` | `.skip-link` keyboard skip navigation                                      |
+| `--z-toast`     | `800` | `.app-toast`, Sonner toaster, `.network-status`                              |
+| `--z-skip-link` | `900` | `.skip-link` keyboard skip navigation                                        |
 
 ## Shapes
 
@@ -208,7 +251,28 @@ Personality: corporate, calm and exact. One curve, `ease-standard`, and three du
 - Pipeline: a `paper-2` frame holding `paper-3` nodes joined by connectors; a node has a 4px left bar in its status colour, and the selected node is outlined in `primary`. Connectors are `green` when done, `primary` when active, `edge` (dashed when broken) otherwise.
 - Card: `paper-2` fill, `card-edge` edge, `shadow-sm`.
 - Icons & Nodi mascot: UI icons use Phosphor (`@phosphor-icons/react/dist/csr/*`, one regular weight family; `ThemeToggle` keeps its own sun and moon glyphs as the one exception). Nodi appears across four consistent artwork surfaces — `NodiMark` (sidebar/header brand mark), `NodiAvatar` (idle/thinking/happy/error states for chat and empty states), `NodiPeek` (5 auth poses) and `HeadsetMascot` (Help Center launcher) — sharing the rounded cyan/teal dome, wavy tail, node antenna and `nodi-*` tokens.
+- Finished run page: the result comes first, with its download on the first screen; the steps, "Retry run" and the inputs follow it. A finished dub with a video folds those three under a closed "Run details" disclosure. A run still going, stopped or failed keeps its inputs above the steps.
+- Workflow page: the start panel (`paper-2`, `card-edge`, `lg` radius) holds the estimated cost, a refusal and the form, and comes first in the page; from 1024px it stands to the right of the steps, at most 26rem wide. Optional sales details of a dub stay folded, and open when one of them is refused.
 - Run result summary (Runs page row): up to three `run-thumb-size` (28px) squares, `sm` radius, `card-edge` edge on `paper-3` (the placeholder while an image loads), beside the run name from 768px and under it below, then "N files" in `ink-3`; "Saving files…" replaces both while registration is pending. The thumbnails and the text are not interactive, so they have no hover, focus or active state. Nothing shows while the summary loads or after it fails.
+
+### Shared primitives (`@flow-cortex/ui-kit`)
+
+All 12 flat-chrome, token-driven primitives are exported from `@flow-cortex/ui-kit` with zero router, i18n, or icon-pack dependencies (all user-facing copy and custom icons are passed via props):
+
+- `Button` (`buttonVariants`): `@base-ui/react/button` wrapper with `primary | secondary | ghost | danger` variants, `sm | md | lg | icon` sizes (`--control-h-sm` / `--control-h` / `--hit-min`), width-preserving `loading` (`aria-busy="true"`, focus retained, click blocked), flat disabled fill, and polymorphic `render` prop.
+- `Input` / `Textarea`: linked `label`, `hint`, and `error` (`aria-invalid="true"`, `role="alert"`, `aria-describedby`, `red-strong` border), optional `prefixIcon` / `suffixSlot`, `tabular-nums` character counter, and `--fs-input`.
+- `Select` / `Combobox`: `@base-ui/react/select` and `@base-ui/react/combobox` wrappers (single, searchable, and multi-select with chips), portaled popup at `--z-popover`, full keyboard navigation, and caller-supplied `emptyLabel`.
+- `Dialog` / `Drawer`: `@base-ui/react/dialog` overlays over flat `bg-scrim` (zero blur) at `--z-modal` (`sm` 440px / `md` 560px / `lg` 720px) and `--z-drawer` (`sm` 420px / `md` 560px / `lg` 680px), sticky header/footer framing a `min-h-0 overflow-y-auto` body, `busy` dismiss guard, and focus restoration.
+- `Tabs`: `@base-ui/react/tabs` (`Tabs`, `TabsRoot`, `TabsList`, `TabsTab`, `TabsPanel`) with `underline | pill | segmented` variants, roving tabindex keyboard navigation, and wrapping `tablist`.
+- `DataTable`: semantic `<table>` with sticky `--z-sticky` `thead`, `dense` mode, `mono` (`tabular-nums`), `clip`, responsive `hideBelow`, pinned right column, integrated `SkeletonTableRow` / `EmptyState` / `ErrorState`, and `<768px` stacked labelled cards.
+- `Badge` / `StatusPill` (`badgeVariants`): `neutral | primary | ok | warn | err | info` tones pairing semantic foregrounds with `-soft` surfaces and optional dot/icon alongside visible text.
+- `Toast`: `Toaster` and typed `toast.info` / `ok` / `warn` / `err` / `dismiss` helpers backed by `sonner`, capped at `visibleToasts={3}` at `--z-toast` with tokenized surfaces.
+- `EmptyState` / `ErrorState`: neutral `paper-2` empty view (optional illustration + at most one action) versus `red-soft` / `red` `role="alert"` error view with optional retry button.
+- `Skeleton`: `Skeleton`, `SkeletonLine`, `SkeletonCard`, `SkeletonTableRow`, and `SkeletonControl` wrapping `role="status"` + `aria-busy="true"` with `motion-reduce:animate-none`.
+- `PageHeader`: optional labelled breadcrumb `<nav>`, single `h1`, `max-w-[60ch]` description, status chip strip, and wrapping action cluster.
+- `SplitPane`: 2 or 3 independently scrollable (`min-h-0 min-w-0`) panes with drag + keyboard `role="separator"`, collapsible side panes, and `<1024px` tabs/stacked fallback.
+
+Legacy `ConfirmDialog` remains exported from `@flow-cortex/ui-kit` until UI-2..UI-8 migration completes.
 
 ### Password re-check and API tokens
 
@@ -261,6 +325,7 @@ Personality: corporate, calm and exact. One curve, `ease-standard`, and three du
 ### Workflow builder
 
 - Layout: `/workflows/:id/edit` is one column up to 767px (the step panel opens below the list) and two equal columns from 768px (list and panel side by side); the page is capped at `content-max` and never scrolls sideways. The list and the panel are `paper-2` blocks with a `card-edge` edge and `md` radius.
+- Toolbar: under the heading one wrapping row holds the version status, the cost per run, the input form, Save version and Publish; readiness has its own line below, because its faults are a list. The head of the step list holds the view switch, Undo, Redo, Keyboard shortcuts and Add step on one wrapping row, so the diagram starts as high as it can.
 - Step rows: `paper-3` fill, `line` edge, `md` radius, in an ordered list; order in `ink-3` with tabular figures, name in `ink` semibold, type label in `ink-3`; the selected row has a `primary` edge and `aria-current`. A remote step carries a bordered "Remote" text mark (`line-2` edge, `ink-2`), so it is never told apart by colour alone.
 - Row buttons: Move up, Move down, Edit and Delete keep the global 44px target; a move at an end uses `aria-disabled` (flat `paper-3`, `ink-4`) so focus stays on the button that was just used.
 - Dialogs (new workflow, add step): native modal on `paper-3` with a `line` edge, `md` radius and `shadow`, `min(28rem, 100vw − 2rem)` wide, the palette `min(40rem, …)`; focus starts on the name or search field and returns to the opener. The delete confirmations reuse the Drive confirm dialog.
@@ -273,14 +338,14 @@ Personality: corporate, calm and exact. One curve, `ease-standard`, and three du
 - Visibility choice: a bordered group (`card-edge` edge, `md` radius) of three radios, Private, Unlisted and Public, each row at least the 44px target with its effect line in `ink-3`; the effect is text, never colour alone.
 - Link expiry: a `datetime-local` field on `input-bg` with an `input-border` edge, shown only for Unlisted; a refusal turns the edge `red` and adds a `red` line linked by `aria-describedby`.
 - Outcome: the Apply button shows the progressive label and `aria-busy` while sending; the result is a polite status line in `ink-2`.
-- Readiness: a line in `ink-2` under the status line, "Ready to run" or "N things to fix" with one row per fault (step order and name, the server's sentence, a "Go to step" button); a count change is spoken in a polite live region. Loading is a Skeleton row in a busy region, a failed read an error StatusBlock with Retry.
+- Readiness: a line in `ink-2` under the toolbar, "Ready to run" or "N things to fix" with one row per fault (step order and name, the server's sentence, a "Go to step" button); a count change is spoken in a polite live region. Loading is a Skeleton row in a busy region, a failed read an error StatusBlock with Retry.
 - Publish: Publish and Unpublish are plain buttons; when not ready Publish is `aria-disabled` and its reason ("N things to fix first" or "Readiness unknown") sits beside it in `ink-2`, linked by `aria-describedby`. The dialog is the shared `wb-dialog` shell with the visibility, the cost line when there is one, Cancel and the confirm button.
 - Unavailable step type: a type the server cannot run now stays in the palette with `aria-disabled` and a line in `ink-2` below its name, never hidden and never told by colour alone.
 
 ### Workflow builder canvas
 
 - View switch: two buttons, List and Canvas, with `aria-pressed`; the pressed one takes a `primary` edge and `primary-soft` fill. Canvas is the default from 768px, List below; in Canvas the list folds into a `details` row under the diagram.
-- Stage: `paper-2` fill, `line` edge, `lg` radius, 24rem high, dot background in `line`; React Flow variables are pointed at tokens, so both themes follow. Nodes sit on one row at the pitch and width of the run canvas and are never saved.
+- Stage: `paper-2` fill, `line` edge, `lg` radius, `max(24rem, 60dvh)` high, dot background in `line`; React Flow variables are pointed at tokens, so both themes follow. Nodes sit on one row at the pitch and width of the run canvas and are never saved.
 - Node: a button on `paper-3` with a `line` edge, a 4px `line-2` start edge and `lg` radius; order in `ink-3`, name in `ink` semibold, type label in `ink-3`, a bordered "Remote" text mark for remote steps. Selected: `primary` edge and the `focus-ring` shadow. Focus-visible: 2px `primary` outline.
 - Problem badge: `red` on `red-soft` with a `red` edge, a warning icon and the count; the kind of each problem is visually hidden text, so a badge never relies on colour.
 - Edges, told apart by pattern and label, never colour alone: next step solid, "reads" dashed, "output" dotted, all in `edge` (3:1 against `paper-2`); non-adjacent and read edges arc over the row, and the label sits on the arc in `ink-2` with a `paper-2` halo. The legend under the diagram repeats the three patterns with their names.
@@ -291,7 +356,7 @@ Personality: corporate, calm and exact. One curve, `ease-standard`, and three du
 
 ### Workflow builder tools
 
-- History row: Undo, Redo and Keyboard shortcuts are plain buttons in a labelled group above the view switch; Undo and Redo use `aria-disabled` (`ink-4`, not-allowed cursor) when there is nothing to replay, so focus stays on the button just used. Each replay is announced in the polite status line ("Undone: ...").
+- History row: Undo, Redo and Keyboard shortcuts are plain buttons in a labelled group after the view switch; Undo and Redo use `aria-disabled` (`ink-4`, not-allowed cursor) when there is nothing to replay, so focus stays on the button just used. Each replay is announced in the polite status line ("Undone: ...").
 - Shortcuts dialog: a native modal in the same `wb-dialog` shell, a description list with each key combination in a `kbd` and its action beside it, rows separated by a `line` rule; focus starts on Close and returns to the opener.
 - Duplicate: a "Copy" text button beside Edit and Delete on each row, a "Duplicate step" button in the panel header and the `D` key; the copy is selected and announced in the polite status line.
 - Save status: one line in `ink` at the start of the step panel's action row, a polite live region that reads the saved, saving, unsaved, not-saved-fix-the-field or could-not-save state in words; a failed save adds a Retry button beside it and the typed text stays. State is never carried by colour alone.

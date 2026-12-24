@@ -119,7 +119,13 @@ export function AdVideoAudioVoiceFields({
           </button>
         </div>
       </div>
-      {autoApprove && <p className="field-hint">{t('workflow.adVideo.approvalAutoHint')}</p>}
+      {autoApprove && (
+        <p className="field-hint">
+          {templateId === 'mc-v1'
+            ? t('workflow.adVideo.approvalAutoHintMc')
+            : t('workflow.adVideo.approvalAutoHint')}
+        </p>
+      )}
     </div>
   );
 }

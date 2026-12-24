@@ -17,8 +17,8 @@ class ChatToolsConfig {
     static final String FIND_SCHEMA = "{\"type\":\"OBJECT\",\"properties\":{\"query\":{\"type\":\"STRING\","
             + "\"description\":\"Words describing what the member wants to make; empty lists every workflow.\"}}}";
     static final String PROPOSE_DESCRIPTION = "Shows the member a confirmation card for a workflow. The run starts "
-            + "only when the member confirms; this call never starts it. Images the member attached to "
-            + "their message are used automatically.";
+            + "only when the member confirms; this call never starts it. The latest images the member "
+            + "attached in the conversation are used automatically.";
     static final String PROPOSE_SCHEMA = "{\"type\":\"OBJECT\",\"properties\":{"
             + "\"workflowId\":{\"type\":\"STRING\",\"description\":\"The id of a workflow from find_workflows.\"},"
             + "\"inputText\":{\"type\":\"STRING\",\"description\":\"The text input, for a workflow whose "

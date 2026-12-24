@@ -101,6 +101,7 @@
         "smsOutbox": "SMS Outbox",
         "phoneVerification": "Phone verification",
         "settings": "Settings",
+        "authLook": "Sign-in appearance",
         "features": "Feature Switches",
         "auditLog": "Audit Log",
         "mediaJobs": "Media Jobs",

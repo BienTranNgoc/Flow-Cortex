@@ -64,6 +64,7 @@ class AssetLibraryQueriesTest {
         when(rs.getLong("video_count")).thenReturn(4L);
         when(rs.getLong("image_count")).thenReturn(5L);
         when(rs.getLong("audio_count")).thenReturn(1L);
+        when(rs.getLong("document_count")).thenReturn(3L);
         when(rs.getLong("favorite_count")).thenReturn(2L);
         when(rs.getLong("total_count")).thenReturn(5L);
         when(jdbc.queryForObject(anyString(), any(MapSqlParameterSource.class), any(RowMapper.class)))
@@ -77,9 +78,9 @@ class AssetLibraryQueriesTest {
         ListQuery filtered = ListQuery.parse(Map.of("kind", List.of("image")), MARK);
 
         assertThat(queries.counts(spaceId, unfiltered.filters(), MARK))
-                .isEqualTo(new Counts(10, 4, 5, 1, 2, 5));
+                .isEqualTo(new Counts(10, 4, 5, 1, 3, 2, 5));
         assertThat(queries.counts(spaceId, filtered.filters(), MARK))
-                .isEqualTo(new Counts(10, 4, 5, 1, 2, 5));
+                .isEqualTo(new Counts(10, 4, 5, 1, 3, 2, 5));
     }
 
     @Test

@@ -7,6 +7,7 @@ import com.flowcortex.media.api.UploadRejectedException;
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.workflow.api.AdVideoDraft;
 import com.flowcortex.workflow.api.AdVideoRuns;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.api.WorkflowEstimateView;
 import com.flowcortex.workflow.api.WorkflowEstimates;
@@ -43,6 +44,8 @@ public class CardService {
     static final String ASPECT_RATIO = "9:16";
     static final String KEY_PREFIX = "chat-card:";
 
+    /** The media module's refusal for an upload that is gone or belongs to another member. */
+    private static final String UPLOAD_GONE = "upload.again";
     private static final Logger LOG = LoggerFactory.getLogger(CardService.class);
     private static final TypeReference<Map<String, Object>> VALUES = new TypeReference<>() { };
 
@@ -81,8 +84,9 @@ public class CardService {
 
     /**
      * @throws ChatProblemException 404 for a conversation or card that is not the member's, 400
-     *         {@code chat-card-invalid} for refused edits, 409 {@code chat-card-images-expired} when an upload is
-     *         gone or is not the member's, 409 {@code chat-card-expired} past the card's expiry, 409
+     *         {@code chat-card-invalid} for refused edits or an upload that is there but refused, 409
+     *         {@code chat-card-images-expired} when an upload is gone or is not the member's, 409
+     *         {@code chat-card-expired} past the card's expiry or for an MC video, 409
      *         {@code chat-card-estimate-changed} when the workflow's price is not the card's any more
      */
     public Confirmation confirm(UUID ownerId, UUID conversationId, UUID messageId, Edits edits) {
@@ -160,6 +164,11 @@ public class CardService {
      * start of the run still guards the balance.
      */
     private void refuseExpiredOrRepriced(UUID ownerId, UUID conversationId, UUID messageId, JsonNode card) {
+        // An MC card would start a showroom run. Expired swaps Run for "Ask again", and the chat then names the
+        // workflow's own page.
+        if (AdVideoWorkflow.MC_ID.toString().equals(card.path("workflowId").asString(""))) {
+            throw ChatProblemException.cardExpired();
+        }
         Optional<Instant> expiresAt = CardEstimate.expiresAt(card);
         if (expiresAt.isPresent() && !clock.instant().isBefore(expiresAt.get())) {
             throw ChatProblemException.cardExpired();
@@ -220,6 +229,9 @@ public class CardService {
             String names = String.join(", ", uploads.stream().map(Attachment::fileName).toList());
             return runs.startRun(ownerId, workflowId, null, null, uploadIds, names, acknowledgeCost, key);
         } catch (UploadRejectedException e) {
+            if (!UPLOAD_GONE.equals(e.detail().code())) {
+                throw ChatProblemException.cardInvalid(Map.of(CardFields.ATTACHMENTS, e.detail()));
+            }
             if (cards.markImagesExpired(messageId) == 1) {
                 announce(conversationId, messageId);
             }

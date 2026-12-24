@@ -24,7 +24,7 @@ class CvCheckCapabilitiesAdapterTest {
         return new CvCheckCapabilitiesAdapter(
                 cvCheckService,
                 jobService,
-                new CvCheckProperties(enabled, 10, 20, 20, 30));
+                new CvCheckProperties(enabled, 10, 20, 20, 30, false));
     }
 
     @Test

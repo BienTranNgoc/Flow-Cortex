@@ -11,6 +11,8 @@ import {
   ok,
   renderAt,
   stubAssetApi,
+  uploadedDocument,
+  USAGE,
 } from './assetFixtures';
 
 vi.mock('./assetDownload', () => ({ startDownload: vi.fn() }));
@@ -69,21 +71,30 @@ describe('AssetsPage states', () => {
     expect(await screen.findByText('No assets match these filters.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
 
-    expect(await screen.findByText(/No assets yet/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Browse workflows' })).toHaveAttribute(
-      'href',
-      '/workflows',
-    );
+    expect(await screen.findByRole('heading', { name: 'No files yet' })).toBeInTheDocument();
     expect(location()).toBe('/assets');
-    expect(screen.getByLabelText('Search')).toHaveValue('');
+    // An empty library offers the upload alone: no filters, no second Upload button.
+    expect(screen.queryByLabelText('Search')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Upload' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Upload your first file' })).toBeInTheDocument();
   });
 
-  it('shows the storage used in readable units', async () => {
-    stubAssetApi({ [`GET ${LIST}`]: ok(listBody([assetItem(1)])) });
-    show();
+  it.each([
+    ['kind=document', 'kind', 'document', /^Document/],
+    ['source=library', 'source', 'library', undefined],
+  ])('asks for %s and shows it as chosen', async (query, key, value, button) => {
+    const calls = stubAssetApi({
+      [`GET ${LIST}`]: ok(listBody([uploadedDocument(1)])),
+    });
+    show(`/assets?${query}`);
 
-    expect(await screen.findByText('3 MB used')).toBeInTheDocument();
-    expect(screen.getByText('Video: 2 MB')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Asset 1' })).toBeInTheDocument();
+    expect(callsTo(calls, 'GET', LIST)[0]?.url.searchParams.get(key)).toBe(value);
+    if (button) {
+      expect(screen.getByRole('button', { name: button })).toHaveAttribute('aria-pressed', 'true');
+    } else {
+      expect(screen.getByLabelText('Source')).toHaveValue('library');
+    }
   });
 
   it('shows an error block with Retry for the usage and keeps the rest working', async () => {
@@ -92,16 +103,7 @@ describe('AssetsPage states', () => {
       [`GET ${LIST}`]: ok(listBody([assetItem(1)])),
       'GET /api/v1/assets/usage': () => {
         reads += 1;
-        return reads === 1
-          ? failure(500)
-          : ok({
-              total: { count: 0, bytes: 0 },
-              byKind: {
-                video: { count: 0, bytes: 0 },
-                image: { count: 0, bytes: 0 },
-                audio: { count: 0, bytes: 0 },
-              },
-            });
+        return reads === 1 ? failure(500) : ok(USAGE);
       },
     });
     const user = userEvent.setup();
@@ -110,7 +112,37 @@ describe('AssetsPage states', () => {
     expect(await screen.findByText('Could not load storage use.')).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: 'Asset 1' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByText('0 B used')).toBeInTheDocument();
+    expect(await screen.findByText('0 B of 5 GB used')).toBeInTheDocument();
+  });
+});
+
+describe('AssetsPage tiles', () => {
+  it('draws the thumbnail the server sends', async () => {
+    const image = assetItem(1, { thumbnailUrl: 'http://localhost/thumb.png' });
+    stubAssetApi({ [`GET ${LIST}`]: ok(listBody([image])) });
+    const { container } = show();
+
+    await screen.findByRole('link', { name: 'Asset 1' });
+    expect(container.querySelector('.assets-tile__thumb img')).toHaveAttribute(
+      'src',
+      'http://localhost/thumb.png',
+    );
+  });
+
+  it('draws the kind icon, not an image, when the server sends a null thumbnail', async () => {
+    const video = assetItem(1, {
+      kind: 'video',
+      mimeType: 'video/mp4',
+      // The API sends null for a video although the generated type has no null.
+      thumbnailUrl: null as unknown as string,
+    });
+    stubAssetApi({ [`GET ${LIST}`]: ok(listBody([video])) });
+    const { container } = show();
+
+    await screen.findByRole('link', { name: 'Asset 1' });
+    const thumb = container.querySelector('.assets-tile__thumb');
+    expect(thumb?.querySelector('img')).toBeNull();
+    expect(thumb?.querySelector('svg')).not.toBeNull();
   });
 });
 
@@ -133,7 +165,9 @@ describe('AssetsPage filters and paging', () => {
   it('shows the kind and favourite counts from the answer', async () => {
     stubAssetApi({
       [`GET ${LIST}`]: ok(
-        listBody([assetItem(1)], { counts: { all: 9, video: 4, image: 5, audio: 0, favorite: 3 } }),
+        listBody([assetItem(1)], {
+          counts: { all: 9, video: 4, image: 5, audio: 0, document: 0, favorite: 3 },
+        }),
       ),
     });
     show();
@@ -218,7 +252,7 @@ describe('AssetsPage filters and paging', () => {
     show('/assets?view=grouped');
 
     expect(await screen.findByRole('heading', { name: 'Promo' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Uploads' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Uploads and run inputs' })).toBeInTheDocument();
     expect(screen.getAllByText('6 assets')).toHaveLength(2);
     expect(callsTo(calls, 'GET', '/api/v1/assets/groups')[0]?.url.searchParams.get('groupBy')).toBe(
       'workflow',

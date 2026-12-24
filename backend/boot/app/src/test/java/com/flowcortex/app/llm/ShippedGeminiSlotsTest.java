@@ -132,7 +132,7 @@ class ShippedGeminiSlotsTest {
 
         assertThat(slots.get("support-assistant").jsonWorstCase()).isLessThanOrEqualTo(answerTimeout);
         assertThat(answerTimeout).isLessThan(proxyReadTimeout);
-        // The evaluate_cv and recommend_jobs steps run at most two minutes. A lookup embeds its query, waits 30 s for
+        // The recommend_jobs step runs at most two minutes (evaluate_cv three). A lookup embeds its query, waits 30 s for
         // the role's lock and 30 s for the job feed, embeds the postings (the last batch may begin just inside the
         // budget) and ranks them.
         assertThat(slots.get("cv-check").jsonWorstCase()).isLessThan(Duration.ofMinutes(2));
