@@ -27,6 +27,7 @@ from flowcortex_worker.errors import PermanentError, TransientError
 from flowcortex_worker.provider import openai_adapter
 from flowcortex_worker.provider.adapter import SpeechRequest, StoryboardRequest
 from flowcortex_worker.provider.contracts.provider_job import AdVideoPayload
+from flowcortex_worker.provider.prompts.templates import MC_STORYBOARD_SYSTEM_PROMPT
 from flowcortex_worker.runtime import ProcessKilled, ProcessRunner
 
 SAMPLE_PAYLOAD = AdVideoPayload(
@@ -1141,3 +1142,57 @@ def test_unsanitized_finish_reason_and_prompt_tokens_are_not_logged_verbatim(
     assert len(invalid_records) == 1
     assert getattr(invalid_records[0], "finishReason", None) == "unknown"
     assert getattr(invalid_records[0], "promptTokens", "sentinel") is None
+
+
+def _sent_storyboard_system_prompt(
+    monkeypatch: pytest.MonkeyPatch, template_id: str | None
+) -> str:
+    captured = _patch_urlopen(
+        monkeypatch,
+        _http_response(
+            _ok_body(
+                json.dumps(
+                    {
+                        "scene1Prompt": "Vertical hero shot with a fast camera push-in.",
+                        "scene2Prompt": "Product-in-use shot ending on a clean beauty frame.",
+                    }
+                )
+            )
+        ),
+    )
+    _adapter().generate_storyboard(
+        StoryboardRequest("Approved Vietnamese script", UUID(int=1), template_id=template_id),
+        reference_image=b"\x89PNG\r\n\x1a\nproduct",
+    )
+    return cast(str, captured["body"]["messages"][0]["content"])
+
+
+def test_showroom_storyboard_prompt_follows_the_product_photos(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    prompt = _sent_storyboard_system_prompt(monkeypatch, "showroom-v1")
+
+    preset = prompt.index("TARGET ENVIRONMENT PRESET or user note")
+    background = prompt.index("attached background/environment photo")
+    first_photo = prompt.index("the setting of the FIRST product photo")
+    dark_gallery = prompt.index("Only when NO photo is attached, use a pitch-dark luxury gallery")
+    assert preset < background < first_photo < dark_gallery
+    assert "NEVER replace a bright photo setting with a dark one" in prompt
+    assert prompt.count("LED rings") == 1
+    assert "Overhead spotlight" not in prompt
+
+    assert "Both prompts must name the product type" in prompt
+    assert "the picture on its screen" in prompt
+    assert "NEVER add a logo, port, picture, or accessory that no photo shows" in prompt
+
+    assert "Show ONLY sides visible in the attached photos" in prompt
+    assert "If no photo shows the back, neither the camera nor the product turns to it" in prompt
+    assert "120-degree" not in prompt
+
+
+def test_mc_storyboard_still_sends_the_mc_system_prompt(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    prompt = _sent_storyboard_system_prompt(monkeypatch, "mc-v1")
+
+    assert prompt == MC_STORYBOARD_SYSTEM_PROMPT
