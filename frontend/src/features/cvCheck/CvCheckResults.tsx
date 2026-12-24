@@ -312,6 +312,26 @@ function CvJobsTab({
         </div>
       )}
 
+      {!isPending && !isError && !jobRecs && report.jobProfile?.primaryRole && (
+        <>
+          <p className="cv-check-jobs-empty">
+            {t(
+              'cvCheck.jobs.searchHint',
+              'Danh sách việc làm không được lưu cùng báo cáo. Mỗi lượt tìm sẽ trừ điểm.',
+            )}
+          </p>
+          <div>
+            <button
+              type="button"
+              className="cortex-btn cortex-btn--ghost"
+              onClick={() => onRetry(report.jobProfile!)}
+            >
+              {t('cvCheck.jobs.search', 'Tìm việc phù hợp')}
+            </button>
+          </div>
+        </>
+      )}
+
       {isPending && (
         <output className="cv-check-jobs-loading">
           <ArrowsClockwise className="spinner" size={20} aria-hidden="true" />

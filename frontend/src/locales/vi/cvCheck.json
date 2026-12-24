@@ -28,7 +28,7 @@
     "uploadPdf": "Tải file PDF",
     "browsePdf": "Chọn file PDF",
     "useSamplePdf": "Dùng CV PDF mẫu",
-    "changePdf": "Đổi PDF khác",
+    "changePdf": "Đổi PDF",
     "removePdf": "Xóa file PDF",
     "analyze": "Đánh giá CV",
     "analyzeWithJd": "Đánh giá độ phù hợp CV & JD",
@@ -36,6 +36,18 @@
     "clearJd": "Xóa JD",
     "needCvHint": "Tải lên file CV PDF ở bên trái để bắt đầu đánh giá.",
     "openPdfNewTab": "Mở trong tab mới"
+  },
+  "preview": {
+    "pageCount": "{{count}} trang",
+    "prevPage": "Trang trước",
+    "nextPage": "Trang sau",
+    "zoomOut": "Thu nhỏ",
+    "zoomIn": "Phóng to",
+    "fitPage": "Vừa trang",
+    "loading": "Đang tải trang PDF...",
+    "loadError": "Không thể hiển thị bản xem trước PDF này.",
+    "truncated": "Chỉ hiển thị {{count}} trang đầu.",
+    "controlsAria": "Điều khiển xem PDF"
   },
   "progress": {
     "readPdf": "Đọc file PDF",
@@ -117,6 +129,7 @@
     "failedBadge": "Cần kiểm tra lại",
     "elapsedAria": "Thời gian chạy",
     "backToEdit": "Quay lại chỉnh sửa",
+    "backToRuns": "Quay lại Lượt chạy",
     "newCheck": "Đánh giá CV mới",
     "stepCounter": "Bước {{current}} / {{total}}",
     "standaloneBadge": "Đánh giá CV độc lập",
@@ -225,6 +238,8 @@
     "loading": "Đang tìm tin tuyển dụng tại Việt Nam phù hợp với hồ sơ...",
     "error": "Không thể tải danh sách tin tuyển dụng lúc này. Bạn có thể thử lại hoặc tìm trực tiếp trên các trang tuyển dụng.",
     "retry": "Thử lại",
+    "searchHint": "Danh sách việc làm không được lưu cùng báo cáo. Mỗi lượt tìm sẽ trừ điểm.",
+    "search": "Tìm việc phù hợp",
     "matchSuffix": "phù hợp",
     "viewAndApply": "Xem & Ứng tuyển",
     "unconfigured": "Chưa cấu hình khóa SERPAPI_API_KEY hoặc JSEARCH_API_KEY để tự động lấy tin tuyển dụng Việt Nam. Bạn có thể tìm trực tiếp trên các sàn tuyển dụng bên dưới.",
@@ -252,6 +267,7 @@
     "insufficientCredits": "Số dư điểm không đủ để thực hiện. Vui lòng nạp thêm điểm rồi thử lại.",
     "disabled": "Tính năng kiểm tra CV đang tạm tắt. Vui lòng quay lại sau.",
     "busy": "Hệ thống phân tích đang quá tải. Vui lòng thử lại sau ít phút.",
+    "unavailable": "Dịch vụ AI phân tích CV tạm thời không khả dụng. Vui lòng thử lại sau ít phút.",
     "translateFailed": "Không thể dịch báo cáo lúc này. Đang giữ nguyên ngôn ngữ ban đầu.",
     "general": "Đã xảy ra lỗi khi phân tích CV. Vui lòng kiểm tra lại file PDF hoặc thử lại sau ít phút."
   }
