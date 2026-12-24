@@ -103,7 +103,7 @@ def _h3(**overrides: Any) -> h3_adapter.H3Adapter:
     return h3_adapter.H3Adapter(config)
 
 
-def test_submit_sends_one_first_frame_job(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_submit_sends_one_reference_image_job(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = _fake_http(monkeypatch, [{"id": "task-1"}])
 
     task_id = _h3().submit_video(
@@ -125,7 +125,7 @@ def test_submit_sends_one_first_frame_job(monkeypatch: pytest.MonkeyPatch) -> No
     assert "watermark" not in body
     assert body["content"] == [
         {"type": "text", "text": "Hook. CTA."},
-        {"type": "image_url", "image_url": {"url": IMAGE_URL}, "role": "first_frame"},
+        {"type": "image_url", "image_url": {"url": IMAGE_URL}, "role": "reference_image"},
     ]
 
 
@@ -143,7 +143,7 @@ def _urls(count: int) -> tuple[str, ...]:
     return tuple(f"https://media.example.com/{index}.jpg" for index in range(1, count + 1))
 
 
-def test_submit_sends_every_image_with_the_first_as_first_frame(
+def test_submit_sends_every_image_as_a_reference_in_input_order(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls = _fake_http(monkeypatch, [{"id": "task-3"}])
@@ -157,9 +157,9 @@ def test_submit_sends_every_image_with_the_first_as_first_frame(
 
     assert calls[0]["body"]["content"] == [
         {"type": "text", "text": "p"},
+        _image(one, "reference_image"),
         _image(two, "reference_image"),
         _image(three, "reference_image"),
-        _image(one, "first_frame"),
     ]
 
 
@@ -190,12 +190,12 @@ def test_submit_sends_an_explicit_first_frame_beside_every_reference(
 
 def test_submit_accepts_nine_references(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = _fake_http(monkeypatch, [{"id": "task-5"}])
-    _h3().submit_video(VideoRequest("p", REVISION_ID, reference_image_urls=_urls(10)))
+    _h3().submit_video(VideoRequest("p", REVISION_ID, reference_image_urls=_urls(9)))
     roles = [entry.get("role") for entry in calls[0]["body"]["content"]]
-    assert roles == [None, *["reference_image"] * 9, "first_frame"]
+    assert roles == [None, *["reference_image"] * 9]
 
 
-@pytest.mark.parametrize(("count", "first_frame"), [(11, None), (10, IMAGE_URL)])
+@pytest.mark.parametrize(("count", "first_frame"), [(10, None), (10, IMAGE_URL)])
 def test_submit_refuses_a_tenth_reference(
     monkeypatch: pytest.MonkeyPatch, count: int, first_frame: str | None
 ) -> None:
@@ -278,17 +278,23 @@ def _execute_clip(monkeypatch: pytest.MonkeyPatch, **payload: Any) -> ProviderOu
 
 
 @pytest.mark.parametrize(
-    ("payload", "references", "first_frame"),
+    ("payload", "images"),
     [
-        ({"firstFrameKey": "keyframe"}, ["product_1", "product_2"], "keyframe"),
-        ({}, ["keyframe", "product_2"], "product_1"),
+        (
+            {"firstFrameKey": "keyframe"},
+            {
+                "product_1": "reference_image",
+                "product_2": "reference_image",
+                "keyframe": "first_frame",
+            },
+        ),
+        ({}, dict.fromkeys(("product_1", "keyframe", "product_2"), "reference_image")),
     ],
 )
 def test_a_clip_job_sends_signed_links_of_every_input(
     monkeypatch: pytest.MonkeyPatch,
     payload: dict[str, Any],
-    references: list[str],
-    first_frame: str,
+    images: dict[str, str],
 ) -> None:
     calls = _fake_http(monkeypatch, [{"id": "task-7"}, *_DONE, _mp4()])
 
@@ -297,8 +303,7 @@ def test_a_clip_job_sends_signed_links_of_every_input(
     body = calls[0]["body"]
     assert body["content"] == [
         {"type": "text", "text": "p"},
-        *[_image(f"https://media.example.com/{key}.jpg", "reference_image") for key in references],
-        _image(f"https://media.example.com/{first_frame}.jpg", "first_frame"),
+        *[_image(f"https://media.example.com/{key}.jpg", role) for key, role in images.items()],
     ]
     assert (body["resolution"], body["duration"]) == ("720p", 8)
     data = ProviderVideoData.model_validate(outcome.data)

@@ -387,19 +387,8 @@ def test_an_unread_opening_frame_delivers_the_clip(monkeypatch: pytest.MonkeyPat
     assert len(adapter.submitted) == 1
 
 
-@pytest.mark.parametrize(
-    ("first_frame_key", "verdict", "facts"),
-    [
-        ("keyframe", "ok", "brokenShare=0.000 render=1 enforced=true"),
-        (None, "broken", "brokenShare=1.000 render=1 enforced=false"),
-    ],
-)
-def test_a_promoted_product_picture_is_checked_and_logged_but_the_clip_is_delivered(
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
-    first_frame_key: str | None,
-    verdict: str,
-    facts: str,
+def test_the_named_first_frame_is_checked_and_logged(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     adapter = _Adapter()
 
@@ -410,19 +399,22 @@ def test_a_promoted_product_picture_is_checked_and_logged_but_the_clip_is_delive
             _ffmpeg(WHITE),
             store=_Store({"product.png": _picture(color="black"), "keyframe.png": _picture()}),
             inputs=("product", "keyframe"),
-            first_frame_key=first_frame_key,
+            first_frame_key="keyframe",
         )
 
     assert adapter.events == ["submit:new-1", "report:running:new-1", "await:new-1"]
     assert outcome.data["providerTaskId"] == "new-1"
     [line] = [m for m in caplog.messages if "opening_frame" in m]
     assert line == (
-        f"vendor_job outcome=opening_frame_{verdict} vendor=h3 vendorTaskId=new-1 {facts}"
+        "vendor_job outcome=opening_frame_ok vendor=h3 vendorTaskId=new-1 "
+        "brokenShare=0.000 render=1"
     )
 
 
-@pytest.mark.parametrize(("provider", "inputs"), [("minimax", ("product",)), ("h3", ())])
-def test_another_provider_or_a_job_without_a_picture_is_not_checked(
+@pytest.mark.parametrize(
+    ("provider", "inputs"), [("minimax", ("product",)), ("h3", ()), ("h3", ("product",))]
+)
+def test_another_provider_or_a_job_without_a_first_frame_is_not_checked(
     monkeypatch: pytest.MonkeyPatch, provider: str, inputs: tuple[str, ...]
 ) -> None:
     adapter = _Adapter(provider)
@@ -481,19 +473,17 @@ def test_the_named_first_frame_goes_out_inline_at_the_output_size(
 
 
 @pytest.mark.parametrize("inputs", [("product",), ("product", "side")])
-def test_the_promoted_first_reference_is_fitted_and_sent_once(
+def test_product_pictures_go_out_as_references_by_their_signed_urls(
     monkeypatch: pytest.MonkeyPatch, inputs: tuple[str, ...]
 ) -> None:
     adapter = _Adapter()
     store = _Store({"product.png": _sized(720, 1280)})
 
-    _run(monkeypatch, adapter, _ffmpeg(WHITE), store=store, inputs=inputs, first_frame_key=None)
+    _run(monkeypatch, adapter, _ffmpeg(), store=store, inputs=inputs, first_frame_key=None)
 
-    [*references, first_frame] = _image_content(adapter.submitted[0])
-    assert first_frame["role"] == "first_frame"
-    assert _data_url_image(first_frame["image_url"]["url"]) == ("JPEG", (480, 832))
-    assert [item["image_url"]["url"] for item in references] == [
-        f"https://media.example.com/{key}.png" for key in inputs[1:]
+    images = _image_content(adapter.submitted[0])
+    assert [(item["role"], item["image_url"]["url"]) for item in images] == [
+        ("reference_image", f"https://media.example.com/{key}.png") for key in inputs
     ]
 
 
@@ -504,21 +494,22 @@ def test_the_promoted_first_reference_is_fitted_and_sent_once(
         ("h3", "480p", _sized(1280, 720)),
         ("h3", "1080p", _sized(720, 1280)),
         ("h3", "480p", b"\xff\xd8\xff\xe0" + b"\0" * 16),
-        ("seedance", "480p", _sized(720, 1280)),
+        ("minimax", "480p", _sized(720, 1280)),
     ],
     ids=["square", "landscape", "unknown-size", "unreadable", "other-provider"],
 )
-def test_any_other_picture_keeps_its_signed_url(
+def test_any_other_first_frame_goes_out_unchanged(
     monkeypatch: pytest.MonkeyPatch, provider: str, resolution: str, picture: bytes
 ) -> None:
     adapter = _Adapter(provider, resolution)
 
     store = _Store({"product.png": picture})
-    _run(monkeypatch, adapter, _ffmpeg(WHITE), store=store, first_frame_key=None)
+    _run(monkeypatch, adapter, _ffmpeg(WHITE), store=store)
 
     [sent] = adapter.submitted
-    assert sent.first_frame_image_url is None
-    assert sent.reference_image_urls == ("https://media.example.com/product.png",)
+    assert sent.first_frame_image_bytes == picture
+    url = "https://media.example.com/product.png" if provider == "h3" else None
+    assert sent.first_frame_image_url == url
 
 
 def test_the_check_reads_the_picture_that_was_sent(monkeypatch: pytest.MonkeyPatch) -> None:

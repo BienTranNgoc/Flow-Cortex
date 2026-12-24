@@ -327,9 +327,8 @@ def _image_content(request: VideoRequest) -> list[dict[str, Any]]:
     references = request.reference_image_urls
     if not references and request.reference_image_url:
         references = (request.reference_image_url,)
+    # The service often ignores a first_frame without an error, so only an explicit one is sent.
     first_frame = request.first_frame_image_url
-    if first_frame is None and references:
-        first_frame, references = references[0], references[1:]
     if len(references) > _MAX_REFERENCE_IMAGES:
         raise PermanentError(
             "contract_violation",

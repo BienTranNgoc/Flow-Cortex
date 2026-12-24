@@ -283,32 +283,15 @@ def _await_video_with_replacement(
         return _await_video_or_cancel(task, replacement_id, active_abort), replacement_id
 
 
-def _sent_first_frame(request: VideoRequest) -> bytes | None:
-    """The picture H3 opens the clip on; mirrors `h3_adapter._image_content`."""
-    if request.first_frame_image_bytes:
-        return request.first_frame_image_bytes
-    return request.reference_images[0] if request.reference_images else None
-
-
 def _with_fitted_first_frame(request: VideoRequest, identity: VideoIdentity) -> VideoRequest:
     """The request H3 gets: its first frame inline at the output size when the shape allows it."""
     size = _H3_OUTPUT_SIZES.get((identity.aspect_ratio, identity.resolution.lower()))
-    picture = _sent_first_frame(request)
+    picture = request.first_frame_image_bytes
     if identity.provider != PROVIDER_H3 or size is None or picture is None:
         return request
     fitted = fit_opening_picture(picture, size)
     if fitted is None:
         return request
-    if not request.first_frame_image_bytes:
-        # The first reference becomes the first frame, so it must not go out as a reference too.
-        images, urls = request.reference_images[1:], request.reference_image_urls[1:]
-        request = replace(
-            request,
-            reference_images=images,
-            reference_image_urls=urls,
-            reference_image_bytes=images[0] if images else None,
-            reference_image_url=urls[0] if urls else None,
-        )
     return replace(
         request,
         first_frame_image_bytes=fitted,
@@ -319,24 +302,20 @@ def _with_fitted_first_frame(request: VideoRequest, identity: VideoIdentity) -> 
 def _opens_broken(
     task: _VideoTaskContext, request: VideoRequest, video: VideoArtifact, render: int
 ) -> bool:
-    picture = _sent_first_frame(request) if task.identity.provider == PROVIDER_H3 else None
-    if picture is None:
+    picture = request.first_frame_image_bytes
+    if task.identity.provider != PROVIDER_H3 or picture is None:
         return False
-    # A product photo H3 merely starts from may be outpainted or give way to another scene.
-    enforced = task.job.params.payload.firstFrameKey is not None
     check = check_opening_frame(picture, video.body, task.context.abort)
     log.log(
         logging.INFO if check.verdict == "ok" else logging.WARNING,
-        "vendor_job outcome=opening_frame_%s vendor=%s vendorTaskId=%s brokenShare=%s render=%d "
-        "enforced=%s",
+        "vendor_job outcome=opening_frame_%s vendor=%s vendorTaskId=%s brokenShare=%s render=%d",
         check.verdict,
         task.identity.provider,
         video.provider_task_id,
         "-" if check.share is None else f"{check.share:.3f}",
         render,
-        str(enforced).lower(),
     )
-    return enforced and check.verdict == "broken"
+    return check.verdict == "broken"
 
 
 def _await_matching_video(
