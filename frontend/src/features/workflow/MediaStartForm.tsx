@@ -100,7 +100,7 @@ const MODES = {
  * Start form of a workflow whose first step works on an uploaded file, of the kind `mode` names.
  * Pressing Start uploads the picked file and then starts the run, as one sequence; Start stays
  * focusable while it runs and a press during it changes nothing. A refusal because a step is not
- * configured goes to `onIncomplete`, which the page shows next to the pipeline.
+ * configured goes to `onIncomplete`, which the page shows above the form.
  * The dub workflow also asks for a voice and, optionally, for what the video sells, and says where
  * the speech goes and which videos fit.
  */
@@ -149,6 +149,7 @@ export function MediaStartForm({
     offer: '',
   });
   const [salesProblems, setSalesProblems] = useState<SalesProblems>({});
+  const [salesOpen, setSalesOpen] = useState(false);
 
   // A run started from here still starts after the member left, but must not pull them back to it.
   const mounted = useRef(false);
@@ -185,6 +186,7 @@ export function MediaStartForm({
         if (message) refused[name] = { kind: 'server', message };
       }
       setSalesProblems(refused);
+      setSalesOpen(true);
     } else if (problem.kind === 'incomplete') {
       onIncomplete(problem);
     } else if (problem.kind === 'credits') {
@@ -225,6 +227,7 @@ export function MediaStartForm({
   const priceRefused = () => {
     const refused = sales.price.trim() !== '' && !priceSchema.safeParse(sales.price).success;
     setSalesProblems(refused ? { price: { kind: 'check', problem: PRICE_PROBLEM } } : {});
+    if (refused) setSalesOpen(true);
     return refused;
   };
 
@@ -269,67 +272,6 @@ export function MediaStartForm({
       aria-label={t('workflow.start.formLabel')}
       className="media-start-form"
     >
-      {dub && (
-        <>
-          <fieldset className="voice-choice" disabled={phase !== null}>
-            <legend>{t('dub.start.voice')}</legend>
-            {VOICES.map((option) => (
-              <label key={option.value} className="voice-option">
-                <input
-                  type="radio"
-                  name="voice"
-                  value={option.value}
-                  checked={voice === option.value}
-                  onChange={(event) => {
-                    const picked = voiceSchema.safeParse(event.target.value);
-                    if (picked.success) setVoice(picked.data);
-                  }}
-                />
-                {t(option.labelKey)}
-              </label>
-            ))}
-          </fieldset>
-          <fieldset
-            className="voice-choice sales-details"
-            disabled={phase !== null}
-            aria-describedby="run-sales-hint"
-          >
-            <legend>{t('dub.start.sales')}</legend>
-            <p id="run-sales-hint" className="field-hint">
-              {t('dub.start.salesHint')}
-            </p>
-            {SALES_FIELDS.map((name) => {
-              const problem = salesProblems[name];
-              return (
-                <div key={name} className="field">
-                  <label htmlFor={`run-sales-${name}`}>{t(`dub.start.${name}`)}</label>
-                  <input
-                    id={`run-sales-${name}`}
-                    type="text"
-                    lang="vi"
-                    autoComplete="off"
-                    inputMode={name === 'price' ? 'decimal' : undefined}
-                    maxLength={name === 'price' ? undefined : SALES_TEXT_MAX}
-                    value={sales[name]}
-                    onChange={(event) => {
-                      const typed = event.target.value;
-                      setSales((current) => ({ ...current, [name]: typed }));
-                      setSalesProblems((current) => ({ ...current, [name]: undefined }));
-                    }}
-                    aria-invalid={problem ? true : undefined}
-                    aria-describedby={problem ? `run-sales-${name}-problem` : undefined}
-                  />
-                  {problem && (
-                    <div id={`run-sales-${name}-problem`} className="field-error" role="alert">
-                      <p>{problemText(problem, t)}</p>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </fieldset>
-        </>
-      )}
       <div className="field">
         <label htmlFor="run-file">{t(label)}</label>
         <input
@@ -352,6 +294,74 @@ export function MediaStartForm({
           </div>
         )}
       </div>
+      {dub && (
+        <>
+          <fieldset className="voice-choice" disabled={phase !== null}>
+            <legend>{t('dub.start.voice')}</legend>
+            {VOICES.map((option) => (
+              <label key={option.value} className="voice-option">
+                <input
+                  type="radio"
+                  name="voice"
+                  value={option.value}
+                  checked={voice === option.value}
+                  onChange={(event) => {
+                    const picked = voiceSchema.safeParse(event.target.value);
+                    if (picked.success) setVoice(picked.data);
+                  }}
+                />
+                {t(option.labelKey)}
+              </label>
+            ))}
+          </fieldset>
+          <details
+            className="sales-disclosure"
+            open={salesOpen}
+            onToggle={(event) => setSalesOpen(event.currentTarget.open)}
+          >
+            <summary>{t('dub.start.sales')}</summary>
+            <fieldset
+              className="voice-choice sales-details"
+              disabled={phase !== null}
+              aria-describedby="run-sales-hint"
+            >
+              <legend className="visually-hidden">{t('dub.start.sales')}</legend>
+              <p id="run-sales-hint" className="field-hint">
+                {t('dub.start.salesHint')}
+              </p>
+              {SALES_FIELDS.map((name) => {
+                const problem = salesProblems[name];
+                return (
+                  <div key={name} className="field">
+                    <label htmlFor={`run-sales-${name}`}>{t(`dub.start.${name}`)}</label>
+                    <input
+                      id={`run-sales-${name}`}
+                      type="text"
+                      lang="vi"
+                      autoComplete="off"
+                      inputMode={name === 'price' ? 'decimal' : undefined}
+                      maxLength={name === 'price' ? undefined : SALES_TEXT_MAX}
+                      value={sales[name]}
+                      onChange={(event) => {
+                        const typed = event.target.value;
+                        setSales((current) => ({ ...current, [name]: typed }));
+                        setSalesProblems((current) => ({ ...current, [name]: undefined }));
+                      }}
+                      aria-invalid={problem ? true : undefined}
+                      aria-describedby={problem ? `run-sales-${name}-problem` : undefined}
+                    />
+                    {problem && (
+                      <div id={`run-sales-${name}-problem`} className="field-error" role="alert">
+                        <p>{problemText(problem, t)}</p>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </fieldset>
+          </details>
+        </>
+      )}
       {phase && (
         <progress
           className="upload-progress"

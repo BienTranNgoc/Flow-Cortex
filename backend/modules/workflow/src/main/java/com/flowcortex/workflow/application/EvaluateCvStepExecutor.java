@@ -12,7 +12,8 @@ import org.springframework.stereotype.Component;
 class EvaluateCvStepExecutor implements StepExecutor {
 
     static final String TYPE = "evaluate_cv";
-    private static final Duration MAX_RUNTIME = Duration.ofMinutes(2);
+    /** Above the 140 s the CV check gives one evaluation, so a step is not closed while its report is written. */
+    private static final Duration MAX_RUNTIME = Duration.ofMinutes(3);
 
     private final CvCheckCapabilities cvCheck;
     private final ObjectMapper json = new ObjectMapper();

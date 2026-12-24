@@ -77,7 +77,8 @@ final class AdVideoStepConfigSupport {
     }
 
     static String enrichStepConfig(String stepType, String rawConfig, AdVideoDraft draft) {
-        if (HumanSteps.APPROVAL_CHECKPOINT.equals(stepType) && draft.autoApprove()) {
+        if (HumanSteps.APPROVAL_CHECKPOINT.equals(stepType) && draft.autoApprove()
+                && !isKeyframeReviewConfig(rawConfig)) {
             try {
                 Map<String, Object> config = rawConfig == null || rawConfig.isBlank()
                         ? new LinkedHashMap<>()

@@ -13,6 +13,7 @@ import org.springframework.validation.annotation.Validated;
  * @param checkPerDay     CV evaluations per member per day
  * @param jobsPerDay      job recommendations per member per day
  * @param translatePerDay report translations per member per day
+ * @param shortReport     asks for fewer and shorter report items, so a slow self-hosted model finishes in time
  */
 @Validated
 @ConfigurationProperties("flowcortex.cvcheck")
@@ -21,5 +22,6 @@ public record CvCheckProperties(
         @Min(1) int memberPerMinute,
         @Min(1) int checkPerDay,
         @Min(1) int jobsPerDay,
-        @Min(1) int translatePerDay) {
+        @Min(1) int translatePerDay,
+        boolean shortReport) {
 }

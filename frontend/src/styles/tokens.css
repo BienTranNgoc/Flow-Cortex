@@ -179,6 +179,33 @@
   --auth-progress-to: #e25c3a;
   --auth-progress-on: #3a1503;
 
+  /* Seasonal looks of the auth screens: Christmas and Tết art, card edge and mascot hats. */
+  --auth-noel-night: #0a2540;
+  --auth-noel-dusk: #14606b;
+  --auth-noel-snow: #d5e7f1;
+  --auth-noel-pine: #1f7a4d;
+  --auth-noel-pine-deep: #0f5135;
+  --auth-noel-pine-light: #2f9a63;
+  --auth-noel-red: #d0342c;
+  --auth-noel-red-deep: #9c1f1b;
+  --auth-noel-gold: #f2b632;
+  --auth-noel-gold-light: #ffd976;
+  --auth-noel-lamp-green: #2fae66;
+  --auth-noel-lamp-blue: #3d8bff;
+  --auth-noel-wood: #6b4226;
+  --auth-tet-red: #b3202c;
+  --auth-tet-deep: #7a0f1d;
+  --auth-tet-gold: #f2b632;
+  --auth-tet-gold-light: #ffd976;
+  --auth-tet-gold-deep: #a86f0c;
+  --auth-tet-lantern: #e5392f;
+  --auth-tet-dao: #ff9ab5;
+  --auth-tet-dao-light: #ffc4d4;
+  --auth-tet-dao-heart: #c2185b;
+  --auth-tet-pine: #1f7a4d;
+  --auth-tet-pine-light: #2f9a63;
+  --auth-tet-wood: #6b4226;
+
   /* Typography */
   --font-sans: 'Google Sans Flex Variable', Inter, ui-sans-serif, system-ui, sans-serif;
   --fs-xs: 0.75rem;

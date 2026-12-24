@@ -2,6 +2,7 @@ import { createAppI18n } from '@flow-cortex/i18n';
 import enAdminAccounts from '../locales/en/adminAccounts.json';
 import enAudit from '../locales/en/audit.json';
 import enAuth from '../locales/en/auth.json';
+import enAuthLook from '../locales/en/authLook.json';
 import enChat from '../locales/en/chat.json';
 import enCommon from '../locales/en/common.json';
 import enCommunityReports from '../locales/en/communityReports.json';
@@ -28,6 +29,7 @@ import enWorkflows from '../locales/en/workflows.json';
 import viAdminAccounts from '../locales/vi/adminAccounts.json';
 import viAudit from '../locales/vi/audit.json';
 import viAuth from '../locales/vi/auth.json';
+import viAuthLook from '../locales/vi/authLook.json';
 import viChat from '../locales/vi/chat.json';
 import viCommon from '../locales/vi/common.json';
 import viCommunityReports from '../locales/vi/communityReports.json';
@@ -58,6 +60,7 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
   vi: {
     common: viCommon,
     auth: viAuth,
+    authLook: viAuthLook,
     users: viUsers,
     adminAccounts: viAdminAccounts,
     roles: viRoles,
@@ -86,6 +89,7 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
   en: {
     common: enCommon,
     auth: enAuth,
+    authLook: enAuthLook,
     users: enUsers,
     adminAccounts: enAdminAccounts,
     roles: enRoles,

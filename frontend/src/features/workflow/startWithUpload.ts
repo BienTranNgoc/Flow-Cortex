@@ -5,6 +5,7 @@ import type {
   UploadRequest,
   UploadResponse,
 } from '@flow-cortex/api-client';
+import { imageUploadName } from './imageUploadName';
 
 export interface StartWithUploadDeps {
   requestUpload: (body: UploadRequest) => Promise<UploadResponse>;
@@ -96,8 +97,8 @@ export function createStartWithUpload(deps: StartWithUploadDeps, kind: 'media' |
     inFlight = true;
     try {
       onPhase({ kind: 'uploading', percent: 0 });
-      const grant = await stage('request', () =>
-        deps.requestUpload({ fileName: file.name, size: file.size }),
+      const grant = await stage('request', async () =>
+        deps.requestUpload({ fileName: await imageUploadName(file), size: file.size }),
       );
       await stage('upload', () =>
         deps.uploadFile(grant.url, file, grant.headers, (percent) =>

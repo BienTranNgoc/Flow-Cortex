@@ -1,14 +1,17 @@
+import type { ReactNode } from 'react';
 import type { NodiPose } from './nodiPeekState';
 
 interface NodiPeekProps {
   pose: NodiPose;
+  /** A seasonal hat, drawn over the face and under the hands. */
+  hat?: ReactNode;
 }
 
 const outline = { stroke: 'var(--nodi-ink)', strokeLinecap: 'round', fill: 'none' } as const;
 const limb = { stroke: 'var(--nodi-body)', strokeLinecap: 'round', fill: 'none' } as const;
 
 /** Card-edge mascot; part groups are shown or hidden by CSS keyed on `data-pose`. */
-export function NodiPeek({ pose }: NodiPeekProps) {
+export function NodiPeek({ pose, hat }: NodiPeekProps) {
   return (
     <svg className="nodi-peek" data-pose={pose} viewBox="0 0 120 120" aria-hidden="true">
       <g className="nodi-peek__antenna">
@@ -67,7 +70,12 @@ export function NodiPeek({ pose }: NodiPeekProps) {
           <circle cx="69.6" cy="62" r="0.9" fill="var(--nodi-eye)" />
         </g>
       </g>
-      <path className="nodi-peek__mouth" d="M49.5 74.5Q56 80.5 62.5 74.5" strokeWidth="4" {...outline} />
+      <path
+        className="nodi-peek__mouth"
+        d="M49.5 74.5Q56 80.5 62.5 74.5"
+        strokeWidth="4"
+        {...outline}
+      />
       <g className="nodi-peek__worried">
         <path d="M33 41Q42 39 50 33" strokeWidth="3.5" {...outline} />
         <path d="M79 41Q70 39 62 33" strokeWidth="3.5" {...outline} />
@@ -87,6 +95,7 @@ export function NodiPeek({ pose }: NodiPeekProps) {
         <circle cx="32" cy="72" r="4.5" fill="var(--nodi-blush)" opacity="0.6" />
         <circle cx="80" cy="72" r="4.5" fill="var(--nodi-blush)" opacity="0.6" />
       </g>
+      {hat && <g className="nodi-peek__hat">{hat}</g>}
       <g className="nodi-peek__shy">
         <path d="M25 98C25 80 35 66 49 60" strokeWidth="12" {...outline} />
         <path d="M25 98C25 80 35 66 49 60" strokeWidth="6" {...limb} />

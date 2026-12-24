@@ -178,6 +178,8 @@ describe('WorkflowDetailPage', () => {
       renderForm(THREE);
 
       const pipeline = await screen.findByRole('region', { name: 'Steps' });
+      // Beside the start panel a row would leave no room for the names.
+      expect(pipeline).toHaveAttribute('data-layout', 'stack');
       const items = within(pipeline).getAllByRole('listitem');
       expect(items.map((item) => item.textContent)).toEqual([
         expect.stringContaining('Check the file'),
@@ -186,6 +188,17 @@ describe('WorkflowDetailPage', () => {
       ]);
       expect(within(pipeline).queryByRole('button')).not.toBeInTheDocument();
       expect(pipeline.textContent).not.toMatch(/Pending|Running|Waiting|Completed|Error|Needs you/);
+    });
+
+    it('show the label of a step whose stored name is a code', async () => {
+      renderForm({
+        ...THREE,
+        steps: [{ id: 'ws1', stepOrder: 1, name: 'check_video', type: 'probe', mode: 'remote' }],
+      });
+
+      const pipeline = await screen.findByRole('region', { name: 'Steps' });
+      expect(pipeline).toHaveTextContent('Inspect the file');
+      expect(pipeline).not.toHaveTextContent('check_video');
     });
 
     it('draw no pipeline for a workflow with no steps', async () => {
@@ -721,6 +734,10 @@ describe('WorkflowDetailPage', () => {
 
       const form = await screen.findByRole('form', { name: 'Start run' });
       expect(form.parentElement).toHaveTextContent('Estimated cost: 60 credits');
+      const pipeline = screen.getByRole('region', { name: 'Steps' });
+      expect(
+        form.compareDocumentPosition(pipeline) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
     });
 
     it('shows no estimate when the workflow carries none', async () => {
