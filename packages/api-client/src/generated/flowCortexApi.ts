@@ -3213,92 +3213,6 @@ export interface DubRuleResponse {
   createdAt: string;
 }
 
-export interface DriveUploadRequest {
-  /**
-   * @minLength 0
-   * @maxLength 255
-   */
-  fileName: string;
-  size: number;
-}
-
-export type DriveUploadResponseHeaders = { [key: string]: string };
-
-export interface DriveUploadResponse {
-  uploadId: string;
-  url: string;
-  method: string;
-  headers: DriveUploadResponseHeaders;
-  expiresAt: string;
-  maxBytes: number;
-}
-
-export type CreateDriveItemRequestContentType =
-  (typeof CreateDriveItemRequestContentType)[keyof typeof CreateDriveItemRequestContentType];
-
-export const CreateDriveItemRequestContentType = {
-  text: 'text',
-  image: 'image',
-  video: 'video',
-  audio: 'audio',
-} as const;
-
-export interface RunOutputRef {
-  runId: string;
-  stepOrder: number;
-  /**
-   * @minLength 0
-   * @maxLength 255
-   */
-  name: string;
-}
-
-export interface CreateDriveItemRequest {
-  name: string;
-  contentType: CreateDriveItemRequestContentType;
-  semanticRole: string;
-  textValue?: string;
-  uploadId?: string;
-  runOutput?: RunOutputRef;
-}
-
-export type DriveItemResponseContentType =
-  (typeof DriveItemResponseContentType)[keyof typeof DriveItemResponseContentType];
-
-export const DriveItemResponseContentType = {
-  text: 'text',
-  image: 'image',
-  video: 'video',
-  audio: 'audio',
-} as const;
-
-export type DriveItemResponseSource =
-  (typeof DriveItemResponseSource)[keyof typeof DriveItemResponseSource];
-
-export const DriveItemResponseSource = {
-  text: 'text',
-  upload: 'upload',
-  run_output: 'run_output',
-} as const;
-
-export interface DriveItemResponse {
-  id: string;
-  name: string;
-  contentType: DriveItemResponseContentType;
-  semanticRole: string;
-  source: DriveItemResponseSource;
-  textValue?: string;
-  url?: string;
-  urlExpiresAt?: string;
-  fileName?: string;
-  mimeType?: string;
-  sizeBytes?: number;
-  runId?: string;
-  stepOrder?: number;
-  createdAt: string;
-  updatedAt: string;
-}
-
 export interface JsonNode {}
 
 export interface CheckRequest {
@@ -5014,12 +4928,6 @@ export interface UpdateEntityRequest {
   categoryLabel?: string | null;
 }
 
-export interface UpdateDriveItemRequest {
-  name?: string;
-  semanticRole?: string;
-  textValue?: string;
-}
-
 export interface UsageRequest {
   usageEnabled: boolean;
 }
@@ -6609,38 +6517,6 @@ export interface EmailLinkView {
   maskedEmail: string;
 }
 
-export interface RunOutputView {
-  runId: string;
-  stepOrder: number;
-  name: string;
-}
-
-export type SuggestionResponseKind =
-  (typeof SuggestionResponseKind)[keyof typeof SuggestionResponseKind];
-
-export const SuggestionResponseKind = {
-  text: 'text',
-  image: 'image',
-  video: 'video',
-  audio: 'audio',
-} as const;
-
-export interface SuggestionResponse {
-  id: string;
-  kind: SuggestionResponseKind;
-  previewText: string;
-  textValue?: string;
-  tooLong: boolean;
-  roleHint?: string;
-  workflowName: string;
-  stepType?: string;
-  runId: string;
-  at: string;
-  runOutput?: RunOutputView;
-  url?: string;
-  urlExpiresAt?: string;
-}
-
 export type MemoryEntryResponseKind =
   (typeof MemoryEntryResponseKind)[keyof typeof MemoryEntryResponseKind];
 
@@ -6684,13 +6560,6 @@ export interface MemoryListResponse {
 
 export interface MemoryTextResponse {
   text: string;
-}
-
-export interface PageViewDriveItemResponse {
-  items: DriveItemResponse[];
-  page: number;
-  size: number;
-  total: number;
 }
 
 export interface TopupCreditResponse {
@@ -8762,21 +8631,6 @@ export type OneClickUnsubscribeEmailLinkParams = {
   src?: string;
 };
 
-export type ListDriveItemsParams = {
-  /**
-   * @minimum 0
-   * @maximum 21474836
-   */
-  page?: number;
-  /**
-   * @minimum 1
-   * @maximum 100
-   */
-  size?: number;
-  role?: string;
-  contentType?: string;
-};
-
 export type CheckCvParams = {
   cvText?: string;
   jobDescription?: string;
@@ -9438,14 +9292,6 @@ export type ListEntityLabelsParams = {
 
 export type ListEntityCategoriesParams = {
   q?: string;
-  /**
-   * @minimum 1
-   * @maximum 50
-   */
-  limit?: number;
-};
-
-export type ListDriveSuggestionsParams = {
   /**
    * @minimum 1
    * @maximum 50
@@ -20426,51 +20272,6 @@ export const saveDubRule = async (
   });
 };
 
-export type requestDriveUploadResponse201 = {
-  data: DriveUploadResponse;
-  status: 201;
-};
-
-export type requestDriveUploadResponseSuccess = requestDriveUploadResponse201 & {
-  headers: Headers;
-};
-export type requestDriveUploadResponse = requestDriveUploadResponseSuccess;
-
-export const getRequestDriveUploadUrl = () => {
-  return `/api/v1/drive/uploads`;
-};
-
-export const requestDriveUpload = async (
-  driveUploadRequest: DriveUploadRequest,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<requestDriveUploadResponse> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-  return customFetch<requestDriveUploadResponse>(getRequestDriveUploadUrl(), {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(driveUploadRequest),
-  });
-};
-
 export type pinDriveMemoryResponse204 = {
   data: void;
   status: 204;
@@ -20540,87 +20341,6 @@ export const hideDriveMemory = async (
   return customFetch<hideDriveMemoryResponse>(getHideDriveMemoryUrl(id), {
     ...options,
     method: 'POST',
-  });
-};
-
-export type listDriveItemsResponse200 = {
-  data: PageViewDriveItemResponse;
-  status: 200;
-};
-
-export type listDriveItemsResponseSuccess = listDriveItemsResponse200 & {
-  headers: Headers;
-};
-export type listDriveItemsResponse = listDriveItemsResponseSuccess;
-
-export const getListDriveItemsUrl = (params?: ListDriveItemsParams) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value));
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0
-    ? `/api/v1/drive/items?${stringifiedParams}`
-    : `/api/v1/drive/items`;
-};
-
-export const listDriveItems = async (
-  params?: ListDriveItemsParams,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<listDriveItemsResponse> => {
-  return customFetch<listDriveItemsResponse>(getListDriveItemsUrl(params), {
-    ...options,
-    method: 'GET',
-  });
-};
-
-export type createDriveItemResponse201 = {
-  data: DriveItemResponse;
-  status: 201;
-};
-
-export type createDriveItemResponseSuccess = createDriveItemResponse201 & {
-  headers: Headers;
-};
-export type createDriveItemResponse = createDriveItemResponseSuccess;
-
-export const getCreateDriveItemUrl = () => {
-  return `/api/v1/drive/items`;
-};
-
-export const createDriveItem = async (
-  createDriveItemRequest: CreateDriveItemRequest,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<createDriveItemResponse> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-  return customFetch<createDriveItemResponse>(getCreateDriveItemUrl(), {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(createDriveItemRequest),
   });
 };
 
@@ -27858,100 +27578,6 @@ export const updateEntity = async (
   });
 };
 
-export type getDriveItemResponse200 = {
-  data: DriveItemResponse;
-  status: 200;
-};
-
-export type getDriveItemResponseSuccess = getDriveItemResponse200 & {
-  headers: Headers;
-};
-export type getDriveItemResponse = getDriveItemResponseSuccess;
-
-export const getGetDriveItemUrl = (id: string) => {
-  return `/api/v1/drive/items/${id}`;
-};
-
-export const getDriveItem = async (
-  id: string,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<getDriveItemResponse> => {
-  return customFetch<getDriveItemResponse>(getGetDriveItemUrl(id), {
-    ...options,
-    method: 'GET',
-  });
-};
-
-export type deleteDriveItemResponse204 = {
-  data: void;
-  status: 204;
-};
-
-export type deleteDriveItemResponseSuccess = deleteDriveItemResponse204 & {
-  headers: Headers;
-};
-export type deleteDriveItemResponse = deleteDriveItemResponseSuccess;
-
-export const getDeleteDriveItemUrl = (id: string) => {
-  return `/api/v1/drive/items/${id}`;
-};
-
-export const deleteDriveItem = async (
-  id: string,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<deleteDriveItemResponse> => {
-  return customFetch<deleteDriveItemResponse>(getDeleteDriveItemUrl(id), {
-    ...options,
-    method: 'DELETE',
-  });
-};
-
-export type updateDriveItemResponse200 = {
-  data: DriveItemResponse;
-  status: 200;
-};
-
-export type updateDriveItemResponseSuccess = updateDriveItemResponse200 & {
-  headers: Headers;
-};
-export type updateDriveItemResponse = updateDriveItemResponseSuccess;
-
-export const getUpdateDriveItemUrl = (id: string) => {
-  return `/api/v1/drive/items/${id}`;
-};
-
-export const updateDriveItem = async (
-  id: string,
-  updateDriveItemRequest: UpdateDriveItemRequest,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<updateDriveItemResponse> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-  return customFetch<updateDriveItemResponse>(getUpdateDriveItemUrl(id), {
-    ...options,
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(updateDriveItemRequest),
-  });
-};
-
 export type disconnectConnectorResponse200 = {
   data: void;
   status: 200;
@@ -31921,42 +31547,6 @@ export const viewEmailLink = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<viewEmailLinkResponse> => {
   return customFetch<viewEmailLinkResponse>(getViewEmailLinkUrl(token), {
-    ...options,
-    method: 'GET',
-  });
-};
-
-export type listDriveSuggestionsResponse200 = {
-  data: SuggestionResponse[];
-  status: 200;
-};
-
-export type listDriveSuggestionsResponseSuccess = listDriveSuggestionsResponse200 & {
-  headers: Headers;
-};
-export type listDriveSuggestionsResponse = listDriveSuggestionsResponseSuccess;
-
-export const getListDriveSuggestionsUrl = (params?: ListDriveSuggestionsParams) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value));
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0
-    ? `/api/v1/drive/suggestions?${stringifiedParams}`
-    : `/api/v1/drive/suggestions`;
-};
-
-export const listDriveSuggestions = async (
-  params?: ListDriveSuggestionsParams,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<listDriveSuggestionsResponse> => {
-  return customFetch<listDriveSuggestionsResponse>(getListDriveSuggestionsUrl(params), {
     ...options,
     method: 'GET',
   });

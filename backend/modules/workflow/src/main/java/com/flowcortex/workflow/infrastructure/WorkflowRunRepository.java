@@ -108,12 +108,6 @@ public interface WorkflowRunRepository extends JpaRepository<WorkflowRun, UUID> 
             + "WHERE r.id = :id AND " + MEMBER_RESULT_RUN)
     Optional<RunWithWorkflowName> findCompletedWithWorkflowName(@Param("id") UUID id);
 
-    /** The owner's member-result runs, most recently finished first. */
-    @Query("SELECT new com.flowcortex.workflow.infrastructure.RunWithWorkflowName(r, w.name) "
-            + "FROM WorkflowRun r JOIN Workflow w ON w.id = r.workflowId "
-            + "WHERE r.ownerId = :ownerId AND " + MEMBER_RESULT_RUN + " ORDER BY r.finishedAt DESC, r.id DESC")
-    List<RunWithWorkflowName> findCompletedByOwnerNewestFirst(@Param("ownerId") UUID ownerId, Pageable page);
-
     /** Ids of member-result runs strictly after {@code after} in id order. */
     @Query("SELECT r.id FROM WorkflowRun r WHERE r.id > :after AND " + MEMBER_RESULT_RUN + " ORDER BY r.id")
     List<UUID> findCompletedIdsAfter(@Param("after") UUID after, Pageable page);

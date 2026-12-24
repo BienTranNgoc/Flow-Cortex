@@ -340,11 +340,11 @@ test.describe('Flow-Cortex — 8 Luồng Nghiệp Vụ E2E Chính', () => {
     });
   });
 
-  test('E2E-07 [Dữ liệu & Thanh toán]: duyệt qua Thực thể, Drive, Hồ sơ thanh toán & Thông báo', async ({
+  test('E2E-07 [Dữ liệu & Thanh toán]: duyệt qua Thực thể, Kho, Hồ sơ thanh toán & Thông báo', async ({
     page,
   }) => {
     await loginMember(page);
-    for (const r of ['/entities', '/drive', '/billing/profiles', '/billing/transactions', '/notifications']) {
+    for (const r of ['/entities', '/assets?tab=history', '/billing/profiles', '/billing/transactions', '/notifications']) {
       await page.goto(`${MEMBER_BASE_URL}${r}`, { waitUntil: 'domcontentloaded' });
       await page.locator('main, [role="main"], h1').first().waitFor({ state: 'visible', timeout: 12000 });
       expect(page.url()).toContain(r);

@@ -180,8 +180,8 @@ class AssetTrashProviderIT extends AbstractWorkflowHttpIT {
         TrashPageView vietnamese = list(owner, "vi", TRASH + "?type=asset");
 
         assertThat(english.items()).containsExactly(
-                new TrashItemView("asset", asset.toString(), "Áo thun · Product video", "Assets"));
-        assertThat(vietnamese.items().getFirst().location()).isEqualTo("Tài sản");
+                new TrashItemView("asset", asset.toString(), "Áo thun · Product video", "Library"));
+        assertThat(vietnamese.items().getFirst().location()).isEqualTo("Kho");
     }
 
     @Test

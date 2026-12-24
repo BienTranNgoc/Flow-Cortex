@@ -1,6 +1,5 @@
 package com.flowcortex.drive.domain;
 
-import com.flowcortex.drive.domain.DriveRoles.ContentType;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;

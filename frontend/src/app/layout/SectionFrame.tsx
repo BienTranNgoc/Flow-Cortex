@@ -10,12 +10,12 @@ export function SectionFrame({ section }: Readonly<{ section: SectionId }>) {
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const context = useOutletContext();
-  const { drive, trash } = useFeatures();
+  const { trash } = useFeatures();
 
   return (
     <div className={`section-frame section-frame--${section}`}>
       <nav className="page-tabs" aria-label={t(`common.nav.${section}`)}>
-        {sectionTabs(section, { drive, trash }).map((tab) => (
+        {sectionTabs(section, { trash }).map((tab) => (
           <Link
             key={tab.to}
             to={tab.to}

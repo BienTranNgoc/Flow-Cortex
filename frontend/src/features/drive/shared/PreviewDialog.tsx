@@ -1,5 +1,3 @@
-import { useTranslation } from 'react-i18next';
-import type { ContentType } from '../model/driveRoles';
 import { SignedMedia } from './SignedMedia';
 import { ViewDialog } from './ViewDialog';
 import './DriveShared.css';
@@ -7,37 +5,25 @@ import './DriveShared.css';
 interface PreviewDialogProps {
   open: boolean;
   title: string;
-  kind: ContentType;
-  /** The text of a text item, shown as plain text, never as markup. */
-  text?: string | undefined;
+  kind: 'image' | 'video' | 'audio';
   url?: string | undefined;
   urlExpiresAt?: string | undefined;
   onRenew: () => void;
   onClose: () => void;
 }
 
-/** A native modal that shows one item in full: an image, a player or its plain text. */
+/** A native modal that shows one result in full: an image or a player. */
 export function PreviewDialog({
   open,
   title,
   kind,
-  text,
   url,
   urlExpiresAt,
   onRenew,
   onClose,
 }: Readonly<PreviewDialogProps>) {
-  const { t } = useTranslation();
-
-  let body;
-  if (kind === 'text') {
-    body = text ? (
-      <p className="drive-preview__text">{text}</p>
-    ) : (
-      <p className="drive-preview__empty">{t('drive.preview.empty')}</p>
-    );
-  } else {
-    body = (
+  return (
+    <ViewDialog open={open} title={title} onClose={onClose}>
       <SignedMedia
         kind={kind}
         url={url}
@@ -47,12 +33,6 @@ export function PreviewDialog({
         withStatus
         className="drive-preview__media"
       />
-    );
-  }
-
-  return (
-    <ViewDialog open={open} title={title} onClose={onClose}>
-      {body}
     </ViewDialog>
   );
 }

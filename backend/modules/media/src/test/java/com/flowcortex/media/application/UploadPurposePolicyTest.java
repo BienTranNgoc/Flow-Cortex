@@ -6,9 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.flowcortex.media.api.UploadPurpose;
 import com.flowcortex.media.api.UploadRejectedException;
 import java.time.Duration;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -53,16 +51,13 @@ class UploadPurposePolicyTest {
     }
 
     @Test
-    void aDocumentIsARunInputOfAtMost20MegabytesAndNothingElse() {
+    void aDocumentIsARunInputOfAtMost20Megabytes() {
         long cap = 20L * 1024 * 1024;
         for (String fileName : List.of("a.pdf", "a.DOCX", "a.xlsx")) {
             assertThat(policy.grant(UploadPurpose.RUN_INPUT, fileName, cap).kind()).isEqualTo("document");
             assertThatThrownBy(() -> policy.grant(UploadPurpose.RUN_INPUT, fileName, cap + 1))
                     .isInstanceOfSatisfying(UploadRejectedException.class, e -> assertThat(e.detail().args())
                             .containsExactly(20L, ".pdf, .docx, .xlsx"));
-            assertThatThrownBy(() -> policy.grant(UploadPurpose.DRIVE_ITEM, fileName, 16L))
-                    .isInstanceOfSatisfying(UploadRejectedException.class,
-                            e -> assertThat(e.field()).isEqualTo("fileName"));
         }
     }
 
@@ -170,51 +165,6 @@ class UploadPurposePolicyTest {
 
         assertThat(policy.objectKey(UploadPurpose.CONTENT_MEDIA, owner, upload))
                 .isEqualTo("content-media/" + owner + "/" + upload);
-    }
-
-    @Test
-    void driveItemAcceptsEveryRunInputKindButDocumentsAtItsCapUnderTheDriveItemPrefix() {
-        record Row(String file, String type, String kind, long cap) {
-        }
-
-        List<Row> rows = List.of(
-                new Row("a.mp4", "video/mp4", "video", VIDEO_CAP),
-                new Row("a.mkv", "video/x-matroska", "video", VIDEO_CAP),
-                new Row("a.m4a", "audio/mp4", "audio", AUDIO_CAP),
-                new Row("a.wav", "audio/wav", "audio", AUDIO_CAP),
-                new Row("a.JPG", "image/jpeg", "image", IMAGE_CAP),
-                new Row("a.png", "image/png", "image", IMAGE_CAP),
-                new Row("a.webp", "image/webp", "image", IMAGE_CAP));
-
-        for (Row row : rows) {
-            UploadPurposePolicy.Allowed allowed = policy.grant(UploadPurpose.DRIVE_ITEM, row.file(), row.cap());
-            assertThat(allowed.contentType()).as(row.file()).isEqualTo(row.type());
-            assertThat(allowed.kind()).as(row.file()).isEqualTo(row.kind());
-            assertThat(allowed.maxBytes()).as(row.file()).isEqualTo(row.cap());
-            assertThat(policy.maxBytes(UploadPurpose.DRIVE_ITEM, row.kind())).isEqualTo(row.cap());
-        }
-        Map<String, String> runInputs = new HashMap<>(policy.mimeTypes(UploadPurpose.RUN_INPUT));
-        runInputs.keySet().removeAll(List.of("pdf", "docx", "xlsx"));
-        assertThat(policy.mimeTypes(UploadPurpose.DRIVE_ITEM)).isEqualTo(runInputs);
-        UUID owner = UUID.randomUUID();
-        UUID upload = UUID.randomUUID();
-        assertThat(policy.objectKey(UploadPurpose.DRIVE_ITEM, owner, upload))
-                .isEqualTo("drive-item/" + owner + "/" + upload);
-    }
-
-    @Test
-    void driveItemRefusesOneByteOverTheKindCap() {
-        for (String[] row : new String[][] {{"clip.mp4", "video"}, {"voice.mp3", "audio"}, {"logo.png", "image"}}) {
-            long cap = policy.maxBytes(UploadPurpose.DRIVE_ITEM, row[1]);
-            assertThatThrownBy(() -> policy.grant(UploadPurpose.DRIVE_ITEM, row[0], cap + 1))
-                    .isInstanceOfSatisfying(UploadRejectedException.class, e -> {
-                        assertThat(e.field()).as(row[0]).isEqualTo("size");
-                        assertThat(e.detail().code()).isEqualTo("upload.sizeMegabytes");
-                    });
-        }
-        assertThatThrownBy(() -> policy.grant(UploadPurpose.DRIVE_ITEM, "notes.pdf", 16L))
-                .isInstanceOfSatisfying(UploadRejectedException.class,
-                        e -> assertThat(e.field()).isEqualTo("fileName"));
     }
 
     @Test

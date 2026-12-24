@@ -41,9 +41,8 @@
     "chat": "Chat",
     "community": "Community",
     "runs": "Runs",
-    "assets": "Assets",
+    "assets": "Library",
     "entities": "Entities",
-    "drive": "Drive",
     "trash": "Trash",
     "mySpace": "My space",
     "settings": "Settings",
@@ -213,16 +212,12 @@
           "desc": "Start from curated production-ready templates"
         },
         "assets": {
-          "title": "Media assets",
+          "title": "Library",
           "desc": "Browse generated videos, images and exports"
         },
         "entities": {
           "title": "Entities",
           "desc": "Reusable brands, personas and visual references"
-        },
-        "drive": {
-          "title": "Drive",
-          "desc": "Shared source files, snippets and media inputs"
         },
         "schedules": {
           "title": "Schedules",

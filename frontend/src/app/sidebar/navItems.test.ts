@@ -50,12 +50,12 @@ describe('primaryNavItems', () => {
 });
 
 describe('sectionTabs', () => {
-  it('shows Drive and Trash only while their switches are on', () => {
-    const all = ['/workflows', '/assets', '/entities', '/drive', '/runs', '/trash'];
+  it('shows Trash only while its switch is on', () => {
+    const all = ['/workflows', '/assets', '/entities', '/runs', '/trash'];
 
-    expect(sectionTabs('mySpace', { drive: true, trash: true }).map((tab) => tab.to)).toEqual(all);
+    expect(sectionTabs('mySpace', { trash: true }).map((tab) => tab.to)).toEqual(all);
     expect(sectionTabs('mySpace').map((tab) => tab.to)).toEqual(
-      all.filter((to) => to !== '/drive' && to !== '/trash'),
+      all.filter((to) => to !== '/trash'),
     );
   });
 

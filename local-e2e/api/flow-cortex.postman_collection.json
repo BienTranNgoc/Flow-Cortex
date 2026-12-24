@@ -427,7 +427,7 @@
           }
         },
         {
-          "name": "17. Drive - List Drive Items (200)",
+          "name": "17. Library - Result History (200)",
           "event": [
             {
               "listen": "test",
@@ -440,7 +440,7 @@
                   "pm.test('Response time is less than 1000ms', function () {",
                   "    pm.expect(pm.response.responseTime).to.be.below(1000);",
                   "});",
-                  "pm.test('Drive items response is valid JSON', function () {",
+                  "pm.test('Result history response is valid JSON', function () {",
                   "    const json = pm.response.json();",
                   "    pm.expect(json).to.satisfy((v) => Array.isArray(v) || (typeof v === 'object' && v !== null));",
                   "});"
@@ -457,7 +457,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/drive/items",
+              "raw": "{{baseUrl}}/api/v1/drive/memory",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -465,7 +465,7 @@
                 "api",
                 "v1",
                 "drive",
-                "items"
+                "memory"
               ]
             }
           }

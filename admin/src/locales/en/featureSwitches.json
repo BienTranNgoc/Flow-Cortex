@@ -38,8 +38,8 @@
       "help": "Members can use the Chat page."
     },
     "drive": {
-      "label": "Drive",
-      "help": "Members can use the Drive page and their personal space."
+      "label": "Result history",
+      "help": "Members can use the result history in the Library and their personal space."
     },
     "schedules": {
       "label": "Schedules",

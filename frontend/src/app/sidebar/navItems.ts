@@ -42,7 +42,7 @@ interface SectionTab {
   readonly to: string;
   readonly labelKey: string;
   readonly paths: readonly string[];
-  readonly option?: 'drive' | 'trash';
+  readonly option?: 'trash';
 }
 
 const SECTION_TABS: Readonly<Record<SectionId, readonly SectionTab[]>> = {
@@ -50,7 +50,6 @@ const SECTION_TABS: Readonly<Record<SectionId, readonly SectionTab[]>> = {
     { to: '/workflows', labelKey: 'common.nav.workflows', paths: ['/workflows'] },
     { to: '/assets', labelKey: 'common.nav.assets', paths: ['/assets'] },
     { to: '/entities', labelKey: 'common.nav.entities', paths: ['/entities'] },
-    { to: '/drive', labelKey: 'common.nav.drive', paths: ['/drive'], option: 'drive' },
     { to: '/runs', labelKey: 'common.nav.runs', paths: ['/runs'] },
     { to: '/trash', labelKey: 'common.nav.trash', paths: ['/trash'], option: 'trash' },
   ],
@@ -81,7 +80,7 @@ export function matchesPath(pathname: string, paths: readonly string[]): boolean
 /** The pages of a section, in menu order, without those whose switch is off. */
 export function sectionTabs(
   section: SectionId,
-  options: { readonly drive?: boolean; readonly trash?: boolean } = {},
+  options: { readonly trash?: boolean } = {},
 ): readonly SectionTab[] {
   return SECTION_TABS[section].filter((tab) => !tab.option || options[tab.option]);
 }

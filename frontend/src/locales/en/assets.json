@@ -1,14 +1,22 @@
 {
   "page": {
-    "title": "Assets",
+    "title": "Library",
     "lede": "Files you upload and files AI makes, in one place. Only you can see them.",
-    "listLabel": "Assets",
-    "loading": "Loading your assets",
+    "listLabel": "Files in the Library",
+    "loading": "Loading your Library",
     "loadingMore": "Loading more assets",
     "retry": "Retry",
-    "failed": "Could not load your assets. Try again.",
+    "failed": "Could not load your Library. Try again.",
     "total_one": "{{count}} asset",
     "total_other": "{{count}} assets"
+  },
+  "tabs": {
+    "label": "Library sections",
+    "files": "Files",
+    "history": "Result history"
+  },
+  "history": {
+    "note": "The final results of your completed runs, text included. Hiding a result changes neither the run nor the files in your Library."
   },
   "usage": {
     "label": "Storage",
@@ -30,7 +38,7 @@
   },
   "upload": {
     "action": "Upload",
-    "title": "Upload to library",
+    "title": "Upload to Library",
     "choose": "Choose files",
     "drop": "or drop them here",
     "limits": "Images JPG, PNG, WebP: up to 10 MB. Video MP4, MOV: 500 MB. Audio MP3, WAV, M4A: 100 MB. Documents PDF, DOCX, PPTX: 20 MB.",
@@ -39,7 +47,7 @@
     "submit_one": "Upload {{count}} file",
     "submit_other": "Upload {{count}} files",
     "problem": {
-      "type": "The library does not take this file type.",
+      "type": "The Library does not take this file type.",
       "empty": "The file is empty.",
       "size": "{{kind}} is {{size}}, the limit is {{max}}. Nothing was uploaded.",
       "space": "{{left}} left for uploads, this file is {{size}}."
@@ -47,10 +55,10 @@
     "queueLabel": "Uploads",
     "waiting": "Waiting",
     "sending": "Sending {{percent}}% · {{sent}} of {{size}}",
-    "saving": "Saving to library…",
-    "done": "Saved to library",
-    "savedAnnounce": "{{name}} saved to library",
-    "stopped": "Stopped at {{percent}}%, connection lost. The file is not in the library. Trying again starts over.",
+    "saving": "Saving to Library…",
+    "done": "Saved to Library",
+    "savedAnnounce": "{{name}} saved to Library",
+    "stopped": "Stopped at {{percent}}%, connection lost. The file is not in the Library. Trying again starts over.",
     "failed": "The file could not be sent. Trying again starts over.",
     "saveFailed": "The file was sent but could not be saved. Try again.",
     "retry": "Try again",
@@ -201,13 +209,13 @@
     "failed": "The action failed. Nothing was changed."
   },
   "detail": {
-    "back": "Back to assets",
+    "back": "Back to Library",
     "loading": "Loading the asset",
     "retry": "Retry",
     "failed": "Could not load this asset.",
     "notFoundTitle": "Asset not found",
     "notFound": "This asset does not exist or you cannot open it.",
-    "notFoundAction": "Back to assets",
+    "notFoundAction": "Back to Library",
     "viewerLabel": "Preview",
     "viewerLoading": "Loading the preview",
     "viewerFailed": "Could not load the preview.",
@@ -243,7 +251,7 @@
     "downloadUnavailable": "Storage is unavailable, try again.",
     "downloadFailed": "Could not start the download. Try again.",
     "favoriteFailed": "Could not update the favorite. It was put back.",
-    "trashFailed": "Could not move the asset to the Trash. It stays in the library.",
+    "trashFailed": "Could not move the asset to the Trash. It stays in the Library.",
     "renameFailed": "Could not rename the asset. Try again.",
     "tagsFailed": "Could not save the tags. Try again."
   },
