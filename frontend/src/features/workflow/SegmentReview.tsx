@@ -123,6 +123,12 @@ export function SegmentReview({ runId, task, payload }: Readonly<SegmentReviewPr
     wantedRow.current = position;
     if (!pressing.current) setOpenRow(position);
   };
+  const enterRow = (position: number) => {
+    openTheRow(position);
+    // The browser leaves a row where it is when only the sticky video covers it. A pressed row is
+    // in sight already, and moving it under the mouse would select text.
+    if (!pressing.current) inputs.current[position]?.scrollIntoView?.({ block: 'nearest' });
+  };
   const onMouseDown = () => {
     pressing.current = true;
     const release = () =>
@@ -261,7 +267,7 @@ export function SegmentReview({ runId, task, payload }: Readonly<SegmentReviewPr
                       inputs.current[position]?.focus();
                     }}
                     onJump={video.url ? () => jumpTo(position) : undefined}
-                    onEnter={() => openTheRow(position)}
+                    onEnter={() => enterRow(position)}
                     onLeave={() => openTheRow(null)}
                     onNext={() => {
                       const next = shown[at + 1];

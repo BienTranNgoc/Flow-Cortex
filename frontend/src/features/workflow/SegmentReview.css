@@ -42,7 +42,7 @@
 .dub-source-caption {
   position: absolute;
   inset-inline: 0.5rem;
-  bottom: 3.5rem;
+  bottom: 5rem;
   margin: 0;
   font-size: var(--fs-sm);
   text-align: center;

@@ -407,6 +407,29 @@ describe('ApprovalPanel — a dub review', () => {
     expect(screen.getByText('No lines here.')).toBeInTheDocument();
   });
 
+  it('brings a line reached by keyboard out from under the video, and leaves a pressed one', async () => {
+    const user = userEvent.setup();
+    const scrolled: string[] = [];
+    Object.assign(Element.prototype, {
+      scrollIntoView(this: Element) {
+        scrolled.push(this.id);
+      },
+    });
+    try {
+      renderDub();
+      const first = await screen.findByLabelText('Vietnamese line 1');
+      await user.click(first);
+      expect(scrolled).toEqual([]);
+
+      await user.keyboard('{Control>}{Enter}{/Control}');
+      const second = screen.getByLabelText('Vietnamese line 2');
+      expect(second).toHaveFocus();
+      expect(scrolled).toEqual([second.id]);
+    } finally {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    }
+  });
+
   it('keeps the list still under a pressed button until its click has landed', async () => {
     const user = userEvent.setup();
     const long = { ...SEGMENTS[0], vi: 'x'.repeat(34) };
