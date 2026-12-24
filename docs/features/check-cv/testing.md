@@ -22,4 +22,17 @@ Các ca dưới đây đang ở trạng thái **Chưa tự động hóa**. Khi t
 - **CV-AC-01 · Nghiệm thu.** Tạo đề xuất chỉnh sửa. Kỳ vọng lần chạy dừng để người dùng xem và quyết định trước khi tiếp tục qua bước duyệt.
 - **CV-AC-02 · Nghiệm thu.** Chạy hai lần với gợi ý việc làm bật và tắt. Kỳ vọng nhánh bật truy hồi và hiển thị kết quả phù hợp, nhánh tắt bỏ qua truy hồi.
 
+## UC-CV-02 — bản CV chỉnh sửa được (đã tự động hóa, dữ liệu bịa)
+
+| Ca | Assertion |
+|---|---|
+| Tách CV: tiêu đề có dấu tổ hợp, chữ giãn, đánh số, cột bên, không tiêu đề, giữ đủ mọi dòng | [`CvSplitterTest`](../../../backend/modules/cvcheck/src/test/java/com/flowcortex/cvcheck/application/CvSplitterTest.java) |
+| Định vị đề xuất, chỗ che liên hệ, chỗ trống, số không có trong CV, thời gian ở mức giới hạn | [`CvSuggestionLocatorTest`](../../../backend/modules/cvcheck/src/test/java/com/flowcortex/cvcheck/application/CvSuggestionLocatorTest.java) |
+| Giới hạn, mã trùng hoặc sai, ký tự điều khiển | [`CvDocumentContentTest`](../../../backend/modules/cvcheck/src/test/java/com/flowcortex/cvcheck/application/CvDocumentContentTest.java) |
+| Công tắc, ngân sách riêng, 409, thành viên khác | [`CvDocumentServiceTest`](../../../backend/modules/cvcheck/src/test/java/com/flowcortex/cvcheck/application/CvDocumentServiceTest.java), [`CvDocumentControllerTest`](../../../backend/modules/cvcheck/src/test/java/com/flowcortex/cvcheck/web/CvDocumentControllerTest.java) |
+| Mở song song, lưu song song, mốc 5 phút, 20 phiên bản, khôi phục, xóa hết dòng | [`CvDocumentServiceIT`](../../../backend/boot/app/src/test/java/com/flowcortex/app/cvcheck/CvDocumentServiceIT.java) |
+| Đường chính qua HTTP, credit và hạn mức không đổi | [`CvDocumentEndpointsIT`](../../../backend/boot/app/src/test/java/com/flowcortex/app/cvcheck/CvDocumentEndpointsIT.java) |
+| `X-Run-Id` chỉ khi ghi được lần chạy | `CvCheckControllerTest.recordsCompletedAndFailedRunsWhenRecorderIsPresentAndSurvivesRecorderFailure` |
+| Báo cáo chỉ đọc được từ lần chạy của mình, hoàn tất, chưa xóa | [`CvCheckRunRecorderAdapterTest`](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/CvCheckRunRecorderAdapterTest.java) |
+
 Kết quả chất lượng NLP được quản lý trong [đánh giá mô hình](ml/evaluation.md).

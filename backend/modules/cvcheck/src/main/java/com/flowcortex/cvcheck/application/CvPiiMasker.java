@@ -14,10 +14,10 @@ public final class CvPiiMasker {
      * single spaces, dots or dashes between digits. The validity gate's looser phone pattern also matches date
      * ranges such as "2019 - 2023", which the model needs to read.
      */
-    private static final Pattern PHONE = Pattern.compile(
+    static final Pattern PHONE = Pattern.compile(
             "(?<![\\d.+])(?:\\+\\d{1,3}[ .-]?|\\(\\+?\\d{1,3}\\)[ .-]?|0)\\d(?:[ .-]?\\d){7,10}(?!\\d)");
 
-    private static final Pattern LINK = Pattern.compile(
+    static final Pattern LINK = Pattern.compile(
             "(?:(?:https?://|www\\.)|(?:github|gitlab|linkedin|behance|facebook)\\.com/)"
                     + "[^\\s<>\"')\\]]*[^\\s<>\"')\\].,;:!?]",
             Pattern.CASE_INSENSITIVE);

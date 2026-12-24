@@ -7,12 +7,15 @@ public final class CvValidityGate {
 
     private static final int MIN_WORDS = 40;
     private static final int MAX_WORDS = 4_000;
-    static final int MAX_PAGES = 8;
+    public static final int MAX_PAGES = 8;
     private static final int MIN_SIGNAL_SCORE = 2;
     private static final int MIN_JD_CHARS = 30;
     private static final int MIN_JD_WORDS = 6;
 
-    static final Pattern EMAIL = Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
+    // A match can only start where the local part does, or right after the previous match. Saying so matches the same
+    // text and keeps a long run without "@" from being rescanned at every position.
+    static final Pattern EMAIL = Pattern.compile(
+            "(?:(?<![A-Za-z0-9._%+-])|\\G)[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
     private static final Pattern PHONE = Pattern.compile("(?:\\+?\\d[\\d\\s().-]{7,}\\d)");
     private static final Pattern PROFILE_LINK = Pattern.compile(
             "(?:github\\.com|linkedin\\.com|gitlab\\.com|portfolio)", Pattern.CASE_INSENSITIVE);

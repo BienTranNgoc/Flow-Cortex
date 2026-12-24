@@ -1291,6 +1291,35 @@ erDiagram
 
 Bảng đứng độc lập, không có khóa ngoại tới các module khác; cột `embedding` (`REAL[]`) lưu vector cho bước truy hồi ngữ nghĩa lai (hybrid RAG) khi gợi ý việc làm (768 chiều với `gemini-embedding-001`, 1024 với `ollama/bge-m3`). Cột `embedding_model` ghi model đã tạo vector; vector và model luôn được ghi cùng nhau, và vector của model khác model đang cấu hình bị bỏ qua cho tới khi job đồng bộ nhúng lại.
 
+## Bản CV chỉnh sửa được (`V2026.12.24.140`)
+
+```mermaid
+erDiagram
+  app_user ||--o{ cv_document : "owner_id (CASCADE)"
+  cv_document ||--o{ cv_document_version : "document_id (CASCADE)"
+  cv_document {
+    uuid id PK
+    uuid owner_id FK "UNIQUE (owner_id, run_id)"
+    uuid run_id "không có khóa ngoại"
+    varchar title "VARCHAR(200)"
+    text content "JSON: mục, dòng, trạng thái đề xuất"
+    text suggestions "JSON: đề xuất của báo cáo lúc mở"
+    integer revision
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  cv_document_version {
+    bigint id PK "identity, thứ tự lưu"
+    uuid document_id FK "INDEX (document_id, id DESC)"
+    integer revision
+    varchar reason "OPENED, AUTO, BEFORE_APPLY_ALL, BEFORE_OVERWRITE, BEFORE_RESTORE, CONFLICT"
+    text content
+    timestamptz created_at
+  }
+```
+
+Hai bảng chứa dữ liệu cá nhân (nội dung CV, kể cả thông tin liên hệ). Xóa một dòng `cv_document` xóa luôn mọi phiên bản; `run_id` không có khóa ngoại để việc xóa lần chạy khỏi lịch sử không xóa CV.
+
 ## Mô hình chat và sổ sử dụng (`V2026.12.23.320` – `V2026.12.23.321`)
 
 ```mermaid
