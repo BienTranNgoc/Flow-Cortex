@@ -82,7 +82,7 @@ class AdVideosControllerIdempotencyWebTest {
         when(users.require(any())).thenReturn(owner);
         return MockMvcBuilders
                 .standaloneSetup(new AdVideosController(adVideos, mock(AdVideoPresetCatalog.class), users, credits,
-                        mock(ClipAvailabilityReader.class), mock(RunStepCredits.class)))
+                        mock(ClipAvailabilityReader.class), mock(RunStepCredits.class), false))
                 .setCustomArgumentResolvers(JWT)
                 .setControllerAdvice(new IdempotencyKeyRejectionHandler(LOCALE, locales),
                         new GlobalExceptionHandler(LOCALE, locales))

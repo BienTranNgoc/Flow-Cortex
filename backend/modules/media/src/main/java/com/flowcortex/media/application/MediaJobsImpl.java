@@ -277,12 +277,13 @@ class MediaJobsImpl implements MediaJobs {
         String key = purposes.objectKey(UploadPurpose.RUN_INPUT, ownerId, uploadId);
         S3MediaStore.StoredObject stored = store.head(bucket, key)
                 .orElseThrow(() -> refused(bucket, key, "no object", new LocalizedMessage("upload.again")));
+        String contentType = realTypeOf(bucket, key, stored);
         long maxBytes = purposes.maxBytes(UploadPurpose.RUN_INPUT, "image");
-        if (stored.contentType() == null || !Set.of("image/jpeg", "image/png", "image/webp").contains(stored.contentType())
+        if (contentType == null || !Set.of("image/jpeg", "image/png", "image/webp").contains(contentType)
                 || stored.size() < 1 || stored.size() > maxBytes) {
             throw new UploadRejectedException("uploadIds", invalidContentDetail("image"));
         }
-        HardenedImage image = hardenedImage(new MediaJobInput("image", bucket, key), stored.contentType(),
+        HardenedImage image = hardenedImage(new MediaJobInput("image", bucket, key), contentType,
                 maxBytes, "uploadIds", reason -> new UploadRejectedException("uploadIds", invalidContentDetail("image")));
         return new CheckedUploadImage(image.contentType(), image.bytes(), image.fingerprint());
     }
@@ -990,14 +991,15 @@ class MediaJobsImpl implements MediaJobs {
         }
         S3MediaStore.StoredObject stored = store.head(bucket, key)
                 .orElseThrow(() -> refused(bucket, key, "no object", new LocalizedMessage("upload.again")));
+        String contentType = realTypeOf(bucket, key, stored);
         Map<String, String> mimeTypes = purposes.mimeTypes(purpose);
-        if (allowedExtensions.stream().map(mimeTypes::get).noneMatch(type -> type.equals(stored.contentType()))) {
-            throw refused(bucket, key, "type " + stored.contentType(), typeDetail(allowedExtensions));
+        if (allowedExtensions.stream().map(mimeTypes::get).noneMatch(type -> type.equals(contentType))) {
+            throw refused(bucket, key, "type " + contentType, typeDetail(allowedExtensions));
         }
-        if (requiredMimePrefix != null && !stored.contentType().startsWith(requiredMimePrefix)) {
+        if (requiredMimePrefix != null && !contentType.startsWith(requiredMimePrefix)) {
             throw new UploadRejectedException("uploadIds", new LocalizedMessage("upload.notAnImage"));
         }
-        String kind = MediaProperties.Upload.kindOf(stored.contentType());
+        String kind = MediaProperties.Upload.kindOf(contentType);
         if (stored.size() < 1 || stored.size() > purposes.maxBytes(purpose, kind)) {
             throw refused(bucket, key, stored.size() + " bytes", purposes.sizeDetail(purpose, kind));
         }
@@ -1007,17 +1009,30 @@ class MediaJobsImpl implements MediaJobs {
             Instant now = Instant.now();
             // Two calls can register one upload at once: the insert of the second one does nothing, without an
             // error that would abort a caller's transaction, and it reads the first one's row.
-            assets.insertIfAbsent(uploadId, ownerId, spaceId, kind, bucket, key, stored.contentType(), stored.size(),
+            assets.insertIfAbsent(uploadId, ownerId, spaceId, kind, bucket, key, contentType, stored.size(),
                     stored.checksum(), now);
             asset = assets.findById(uploadId).orElseGet(() -> new MediaAsset(uploadId, ownerId, spaceId, kind, bucket,
-                    key, stored.contentType(), stored.size(), stored.checksum(), now));
+                    key, contentType, stored.size(), stored.checksum(), now));
             if (!asset.getOwnerId().equals(ownerId)) {
                 throw refused(bucket, key, "another owner", new LocalizedMessage("upload.again"));
             }
         }
-        asset.refresh(stored.contentType(), stored.size(), stored.checksum());
+        asset.refresh(contentType, stored.size(), stored.checksum());
         assets.save(asset);
         return asset;
+    }
+
+    /** An image's stored type only repeats its file extension, so a format its first bytes show wins over it. */
+    private String realTypeOf(String bucket, String key, S3MediaStore.StoredObject stored) {
+        String declared = stored.contentType();
+        // The store fails a ranged read of an empty object; the caller's size check refuses it instead.
+        if (declared == null || !declared.startsWith("image/") || stored.size() < 1) {
+            return declared;
+        }
+        return store.readPrefix(bucket, key, ContentSniffer.PREFIX_LENGTH)
+                .flatMap(ImageHardening::detect)
+                .map(ImageHardening.ImageFormat::mimeType)
+                .orElse(declared);
     }
 
     /**
