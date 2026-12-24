@@ -81,6 +81,8 @@ services:
       # Same rule for the share access-log hashes: a blank value stops startup instead of
       # falling back to the dev key published in docker-compose.yml.
       FLOWCORTEX_WORKFLOW_SHARE_HASH_SECRET: ${FLOWCORTEX_WORKFLOW_SHARE_HASH_SECRET:-}
+      # Enabled by default in public deployments; set false in .env as a kill-switch.
+      FLOWCORTEX_WORKFLOW_SCHEDULES_ENABLED: ${FLOWCORTEX_WORKFLOW_SCHEDULES_ENABLED:-true}
 
   # Seedance and Wan read the product photo through a presigned URL on this host.
   provider-video-worker:

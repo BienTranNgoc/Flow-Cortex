@@ -61,7 +61,7 @@ function expected(overrides: Partial<Shape> = {}): Omit<Shape, 'message'> {
 }
 
 const FAILED = ['Something went wrong. Try again.', 'Đã xảy ra lỗi. Hãy thử lại.'] as const;
-const CREDITS = ['Not enough credits for this batch.', 'Không đủ credit cho lượt chạy hàng loạt này.'] as const;
+const CREDITS = ['Not enough credits for this batch.', 'Không đủ điểm cho lượt chạy hàng loạt này.'] as const;
 const STATE = [
   'This batch is now completed.',
   'Lượt chạy hàng loạt này hiện ở trạng thái completed.',

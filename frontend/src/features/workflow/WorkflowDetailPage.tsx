@@ -218,7 +218,7 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
         disabled={startDisabled}
         onIncomplete={setIncomplete}
         initialTemplateId={isMcWorkflow ? 'mc-v1' : 'showroom-v1'}
-        defaultEstimatedCredits={workflow?.estimatedCredits}
+        defaultEstimatedCredits={workflow?.estimatedCredits ?? undefined}
       />
     );
   } else if (!isAdVideo && workflow && !capabilitiesQuery.isPending) {
@@ -287,6 +287,10 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
       {(!isAdVideo || workflowQuery.isError) && (
         <>
           <PageHeading
+            breadcrumbs={[
+              { label: t('common.nav.workflows'), to: '/workflows' },
+              { label: workflow?.name ?? t('workflow.detail.heading') },
+            ]}
             title={workflow?.name ?? t('workflow.detail.heading')}
             actions={
               workflow && !isAdVideo && (

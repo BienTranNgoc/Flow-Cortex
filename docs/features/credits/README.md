@@ -14,8 +14,16 @@ Cả hai phần cần `FLOWCORTEX_CREDITS_ENABLED=true`. Khi cờ tắt (mặc �
 | `ADJUSTMENT` | `adjustment` | có dấu: âm là trừ |
 | `PURCHASE` | `purchase`, `topup` | dương |
 | `REVERSAL` | `reversal` | âm |
+| `PLAN` | `plan` | dương |
+| `EXPIRY` | `expiry` | âm |
 
-"Credit đã cấp" bằng tổng `grant`, `adjustment`, `purchase`, `topup` và `reversal`, nên số đã dùng (`granted − balance`) không đổi khi quản trị viên điều chỉnh hoặc khi thành viên [nạp credit](../credit-topup/README.md). Tổng chi tiêu và phí của lượt chạy chỉ đọc `debit` và `refund`.
+## Phần credit của gói
+
+`credit_wallet.plan_balance` là phần số dư đến từ [gói tháng](../plan-catalogue/README.md), từ 0 đến `balance`; `GET /api/v1/credits/balance` trả nó ở `planBalance`. Phí và tạm giữ lấy từ phần này trước, hoàn và nhả tạm giữ trả đúng về phần đã lấy; quản trị viên trừ lấy phần này trước; thu hồi một lần mua lấy phần còn lại trước. Credit tặng, mua thêm và quản trị viên cộng nằm ngoài phần này. Khi gói bắt đầu, credit của gói được cộng một lần (`PLAN`); nâng cấp chuyển tiếp phần chưa dùng đến mức trần là credit của gói mới, phần còn lại của một kỳ đã hết bị xóa (`EXPIRY`).
+
+**Cho đến khi có phần gia hạn, credit của gói vẫn tiêu được sau khi kỳ kết thúc.**
+
+"Credit đã cấp" gồm `grant`, `adjustment`, `purchase`, `topup`, `reversal`, `plan` và `expiry` (số âm), nên số đã dùng (`granted − balance`) không đổi khi quản trị viên điều chỉnh, khi credit của gói hết hạn hoặc khi thành viên [nạp credit](../credit-topup/README.md). Tổng chi tiêu và phí của lượt chạy chỉ đọc `debit` và `refund`.
 
 ## UC-CREDIT-01 — Xem sổ credit của mình
 
@@ -68,5 +76,7 @@ Cả hai phần cần `FLOWCORTEX_CREDITS_ENABLED=true`. Khi cờ tắt (mặc �
 | Tài khoản chưa xác nhận email | `anUnconfirmedAccountIsNotAdjusted` (cùng tệp) |
 | Thiếu quyền, thiếu bằng chứng, ngoài phạm vi | `withoutThePermissionAProofOrTheAccountInScopeNothingMoves` (cùng tệp) |
 | Vượt giới hạn hoặc thiếu lý do | `anAmountOverTheLimitOrAMissingReasonIsRefused` (cùng tệp) |
+| Phần credit của gói khi tính phí, hoàn, tạm giữ, điều chỉnh, thu hồi và chạy đồng thời | [`PlanCreditsIT`](../../../backend/boot/app/src/test/java/com/flowcortex/app/credit/PlanCreditsIT.java#L73) |
+| Cộng credit gói lần đầu, chuyển tiếp khi nâng cấp, sự kiện lặp và sai thứ tự | [`anUpgradeCarriesUnspentPlanCreditAndARepeatChangesNothing`](../../../backend/boot/app/src/test/java/com/flowcortex/app/credit/PlanCreditsIT.java#L156) (cùng tệp) |
 | Trang sổ credit của thành viên | [`CreditLedgerPage.test.tsx`](../../../frontend/src/features/credits/CreditLedgerPage.test.tsx) |
 | Trang ví và biểu mẫu trong Admin | [`MemberCreditsPage.test.tsx`](../../../admin/src/features/credits/MemberCreditsPage.test.tsx) |

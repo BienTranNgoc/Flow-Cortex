@@ -15,7 +15,7 @@
   },
   "errors": {
     "repeat": "Một lượt chạy trước đã gửi, hoặc có thể đã gửi, tin nhắn. Hãy xác nhận để gửi lại.",
-    "credits": "Không đủ credit cho bước này.",
+    "credits": "Không đủ điểm cho bước này.",
     "incomplete": "Bước này chưa thể chạy. Hãy hoàn thiện quy trình trước.",
     "runGone": "Lượt chạy này không tồn tại.",
     "stepGone": "Bước này không tồn tại.",
@@ -27,7 +27,7 @@
     "notNext": "Chỉ có thể thực thi bước đầu tiên chưa hoàn tất.",
     "objectGone": "Các tệp mà lượt chạy này bắt đầu đã hết hạn.",
     "startNew": "Bắt đầu lượt chạy mới",
-    "topUp": "Nạp thêm credit",
+    "topUp": "Nạp thêm điểm",
     "executionDisabled": "Hiện chưa thể chạy. Hãy thử lại sau.",
     "fromInvalid": "Hãy chọn một bước mà mọi bước trước đó đều đã hoàn tất.",
     "adVideo": "Không thể chạy lại lượt Ad Video tại đây.",

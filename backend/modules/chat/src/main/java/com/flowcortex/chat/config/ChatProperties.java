@@ -11,7 +11,8 @@ import org.springframework.validation.annotation.Validated;
 
 /**
  * Bound from {@code flowcortex.chat.*}; every value has its default in {@code application.yml}.
- * Read once at startup, so a change needs a restart.
+ * Read once at startup, so a change needs a restart. {@code model} accepts a comma-separated
+ * fallback chain tried in order.
  */
 @Validated
 @ConfigurationProperties("flowcortex.chat")
@@ -31,6 +32,9 @@ public record ChatProperties(
     static final int MAX_OUTPUT_TOKENS = 32768;
 
     public ChatProperties {
+        if (model != null && model.replace(",", "").isBlank()) {
+            throw new IllegalArgumentException("flowcortex.chat.model must list at least one model");
+        }
         if (thinkingBudget >= maxOutputTokens) {
             throw new IllegalArgumentException("flowcortex.chat.thinking-budget must be below max-output-tokens");
         }

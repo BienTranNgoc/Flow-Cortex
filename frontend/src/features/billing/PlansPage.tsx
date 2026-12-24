@@ -1,24 +1,31 @@
-import type { PlanItem } from '@flow-cortex/api-client';
+import type { PlanItem, RunningPlan } from '@flow-cortex/api-client';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Skeleton } from '../../app/Skeleton';
 import { StatusBlock } from '../../app/StatusBlock';
 import { useFeaturesQuery } from '../../app/useFeatures';
 import { formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { BillingHubHeader } from './BillingHubHeader';
-import { localized, monthlyCycle } from './plans';
+import { LowerPlanDialog } from './LowerPlanDialog';
+import { isHigherPlan, localized, monthlyCycle, planUpgradePath } from './plans';
+import { RunningPlanCard } from './RunningPlanCard';
 import { TickIcon, TierIcon } from './ShopIcons';
-import { TOPUP_ENTRY_PATH } from './topups';
+import { TopupOpenDialog } from './TopupOpenDialog';
+import { safeReturnPath, withReturn } from './topups';
+import { useOpenTopup } from './useOpenTopup';
 import { usePlans } from './usePlans';
+import { useRunningPlan } from './useRunningPlan';
 import { useTopupsAvailable } from './useTopups';
 import './billing.css';
 import './shop.css';
+import './topups.css';
 
 /** The plan the popular one is compared with for the price of a credit. */
 const COMPARED_PLAN_ID = 'basic';
 
-/** The monthly plans, for reading only: none of them can be bought yet. */
+/** The monthly plans: the running one, and buying or upgrading a paid one. */
 export function PlansPage() {
   const { t } = useTranslation();
   const features = useFeaturesQuery();
@@ -42,7 +49,11 @@ export function PlansPage() {
 function Loading() {
   const { t } = useTranslation();
   return (
-    <div className="shop-grid shop-grid--plans" role="status" aria-label={t('billing.plans.loading')}>
+    <div
+      className="shop-grid shop-grid--plans"
+      role="status"
+      aria-label={t('billing.plans.loading')}
+    >
       <Skeleton shape="card" count={4} />
     </div>
   );
@@ -60,8 +71,14 @@ function BackLink() {
 function Catalogue() {
   const { t } = useTranslation();
   const plans = usePlans();
+  const running = useRunningPlan();
+  const [params] = useSearchParams();
+  const returnTo = safeReturnPath(params.get('returnTo'));
+  const navigate = useNavigate();
+  const opener = useOpenTopup(returnTo);
+  const [lowerEndsAt, setLowerEndsAt] = useState<string | null>(null);
 
-  if (plans.isPending) return <Loading />;
+  if (plans.isPending || running.isPending) return <Loading />;
   // A failed re-read keeps the plans already on screen.
   if (!plans.data) {
     return (
@@ -80,34 +97,86 @@ function Catalogue() {
       </div>
     );
   }
-  const compared = plans.data.find((plan) => plan.id === COMPARED_PLAN_ID);
+  const all = plans.data;
+  const compared = all.find((plan) => plan.id === COMPARED_PLAN_ID);
+  const off = opener.failure?.kind === 'off';
+  const current: RunningPlan | null = running.data?.plan ?? null;
+  const shown = current ? all.filter((plan) => (monthlyCycle(plan)?.priceVnd ?? 0) > 0) : all;
+
+  // Nothing can be bought until the running plan is known.
+  const actionFor = (plan: PlanItem): PlanAction => {
+    if (current?.planId === plan.id) return { kind: 'inUse' };
+    if ((monthlyCycle(plan)?.priceVnd ?? 0) === 0) {
+      return running.data ? { kind: 'inUse' } : { kind: 'none' };
+    }
+    if (!running.data || off) return { kind: 'none' };
+    let press = () => opener.openPlan(plan.id);
+    if (current) {
+      press = isHigherPlan(all, current.planId, plan.id)
+        ? () => navigate(withReturn(planUpgradePath(plan.id), returnTo))
+        : () => setLowerEndsAt(current.endsAt);
+    }
+    const lower = current !== null && !isHigherPlan(all, current.planId, plan.id);
+    return { kind: 'buy', press, lower, busy: opener.busyId === plan.id };
+  };
+
   return (
     <>
+      {current && <RunningPlanCard plan={current} />}
+      {!running.data && (
+        <div className="topup-block">
+          <StatusBlock
+            kind="error"
+            message={t('billing.plans.running.loadError')}
+            action={{ label: t('billing.history.retry'), onClick: () => void running.refetch() }}
+          />
+        </div>
+      )}
       <div className="shop-head">
         <h2>{t('billing.plans.heading')}</h2>
         <p>{t('billing.plans.subheading')}</p>
       </div>
-      <p className="shop-note">
-        {t('billing.plans.soonNote')}{' '}
-        <Link to={TOPUP_ENTRY_PATH} className="action-link">
-          {t('billing.topup.tab')}
-        </Link>
-      </p>
-      <ul className="shop-grid shop-grid--plans">
-        {plans.data.map((plan, index) => (
+      {off ? (
+        <div className="status-block status-block--empty topup-block">
+          <p className="status-block__message">{t('billing.topup.off')}</p>
+          <BackLink />
+        </div>
+      ) : (
+        <p className="topup-test">{t('billing.topup.testBanner')}</p>
+      )}
+      {opener.failure?.kind === 'error' && (
+        <p role="alert" className="form-error topup-block">
+          {opener.failure.detail ?? t('billing.topup.openError')}
+        </p>
+      )}
+      <ul className="shop-grid shop-grid--plans" data-cards={shown.length}>
+        {shown.map((plan) => (
           <PlanCard
             key={plan.id}
             plan={plan}
-            step={index + 1}
-            steps={plans.data.length}
+            step={all.indexOf(plan) + 1}
+            steps={all.length}
             compared={compared}
+            action={actionFor(plan)}
           />
         ))}
       </ul>
       <p className="shop-trust">{t('billing.plans.trust')}</p>
+      <LowerPlanDialog endsAt={lowerEndsAt} onClose={() => setLowerEndsAt(null)} />
+      <TopupOpenDialog opener={opener} />
     </>
   );
 }
+
+type PlanAction =
+  | { readonly kind: 'inUse' }
+  | { readonly kind: 'none' }
+  | {
+      readonly kind: 'buy';
+      readonly press: () => void;
+      readonly lower: boolean;
+      readonly busy: boolean;
+    };
 
 /** Cheaper per credit at the prices shown, compared without dividing. */
 function cheaperPerCredit(plan: PlanItem, other: PlanItem): boolean {
@@ -124,7 +193,14 @@ function PlanCard({
   step,
   steps,
   compared,
-}: Readonly<{ plan: PlanItem; step: number; steps: number; compared: PlanItem | undefined }>) {
+  action,
+}: Readonly<{
+  plan: PlanItem;
+  step: number;
+  steps: number;
+  compared: PlanItem | undefined;
+  action: PlanAction;
+}>) {
   const { t } = useTranslation();
   const locale = activeLocale();
   const cycle = monthlyCycle(plan);
@@ -172,7 +248,9 @@ function PlanCard({
           )}
         </p>
         <p className="shop-card__price">{amount(sale?.priceVnd ?? cycle.priceVnd)}</p>
-        {paid && <p className="shop-card__unit shop-card__unit--lines">{t('billing.plans.unit')}</p>}
+        {paid && (
+          <p className="shop-card__unit shop-card__unit--lines">{t('billing.plans.unit')}</p>
+        )}
       </div>
       <div>
         {paid && (
@@ -204,9 +282,25 @@ function PlanCard({
           </li>
         ))}
       </ul>
-      <button type="button" className="cortex-btn cortex-btn--secondary" disabled>
-        {paid ? t('billing.plans.soon') : t('billing.plans.current')}
-      </button>
+      {action.kind === 'inUse' && (
+        <button type="button" className="cortex-btn cortex-btn--secondary" disabled>
+          {t('billing.plans.current')}
+        </button>
+      )}
+      {action.kind === 'none' && <span />}
+      {action.kind === 'buy' && (
+        <button
+          type="button"
+          className={`cortex-btn cortex-btn--${plan.isPopular && !action.lower ? 'primary' : 'secondary'}`}
+          aria-busy={action.busy}
+          aria-label={action.lower ? t('billing.plans.chooseNamed', { name }) : undefined}
+          onClick={action.press}
+        >
+          {action.lower && t('billing.plans.choose')}
+          {!action.lower && action.busy && t('billing.topup.creating')}
+          {!action.lower && !action.busy && t('billing.plans.upgradeTo', { name })}
+        </button>
+      )}
     </li>
   );
 }

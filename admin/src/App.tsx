@@ -12,6 +12,7 @@ import { LoginPage } from './features/auth/LoginPage';
 import { useMeQuery } from './features/auth/useAuth';
 import { AdminAccountsPage } from './features/adminAccounts/AdminAccountsPage';
 import { AuditLogPage } from './features/audit/AuditLogPage';
+import { AuthLookPage } from './features/authLook/AuthLookPage';
 import { ChatLogPage } from './features/chat/ChatLogPage';
 import { ChatSettingsPage } from './features/chat/ChatSettingsPage';
 import { ChatUsagePage } from './features/chat/ChatUsagePage';
@@ -64,6 +65,7 @@ const PAGES: Record<string, ReactElement> = {
   '/sms-outbox': <SmsOutboxPage />,
   '/phone-verification': <PhoneVerificationStatusPage />,
   '/settings': <SettingsPage />,
+  '/auth-look': <AuthLookPage />,
   '/features': <FeatureSwitchesPage />,
   '/media-jobs': <MediaJobsPage />,
   '/onboarding-sample': <OnboardingSamplePage />,

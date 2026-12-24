@@ -9,6 +9,104 @@
   overflow-x: clip;
   color: var(--auth-ink);
   --auth-inset: max(16px, env(safe-area-inset-left, 0px));
+  --auth-gap: 56px;
+  --auth-card-pad: 56px 40px;
+  --auth-peek: 92px;
+  --auth-peek-rise: 46px;
+  --auth-peek-inset: 28px;
+  --auth-brand-gap: 40px;
+  --auth-title-size: clamp(28px, 2.6vw, 40px);
+  --auth-title-gap: 40px;
+  --auth-lead-gap: 12px;
+  --auth-subtitle-size: clamp(16px, 1.35vw, 20px);
+  --auth-subtitle-gap: 28px;
+  --auth-label-gap: 8px;
+  --auth-field-gap: 16px;
+  --auth-divider-gap: 24px 16px;
+  --auth-footnote-gap: 16px;
+}
+
+/* Height steps: they change spacing and heading sizes only, never a control's size. */
+@media (min-width: 640px) and (max-height: 860px) {
+  .auth-shell {
+    --auth-gap: 36px;
+    --auth-card-pad: 32px 24px;
+    --auth-peek: 76px;
+    --auth-peek-rise: 34px;
+    --auth-brand-gap: 24px;
+    --auth-title-size: clamp(28px, 2.2vw, 32px);
+    --auth-title-gap: 24px;
+    --auth-lead-gap: 8px;
+    --auth-subtitle-size: 16px;
+    --auth-subtitle-gap: 20px;
+    --auth-label-gap: 6px;
+    --auth-field-gap: 12px;
+    --auth-divider-gap: 16px 12px;
+    --auth-footnote-gap: 8px;
+  }
+}
+
+@media (min-width: 640px) and (max-height: 700px) {
+  .auth-shell {
+    --auth-gap: 16px;
+    --auth-card-pad: 16px 12px;
+    --auth-peek: 60px;
+    --auth-peek-rise: 14px;
+    --auth-brand-gap: 12px;
+    --auth-title-size: 26px;
+    --auth-title-gap: 16px;
+    --auth-lead-gap: 4px;
+    --auth-subtitle-gap: 12px;
+    --auth-label-gap: 4px;
+    --auth-field-gap: 8px;
+    --auth-divider-gap: 8px 4px;
+    --auth-footnote-gap: 0px;
+  }
+}
+
+/* The card reaches under the language toggle here, so it starts below it and the mascot moves left. */
+@media (min-width: 640px) and (max-width: 799px) {
+  .auth-shell {
+    --auth-gap: 64px;
+    --auth-peek-inset: 88px;
+  }
+}
+
+@media (max-width: 639px) {
+  .auth-shell {
+    --auth-card-pad: 56px 32px;
+  }
+}
+
+@media (max-width: 639px) and (max-height: 780px) {
+  .auth-shell {
+    --auth-gap: 32px;
+    --auth-card-pad: 28px 16px;
+    --auth-peek: 58px;
+    --auth-peek-rise: 30px;
+    --auth-title-size: 26px;
+    --auth-title-gap: 20px;
+    --auth-lead-gap: 4px;
+    --auth-subtitle-gap: 16px;
+    --auth-label-gap: 4px;
+    --auth-field-gap: 10px;
+    --auth-divider-gap: 12px 8px;
+    --auth-footnote-gap: 0px;
+  }
+}
+
+/* Register and any form with the Google button are taller, so they tighten before the height steps. */
+@media (min-width: 800px) and (min-height: 861px) and (max-height: 1010px),
+  (max-width: 639px) and (min-height: 781px) and (max-height: 1010px) {
+  .auth-shell:has(.auth-field-row, .auth-divider) {
+    --auth-gap: 36px;
+    --auth-card-pad: 32px 24px;
+    --auth-peek: 68px;
+    --auth-peek-rise: 36px;
+    --auth-brand-gap: 24px;
+    --auth-label-gap: 6px;
+    --auth-field-gap: 12px;
+  }
 }
 
 .auth-shell__stage {
@@ -17,6 +115,15 @@
   overflow: hidden;
   background: var(--auth-ocean);
   view-transition-name: auth-banner;
+}
+
+/* Here, not with the season's own styles: the colour shows before its chunk has loaded. */
+.auth-shell[data-look='christmas'] .auth-shell__stage {
+  background: var(--auth-noel-night);
+}
+
+.auth-shell[data-look='tet'] .auth-shell__stage {
+  background: var(--auth-tet-deep);
 }
 
 /* Words sit on the largest 16:9 box inside the window so a wide or short window never crops them;
@@ -81,7 +188,7 @@
   letter-spacing: 0.01em;
   text-shadow:
     0 0.18cqw 0 color-mix(in srgb, var(--auth-ocean) 70%, var(--auth-glass-dark)),
-    0 0 1.2cqw var(--teal-bright),
+    0 0 1.2cqw var(--primary-hover),
     0 0 2.6cqw color-mix(in srgb, var(--primary) 70%, transparent);
   -webkit-text-stroke: 0.08cqw color-mix(in srgb, var(--primary) 70%, transparent);
 }
@@ -261,9 +368,16 @@
   align-items: center;
   justify-items: center;
   min-height: 100svh;
-  padding-block: 16px;
+  padding-block: var(--auth-gap);
   padding-left: var(--auth-inset);
   padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+/* Only the top gap has to clear the language toggle; a short window gets the bottom one back. */
+@media (min-width: 640px) and (max-width: 799px) and (max-height: 860px) {
+  .auth-shell__zone {
+    padding-bottom: 16px;
+  }
 }
 
 .auth-card {
@@ -272,8 +386,8 @@
   flex-direction: column;
   justify-content: center;
   width: min(560px, 100%);
-  margin-top: 40px;
-  padding: 56px clamp(24px, 3.2vw, 64px) 40px;
+  padding-block: var(--auth-card-pad);
+  padding-inline: clamp(24px, 3.2vw, 64px);
   view-transition-name: auth-card;
   border: 2px solid color-mix(in srgb, var(--auth-on-ocean) 75%, transparent);
   border-radius: var(--auth-radius-card);
@@ -292,10 +406,10 @@
 
 .auth-card .nodi-peek {
   position: absolute;
-  top: -46px;
-  right: 28px;
-  width: 92px;
-  height: 92px;
+  top: calc(-1 * var(--auth-peek-rise));
+  right: var(--auth-peek-inset);
+  width: var(--auth-peek);
+  height: var(--auth-peek);
   pointer-events: none;
   animation: auth-rise-12 var(--dur-standard) var(--ease-standard) 80ms both;
 }
@@ -304,7 +418,7 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  margin-bottom: 40px;
+  margin-bottom: var(--auth-brand-gap);
 }
 
 .auth-brand__name {
@@ -351,7 +465,7 @@
 
   .auth-card {
     width: min(560px, calc(39.4vw - var(--auth-inset) - 32px));
-    min-height: min(800px, calc(100svh - 112px));
+    min-height: min(800px, calc(100svh - 2 * var(--auth-gap)));
   }
 }
 
@@ -376,11 +490,12 @@
   .auth-shell__zone {
     align-items: start;
     min-height: calc(100svh - 56px);
+    padding-bottom: 16px;
   }
 
   .auth-card {
     width: 100%;
-    padding: 56px 20px 32px;
+    padding-inline: 20px;
   }
 
   .auth-brand {
@@ -424,15 +539,15 @@
 }
 
 .auth-title {
-  margin: 0 0 40px;
+  margin: 0 0 var(--auth-title-gap);
   color: var(--auth-ink);
-  font-size: clamp(28px, 2.6vw, 40px);
+  font-size: var(--auth-title-size);
   font-weight: 700;
   line-height: 1.25;
 }
 
 .auth-title:has(+ .auth-subtitle) {
-  margin-bottom: 12px;
+  margin-bottom: var(--auth-lead-gap);
 }
 
 .auth-title:focus {
@@ -453,9 +568,9 @@
 }
 
 .auth-subtitle {
-  margin: 0 0 28px;
+  margin: 0 0 var(--auth-subtitle-gap);
   color: var(--auth-ink-3);
-  font-size: clamp(16px, 1.35vw, 20px);
+  font-size: var(--auth-subtitle-size);
   font-weight: 400;
   line-height: 1.4;
 }
@@ -474,8 +589,8 @@
 
 .auth-field {
   display: grid;
-  gap: 8px;
-  margin-bottom: 16px;
+  gap: var(--auth-label-gap);
+  margin-bottom: var(--auth-field-gap);
 }
 
 .auth-label {
@@ -666,7 +781,8 @@
 }
 
 .auth-divider {
-  margin: 24px 0 16px;
+  margin-block: var(--auth-divider-gap);
+  margin-inline: 0;
   border: 0;
   border-top: 1px solid var(--auth-line);
 }
@@ -732,7 +848,7 @@ output.auth-subtitle {
   align-items: center;
   justify-content: space-between;
   column-gap: 16px;
-  margin-bottom: 16px;
+  margin-bottom: var(--auth-field-gap);
 }
 
 @media (max-width: 359px) {
@@ -743,7 +859,7 @@ output.auth-subtitle {
 }
 
 .auth-footnote {
-  margin: 16px 0 0;
+  margin: var(--auth-footnote-gap) 0 0;
   color: var(--auth-ink-3);
   font-size: 14px;
   text-align: center;

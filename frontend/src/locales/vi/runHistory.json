@@ -33,7 +33,7 @@
   "row": {
     "started": "Bắt đầu {{time}}",
     "duration": "Mất {{duration}}",
-    "credits": "{{amount}} tín dụng",
+    "credits": "{{amount}} Điểm",
     "files_one": "{{n}} tệp",
     "files_other": "{{n}} tệp",
     "savingFiles": "Đang lưu tệp…",
@@ -70,7 +70,7 @@
     "position": "Trang {{page}} trên {{pages}}"
   },
   "export": {
-    "button": "Xuất CSV",
+    "button": "Tải bảng tính (.CSV)",
     "busy": "Đang xuất…",
     "failed": "Không xuất được các lượt chạy. Hãy thử lại.",
     "capped": "Tệp chứa {{cap}} lượt đầu tiên trong tổng số {{total}}. Hãy thu hẹp bộ lọc để xuất phần còn lại."
@@ -84,18 +84,18 @@
     "runs": "Lượt chạy",
     "failed": "Thất bại",
     "failureRate": "{{rate}}% thất bại",
-    "creditsSpent": "Tín dụng đã dùng",
+    "creditsSpent": "Điểm đã dùng",
     "balance": "Số dư",
     "loadError": "Không tải được số liệu sử dụng.",
     "chartLabel": "Số lượt chạy mỗi ngày",
     "chartTable": "Số lượt chạy mỗi ngày, dạng số",
     "day": "Ngày",
     "failedRuns": "Lượt thất bại",
-    "credits": "Tín dụng",
+    "credits": "Điểm",
     "topWorkflows": "Quy trình dùng nhiều nhất",
     "topNone": "Không có lượt chạy nào trong khoảng này.",
     "topLine": "{{runs}} lượt chạy",
-    "topAverage": "{{amount}} tín dụng mỗi lượt",
+    "topAverage": "{{amount}} Điểm mỗi lượt",
     "successRate": "Tỉ lệ thành công",
     "details": "Chi tiết sử dụng"
   },
@@ -121,7 +121,7 @@
   "columns": {
     "run": "Tên lượt chạy và kết quả",
     "timing": "Thời gian và thời lượng",
-    "credits": "Credits",
+    "credits": "Điểm",
     "actions": "Thao tác"
   }
 }

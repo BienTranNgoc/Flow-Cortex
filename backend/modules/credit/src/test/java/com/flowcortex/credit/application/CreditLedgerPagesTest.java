@@ -80,6 +80,8 @@ class CreditLedgerPagesTest {
         assertThat(LedgerEntryType.ofKind("grant").signed(7)).isEqualTo(7);
         assertThat(LedgerEntryType.ofKind("refund").signed(7)).isEqualTo(7);
         assertThat(LedgerEntryType.ofKind("adjustment").signed(-7)).isEqualTo(-7);
+        assertThat(LedgerEntryType.ofKind("plan").signed(7)).isEqualTo(7);
+        assertThat(LedgerEntryType.ofKind("expiry").signed(-7)).isEqualTo(-7);
         assertThatThrownBy(() -> LedgerEntryType.ofKind("other")).isInstanceOf(IllegalStateException.class);
     }
 }

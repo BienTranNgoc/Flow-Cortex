@@ -30,8 +30,9 @@ CHUNK_BYTES = 1024 * 1024
 _MISSING = {"404", "NoSuchKey", "NotFound"}
 _FORBIDDEN = {"403", "AccessDenied", "Forbidden"}
 _CHANGED = {"412", "PreconditionFailed"}
-# Long enough for the video provider to fetch the image; capped so a leaked URL stays short-lived.
 _PRESIGNED_GET_EXPIRY_SECONDS = 600
+# A video provider may fetch its images late in the job; the cap keeps a leaked URL short-lived.
+_PRESIGNED_GET_MAX_SECONDS = 3600
 
 
 class Abort(Protocol):
@@ -161,7 +162,7 @@ class Storage:
 
         The URL signs only this object, for the public store endpoint (``S3_PUBLIC_ENDPOINT``);
         sharing it with the provider does not grant any other object access. ``expires_seconds``
-        is clamped to the worker's maximum so a stale URL cannot outlive the job that produced it.
+        is clamped to one hour.
         """
         if self._presign_client is None:
             raise PermanentError(
@@ -173,7 +174,7 @@ class Storage:
                 self._presign_client.generate_presigned_url(
                     "get_object",
                     Params={"Bucket": bucket, "Key": key},
-                    ExpiresIn=min(expires_seconds, _PRESIGNED_GET_EXPIRY_SECONDS),
+                    ExpiresIn=min(expires_seconds, _PRESIGNED_GET_MAX_SECONDS),
                 )
             )
         except (BotoCoreError, ClientError) as exc:

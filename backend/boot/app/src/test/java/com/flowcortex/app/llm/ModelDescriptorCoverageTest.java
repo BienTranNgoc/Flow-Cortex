@@ -131,6 +131,15 @@ class ModelDescriptorCoverageTest {
     }
 
     @Test
+    void aChatModelFallbackChainIsCheckedElementByElement() {
+        assertThat(problems(shippedWith(CHAT_MODEL, "gemini-3.5-flash-lite,gemini-3.8-flash"))).isEmpty();
+
+        List<String> problems = problems(shippedWith(CHAT_MODEL, "gemini-3.5-flash-lite,gemini-9-flash"));
+        assertThat(problems).hasSize(1);
+        assertThat(problems.get(0)).contains(CHAT_MODEL).contains("gemini-9-flash");
+    }
+
+    @Test
     void aLocalModelWithoutADescriptorNamesThePropertyAndTheId() {
         List<String> problems = problems(shippedWith(TEXT_MODEL, "ollama/not-described:1b"));
 

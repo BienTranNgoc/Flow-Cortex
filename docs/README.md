@@ -5,6 +5,7 @@ Xem [Phân tích hệ thống](SYSTEM-ANALYSIS.md) để hiểu tác nhân và p
 ## Đặc tả trong đợt đầu
 
 - [Tài khoản và xác thực](features/accounts/README.md) — có mã triển khai và test. Đặc tả gồm luồng người dùng và admin.
+- [Giao diện đăng nhập theo mùa](features/auth-seasonal-look/README.md) — quản trị viên bật ngay hoặc hẹn giờ giao diện Giáng sinh, Tết cho các trang công khai dùng chung khung đăng nhập; hết giờ trang tự về Mặc định.
 - [Thanh toán, thông báo, tích hợp và tài liệu](features/account-system/README.md) — điều hướng, dữ liệu hiện có và kiểm thử giao diện thành viên.
 - [Tạo video quảng cáo](features/product-video/README.md) — có định nghĩa workflow và test tích hợp.
 - [Dịch video tiếng Trung](features/video-translation/README.md) — có các bước dịch và lồng tiếng trong mã nguồn. Phạm vi ghép bước và cấu hình chạy được ghi trong đặc tả.
@@ -28,7 +29,7 @@ Xem [Phân tích hệ thống](SYSTEM-ANALYSIS.md) để hiểu tác nhân và p
 - [Bước sinh văn bản `llm.text` và định tuyến ghim](features/llm-text/README.md) — bước `llm.text` chạy inline trên `Pool.PROVIDER` ở chế độ `text` hoặc `json`, định tuyến xác định qua `ModelCatalog` (`model` > `tier` > mặc định) và tính phí kết hợp (kiểm tra số dư theo `TextPrices` trước khi chạy, trừ credit theo token thực tế trong giao dịch hoàn tất bước).
 - [Mô hình chat và sổ sử dụng](features/chat-models/README.md) — quản trị viên chọn và xếp thứ tự mô hình cho chat của thành viên; mỗi lượt chat ghi mô hình, token, chi phí và kết cục vào `chat_turn_usage`, xem và xuất ở trang mức dùng.
 - [Nạp credit bằng VietQR mô phỏng](features/credit-topup/README.md) — không có ngân hàng và không có tiền: ba gói nạp, đơn có mã VietQR, thông báo ngân hàng giả lập và cộng credit đúng một lần. Chỉ bật được với profile `dev`, mặc định tắt. Khi VietQR tắt, có thể bật luồng dự phòng qua cổng thanh toán thử.
-- [Bảng giá gói tháng](features/plan-catalogue/README.md) — bốn gói tháng với giá niêm yết và giá khuyến mãi, trang `/billing/plans`, nút «Nâng cấp» và dải khuyến mãi. Chưa mua được gói nào; chỉ hiện ở nơi có màn hình nạp credit.
+- [Bảng giá gói tháng](features/plan-catalogue/README.md) — bốn gói tháng với giá niêm yết và giá khuyến mãi, trang `/billing/plans`, nút «Nâng cấp», dải khuyến mãi, mua và nâng cấp gói bằng chuyển khoản mô phỏng. Chưa gia hạn được; chỉ hiện ở nơi có màn hình nạp credit.
 
 ## Danh mục mở rộng
 

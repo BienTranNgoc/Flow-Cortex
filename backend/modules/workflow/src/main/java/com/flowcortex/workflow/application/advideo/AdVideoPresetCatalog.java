@@ -6,6 +6,7 @@ import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.domain.WorkflowStep;
 import com.flowcortex.workflow.infrastructure.WorkflowStepRepository;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
@@ -25,7 +26,7 @@ public class AdVideoPresetCatalog {
     public record TemplateSpec(
             String id,
             int version,
-            Long estimatedCredits,
+            @Schema(nullable = true) Long estimatedCredits,
             int maxProductImages,
             List<String> requiredRoles,
             List<String> optionalRoles,

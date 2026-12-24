@@ -29,6 +29,7 @@ Migration `V2026.12.23.050__vietqr_topup.sql` thêm ba gói này và ngừng bá
 
 ## Luồng của thành viên
 
+- **Cần gói trả phí.** Chỉ thành viên đang có [gói tháng](../plan-catalogue/README.md#mua-và-nâng-cấp) đang chạy mới mở được đơn nạp; người khác nhận `409` `topup_requires_active_plan` và không có đơn nào được lưu. Trang nạp vẫn hiện các gói nhưng không chọn được, nói rõ cần gói trả phí, credit đã mua vẫn tiêu được và dẫn sang trang gói. Đơn mở trong kỳ mà trả sau khi kỳ kết thúc vẫn được cộng.
 - **Mở đơn** (`POST /api/v1/billing/topups` với `{packageId, replaceOrderId?}`). Giá, credit, mã chuyển khoản và hạn do máy chủ quyết định và không đổi khi catalogue đổi sau đó. Tuyến này chịu cổng khu vực thanh toán (`403` khi `enforce`). Gói không bán trả `404` `topup_package_not_found`.
 - **Một đơn mở mỗi thành viên.** Chọn lại cùng gói thì nhận lại đơn đang mở. Chọn gói khác nhận `409` `open_order_exists` kèm `orderId`, `description`, `amount`, `expiresAt`; gửi lại với `replaceOrderId` là đơn đó thì đơn cũ thành `expired` ngay và đơn mới được mở trong cùng giao dịch. Đơn đã quá hạn nhường chỗ mà không hỏi.
 - **Thanh toán** (`GET /api/v1/billing/topups/{id}`, chỉ đơn của mình, còn lại `404` `topup_order_not_found`). Đơn có mã VietQR (ngân hàng `999999`, tài khoản `0000000000`, không phải ngân hàng thật), mã chuyển khoản `FC` cộng 10 ký tự, và giờ máy chủ để đếm ngược. Màn hình luôn hiện dấu "THỬ NGHIỆM – KHÔNG CHUYỂN TIỀN" và hỏi lại đơn định kỳ.
@@ -62,7 +63,7 @@ Sổ thanh toán phát `PaymentStatusChangedEvent` (có `credits` của đơn). 
 
 ## Ngoài phạm vi
 
-- Gói thuê bao theo tháng và quy tắc "phải có gói trả phí mới được nạp".
+- Gia hạn gói và xóa credit gói khi hết kỳ: cho đến khi có phần đó, credit của gói vẫn tiêu được sau khi kỳ kết thúc.
 - Dịch vụ thông báo ngân hàng thật và tuyến callback công khai cho nó.
 - Hoàn tiền và hủy đơn.
 - Hạn dùng của credit đã mua (không màn hình nào hứa thời hạn).
@@ -131,7 +132,7 @@ Trạng thái của đơn gồm `WAITING`, `PAID`, `FAILED`, `CANCELLED`, `EXPIR
 ### UC-CHECKOUT-03 — Xem bảng giá
 
 - **Tác nhân** — Thành viên đã đăng nhập, tại `/pricing`.
-- **Luồng chính** — Trang hiển thị các gói thuê bao và gói credit có trong danh mục. Gói thuê bao chưa mua được nên nút ghi rõ chưa mở.
+- **Luồng chính** — Trang hiển thị các gói thuê bao và gói credit có trong danh mục. Ở trang này gói thuê bao chưa mua được nên nút ghi rõ chưa mở; việc mua gói chỉ có ở [trang gói](../plan-catalogue/README.md) khi VietQR mô phỏng bật.
 
 ### UC-CHECKOUT-04 — Xem khoản thanh toán và điều khoản
 
@@ -144,7 +145,7 @@ Trạng thái của đơn gồm `WAITING`, `PAID`, `FAILED`, `CANCELLED`, `EXPIR
 
 - **Tác nhân** — Quản trị viên có quyền `payment.review.view`. Quyền này chưa gán sẵn cho vai trò nào; quản trị viên cấp cao có mọi quyền.
 - **Luồng chính** — Trang **Thanh toán cần kiểm tra** (`/payment-reviews`) đọc `GET /api/v1/admin/payment-reviews`, mới nhất trước.
-- **Lý do** — `paid_after_close`: tiền đến sau khi đơn đã đóng. `partial_refund`: hoàn tiền một phần. `refund_before_payment`: hoàn tiền đến trước thanh toán.
+- **Lý do** — `paid_after_close`: tiền đến sau khi đơn đã đóng. `partial_refund`: hoàn tiền một phần. `refund_before_payment`: hoàn tiền đến trước thanh toán. `plan_not_applicable`: tiền mua gói đến khi gói cùng bậc hoặc cao hơn đang chạy.
 - **Chỉ để xem** — Danh sách không đổi credit và chưa có nút đánh dấu đã xử lý. Mỗi lần hoàn tiền có một dòng riêng; cùng một lần hoàn được báo lại không thêm dòng.
 - **Đơn bị giữ** — Thanh toán đến sau khoản hoàn sớm, hoặc sau khi đơn đã thất bại, không được cộng credit dù qua thông báo, thông báo lặp hay tác vụ đối soát. Đơn ở `HELD` và chờ người xử lý.
 

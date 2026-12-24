@@ -8,7 +8,7 @@ from pathlib import Path
 
 from ..errors import PermanentError
 
-# Every remote job starts with the run's bound upload (`media`; Product Video adds `image_<n>`).
+# Every remote job starts with the run's bound upload (`media`; Ad Video adds `image_<n>`).
 # Dropping them keeps a mistyped key refused without refusing every real job.
 RUN_BOUND_KEY = "media"
 RUN_BOUND_PREFIX = "image_"

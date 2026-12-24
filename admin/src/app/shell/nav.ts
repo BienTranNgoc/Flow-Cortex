@@ -18,6 +18,7 @@ import {
   Images,
   ListChecks,
   LockKey,
+  PaintBrush,
   Play,
   Pulse,
   ShieldCheck,
@@ -167,6 +168,12 @@ export const NAV: NavGroup[] = [
         label: 'common.shell.nav.items.settings',
         path: '/settings',
         icon: SlidersHorizontal,
+        key: 'platform.setting.view',
+      },
+      {
+        label: 'common.shell.nav.items.authLook',
+        path: '/auth-look',
+        icon: PaintBrush,
         key: 'platform.setting.view',
       },
       {

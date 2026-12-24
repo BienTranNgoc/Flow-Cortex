@@ -41,7 +41,7 @@
   background: var(--paper-3);
   padding: 0.08rem 0.3rem;
   border-radius: 4px;
-  color: var(--teal-bright);
+  color: var(--primary-hover);
 }
 
 .docs-page__section li > a {

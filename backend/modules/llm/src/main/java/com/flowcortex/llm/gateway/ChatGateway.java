@@ -13,6 +13,7 @@ import com.flowcortex.llm.gateway.ChainPolicy.Verdict;
 import com.flowcortex.llm.gateway.SlotChainResolver.Resolution;
 import com.flowcortex.llm.gateway.SlotGateway.Sleeper;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
@@ -82,6 +83,10 @@ public final class ChatGateway implements LlmChats {
         } catch (RuntimeException ex) {
             telemetry.degraded(SLOT, CHAIN_UNREADABLE);
             models = List.of();
+        }
+        if (models.isEmpty()) {
+            models = Arrays.stream(defaultModel.split(",")).map(String::trim).filter(id -> !id.isEmpty())
+                    .distinct().toList();
         }
         if (models.isEmpty()) {
             models = List.of(defaultModel);

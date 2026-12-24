@@ -1,6 +1,7 @@
 import type { AssetItemResponse } from '@flow-cortex/api-client';
 import {
   DownloadSimple,
+  FileText,
   Image as ImageIcon,
   PencilSimple,
   SpeakerHigh,
@@ -18,7 +19,12 @@ import { ActionsMenu, type MenuAction } from './ActionsMenu';
 
 export type TileAction = 'rename' | 'tags' | 'download' | 'trash';
 
-const KIND_ICON = { video: VideoCamera, image: ImageIcon, audio: SpeakerHigh } as const;
+const KIND_ICON = {
+  video: VideoCamera,
+  image: ImageIcon,
+  audio: SpeakerHigh,
+  document: FileText,
+} as const;
 
 /** The kind icon of an asset, used when it has no thumbnail or the thumbnail fails to load. */
 export function KindIcon({ kind }: Readonly<{ kind: AssetItemResponse['kind'] }>) {
@@ -132,6 +138,8 @@ export function AssetTile({
             <span className="assets-num">{formatBytes(asset.bytes, locale)}</span>
             {' · '}
             <time dateTime={asset.createdAt}>{formatDay(asset.createdAt, locale)}</time>
+            {' · '}
+            {t(`assets.detail.source.${asset.source}`)}
           </p>
           {asset.tags.length > 0 && (
             <ul className="assets-chips">

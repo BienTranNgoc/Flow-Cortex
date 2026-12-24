@@ -322,7 +322,7 @@
 .pick-option[data-checked='true'] {
   border-color: var(--primary);
   background: var(--primary-soft);
-  color: var(--teal-deep);
+  color: var(--primary);
 }
 
 .pick-option:has(input:focus-visible),
@@ -462,7 +462,7 @@
 }
 
 .revision-approved {
-  color: var(--green-vivid);
+  color: var(--status-success-fg);
   white-space: nowrap;
 }
 

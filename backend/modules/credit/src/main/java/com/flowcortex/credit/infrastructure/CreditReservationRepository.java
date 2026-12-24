@@ -43,12 +43,16 @@ public class CreditReservationRepository {
 
     public Optional<CreditReservation> reserveAtomic(UUID reservationId, UUID userId, String sourceKind,
             UUID sourceId, UUID scopeId, long maxCredits, Instant now) {
-        String sql = "WITH charged AS ("
-                + "UPDATE credit_wallet SET balance = balance - :amount "
-                + "WHERE user_id = :userId AND balance >= :amount RETURNING user_id"
-                + ") INSERT INTO credit_reservation (" + COLUMNS + ") "
-                + "SELECT :id, user_id, :sourceKind, :sourceId, :scopeId, :amount, NULL, 'reserved', :now, :now "
-                + "FROM charged RETURNING " + COLUMNS;
+        String sql = "WITH held AS ("
+                + "SELECT user_id, LEAST(plan_balance, :amount) AS plan_part FROM credit_wallet "
+                + "WHERE user_id = :userId AND balance >= :amount FOR UPDATE"
+                + "), charged AS ("
+                + "UPDATE credit_wallet w SET balance = w.balance - :amount, "
+                + "plan_balance = w.plan_balance - h.plan_part FROM held h WHERE w.user_id = h.user_id "
+                + "RETURNING w.user_id, h.plan_part"
+                + ") INSERT INTO credit_reservation (" + COLUMNS + ", plan_amount) "
+                + "SELECT :id, user_id, :sourceKind, :sourceId, :scopeId, :amount, NULL, 'reserved', :now, :now, "
+                + "plan_part FROM charged RETURNING " + COLUMNS;
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("id", reservationId)
                 .addValue("userId", userId)
@@ -86,13 +90,15 @@ public class CreditReservationRepository {
         String sql = "WITH settled AS ("
                 + "UPDATE credit_reservation "
                 + "SET status = 'settled', settled_amount = :actualCredits, updated_at = :now "
-                + "WHERE id = :id AND status = 'reserved' RETURNING " + COLUMNS
+                + "WHERE id = :id AND status = 'reserved' RETURNING " + COLUMNS + ", plan_amount"
                 + "), refunded AS ("
-                + "UPDATE credit_wallet w SET balance = w.balance + (s.reserved_amount - :actualCredits) "
+                + "UPDATE credit_wallet w SET balance = w.balance + (s.reserved_amount - :actualCredits), "
+                + "plan_balance = w.plan_balance + GREATEST(s.plan_amount - :actualCredits, 0) "
                 + "FROM settled s WHERE w.user_id = s.user_id AND (s.reserved_amount - :actualCredits) > 0"
                 + "), debited AS ("
-                + "INSERT INTO credit_ledger (id, user_id, kind, amount, source_kind, source_id, scope_id, created_at) "
-                + "SELECT :ledgerId, s.user_id, 'debit', :actualCredits, s.source_kind, s.source_id, s.scope_id, :now "
+                + "INSERT INTO credit_ledger (id, user_id, kind, amount, plan_amount, source_kind, source_id, scope_id, "
+                + "created_at) SELECT :ledgerId, s.user_id, 'debit', :actualCredits, "
+                + "LEAST(s.plan_amount, :actualCredits), s.source_kind, s.source_id, s.scope_id, :now "
                 + "FROM settled s WHERE :actualCredits > 0"
                 + ") SELECT " + COLUMNS + " FROM settled";
         MapSqlParameterSource params = new MapSqlParameterSource()
@@ -107,10 +113,10 @@ public class CreditReservationRepository {
     public CreditReservation releaseLocked(CreditReservation existing, Instant now) {
         String sql = "WITH released AS ("
                 + "UPDATE credit_reservation SET status = 'released', updated_at = :now "
-                + "WHERE id = :id AND status = 'reserved' RETURNING " + COLUMNS
+                + "WHERE id = :id AND status = 'reserved' RETURNING " + COLUMNS + ", plan_amount"
                 + "), refunded AS ("
-                + "UPDATE credit_wallet w SET balance = w.balance + r.reserved_amount "
-                + "FROM released r WHERE w.user_id = r.user_id"
+                + "UPDATE credit_wallet w SET balance = w.balance + r.reserved_amount, "
+                + "plan_balance = w.plan_balance + r.plan_amount FROM released r WHERE w.user_id = r.user_id"
                 + ") SELECT " + COLUMNS + " FROM released";
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("id", existing.id())

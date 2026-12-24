@@ -1,14 +1,10 @@
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { loginAdmin } from './e2e-helpers';
 
 const MEMBER_BASE_URL = process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173';
 const ADMIN_BASE_URL = process.env.PLAYWRIGHT_ADMIN_URL || 'http://localhost:5174';
-
-const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL || 'admin1@flowcortex.dev';
-const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD || 'AdminPass123!';
-const ADMIN_TOTP_SECRET = process.env.E2E_ADMIN_TOTP_SECRET || 'JBSWY3DPEHPK3PXP';
 
 const MEMBER_CANDIDATES = [
   {
@@ -18,34 +14,6 @@ const MEMBER_CANDIDATES = [
 ];
 
 const SCREENSHOT_DIR = path.resolve(__dirname, '../screenshots/business-flows');
-
-function generateTotp(base32Secret: string): string {
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-  const cleaned = base32Secret.toUpperCase().replace(/=+$/, '').replace(/\s+/g, '');
-  let bits = '';
-  for (const ch of cleaned) {
-    const val = alphabet.indexOf(ch);
-    if (val >= 0) bits += val.toString(2).padStart(5, '0');
-  }
-  const bytes: number[] = [];
-  for (let i = 0; i + 8 <= bits.length; i += 8) {
-    bytes.push(Number.parseInt(bits.slice(i, i + 8), 2));
-  }
-  const key = Buffer.from(bytes);
-  const counter = Math.floor(Date.now() / 1000 / 30);
-  const msg = Buffer.alloc(8);
-  msg.writeUInt32BE(Math.floor(counter / 0x100000000), 0);
-  msg.writeUInt32BE(counter >>> 0, 4);
-  const hmac = crypto.createHmac('sha1', key).update(msg).digest();
-  const offset = hmac[hmac.length - 1] & 0x0f;
-  const code =
-    (((hmac[offset] & 0x7f) << 24) |
-      ((hmac[offset + 1] & 0xff) << 16) |
-      ((hmac[offset + 2] & 0xff) << 8) |
-      (hmac[offset + 3] & 0xff)) %
-    1_000_000;
-  return String(code).padStart(6, '0');
-}
 
 async function loginMember(page: Page): Promise<void> {
   for (const cred of MEMBER_CANDIDATES) {
@@ -67,38 +35,12 @@ async function loginMember(page: Page): Promise<void> {
   throw new Error('Không thể đăng nhập tài khoản Member với các thông tin thử nghiệm.');
 }
 
-async function loginAdmin(page: Page): Promise<void> {
-  await page.goto(`${ADMIN_BASE_URL}/login`, { waitUntil: 'domcontentloaded' });
-  await page.locator('#login-email').waitFor({ state: 'visible', timeout: 10000 });
-  await page.locator('#login-email').fill(ADMIN_EMAIL);
-  await page.locator('#login-password').fill(ADMIN_PASSWORD);
-  await page.locator('button[type="submit"]').click();
-
-  const totpInput = page.locator('#totp-code, input[autocomplete="one-time-code"], input[name="code"]');
-  await Promise.race([
-    totpInput.first().waitFor({ state: 'visible', timeout: 10000 }).catch(() => {}),
-    page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 10000 }).catch(() => {}),
-  ]);
-
-  if (await totpInput.first().isVisible().catch(() => false)) {
-    const code = generateTotp(ADMIN_TOTP_SECRET);
-    await totpInput.first().fill(code);
-    const submitBtn = page.locator('button[type="submit"]');
-    if (await submitBtn.isVisible().catch(() => false)) {
-      await submitBtn.click();
-    }
-    await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 10000 });
-  }
-
-  expect(page.url()).not.toContain('/login');
-}
-
-test.describe('Flow-Cortex Business Flows E2E', () => {
+test.describe('Flow-Cortex — 8 Luồng Nghiệp Vụ E2E Chính', () => {
   test.beforeAll(() => {
     fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
   });
 
-  test('E2E-01 [user - Auth & Route Guard]: redirect unauthenticated user, login, dashboard, logout & re-guard', async ({
+  test('E2E-01 [Đăng nhập & Bảo vệ phiên]: chặn khi chưa login, đăng nhập, vào Trang chủ & đăng xuất', async ({
     page,
   }) => {
     // 1. Truy cập trang nội bộ khi chưa đăng nhập -> bị điều hướng về /login
@@ -152,7 +94,7 @@ test.describe('Flow-Cortex Business Flows E2E', () => {
     });
   });
 
-  test('E2E-02 [user - Profile & Settings]: update profile persists after reload & switch config tabs', async ({
+  test('E2E-02 [Hồ sơ & Cài đặt]: cập nhật Profile lưu bền vững sau F5 & chuyển tab cấu hình', async ({
     page,
   }) => {
     await loginMember(page);
@@ -214,7 +156,7 @@ test.describe('Flow-Cortex Business Flows E2E', () => {
     });
   });
 
-  test('E2E-03 [workflow & asset - Core Business Flow]: workflows list, workflow detail & assets list', async ({
+  test('E2E-03 [Quy trình & Thư viện]: xem danh sách Workflows, mở chi tiết & xem thư viện Assets', async ({
     page,
   }) => {
     await loginMember(page);
@@ -280,7 +222,7 @@ test.describe('Flow-Cortex Business Flows E2E', () => {
     });
   });
 
-  test('E2E-04 [user - Admin RBAC & TOTP 2FA]: admin TOTP login, users management & audit log', async ({
+  test('E2E-04 [Quản trị Admin & Bảo mật 2FA]: đăng nhập Admin kèm OTP, quản lý Users & xem Audit Log', async ({
     page,
   }) => {
     // 1. Đăng nhập Admin Console kèm TOTP 6 số
@@ -313,6 +255,117 @@ test.describe('Flow-Cortex Business Flows E2E', () => {
     await page.waitForTimeout(800);
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, 'e2e-04-admin-audit-log.png'),
+      fullPage: true,
+    });
+  });
+
+  test('E2E-05 [Đánh giá CV]: tải lên CV PDF, nhập JD, giả lập lỗi 422 & mở khóa sửa lại', async ({
+    page,
+  }) => {
+    await loginMember(page);
+    await page.goto(`${MEMBER_BASE_URL}/check-cv`, { waitUntil: 'domcontentloaded' });
+
+    const submitBtn = page.locator('button.cv-check-submit-btn');
+    await submitBtn.waitFor({ state: 'visible', timeout: 12000 });
+    await expect(submitBtn).toBeDisabled();
+
+    const samplePdf = path.resolve(__dirname, '../sample-cv.pdf');
+    await page.locator('input[type="file"][accept*="pdf"]').setInputFiles(samplePdf);
+    await expect(page.locator('.cv-check-pdf-preview-box')).toBeVisible({ timeout: 5000 });
+    await page.locator('textarea.cv-check-jd-textarea').fill('Senior Java Spring Boot Backend Engineer');
+    await expect(submitBtn).toBeEnabled();
+
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, 'e2e-05-cvcheck-ready.png'),
+      fullPage: true,
+    });
+
+    await page.route('**/api/v1/cv-check**', async (route) => {
+      await route.fulfill({
+        status: 422,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({ status: 422, title: 'Unprocessable Content', detail: 'cv-invalid-jd' }),
+      });
+    });
+
+    await submitBtn.click();
+    await expect(page.locator('[role="alert"]').first()).toBeVisible({ timeout: 6000 });
+    const backBtn = page.getByRole('button', { name: /Back to edit|Quay lại|Chỉnh sửa/i }).first();
+    if (await backBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
+      await backBtn.click();
+    }
+    await expect(submitBtn).toBeEnabled({ timeout: 5000 });
+  });
+
+  test('E2E-06 [Tạo Video Quảng Cáo]: mở Ad Video từ Trang chủ, chọn mẫu & điền thông tin sản phẩm', async ({
+    page,
+  }) => {
+    const tinyPng = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      'base64',
+    );
+    await loginMember(page);
+    await page.goto(`${MEMBER_BASE_URL}/`, { waitUntil: 'domcontentloaded' });
+    await page.getByText(/Ad Video/i).first().waitFor({ state: 'visible', timeout: 12000 }).catch(() => {});
+
+    const adLink = page.locator('a[href^="/workflows/"]').filter({ hasText: /Ad Video/i }).first();
+    if (await adLink.isVisible({ timeout: 3000 }).catch(() => false)) {
+      await adLink.click();
+    } else {
+      await page.goto(`${MEMBER_BASE_URL}/workflows`, { waitUntil: 'domcontentloaded' });
+      await page.locator('a[href^="/workflows/"]').filter({ hasText: /Ad Video/i }).first().click();
+    }
+
+    await page.waitForURL(/\/workflows\/[^/]+/, { timeout: 10000 });
+    await page.locator('.pv-wizard').waitFor({ state: 'visible', timeout: 12000 });
+
+    const setupStep = page.locator('.pv-setup-step');
+    if (!(await setupStep.isVisible().catch(() => false))) {
+      await page.getByRole('button', { name: /Showroom sản phẩm|Product Showroom|Chọn/i }).first().click();
+      await setupStep.waitFor({ state: 'visible', timeout: 8000 });
+    }
+
+    await expect(page.locator('#product-name')).toHaveAttribute('maxlength', '200');
+    await expect(page.locator('#product-description')).toHaveAttribute('maxlength', '4000');
+    await page.locator('#product-name').fill('Tai nghe chống ồn Flow-Cortex Pro');
+    await page.locator('#product-description').fill('Pin 40 giờ, âm thanh Hi-Fi, chống nước IPX5.');
+    const fileInput = page.locator('input[type="file"]').first();
+    if ((await fileInput.count()) > 0) {
+      await fileInput.setInputFiles({ name: 'product.png', mimeType: 'image/png', buffer: tinyPng });
+    }
+    await page.waitForTimeout(400);
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, 'e2e-06-ad-video-setup.png'),
+      fullPage: true,
+    });
+  });
+
+  test('E2E-07 [Dữ liệu & Thanh toán]: duyệt qua Thực thể, Drive, Hồ sơ thanh toán & Thông báo', async ({
+    page,
+  }) => {
+    await loginMember(page);
+    for (const r of ['/entities', '/drive', '/billing/profiles', '/billing/transactions', '/notifications']) {
+      await page.goto(`${MEMBER_BASE_URL}${r}`, { waitUntil: 'domcontentloaded' });
+      await page.locator('main, [role="main"], h1').first().waitFor({ state: 'visible', timeout: 12000 });
+      expect(page.url()).toContain(r);
+    }
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, 'e2e-07-member-resources-billing.png'),
+      fullPage: true,
+    });
+  });
+
+  test('E2E-08 [Vận hành Hệ thống (Admin)]: kiểm tra Báo cáo, AI Providers, Cài đặt & Hỗ trợ', async ({
+    page,
+  }) => {
+    await loginAdmin(page);
+    for (const r of ['/workflows', '/workflow-reports', '/providers', '/model-catalog', '/settings', '/features', '/support/requests']) {
+      await page.goto(`${ADMIN_BASE_URL}${r}`, { waitUntil: 'domcontentloaded' });
+      await page.locator('main, [role="main"]').first().waitFor({ state: 'visible', timeout: 12000 });
+      expect(page.url()).toContain(r);
+    }
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, 'e2e-08-admin-operations.png'),
       fullPage: true,
     });
   });
