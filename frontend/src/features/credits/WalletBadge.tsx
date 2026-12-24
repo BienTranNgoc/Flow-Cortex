@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { TOPUP_ENTRY_PATH } from '../billing/topups';
-import { useTopupEntryOpen } from '../billing/useTopups';
+import { useTopupsAvailable } from '../billing/useTopups';
 import { formatCompactCredits } from './formatCredits';
 import { creditsUsed, walletTier } from './walletTier';
 import type { Wallet } from './useBalance';
@@ -15,7 +15,7 @@ export function WalletBadge({ wallet }: Readonly<{ wallet: Wallet }>) {
   const tier = walletTier(wallet.balance, wallet.granted);
   const amount = formatNumber(wallet.balance, locale);
   const compactAmount = formatCompactCredits(wallet.balance, locale);
-  const topupOpen = useTopupEntryOpen();
+  const topupOpen = useTopupsAvailable();
   return (
     <Link
       to={topupOpen ? TOPUP_ENTRY_PATH : '/profile'}

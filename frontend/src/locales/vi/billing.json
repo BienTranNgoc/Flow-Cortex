@@ -194,7 +194,7 @@
     "loading": "Đang tải…",
     "loadError": "Không tải được danh sách gói.",
     "empty": "Chưa có gói nào đang mở bán.",
-    "paymentOff": "Chưa mở thanh toán nên chưa xem được các gói tháng.",
+    "paymentOff": "Chưa mở thanh toán. Bạn xem được giá các gói nhưng chưa thể mua lúc này.",
     "heading": "Chọn gói dịch vụ phù hợp với nhu cầu của bạn",
     "subheading": "Trải nghiệm thư viện workflow tự động hóa đa dạng. Nâng cấp gói bất cứ lúc nào",
     "popular": "Nổi bật nhất",
@@ -208,6 +208,8 @@
     "upgradeTo": "Nâng cấp {{name}}",
     "choose": "Chọn gói này",
     "chooseNamed": "Chọn gói này: {{name}}",
+    "soon": "Sắp mở bán",
+    "soonNamed": "{{name}}: sắp mở bán",
     "orderName": "Gói {{name}} (1 tháng)",
     "running": {
       "title": "Gói hiện tại",
@@ -279,97 +281,6 @@
     "lede": "Theo dõi lịch sử nạp Điểm, trạng thái giao dịch và hồ sơ xuất hóa đơn.",
     "navigation": "Các mục thanh toán"
   },
-  "checkout": {
-    "listLabel": "Các gói Điểm",
-    "buy": "Mua gói này",
-    "buyNamed": "Mua gói {{name}}",
-    "opening": "Đang mở đơn hàng…",
-    "empty": "Hiện chưa có gói Điểm nào được bán.",
-    "turnedOff": "Tính năng nạp Điểm đang tắt.",
-    "packagesError": "Không thể tải các gói Điểm.",
-    "openError": "Không thể mở đơn hàng. Vui lòng thử lại.",
-    "retry": "Thử lại",
-    "credits": "{{amount}} Điểm",
-    "testNotice": "Thanh toán thử, không có tiền thật.",
-    "loadError": "Không thể tải đơn hàng này.",
-    "notFound": "Không tìm thấy đơn hàng này.",
-    "back": "Về trang Nạp Điểm",
-    "fact": {
-      "credits": "Số Điểm",
-      "amount": "Số tiền",
-      "orderRef": "Mã đơn hàng"
-    }
-  },
-  "testGateway": {
-    "title": "Cổng thanh toán thử",
-    "orderLabel": "Đơn hàng cần thanh toán",
-    "pay": "Thanh toán",
-    "fail": "Thanh toán lỗi",
-    "cancel": "Hủy thanh toán",
-    "sending": "Đang gửi…",
-    "error": "Không gửi được lựa chọn của bạn. Vui lòng thử lại."
-  },
-  "result": {
-    "title": "Kết quả nạp Điểm",
-    "next": "Bước tiếp theo",
-    "pay": "Mở trang thanh toán",
-    "again": "Nạp lại",
-    "payment": "Xem khoản thanh toán",
-    "ledger": "Xem sổ Điểm",
-    "WAITING": {
-      "title": "Đang chờ thanh toán",
-      "text": "Trang này tự cập nhật khi cổng thanh toán xác nhận."
-    },
-    "CREDITING": {
-      "title": "Đã thanh toán, đang cộng Điểm",
-      "text": "Chúng tôi đã nhận thanh toán. Điểm sẽ có trong ví sau ít phút."
-    },
-    "PAID": {
-      "title": "Nạp Điểm thành công",
-      "text": "Điểm đã được cộng vào ví của bạn."
-    },
-    "FAILED": {
-      "title": "Thanh toán thất bại",
-      "text": "Không có Điểm nào được cộng. Bạn có thể nạp lại."
-    },
-    "CANCELLED": {
-      "title": "Đã hủy thanh toán",
-      "text": "Bạn đã hủy đơn hàng này nên không có Điểm nào được cộng."
-    },
-    "EXPIRED": {
-      "title": "Đơn hàng đã hết hạn",
-      "text": "Đơn hàng không được thanh toán đúng hạn. Hãy mở đơn hàng mới."
-    },
-    "REFUNDED": {
-      "title": "Đã hoàn tiền",
-      "text": "Khoản thanh toán này đã được hoàn lại và Điểm của đơn hàng được thu hồi."
-    },
-    "HELD": {
-      "title": "Khoản thanh toán này đang được kiểm tra",
-      "text": "Khoản thanh toán này cần được kiểm tra nên Điểm chưa được cộng vào ví. Nhân viên của chúng tôi sẽ xem xét khoản này."
-    },
-    "HELD_REFUNDED": {
-      "title": "Đã hoàn tiền",
-      "text": "Khoản thanh toán này đã được hoàn lại. Điểm của đơn hàng chưa từng được cộng nên ví của bạn không thay đổi."
-    }
-  },
-  "pricing": {
-    "title": "Bảng giá",
-    "plans": "Gói đăng ký",
-    "plansNote": "Đăng ký gói chưa mở. Giá dưới đây để tham khảo.",
-    "packages": "Gói Điểm",
-    "popular": "Phổ biến",
-    "free": "Miễn phí",
-    "perMonth": "{{price}} / tháng",
-    "perYear": "{{price}} / năm",
-    "creditsPerMonth": "{{amount}} Điểm mỗi tháng",
-    "noPrice": "Chưa có giá.",
-    "notOpen": "Chưa mở",
-    "notOpenNamed": "{{name}}: chưa mở",
-    "plansEmpty": "Hiện chưa có gói đăng ký nào.",
-    "plansError": "Không thể tải các gói đăng ký.",
-    "retry": "Thử lại"
-  },
   "terms": {
     "link": "Xem điều khoản đã đồng ý",
     "title": "Điều khoản đã đồng ý",
@@ -436,13 +347,10 @@
       "disputed": "Có khiếu nại về khoản thanh toán",
       "code": "Mã nhà cung cấp {{code}}"
     },
-    "openOrder": "Mở đơn hàng",
     "creditStatus": {
-      "waiting": "Đang được cộng vào ví",
-      "added": "Đã cộng vào ví",
-      "taken_back": "Đã thu hồi",
       "held": "Chưa cộng, đang chờ kiểm tra"
-    }
+    },
+    "next": "Bước tiếp theo"
   },
   "refund": {
     "title": "Hoàn tiền",

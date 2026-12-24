@@ -8,7 +8,6 @@ import { PaymentHistoryPage } from './PaymentHistoryPage';
 import { TransactionDetailPage } from './TransactionDetailPage';
 
 const ID = '3f2b8c1e-5a4d-4e7b-9c10-0a1b2c3d4e5f';
-const REF = 'fc_0123456789abcdef0123456789abcdef';
 const DETAIL = `GET /api/v1/billing/transactions/${ID}`;
 const TERMS = `GET /api/v1/billing/agreements/${ID}`;
 const AT = '2026-12-23T03:00:00Z';
@@ -17,13 +16,13 @@ const ok = (body: unknown) => ({ status: 200, body });
 const payment = (status: string, more: object = {}) => ({
   id: ID,
   kind: 'topup',
-  description: 'Nạp 10.000 credit (Starter)',
+  description: 'Nạp 10.000 Điểm (Starter)',
   amountVnd: 50000,
   status,
   openedAt: AT,
   succeededAt: null,
-  orderRef: REF,
-  provider: 'test',
+  orderRef: 'fc_0123456789abcdef0123456789abcdef',
+  provider: 'momo',
   instrument: null,
   providerPayType: null,
   providerTransactionId: null,
@@ -77,7 +76,7 @@ describe('payment history', () => {
     vi.unstubAllGlobals();
   });
 
-  it('lists the payments checkout made and links to each', async () => {
+  it('lists the payments and links to each', async () => {
     stubApi({
       'GET /api/v1/billing/transactions': ok({
         data: [payment('succeeded')],
@@ -86,36 +85,17 @@ describe('payment history', () => {
     });
     renderRoute('/billing/transactions', '/billing/transactions', <PaymentHistoryPage />);
 
-    const link = await screen.findByRole('link', { name: 'Nạp 10.000 credit (Starter)' });
+    const link = await screen.findByRole('link', { name: 'Nạp 10.000 Điểm (Starter)' });
     expect(link).toHaveAttribute('href', `/billing/transactions/${ID}`);
     expect(link.closest('tr')).toHaveTextContent('50,000 ₫');
     expect(link.closest('tr')).toHaveTextContent('Paid');
   });
 
-  it.each([
-    ['succeeded', 'added', 'Added to your wallet'],
-    ['succeeded', 'waiting', 'Being added to your wallet'],
-    ['succeeded', 'held', 'Not added, waiting for a check'],
-    ['refunded', 'taken_back', 'Taken back'],
-  ])('says where the credit of a %s payment is: %s', async (status, creditStatus, text) => {
-    stubApi({ [DETAIL]: ok(payment(status, { creditStatus })) });
-    renderDetail();
-
-    const credits = (await screen.findByText('Credits')).closest('div');
-    expect(credits).toHaveTextContent('10,000 credits');
-    expect(credits).toHaveTextContent(text);
-    expect(screen.getByRole('note')).toHaveTextContent('Test payment, no real money.');
-    expect(screen.queryByRole('link', { name: 'Open the order' })).not.toBeInTheDocument();
-  });
-
-  it('leads a waiting payment back to its order and shows a refund in the timeline', async () => {
-    let reply = payment('pending');
+  it('states the credits a paid payment added and shows a refund first in the timeline', async () => {
+    let reply = payment('succeeded');
     stubApi({ [DETAIL]: () => ok(reply) });
     const { unmount } = renderDetail();
-    expect(await screen.findByRole('link', { name: 'Open the order' })).toHaveAttribute(
-      'href',
-      `/billing/return?orderId=${REF}`,
-    );
+    expect((await screen.findByText('Credits added')).closest('div')).toHaveTextContent('+10,000');
     unmount();
 
     reply = payment('refunded', {
@@ -134,7 +114,7 @@ describe('payment history', () => {
     renderDetail();
 
     expect(await screen.findByText('Plan purchase')).toBeInTheDocument();
-    expect(screen.queryByText('Credits')).not.toBeInTheDocument();
+    expect(screen.queryByText('Credits added')).not.toBeInTheDocument();
   });
 
   it('opens the terms accepted with the payment and says they were recorded', async () => {

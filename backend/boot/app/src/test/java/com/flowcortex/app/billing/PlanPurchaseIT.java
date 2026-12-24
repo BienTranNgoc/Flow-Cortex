@@ -208,6 +208,12 @@ class PlanPurchaseIT extends AbstractTopupIT {
         for (JsonNode listed : json(get(TRANSACTIONS, member.token(), String.class)).get("data")) {
             assertThat(listed.get("credits").isNull()).isEqualTo(listed.get("id").asString().equals(old));
         }
+        JsonNode review = json(get("/api/v1/admin/payment-reviews", loginAs(newUser("reviewer")), String.class))
+                .get("items").get(0);
+        assertThat(review.get("orderRef").asString()).isEqualTo(row(old).get("order_ref"));
+        assertThat(review.get("reason").asString()).isEqualTo("plan_not_applicable");
+        assertThat(review.get("userId").asString()).isEqualTo(member.id().toString());
+        assertThat(review.get("credits").asLong()).isEqualTo(140_000);
     }
 
     @Test

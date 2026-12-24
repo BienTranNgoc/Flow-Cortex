@@ -9,6 +9,7 @@ import { formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { BillingHubHeader } from './BillingHubHeader';
 import { LowerPlanDialog } from './LowerPlanDialog';
+import { NotOpenButton } from './NotOpenButton';
 import { isHigherPlan, localized, monthlyCycle, planUpgradePath } from './plans';
 import { RunningPlanCard } from './RunningPlanCard';
 import { TickIcon, TierIcon } from './ShopIcons';
@@ -25,23 +26,15 @@ import './topups.css';
 /** The plan the popular one is compared with for the price of a credit. */
 const COMPARED_PLAN_ID = 'basic';
 
-/** The monthly plans: the running one, and buying or upgrading a paid one. */
+/** The monthly plans: the running one, and buying or upgrading a paid one. Prices show while payment is off too. */
 export function PlansPage() {
-  const { t } = useTranslation();
   const features = useFeaturesQuery();
   const available = useTopupsAvailable();
 
   return (
     <div className="billing-page">
       <BillingHubHeader />
-      {features.isPending && <Loading />}
-      {!features.isPending && !available && (
-        <div className="status-block status-block--empty">
-          <p className="status-block__message">{t('billing.plans.paymentOff')}</p>
-          <BackLink />
-        </div>
-      )}
-      {!features.isPending && available && <Catalogue />}
+      {features.isPending ? <Loading /> : <Catalogue available={available} />}
     </div>
   );
 }
@@ -68,7 +61,7 @@ function BackLink() {
   );
 }
 
-function Catalogue() {
+function Catalogue({ available }: Readonly<{ available: boolean }>) {
   const { t } = useTranslation();
   const plans = usePlans();
   const running = useRunningPlan();
@@ -78,7 +71,7 @@ function Catalogue() {
   const opener = useOpenTopup(returnTo);
   const [lowerEndsAt, setLowerEndsAt] = useState<string | null>(null);
 
-  if (plans.isPending || running.isPending) return <Loading />;
+  if (plans.isPending || (available && running.isPending)) return <Loading />;
   // A failed re-read keeps the plans already on screen.
   if (!plans.data) {
     return (
@@ -99,7 +92,7 @@ function Catalogue() {
   }
   const all = plans.data;
   const compared = all.find((plan) => plan.id === COMPARED_PLAN_ID);
-  const off = opener.failure?.kind === 'off';
+  const off = !available || opener.failure?.kind === 'off';
   const current: RunningPlan | null = running.data?.plan ?? null;
   const shown = current ? all.filter((plan) => (monthlyCycle(plan)?.priceVnd ?? 0) > 0) : all;
 
@@ -109,7 +102,8 @@ function Catalogue() {
     if ((monthlyCycle(plan)?.priceVnd ?? 0) === 0) {
       return running.data ? { kind: 'inUse' } : { kind: 'none' };
     }
-    if (!running.data || off) return { kind: 'none' };
+    if (off) return { kind: 'notOpen' };
+    if (!running.data) return { kind: 'none' };
     let press = () => opener.openPlan(plan.id);
     if (current) {
       press = isHigherPlan(all, current.planId, plan.id)
@@ -123,7 +117,7 @@ function Catalogue() {
   return (
     <>
       {current && <RunningPlanCard plan={current} />}
-      {!running.data && (
+      {available && !running.data && (
         <div className="topup-block">
           <StatusBlock
             kind="error"
@@ -138,7 +132,7 @@ function Catalogue() {
       </div>
       {off ? (
         <div className="status-block status-block--empty topup-block">
-          <p className="status-block__message">{t('billing.topup.off')}</p>
+          <p className="status-block__message">{t('billing.plans.paymentOff')}</p>
           <BackLink />
         </div>
       ) : (
@@ -171,6 +165,7 @@ function Catalogue() {
 type PlanAction =
   | { readonly kind: 'inUse' }
   | { readonly kind: 'none' }
+  | { readonly kind: 'notOpen' }
   | {
       readonly kind: 'buy';
       readonly press: () => void;
@@ -288,6 +283,7 @@ function PlanCard({
         </button>
       )}
       {action.kind === 'none' && <span />}
+      {action.kind === 'notOpen' && <NotOpenButton name={name} />}
       {action.kind === 'buy' && (
         <button
           type="button"

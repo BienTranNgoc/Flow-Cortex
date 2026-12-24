@@ -146,6 +146,21 @@ class WorkflowReviewServiceTest {
     }
 
     @Test
+    void summaryReportsCanReviewOnlyForNonOwnerWithCompletedRun() {
+        when(reviews.ratingCounts(workflow.getId())).thenReturn(List.of());
+        when(runs.existsByWorkflowIdAndOwnerIdAndStatus(workflow.getId(), BEN, RunStatus.COMPLETED))
+                .thenReturn(true);
+        assertThat(service.summary(BEN, workflow.getId()).canReview()).isTrue();
+
+        when(runs.existsByWorkflowIdAndOwnerIdAndStatus(workflow.getId(), BEN, RunStatus.COMPLETED))
+                .thenReturn(false);
+        assertThat(service.summary(BEN, workflow.getId()).canReview()).isFalse();
+
+        when(workflows.findVisibleTo(workflow.getId(), ANA)).thenReturn(Optional.of(workflow));
+        assertThat(service.summary(ANA, workflow.getId()).canReview()).isFalse();
+    }
+
+    @Test
     void replacingDoesNotRecheckTheRunGate() {
         WorkflowReview review = existingReview();
         when(images.findByReviewIdOrderByPosition(review.getId())).thenReturn(List.of());

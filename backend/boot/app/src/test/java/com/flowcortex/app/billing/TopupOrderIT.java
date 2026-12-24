@@ -41,7 +41,7 @@ class TopupOrderIT extends AbstractTopupIT {
         assertThat(order.get("packageId").asString()).isEqualTo(MEDIUM);
         assertThat(order.get("kind").asString()).isEqualTo("topup");
         assertThat(order.get("plan").isNull()).isTrue();
-        assertThat(order.get("description").asString()).isEqualTo("Nạp 50.000 credit");
+        assertThat(order.get("description").asString()).isEqualTo("Nạp 50.000 Điểm");
         assertThat(order.get("amount").asLong()).isEqualTo(300_000);
         assertThat(order.get("credits").asLong()).isEqualTo(50_000);
         assertThat(order.get("transferCode").asString()).matches("FC[2-9A-HJ-NP-Z]{10}");
@@ -144,7 +144,7 @@ class TopupOrderIT extends AbstractTopupIT {
         JsonNode problem = json(response);
         assertThat(problem.get("code").asString()).isEqualTo("open_order_exists");
         assertThat(problem.get("orderId")).isEqualTo(first.get("id"));
-        assertThat(problem.get("description").asString()).isEqualTo("Nạp 10.000 credit");
+        assertThat(problem.get("description").asString()).isEqualTo("Nạp 10.000 Điểm");
         assertThat(problem.get("amount").asLong()).isEqualTo(60_000);
         assertThat(Instant.parse(problem.get("expiresAt").asString()))
                 .isEqualTo(Instant.parse(first.get("expiresAt").asString()));
