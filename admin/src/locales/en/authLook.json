@@ -1,5 +1,4 @@
 {
-  "eyebrow": "Administration",
   "title": "Sign-in appearance",
   "description": "Choose the look of sign-in, registration and the other public pages that share the frame. When the time is up, the page returns to the default.",
   "readOnly": "You can view the looks but not change them.",

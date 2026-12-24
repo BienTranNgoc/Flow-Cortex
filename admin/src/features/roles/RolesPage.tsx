@@ -44,12 +44,7 @@ export function RolesPage() {
 
   return (
     <div className="roles-page">
-      <PageHeading
-        eyebrow={t('roles.eyebrow')}
-        title={t('roles.title')}
-        description={t('roles.description')}
-        actions={create}
-      />
+      <PageHeading title={t('roles.title')} description={t('roles.description')} actions={create} />
       {canManage && (
         <>
           <RbacRuntimeSwitch runtime={runtime} />

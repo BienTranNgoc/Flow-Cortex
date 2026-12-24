@@ -25,9 +25,7 @@ type MarketplaceCardProps =
 function RatingFigure({ item }: Readonly<{ item: MarketplaceItem }>) {
   const { t } = useTranslation();
   const { average, count } = item.rating;
-  if (average === null || average === undefined || count === 0) {
-    return <li>{t('workflow.marketplace.card.noRating')}</li>;
-  }
+  if (average === null || average === undefined || count === 0) return null;
   const shown = formatNumber(average, activeLocale(), {
     minimumFractionDigits: 1,
     maximumFractionDigits: 2,
@@ -144,7 +142,7 @@ export function MarketplaceCard({
           </li>
         )}
         {item && <RatingFigure item={item} />}
-        {item && (
+        {item && item.membersLast30Days > 0 && (
           <li>
             {t('workflow.marketplace.card.members', {
               count: item.membersLast30Days,

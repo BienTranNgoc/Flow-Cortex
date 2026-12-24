@@ -34,6 +34,5 @@
     "completed": "Completed",
     "error": "Error"
   },
-  "eyebrow": "System · Worker",
   "description": "Track video and audio queues, retry attempts and worker lease deadlines."
 }

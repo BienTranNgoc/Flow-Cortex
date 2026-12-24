@@ -231,7 +231,6 @@ export function DashboardPage() {
   return (
     <div className="cortex-admin-ops dashboard-page">
       <PageHeading
-        eyebrow={t('dashboard.eyebrow')}
         title={t('dashboard.title')}
         description={t('dashboard.description')}
         actions={

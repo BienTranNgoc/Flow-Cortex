@@ -1,6 +1,5 @@
 {
   "title": "Vai trò & quyền",
-  "eyebrow": "Hệ thống",
   "description": "Tạo vai trò cho nhân sự và chọn thao tác mà mỗi vai trò được dùng trong trang quản trị.",
   "runtime": {
     "label": "Thay đổi vai trò và phân quyền",

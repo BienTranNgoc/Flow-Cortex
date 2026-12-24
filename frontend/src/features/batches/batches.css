@@ -439,7 +439,12 @@
   padding: 0.5rem 0.75rem;
   border-bottom: 1px solid var(--line-soft);
   text-align: left;
-  vertical-align: top;
+  vertical-align: baseline;
+}
+
+.batch-rows .batch-select {
+  width: 100%;
+  max-width: 16rem;
 }
 
 .batch-rows__input {

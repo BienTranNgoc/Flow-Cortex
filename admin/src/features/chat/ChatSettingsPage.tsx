@@ -51,7 +51,6 @@ export function ChatSettingsPage() {
   return (
     <main>
       <PageHeading
-        eyebrow={t('chat.settings.eyebrow')}
         title={t('chat.settings.title')}
         description={t('chat.settings.description')}
       />

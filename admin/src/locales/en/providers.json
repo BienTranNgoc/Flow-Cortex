@@ -1,6 +1,5 @@
 {
   "title": "Model Providers",
-  "eyebrow": "Credits & billing",
   "description": "The language models Nodi may call, and the providers behind them.",
   "tabs": {
     "label": "Model Providers sections",

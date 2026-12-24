@@ -1,6 +1,5 @@
 {
   "title": "Operations dashboard",
-  "eyebrow": "System overview",
   "description": "Monitor workflow runs, media workers, SLA alerts and recent failures.",
   "refresh": "Refresh",
   "refreshing": "Refreshing…",

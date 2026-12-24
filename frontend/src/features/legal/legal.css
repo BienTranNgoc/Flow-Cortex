@@ -197,6 +197,7 @@
   .legal-main {
     flex: 1 1 auto;
     max-width: 1120px;
+    margin-inline: auto;
   }
 }
 

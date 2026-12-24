@@ -77,7 +77,6 @@ export function CommunityReportsPage() {
   return (
     <div className="cortex-admin-ops">
       <PageHeading
-        eyebrow={t('communityReports.eyebrow')}
         title={t('communityReports.title')}
         description={t('communityReports.description')}
       />

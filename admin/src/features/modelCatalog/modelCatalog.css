@@ -116,7 +116,6 @@
   min-width: var(--target-min);
 }
 
-.model-catalog-switch input,
 .model-catalog-check input {
   width: 1.25rem;
   height: 1.25rem;
@@ -125,15 +124,9 @@
   cursor: pointer;
 }
 
-.model-catalog-switch input:focus-visible,
 .model-catalog-check input:focus-visible {
   outline: 2px solid var(--admin-primary);
   outline-offset: 2px;
-}
-
-.model-catalog-switch input:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
 }
 
 .model-catalog-note,
@@ -213,7 +206,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 0.75rem;
-  align-self: end;
+  grid-column: 1 / -1;
   margin-bottom: 0.5rem;
 }
 
