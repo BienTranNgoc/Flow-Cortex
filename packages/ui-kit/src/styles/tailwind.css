@@ -19,6 +19,7 @@
   --color-input-bg: var(--input-bg);
   --color-chrome-hover: var(--chrome-hover);
   --color-chrome-active: var(--chrome-active);
+  --color-scrim: var(--scrim);
 
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
@@ -26,6 +27,8 @@
   --color-ink-4: var(--ink-4);
   --color-ink-5: var(--ink-5);
   --color-nav-ink: var(--nav-ink);
+  --color-input-text: var(--input-text);
+  --color-input-placeholder: var(--input-placeholder);
 
   --color-border-subtle: var(--border-subtle);
   --color-chrome-border: var(--chrome-border);
@@ -46,6 +49,8 @@
   --color-accent: var(--accent);
 
   --color-red: var(--red);
+  --color-red-foreground: var(--red-foreground);
+  --color-red-hover: var(--red-hover);
   --color-red-soft: var(--red-soft);
   --color-red-strong: var(--red-strong);
   --color-warning: var(--warning);
@@ -55,5 +60,7 @@
   --color-blue: var(--blue);
   --color-blue-soft: var(--blue-soft);
 
+  --shadow-sm: var(--shadow-sm);
   --shadow-md: var(--shadow);
+  --shadow-lg: var(--shadow-lg);
 }
