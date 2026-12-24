@@ -124,6 +124,10 @@ Hover and press take `dur-quick` (120ms) on `ease-standard`; settling and the dr
 
 - Field: `input-bg` fill, `input-border` edge, `ink` text, `ink-3` placeholder.
 - Button: `btn-bg` fill, `border-subtle` / `line-2` outline (`.cortex-admin-btn--secondary` for subtle hairline); the primary button is a solid `primary` fill with `primary-foreground` text and `primary-hover` on hover and press. Disabled buttons flatten onto `paper-3` with `ink-4` text instead of dimming opacity.
+- Switch: every on/off control with `role="switch"` is one 40×22px pill with a 16px thumb, `input-border` when off and `primary` when on (`input[role='switch']` or `button.cortex-admin-switch` in `base.css`). A feature stylesheet never sizes it; on touch the tap area grows to 44px while the drawing stays small.
+- Page heading: `h1`, then at most one description of up to 88ch. No eyebrow above it, because the header breadcrumb already names the group. Every page starts on the same left edge.
+- Settings rows: one panel per group with rows divided by a `border-subtle` line. A row shows its range once, and names its source only when that is not the configured or default value.
+- Header controls (language, theme) are `control-h` tall.
 - Pill: foreground on its soft partner, fully rounded.
 - Card: `card-surface` fill, `card-edge` edge, `--admin-shadow-sm`.
 - Sign-in appearance (`/auth-look`): one card per look with a picture of the member sign-in page; the live look has a `primary` edge and a "showing" pill, so it does not rest on colour alone. Each date input reads its value back in words and names Vietnam time, and a summary sentence precedes Save. The preview dialog shows the same pictures at desktop and phone size under a `warning` pill saying visitors do not see it; they are captures, made again with `features/authLook/previews/capture.mjs` when the member art changes.

@@ -42,10 +42,9 @@ interface NavEntry {
 /** Icon of the Docs group, which is not a primary entry. */
 export const DOCS_ICON: Icon = BookOpen;
 
-const WORKSPACE_ITEMS: readonly NavEntry[] = [
-  { to: '/', labelKey: 'common.nav.home', icon: House, end: true },
-  { to: '/explore', labelKey: 'common.nav.explore', icon: Compass },
-];
+const HOME_ENTRY: NavEntry = { to: '/', labelKey: 'common.nav.home', icon: House, end: true };
+
+const EXPLORE_ENTRY: NavEntry = { to: '/explore', labelKey: 'common.nav.explore', icon: Compass };
 
 const CHAT_ENTRY: NavEntry = { to: '/chat', labelKey: 'common.nav.chat', icon: ChatsCircle };
 
@@ -95,8 +94,9 @@ export function primaryNavGroups(
       label: t('common.nav.groups.workspace'),
       items: toItems(
         [
-          ...WORKSPACE_ITEMS,
+          HOME_ENTRY,
           ...(options.chat ? [CHAT_ENTRY] : []),
+          EXPLORE_ENTRY,
           ...(options.community ? [COMMUNITY_ENTRY] : []),
         ],
         t,

@@ -28,6 +28,8 @@ interface UserMenuProps {
   readonly name: string | string[] | null | undefined;
   readonly email: string | null | undefined;
   readonly onSwitchLocale?: ((locale: Locale) => void) | undefined;
+  /** False where the header itself shows the language choice. */
+  readonly showLanguage?: boolean;
 }
 
 // Placeholder quota figures shown only behind the demo account-stats flag.
@@ -47,7 +49,12 @@ function initialsFrom(
 }
 
 /** Round-avatar trigger in the top-right header that opens account, billing, preferences and sign-out. */
-export function UserMenu({ name, email, onSwitchLocale }: Readonly<UserMenuProps>) {
+export function UserMenu({
+  name,
+  email,
+  onSwitchLocale,
+  showLanguage = true,
+}: Readonly<UserMenuProps>) {
   const { t } = useTranslation();
   const locale = activeLocale();
   const [open, setOpen] = useState(false);
@@ -220,14 +227,18 @@ export function UserMenu({ name, email, onSwitchLocale }: Readonly<UserMenuProps
 
           <div className="cortex-user-menu__divider" aria-hidden="true" />
 
-          <div className="cortex-user-menu__prefs">
-            <span className="cortex-user-menu__pref-label">{t('common.language.groupLabel')}</span>
-            <AppLanguageToggle
-              {...(onSwitchLocale ? { onSwitch: onSwitchLocale } : {})}
-            />
-          </div>
+          {showLanguage && (
+            <>
+              <div className="cortex-user-menu__prefs">
+                <span className="cortex-user-menu__pref-label">
+                  {t('common.language.groupLabel')}
+                </span>
+                <AppLanguageToggle {...(onSwitchLocale ? { onSwitch: onSwitchLocale } : {})} />
+              </div>
 
-          <div className="cortex-user-menu__divider" aria-hidden="true" />
+              <div className="cortex-user-menu__divider" aria-hidden="true" />
+            </>
+          )}
 
           <button
             type="button"

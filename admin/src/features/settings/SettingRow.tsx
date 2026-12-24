@@ -9,6 +9,9 @@ import { loweringToConfirm, type Lowering } from './settingConfirmation';
 import { parseSettingInput } from './settingInput';
 import { useResetSetting, useUpdateSetting } from './useSettings';
 
+/** The server sends the largest integer for a value without an upper limit. */
+const NO_UPPER_LIMIT = 2_147_483_647;
+
 interface SettingRowProps {
   readonly setting: AdminSetting;
   readonly canUpdate: boolean;
@@ -116,13 +119,16 @@ export function SettingRow({ setting, canUpdate }: Readonly<SettingRowProps>) {
 
   const change = changeNote(t, setting);
   const describedBy = message ? messageId : undefined;
+  const range =
+    !isSwitch && setting.min != null && setting.max != null && setting.max < NO_UPPER_LIMIT
+      ? t('settings.bounds', { min: setting.min, max: setting.max })
+      : null;
 
   const renderControl = () => {
     if (isSwitch) {
       return (
         <input
           id={controlId}
-          className="settings-switch"
           type="checkbox"
           role="switch"
           checked={decided === true}
@@ -166,27 +172,32 @@ export function SettingRow({ setting, canUpdate }: Readonly<SettingRowProps>) {
   };
 
   return (
-    <li className="cortex-admin-panel settings-item" data-setting={setting.key}>
+    <li className="settings-item" data-setting={setting.key}>
       <div className="settings-item-head">
         <div>
           <label htmlFor={controlId} className="settings-item-label">
             {label}
           </label>
-          {help && <p className="settings-muted">{help}</p>}
+          {(help || range) && (
+            <p className="settings-muted">
+              {help}
+              {help && range && ' '}
+              {range && <span>{range}</span>}
+            </p>
+          )}
         </div>
         {renderControl()}
       </div>
 
-      <p className="settings-meta">
-        <span className={`cortex-admin-pill ${setting.source === 'STORED' ? '' : 'cortex-admin-pill--muted'}`}>
-          {t(`settings.source.${setting.source}`)}
-        </span>
-        {!isSwitch && setting.min != null && setting.max != null && (
-          <span className="settings-muted">
-            {t('settings.bounds', { min: setting.min, max: setting.max })}
+      {setting.source !== 'CONFIGURED' && setting.source !== 'DEFAULT' && (
+        <p className="settings-meta">
+          <span
+            className={`cortex-admin-pill ${setting.source === 'STORED' ? '' : 'cortex-admin-pill--muted'}`}
+          >
+            {t(`settings.source.${setting.source}`)}
           </span>
-        )}
-      </p>
+        </p>
+      )}
       {setting.source === 'VETOED' && (
         <p className="cortex-admin-pill cortex-admin-pill--warning settings-notice">
           {t('settings.vetoedNote')}

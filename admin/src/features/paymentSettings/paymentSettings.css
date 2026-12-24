@@ -125,25 +125,6 @@
   cursor: pointer;
 }
 
-.payment-switch input {
-  flex: none;
-  width: 1.5rem;
-  height: 1.5rem;
-  margin: 0;
-  accent-color: var(--admin-primary);
-  cursor: inherit;
-}
-
-.payment-switch input:focus-visible {
-  outline: 2px solid var(--admin-primary);
-  outline-offset: 2px;
-}
-
-.payment-switch input:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-
 .payment-dialog[open] {
   display: flex;
   flex-direction: column;

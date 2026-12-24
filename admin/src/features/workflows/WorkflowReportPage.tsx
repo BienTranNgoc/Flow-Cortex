@@ -56,7 +56,6 @@ export function WorkflowReportPage() {
     <div>
       {back}
       <PageHeading
-        eyebrow={t('workflows.eyebrow')}
         title={workflow.name}
         description={workflow.ownerEmail ?? t('workflows.deletedUser')}
         actions={

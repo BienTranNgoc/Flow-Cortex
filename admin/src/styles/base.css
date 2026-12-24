@@ -379,8 +379,10 @@
 
 .cortex-theme-toggle--compact {
   padding: 0.38rem;
-  min-width: var(--target-min);
-  width: var(--target-min);
+  min-width: var(--admin-control-h);
+  width: var(--admin-control-h);
+  min-height: var(--admin-control-h);
+  border-color: transparent;
   justify-content: center;
 }
 
@@ -398,6 +400,91 @@
   z-index: 1;
 }
 
+/* ===== SWITCH =========================================================== */
+
+/* The one on/off control: every `role="switch"`, a checkbox or a button, looks like this. */
+input[type='checkbox'][role='switch'],
+button.cortex-admin-switch {
+  position: relative;
+  flex: none;
+  width: 2.5rem;
+  height: 1.375rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  background: var(--input-border);
+  cursor: pointer;
+}
+
+input[type='checkbox'][role='switch']::before,
+button.cortex-admin-switch::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 1rem;
+  height: 1rem;
+  border-radius: var(--radius-full);
+  background: var(--admin-paper-2);
+  transition: transform var(--dur-quick) var(--ease-standard);
+}
+
+input[type='checkbox'][role='switch']:checked,
+button.cortex-admin-switch[aria-checked='true'] {
+  background: var(--admin-primary);
+}
+
+input[type='checkbox'][role='switch']:checked::before,
+button.cortex-admin-switch[aria-checked='true']::before {
+  background: var(--admin-primary-foreground);
+  transform: translateX(1.125rem);
+}
+
+input[type='checkbox'][role='switch']:focus-visible,
+button.cortex-admin-switch:focus-visible {
+  outline: 2px solid var(--admin-primary);
+  outline-offset: 2px;
+}
+
+input[type='checkbox'][role='switch']:disabled,
+input[type='checkbox'][role='switch'][aria-disabled='true'],
+button.cortex-admin-switch:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* Touch: the drawn switch stays small, the area that takes the tap is 44px tall. */
+@media (any-pointer: coarse) {
+  input[type='checkbox'][role='switch']::after,
+  button.cortex-admin-switch::after {
+    content: '';
+    position: absolute;
+    inset: -12px -2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  input[type='checkbox'][role='switch']::before,
+  button.cortex-admin-switch::before {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  input[type='checkbox'][role='switch']::before,
+  button.cortex-admin-switch::before {
+    background: ButtonText;
+  }
+
+  input[type='checkbox'][role='switch']:checked,
+  button.cortex-admin-switch[aria-checked='true'] {
+    background: Highlight;
+  }
+}
+
 /* ===== LANGUAGE TOGGLE ================================================== */
 
 .language-toggle {
@@ -405,16 +492,16 @@
   flex-shrink: 0;
   gap: 0.125rem;
   padding: 0.125rem;
-  border: 1px solid var(--admin-card-edge-strong);
+  border: 1px solid var(--admin-card-edge);
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--admin-card-surface) 80%, transparent);
 }
 
 .language-toggle__option {
-  min-width: var(--target-min);
-  min-height: var(--target-min);
+  min-width: 2.25rem;
+  min-height: calc(var(--admin-control-h) - 6px);
   margin: 0;
-  padding: 0 0.6rem;
+  padding: 0 0.5rem;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -428,6 +515,13 @@
     background var(--dur-quick) var(--ease-standard);
 }
 
+@media (any-pointer: coarse) {
+  .language-toggle__option {
+    min-width: var(--target-min);
+    min-height: var(--target-min);
+  }
+}
+
 .language-toggle__option:hover {
   color: var(--admin-ink);
   background: var(--admin-chrome-hover);
@@ -437,7 +531,6 @@
 .language-toggle__option[aria-pressed='true']:hover {
   color: var(--admin-primary);
   background: var(--admin-primary-soft);
-  border-color: color-mix(in srgb, var(--admin-primary) 40%, transparent);
 }
 
 .language-toggle__option:focus-visible {
@@ -997,21 +1090,13 @@ html:has(dialog.cortex-admin-nav--drawer[open]) {
   align-items: center;
 }
 
-.cortex-admin-eyebrow {
-  margin: 0 0 0.35rem;
-  color: var(--admin-primary);
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-}
-
 .cortex-admin-page-description {
   margin: 0;
   color: var(--admin-ink-3);
   font-size: 0.95rem;
   line-height: 1.5;
-  max-width: 60ch;
+  max-width: 88ch;
+  text-wrap: pretty;
 }
 
 .cortex-admin-section-heading {
@@ -1079,6 +1164,19 @@ html:has(dialog.cortex-admin-nav--drawer[open]) {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.9rem;
   margin-bottom: 1.5rem;
+}
+
+/* Six figures fill their rows: three and three, then one row of six. */
+@media (min-width: 1025px) {
+  .cortex-admin-metric-grid--six {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1360px) {
+  .cortex-admin-metric-grid--six {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
 }
 
 .cortex-admin-metric-card {
@@ -2148,7 +2246,6 @@ html:has(dialog.cortex-admin-nav--drawer[open]) {
 /* ===== REDUCED MOTION =================================================== */
 
 @media (prefers-reduced-motion: reduce) {
-  .cortex-admin-eyebrow,
   .cortex-admin-btn,
   .cortex-admin-form-error,
   .cortex-admin-loading::after,
@@ -2632,35 +2729,8 @@ html:has(dialog.cortex-admin-nav--drawer[open]) {
   }
 }
 
-.cortex-admin-content:has(> .cortex-admin-ops) {
-  padding: clamp(1rem, 1.67vw, 1.5rem);
-}
-
 .cortex-admin-ops {
   --ops-control-height: 2rem;
-}
-
-.cortex-admin-ops .cortex-admin-page-heading {
-  align-items: center;
-  gap: 0.75rem 1.125rem;
-  margin-bottom: 1.125rem;
-}
-
-.cortex-admin-ops .cortex-admin-page-heading h1 {
-  margin-bottom: 0.1875rem;
-  font-size: 1.375rem;
-}
-
-.cortex-admin-ops .cortex-admin-eyebrow {
-  margin-bottom: 0.1875rem;
-  font-size: 0.625rem;
-  letter-spacing: 0.045em;
-}
-
-.cortex-admin-ops .cortex-admin-page-description {
-  max-width: 76ch;
-  font-size: 0.8125rem;
-  line-height: 1.35;
 }
 
 .cortex-admin-ops .cortex-admin-btn,

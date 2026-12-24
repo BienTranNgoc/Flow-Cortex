@@ -221,7 +221,6 @@ export function ArticleEditorPage() {
       </Link>
       <div className="cortex-admin-page-heading">
         <div>
-          <p className="cortex-admin-eyebrow">{t('support.articles.eyebrow')}</p>
           <h1>{t(id ? 'support.editor.editTitle' : 'support.editor.createTitle')}</h1>
         </div>
       </div>

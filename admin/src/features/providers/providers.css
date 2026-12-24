@@ -99,7 +99,6 @@
   min-width: var(--target-min);
 }
 
-.providers-switch input,
 .providers-check input {
   width: 1.25rem;
   height: 1.25rem;
@@ -108,15 +107,9 @@
   cursor: pointer;
 }
 
-.providers-switch input:focus-visible,
 .providers-check input:focus-visible {
   outline: 2px solid var(--admin-primary);
   outline-offset: 2px;
-}
-
-.providers-switch input:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
 }
 
 .providers-probe {

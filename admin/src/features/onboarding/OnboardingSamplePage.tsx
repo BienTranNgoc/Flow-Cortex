@@ -351,7 +351,6 @@ export function OnboardingSamplePage() {
   return (
     <main>
       <PageHeading
-        eyebrow={t('onboarding.eyebrow')}
         title={t('onboarding.title')}
         description={t('onboarding.description')}
       />

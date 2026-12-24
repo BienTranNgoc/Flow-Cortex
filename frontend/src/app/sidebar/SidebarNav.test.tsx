@@ -28,7 +28,7 @@ describe('SidebarNav', () => {
     features.drive = false;
   });
 
-  it('lists Chat in the Workspace group while the chat switch is on', () => {
+  it('lists the assistant right after Home while the chat switch is on', () => {
     vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'false');
     features.chat = true;
 
@@ -37,15 +37,15 @@ describe('SidebarNav', () => {
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
     expect(names(nav)).toEqual([
       'Home',
+      'Assistant',
       'Explore',
-      'Chat',
       'Workflows',
       'Runs',
       'Assets',
       'Entities',
       'Integrations',
     ]);
-    expect(within(nav).getByRole('link', { name: 'Chat' })).toHaveAttribute('href', '/chat');
+    expect(within(nav).getByRole('link', { name: 'Assistant' })).toHaveAttribute('href', '/chat');
   });
 
   it('lists Drive after Entities while the drive switch is on', () => {
@@ -68,7 +68,7 @@ describe('SidebarNav', () => {
     expect(within(nav).getByRole('link', { name: 'Drive' })).toHaveAttribute('href', '/drive');
   });
 
-  it('lists Chat in Workspace and Drive in Data while both switches are on', () => {
+  it('lists the assistant in Workspace and Drive in Data while both switches are on', () => {
     vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'false');
     features.chat = true;
     features.drive = true;
@@ -78,8 +78,8 @@ describe('SidebarNav', () => {
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
     expect(names(nav)).toEqual([
       'Home',
+      'Assistant',
       'Explore',
-      'Chat',
       'Workflows',
       'Runs',
       'Assets',

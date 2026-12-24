@@ -25,11 +25,7 @@ export function CreditsPage() {
 
   return (
     <div>
-      <PageHeading
-        eyebrow={t('credits.eyebrow')}
-        title={t('credits.title')}
-        description={t('credits.description')}
-      />
+      <PageHeading title={t('credits.title')} description={t('credits.description')} />
       <ListSearchToolbar filters={filters} keyPrefix="credits" />
       {users.isPending && (
         <output className="cortex-admin-loading">{t('credits.members.loading')}</output>

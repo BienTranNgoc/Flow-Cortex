@@ -13,11 +13,7 @@ export function MediaLibraryPage() {
 
   return (
     <main>
-      <PageHeading
-        eyebrow={t('content.eyebrow')}
-        title={t('content.media.title')}
-        description={t('content.media.description')}
-      />
+      <PageHeading title={t('content.media.title')} description={t('content.media.description')} />
       <MediaBrowser canUpload={can(me, 'content.media.manage')} />
     </main>
   );

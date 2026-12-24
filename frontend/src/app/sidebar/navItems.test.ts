@@ -50,29 +50,29 @@ describe('primaryNavItems', () => {
     expect(DOCS_ICON).toBe(BookOpen);
   });
 
-  it('adds Chat in the Workspace group only while the chat switch is on', () => {
+  it('adds the assistant right after Home only while the chat switch is on', () => {
     const withChat = primaryNavItems(undefined, { chat: true });
     expect(withChat.map((item) => item.label)).toEqual([
       'Home',
+      'Assistant',
       'Explore',
-      'Chat',
       'Workflows',
       'Runs',
       'Assets',
       'Entities',
       'Integrations',
     ]);
-    expect(withChat.find((item) => item.label === 'Chat')?.to).toBe('/chat');
-    expect(withChat.find((item) => item.label === 'Chat')?.icon).toBe(ChatsCircle);
+    expect(withChat.find((item) => item.label === 'Assistant')?.to).toBe('/chat');
+    expect(withChat.find((item) => item.label === 'Assistant')?.icon).toBe(ChatsCircle);
     expect(primaryNavItems(undefined, { chat: false }).map((item) => item.label)).not.toContain(
-      'Chat',
+      'Assistant',
     );
   });
 
   it('adds Community in the Workspace group only while the community switch is on', () => {
     const on = primaryNavItems(undefined, { chat: true, community: true });
     const names = on.map((item) => item.label);
-    expect(names[names.indexOf('Chat') + 1]).toBe('Community');
+    expect(names[names.indexOf('Explore') + 1]).toBe('Community');
     expect(on.find((item) => item.label === 'Community')?.to).toBe('/community');
     expect(labels()).not.toContain('Community');
   });
@@ -82,7 +82,7 @@ describe('primaryNavItems', () => {
       primaryNavItems(undefined, options).map((item) => item.label);
 
     const both = labelsOf({ chat: true, drive: true });
-    expect(both[both.indexOf('Explore') + 1]).toBe('Chat');
+    expect(both[both.indexOf('Home') + 1]).toBe('Assistant');
     expect(both[both.indexOf('Entities') + 1]).toBe('Drive');
 
     const driveOnly = labelsOf({ drive: true });
