@@ -373,6 +373,13 @@
   padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
 
+/* Only the top gap has to clear the language toggle; a short window gets the bottom one back. */
+@media (min-width: 640px) and (max-width: 799px) and (max-height: 860px) {
+  .auth-shell__zone {
+    padding-bottom: 16px;
+  }
+}
+
 .auth-card {
   position: relative;
   display: flex;
