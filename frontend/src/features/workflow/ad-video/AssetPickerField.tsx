@@ -24,6 +24,7 @@ interface AssetPickerFieldProps {
   onSelectPreset: (id: string) => void;
   uploadedFile: File | null;
   onUploadFile: (file: File | null) => void;
+  allowUpload?: boolean;
   allowNote?: boolean;
   noteValue?: string;
   onNoteChange?: (value: string) => void;
@@ -45,6 +46,7 @@ export function AssetPickerField({
   onSelectPreset,
   uploadedFile,
   onUploadFile,
+  allowUpload = true,
   allowNote = false,
   noteValue = '',
   onNoteChange,
@@ -137,16 +139,18 @@ export function AssetPickerField({
             >
               {t('workflow.adVideo.tabPreset')}
             </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'upload'}
-              className={mode === 'upload' ? 'pv-tab pv-tab--active' : 'pv-tab'}
-              disabled={disabled}
-              onClick={() => handleModeChange('upload')}
-            >
-              {t('workflow.adVideo.tabUpload')}
-            </button>
+            {allowUpload && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'upload'}
+                className={mode === 'upload' ? 'pv-tab pv-tab--active' : 'pv-tab'}
+                disabled={disabled}
+                onClick={() => handleModeChange('upload')}
+              >
+                {t('workflow.adVideo.tabUpload')}
+              </button>
+            )}
             {allowNote && (
               <button
                 type="button"
@@ -205,7 +209,7 @@ export function AssetPickerField({
         </div>
       )}
 
-      {mode === 'upload' && (
+      {mode === 'upload' && allowUpload && (
         <>
           <div
             className={[

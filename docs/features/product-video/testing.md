@@ -10,7 +10,7 @@ Hai upload ID khác nhau chứa cùng dữ liệu bị chặn ở bước kiểm
 
 ### PV-INPUT-02
 
-Ảnh WebP được lưu với loại `image/png` vẫn qua bước kiểm tra, được ghi nhận và sao chép vào lượt chạy với loại `image/webp`; tệp văn bản đổi tên thành PNG vẫn bị từ chối. Mỗi lý do từ chối trả đúng mã `expired_image`, `image_too_large` hoặc `invalid_image`. Khi ảnh hết hạn, biểu mẫu tự tải lại một lần và chỉ tạo một lượt chạy; hết hạn lần nữa thì báo lỗi và không tạo lượt chạy. Sửa biểu mẫu trong lúc tải lại sẽ dừng lần gửi đó. [Loại ảnh khi bắt đầu](../../../backend/modules/media/src/test/java/com/flowcortex/media/application/MediaJobsImplTest.java#L936) · [Loại ảnh khi kiểm tra](../../../backend/modules/media/src/test/java/com/flowcortex/media/application/MediaJobsImplTest.java#L969) · [Mã lỗi](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/advideo/AdVideoInputChecksTest.java#L38) · [Tự tải lại](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L192) · [Hết hạn lần nữa](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L208)
+Ảnh WebP được lưu với loại `image/png` vẫn qua bước kiểm tra, được ghi nhận và sao chép vào lượt chạy với loại `image/webp`; tệp văn bản đổi tên thành PNG vẫn bị từ chối. Mỗi lý do từ chối trả đúng mã `expired_image`, `image_too_large` hoặc `invalid_image`. Khi ảnh hết hạn, biểu mẫu tự tải lại một lần và chỉ tạo một lượt chạy; hết hạn lần nữa thì báo lỗi và không tạo lượt chạy. Sửa biểu mẫu trong lúc tải lại sẽ dừng lần gửi đó. [Loại ảnh khi bắt đầu](../../../backend/modules/media/src/test/java/com/flowcortex/media/application/MediaJobsImplTest.java#L936) · [Loại ảnh khi kiểm tra](../../../backend/modules/media/src/test/java/com/flowcortex/media/application/MediaJobsImplTest.java#L969) · [Mã lỗi](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/advideo/AdVideoInputChecksTest.java#L60) · [Tự tải lại](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L192) · [Hết hạn lần nữa](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L208)
 
 ### PV-UT-01
 
@@ -46,7 +46,7 @@ Giả lập thiếu credit ở clip đầu hoặc clip thứ hai. Kỳ vọng cl
 
 ### PV-UT-09
 
-**UC-PV-01 · Unit.** Cấu hình bước nhận `autoApprove: true` chỉ ở bước duyệt, giữ các khóa sẵn có; bản nháp không bật thì giữ nguyên cấu hình. [Cấu hình bước](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/advideo/AdVideoStepConfigSupportAutoApproveTest.java#L22)
+**UC-PV-01 · Unit.** Cấu hình bước nhận `autoApprove: true` chỉ ở bước duyệt kịch bản, giữ các khóa sẵn có; bước duyệt ảnh mở đầu (`keyframe_review`) và bản nháp không bật thì giữ nguyên cấu hình. [Cấu hình bước](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/advideo/AdVideoStepConfigSupportAutoApproveTest.java#L22) · [Không tự duyệt ảnh](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/advideo/AdVideoStepConfigSupportAutoApproveTest.java#L40)
 
 ### PV-UT-10
 
@@ -58,7 +58,15 @@ Giả lập thiếu credit ở clip đầu hoặc clip thứ hai. Kỳ vọng cl
 
 ### PV-UT-12
 
-**UC-PV-01 · Unit (worker).** Với H3, mọi ảnh của bước tạo clip đều được gửi: ảnh `firstFrameKey` hoặc ảnh đầu tiên là khung hình đầu, các ảnh còn lại là ảnh tham chiếu theo thứ tự đầu vào. Quá 9 ảnh tham chiếu, độ phân giải `768p` hoặc thời lượng vượt giới hạn của độ phân giải bị từ chối mà không gọi dịch vụ. Clip H3 cũ tạo từ nhiều ảnh không được dùng lại; dấu vân tay của yêu cầu một ảnh và của nhà cung cấp khác giữ nguyên. [Nhiều ảnh](../../../worker/tests/test_h3_adapter.py#L146) · [Khung hình đầu chỉ định](../../../worker/tests/test_h3_adapter.py#L166) · [Quá số ảnh](../../../worker/tests/test_h3_adapter.py#L199) · [Độ phân giải và thời lượng](../../../worker/tests/test_h3_adapter.py#L232) · [Từ job tới dịch vụ](../../../worker/tests/test_h3_adapter.py#L285) · [Không dùng lại clip cũ](../../../worker/tests/test_vendor_jobs.py#L97) · [Dấu vân tay giữ nguyên](../../../worker/tests/test_vendor_jobs.py#L113)
+**UC-PV-01 · Unit (worker).** Với H3, mọi ảnh của bước tạo clip đều được gửi: ảnh `firstFrameKey` hoặc ảnh đầu tiên là khung hình đầu, các ảnh còn lại là ảnh tham chiếu theo thứ tự đầu vào. Quá 9 ảnh tham chiếu, độ phân giải `768p` hoặc thời lượng vượt giới hạn của độ phân giải bị từ chối mà không gọi dịch vụ. Clip H3 cũ tạo từ nhiều ảnh không được dùng lại; dấu vân tay của yêu cầu một ảnh và của nhà cung cấp khác giữ nguyên. [Nhiều ảnh](../../../worker/tests/test_h3_adapter.py#L146) · [Khung hình đầu chỉ định](../../../worker/tests/test_h3_adapter.py#L166) · [Quá số ảnh](../../../worker/tests/test_h3_adapter.py#L199) · [Độ phân giải và thời lượng](../../../worker/tests/test_h3_adapter.py#L232) · [Từ job tới dịch vụ](../../../worker/tests/test_h3_adapter.py#L287) · [Không dùng lại clip cũ](../../../worker/tests/test_vendor_jobs.py#L97) · [Dấu vân tay giữ nguyên](../../../worker/tests/test_vendor_jobs.py#L113)
+
+### PV-UT-13
+
+**UC-PV-01 · Unit và Web slice.** Khi tải ảnh MC bị tắt, khởi chạy và kiểm tra ảnh có `mcUploadId` bị từ chối `400` trước khi đọc ảnh, hỏi giới hạn hoặc tạo lượt chạy; MC có sẵn vẫn chạy được. Phản hồi mẫu video nêu `mcUploadEnabled` ở cả hai trạng thái. [Khởi chạy](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/advideo/AdVideoServiceTest.java#L210) · [Kiểm tra ảnh](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/advideo/AdVideoInputChecksTest.java#L25) · [MC có sẵn](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/advideo/AdVideoServiceTest.java#L315) · [Phản hồi](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/web/advideo/AdVideosControllerClipAvailabilityWebTest.java#L72)
+
+### PV-UT-14
+
+**UC-PV-01 · Unit (worker).** Liên kết ảnh cho dịch vụ clip sống bằng thời gian chạy tối đa của tác vụ, tối đa 3600 giây, mặc định 600 giây; dịch vụ nhận dữ liệu ảnh thì không ký liên kết. [Theo thời gian tác vụ](../../../worker/tests/test_video_adapters.py#L756) · [Mặc định và trần](../../../worker/tests/test_storage.py#L458) · [Không ký](../../../worker/tests/test_video_adapters.py#L727)
 
 ## Component test
 
@@ -98,6 +106,14 @@ Chọn ảnh sản phẩm, chuyển sang mẫu MC và chọn bối cảnh có s�
 Mở lượt Video quảng cáo có video kết xuất. Kỳ vọng thấy tiêu đề **Lượt chạy đã hoàn tất**, nhãn trạng thái, thời gian chạy, trình phát, một nút tải thành phẩm, nút tạo video khác và đánh giá gọn. Mở **Chi tiết lượt chạy** và xác nhận chưa có bước nào được chọn, đầu vào được thu gọn. Chọn bước để đọc kịch bản, xem phân cảnh, nghe giọng đọc hoặc xem clip. Khi chuyển thẳng giữa hai cảnh có tệp cùng tên, trình phát của cảnh cũ đóng và nút xem trước tải đúng clip của cảnh mới. Các mã nội bộ phải được ẩn, kể cả khi chứa trong dữ liệu cũ hoặc xuất hiện cùng nội dung hợp lệ. Dùng phím Enter để mở rồi thu gọn bước. [Màn hình kết quả](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L2465) · [Sơ đồ trên desktop](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L2644)
 
 Kiểm tra khi cờ làm lại cảnh tắt, lượt chỉ có cảnh phải ẩn nút **Làm lại**, còn lượt có bước khớp khẩu hình vẫn cho chọn **Đồng bộ lại khẩu hình**. Khi bật cờ, chọn cảnh và kiểm tra yêu cầu làm lại cùng thao tác xác nhận credit. [Mặc định tắt](../../../frontend/src/features/workflow/ad-video/AdVideoShowcaseCard.test.tsx#L58) · [Khớp khẩu hình](../../../frontend/src/features/workflow/ad-video/AdVideoShowcaseCard.test.tsx#L70) · [Bật làm lại cảnh](../../../frontend/src/features/workflow/ad-video/AdVideoShowcaseCard.test.tsx#L82)
+
+### PV-CT-09
+
+Chọn duyệt **Tự động**. Với mẫu MC, biểu mẫu nói kịch bản được tự duyệt và lượt chạy vẫn dừng ở ảnh mở đầu; với mẫu Showroom, biểu mẫu nói video chạy liền mạch không dừng. [MC](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L547) · [Showroom](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L558)
+
+### PV-CT-10
+
+Với mẫu MC, khi phản hồi mẫu video không bật hoặc không nêu `mcUploadEnabled`, biểu mẫu chỉ có MC có sẵn và vẫn tải được ảnh bối cảnh; khi bật thì có chỗ tải ảnh MC. [Tắt hoặc thiếu](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L521) · [Bật](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L537)
 
 ## Integration test
 
