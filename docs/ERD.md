@@ -1015,7 +1015,7 @@ erDiagram
 
 Phần đầu tệp migration ghi cách hoàn tác (chỉ khi chưa có khoản mua gói nào).
 
-## Hết kỳ gói (`V2026.12.24.130`)
+## Hết kỳ gói (`V2026.12.24.150`)
 
 Không có bảng hay cột mới.
 

@@ -6,7 +6,7 @@
 --   DROP INDEX idx_credit_wallet_plan;
 --   DROP INDEX uq_credit_ledger_plan;
 --   CREATE UNIQUE INDEX uq_credit_ledger_plan ON credit_ledger (source_id, kind) WHERE kind IN ('plan', 'expiry');
---   DELETE FROM flyway_schema_history WHERE version = '2026.12.24.130';
+--   DELETE FROM flyway_schema_history WHERE version = '2026.12.24.150';
 --   COMMIT;
 -- The old index comes back only while no (source_id, kind) repeats: merge the removals of a period that has more
 -- than one first.
