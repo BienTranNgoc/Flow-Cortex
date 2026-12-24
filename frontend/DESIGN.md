@@ -361,6 +361,11 @@ Legacy `ConfirmDialog` remains exported from `@flow-cortex/ui-kit` until UI-2..U
 - Duplicate: a "Copy" text button beside Edit and Delete on each row, a "Duplicate step" button in the panel header and the `D` key; the copy is selected and announced in the polite status line.
 - Save status: one line in `ink` at the start of the step panel's action row, a polite live region that reads the saved, saving, unsaved, not-saved-fix-the-field or could-not-save state in words; a failed save adds a Retry button beside it and the typed text stays. State is never carried by colour alone.
 
+### Sections
+
+- Menu: the sidebar holds at most seven entries: Home, Explore, Chat, My space, Community, Settings and Docs. A new member page joins a section instead of adding an entry; every page keeps its own address, and the entry stays current on all addresses below its pages.
+- My space: Workflows, Assets, Entities, Drive, Runs and Trash share a `page-tabs` row above the page heading, which wraps on a phone and stays when a page fails; a tab carries the name of the page it opens. Detail pages show their breadcrumb instead of the tabs.
+- Settings: Profile, Integrations, Billing, Notifications and Wording memory share a menu: a `page-tabs` row above the page, and from 1760px, where four plan cards still fit beside it, a 12rem column at its left whose current entry is `primary` on `primary-soft`. Its pages keep their own widths but share one left edge.
 ### Chat
 
 - The chat page fills the window under the topbar: the list and the thread scroll on their own, the page does not, and no footer follows. The app menu starts as the rail on every chat page; opening it there does not change the stored choice.
