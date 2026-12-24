@@ -178,6 +178,52 @@
   margin: 0.25rem 0 0;
 }
 
+/* The start form comes first in the page; from 1024px it stands to the right of the steps. */
+.workflow-detail {
+  display: grid;
+  gap: var(--sp-5);
+  align-items: start;
+  margin-block: var(--sp-4) var(--sp-5);
+}
+
+.workflow-detail > * {
+  min-width: 0;
+}
+
+.workflow-detail > .pipeline {
+  margin: 0;
+}
+
+.workflow-detail__run {
+  padding: var(--sp-5);
+  border: 1px solid var(--card-edge);
+  border-radius: var(--radius-lg);
+  background: var(--paper-2);
+  box-shadow: var(--shadow-sm);
+}
+
+.workflow-detail__cost {
+  margin: 0 0 var(--sp-4);
+  color: var(--ink-2);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 1024px) {
+  .workflow-detail {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 26rem);
+  }
+
+  .workflow-detail > * {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .workflow-detail > .workflow-detail__run:not(:only-child) {
+    grid-column: 2;
+  }
+}
+
 .field-hint {
   color: var(--ink-3);
   font-size: 0.85rem;
