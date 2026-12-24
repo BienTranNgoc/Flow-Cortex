@@ -393,6 +393,7 @@
   "file": "File: {{name}}",
   "inputs": {
     "heading": "Inputs",
+    "previewToggle": "Preview",
     "imageAlt": "Input image {{number}}",
     "document": "Open the uploaded document",
     "loading": "Loading inputs…",

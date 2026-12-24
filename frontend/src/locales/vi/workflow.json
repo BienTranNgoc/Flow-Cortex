@@ -393,6 +393,7 @@
   "file": "Tệp: {{name}}",
   "inputs": {
     "heading": "Đầu vào",
+    "previewToggle": "Xem trước",
     "imageAlt": "Ảnh đầu vào {{number}}",
     "document": "Mở tài liệu đã tải lên",
     "loading": "Đang tải các tệp đầu vào…",

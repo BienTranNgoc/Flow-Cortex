@@ -8,6 +8,10 @@ import { useRunInputsQuery } from './useWorkflows';
 
 interface RunInputsProps {
   runId: string;
+  /** When true, collapses uploaded media behind a compact disclosure bar until opened. */
+  collapsible?: boolean;
+  /** Optional original file name shown on the collapsed disclosure summary. */
+  fileName?: string | undefined;
 }
 
 interface InputItemProps {
@@ -69,7 +73,7 @@ function InputItem({ input, imageNumber, onLoadError }: Readonly<InputItemProps>
 }
 
 /** The files the member uploaded for this run, shown above the pipeline. */
-export function RunInputs({ runId }: Readonly<RunInputsProps>) {
+export function RunInputs({ runId, collapsible = false, fileName }: Readonly<RunInputsProps>) {
   const { t } = useTranslation();
   const headingId = useId();
   const query = useRunInputsQuery(runId);
@@ -90,7 +94,7 @@ export function RunInputs({ runId }: Readonly<RunInputsProps>) {
   }
   const inputs = query.data;
   if (inputs.length === 0) {
-    return null;
+    return fileName ? <p className="run-file">{t('workflow.file', { name: fileName })}</p> : null;
   }
 
   // An expired link fails like a deleted file; renew it first, and only a link that still fails
@@ -104,26 +108,64 @@ export function RunInputs({ runId }: Readonly<RunInputsProps>) {
   };
 
   let imageNumber = 0;
+  const grid = (
+    <ul className="run-inputs-grid">
+      {inputs.map((input) => {
+        if (input.kind !== 'video' && input.kind !== 'audio') {
+          imageNumber += 1;
+        }
+        return (
+          <li
+            key={`${input.bindingKey}:${input.url}`}
+            className={`run-input run-input-${input.kind === 'audio' ? 'audio' : 'visual'}`}
+          >
+            <InputItem input={input} imageNumber={imageNumber} onLoadError={onLoadError} />
+          </li>
+        );
+      })}
+    </ul>
+  );
+
+  if (collapsible) {
+    return (
+      <section className="run-inputs run-inputs--collapsible" aria-labelledby={headingId}>
+        <details className="run-inputs-disclosure">
+          <summary className="run-inputs-summary">
+            <span className="run-inputs-summary-left">
+              <svg
+                className="run-inputs-icon"
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+              </svg>
+              <span id={headingId} className="run-inputs-summary-title">
+                {t('workflow.inputs.heading')}
+              </span>
+              {fileName && <span className="run-inputs-summary-file">{fileName}</span>}
+            </span>
+            <span className="run-inputs-summary-toggle">{t('workflow.inputs.previewToggle')}</span>
+          </summary>
+          <div className="run-inputs-disclosure-body">{grid}</div>
+        </details>
+      </section>
+    );
+  }
+
   return (
     <section className="run-inputs" aria-labelledby={headingId}>
       <h2 id={headingId} className="run-inputs-heading">
         {t('workflow.inputs.heading')}
       </h2>
-      <ul className="run-inputs-grid">
-        {inputs.map((input) => {
-          if (input.kind !== 'video' && input.kind !== 'audio') {
-            imageNumber += 1;
-          }
-          return (
-            <li
-              key={`${input.bindingKey}:${input.url}`}
-              className={`run-input run-input-${input.kind === 'audio' ? 'audio' : 'visual'}`}
-            >
-              <InputItem input={input} imageNumber={imageNumber} onLoadError={onLoadError} />
-            </li>
-          );
-        })}
-      </ul>
+      {grid}
     </section>
   );
 }
