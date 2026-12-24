@@ -78,9 +78,11 @@ def test_fingerprint_separates_model_prompt_and_image() -> None:
 
 H3_IDENTITY = VideoIdentity("h3", "minimax-h3", 5, "9:16", "480p", False)
 MINIMAX_IDENTITY = VideoIdentity("minimax", "minimax/h3-lite", 5, "9:16", "480P", False)
-# Fingerprints recorded while the h3 adapter still sent only the first image.
+# Fingerprints recorded while the h3 adapter still sent the first image as the first frame.
 OLD_H3_ONE_IMAGE = "f1ba7b072a23caa702e9eedcb9845c5362ab1e5ee644d5fe713ec20adcc388bc"
 OLD_H3_TWO_IMAGES = "7b8d95c1e6fecc8e17804b2f51fff0251eddf6a128ed9cd05fdd6710ee777d82"
+OLD_H3_TWO_IMAGES_SENT = "255b1198721e8b22b436c6a6188f71c1a05c2d519de2afcdc2ebd684e81a9ac8"
+OLD_H3_WITH_FIRST_FRAME = "bba2ab3e183d693bb985a1a977a5a03641cbcc8102b1aaef3f014db83576695e"
 OLD_MINIMAX_TWO_IMAGES = "9989f70ddf9177f99883c171e0c4a12af3301278dc2b22ccb517a94644a0ebf7"
 
 
@@ -94,33 +96,45 @@ def with_images(*images: bytes, first_frame: bytes | None = None) -> VideoReques
     )
 
 
-def test_a_multi_image_h3_ask_does_not_match_a_clip_made_from_the_first_image_only() -> None:
-    current = fingerprint(with_images(b"one", b"two"), H3_IDENTITY)
+@pytest.mark.parametrize(
+    ("images", "old"),
+    [
+        ((b"one",), OLD_H3_ONE_IMAGE),
+        ((b"one", b"two"), OLD_H3_TWO_IMAGES),
+        ((b"one", b"two"), OLD_H3_TWO_IMAGES_SENT),
+    ],
+)
+def test_an_h3_ask_does_not_match_a_clip_whose_first_image_was_the_first_frame(
+    images: tuple[bytes, ...], old: str
+) -> None:
+    current = fingerprint(with_images(*images), H3_IDENTITY)
     probes = Probes({"cgt-1": "succeeded"})
 
     picked = select_attach(
-        [candidate(fp=OLD_H3_TWO_IMAGES, vendor="h3")],
+        [candidate(fp=old, vendor="h3")],
         current,
         probes.registry("h3"),
         lambda c, status: None,
     )
 
-    assert current != OLD_H3_TWO_IMAGES
+    assert current != old
     assert picked is None
     assert probes.calls == []
 
 
 def test_other_fingerprints_keep_their_recorded_value() -> None:
-    assert fingerprint(with_images(b"one"), H3_IDENTITY) == OLD_H3_ONE_IMAGE
+    with_first_frame = with_images(b"one", b"two", first_frame=b"kf")
+    assert fingerprint(with_first_frame, H3_IDENTITY) == OLD_H3_WITH_FIRST_FRAME
     assert fingerprint(with_images(b"one", b"two"), MINIMAX_IDENTITY) == OLD_MINIMAX_TWO_IMAGES
 
 
-def test_only_a_multi_image_h3_ask_without_a_first_frame_carries_the_marker() -> None:
+def test_only_an_h3_ask_with_images_and_no_first_frame_carries_the_marker() -> None:
     def marked(request: VideoRequest, identity: VideoIdentity) -> bool:
-        return "extraImagesSent" in fingerprint_document(identity, scope(), request)
+        return "imagesSentAsReferences" in fingerprint_document(identity, scope(), request)
 
     assert marked(with_images(b"one", b"two"), H3_IDENTITY)
-    assert not marked(with_images(b"one"), H3_IDENTITY)
+    assert marked(with_images(b"one"), H3_IDENTITY)
+    assert not marked(VideoRequest("a cap", REVISION_A), H3_IDENTITY)
     assert not marked(with_images(b"one", b"two", first_frame=b"kf"), H3_IDENTITY)
     assert not marked(with_images(b"one", b"two"), MINIMAX_IDENTITY)
 
