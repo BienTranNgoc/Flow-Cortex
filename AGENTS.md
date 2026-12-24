@@ -18,11 +18,11 @@ Address the user as **"Master"** in **every** response — every single one, inc
 - When work is ready to persist, finish it, then stop and offer.
 - The `detect_changes` pre-commit gate (§4) still applies on top of this.
 
-**Branch flow — `main` is production.** `main` here maps to Xood's `production` branch, so nothing lands on it directly.
+**Branch flow — `development` → `main` (staging) → `production` (live).** A green ci on `main` deploys the staging stack and one on `production` deploys the live stack, so nothing lands on either directly.
 
-- Never push to `main` and never open a feature PR into `main` — the `pre-push` hook blocks the push; the PR base is on you.
+- Never push to `main` or `production` and never open a feature PR into them — the `pre-push` hook blocks the push; the PR base is on you.
 - New work branches off `origin/development`; push the feature branch and open the PR with `gh pr create --base development`. Check the base before creating — the GitHub default branch may still be `main`.
-- Only a release PR `development` → `main` touches production, and only when the user explicitly asks for a release.
+- Only a release PR `development` → `main` touches staging, and only a release PR `main` → `production` touches the live stack. Open either one only when the user explicitly asks for that release.
 
 ## 3. Evidence
 

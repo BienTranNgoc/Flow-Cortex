@@ -27,11 +27,11 @@ bash scripts/setup-hooks.sh
 
 This points `core.hooksPath` at `.githooks/`, activating:
 - **commit-msg** — rejects commits that are not Conventional Commits or not in English.
-- **pre-push** — blocks direct pushes to `main` / `master`.
+- **pre-push** — blocks direct pushes to `production` / `main` / `master`.
 
-Branch flow: `main` is production (maps to Xood's `production`). Branch off
+Branch flow: `main` deploys staging, `production` deploys the live stack. Branch off
 `development`, open the PR into `development` (`gh pr create --base development`);
-only `development` is merged into `main` on release.
+on release, `development` is merged into `main`, then `main` into `production`.
 
 **Windows:** line endings are pinned to LF by `.gitattributes`. If a clone made
 before it landed still has CRLF files, re-checkout once on a clean tree:
@@ -471,6 +471,51 @@ fix named in each case, when:
   hold runs whose input is raw JSON text; they display as such. `down -v` clears
   them.
 
+**Staging and live on one host.** `.github/workflows/deploy.yml` runs on the host's own
+runner once ci is green on a push. Each environment has its own checkout, `.env`, volumes
+and images:
+
+| Branch | Stack | Checkout | Overlays after `docker-compose.yml` |
+|---|---|---|---|
+| `main` | staging, `https://app.staging.<domain>` | `/home/ubuntu/flow-cortex-staging` | `compose.aws.yaml`, `compose.staging.yaml` |
+| `production` | live, `https://app.<domain>` | `/home/ubuntu/flow-cortex` | `compose.aws.yaml` |
+
+The live Caddy serves both. It passes the staging hosts to `staging-edge`, the only
+staging service on the shared network `flow-cortex-edge`; staging publishes no host port.
+
+First setup of staging, in this order:
+
+1. **DNS first.** Point the A records `app.staging.`, `admin.staging.` and
+   `media.staging.<domain>` at the host before the live stack gets this release;
+   until they resolve, its certificate requests for them fail.
+2. **Memory and disk.** With the live stack busy, `free -h` must show room for a second
+   one: compare `available` with what `docker stats --no-stream` adds up to. When memory
+   runs out, the kernel ends staging processes first (`oom_score_adj`). Check `df -h` too:
+   each stack keeps its own images and the previous set.
+3. **Live stack.** Deploy a release that has `compose.staging.yaml` to it once: that
+   creates `flow-cortex-edge`. Do not create the network by hand; compose refuses to
+   adopt it.
+4. **Checkout and `.env`.** As the runner's user, clone the repository to
+   `/home/ubuntu/flow-cortex-staging` and copy `.env.example` to `.env` there. Generate
+   every secret anew; share none with the live `.env`. Then set:
+   - `COMPOSE_FILE=docker-compose.yml:compose.aws.yaml:compose.staging.yaml`, so that a
+     command typed in that folder uses the overlays too (the workflow sets it itself);
+   - `DOMAIN=staging.<domain>`;
+   - `COMPOSE_PROFILES=` and `OLLAMA_BASE_URL=`, both empty, with hosted models instead:
+     a second local model server takes about 6 GB more memory;
+   - `EGRESS_ACL_FILE` to a copy of its own outside the checkout, and the `SPRING_MAIL_*`
+     relay;
+   - no `SPRING_PROFILES_ACTIVE=dev` line: staging is public.
+5. **Variables.** Set the repository variables `DEPLOY_URL` (`https://app.<domain>`) and
+   `STAGING_DEPLOY_URL` (`https://app.staging.<domain>`). While the one it needs is empty,
+   a deploy stops before it changes anything.
+6. Merge into `main`, or run the `deploy` workflow on `main` by hand.
+
+**When a deploy fails**, at the build, the start or the check of the URL, the workflow
+checks out the previous commit, puts its images back (kept as `:previous`) and starts them
+without a build; the run still ends red. A first deploy has nothing to go back to. Database
+migrations are not undone, so a release must leave a schema the previous one can run on.
+
 **Upgrading an existing deployment** (a host with its own `.env` and volumes, such
 as the demo server). Compare the host's `.env` with `.env.example` before pulling a
 new release: compose refuses to start **any** service while a required variable is
@@ -766,6 +811,6 @@ docker compose exec postgres psql -U flowcortex -d flowcortex -c 'DROP ROLE IF E
   `SPRING_FLYWAY_OUT_OF_ORDER=true` added to the `bootRun` environment (or to
   the `backend` service in compose): Flyway applies `.530` and anything else
   pending, then later starts no longer need the flag. Throwaway data can instead
-  be reset as in "Resetting state" (§3). Shared environments deploy from `main`,
-  which receives these migrations together in version order, so they are not
-  affected.
+  be reset as in "Resetting state" (§3). Shared environments deploy from `main`
+  and `production`, which receive these migrations together in version order, so
+  they are not affected.
