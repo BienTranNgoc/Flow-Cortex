@@ -206,7 +206,7 @@ The signed-in scale is driven by `--fs-xs` (12px), `--fs-sm` (14px), `--fs-md` /
 
 ## States
 
-Every signed-in page shows the same three states for its primary data, built from `Skeleton`, `StatusBlock` and `BusyRegion`. Loading is card or row placeholders inside a `role="status"` region with `aria-busy="true"` and the loading string as visually hidden text. A failed read is the inline `red-soft` error block with a retry that refetches the failed query. An empty or no-match list is one explaining line plus one action when an action can resolve it (Clear filters, Read the guide); system-generated lists such as Drive suggestions have no action. The session check before the shell is the one exception: a flat centred status on the page colour.
+Every signed-in page shows the same three states for its primary data, built from `Skeleton`, `StatusBlock` and `BusyRegion`. Loading is card or row placeholders inside a `role="status"` region with `aria-busy="true"` and the loading string as visually hidden text. A failed read is the inline `red-soft` error block with a retry that refetches the failed query. An empty or no-match list is one explaining line plus one action when an action can resolve it (Clear filters, Read the guide); system-generated lists such as the result history have no action. The session check before the shell is the one exception: a flat centred status on the page colour.
 
 ## Layout
 
@@ -289,7 +289,7 @@ Legacy `ConfirmDialog` remains exported from `@flow-cortex/ui-kit` until UI-2..U
 ### Help Center
 
 - Launcher: a 56px button fixed bottom-right (20px from the edges, safe-area aware), `paper-2` fill, `chrome-border` outline, fully rounded, `shadow`. It holds the headset mascot, painted only from the `nodi-*` tokens (`nodi-headset` and `nodi-earcup` belong to the launcher alone); from 640px up the label "Trợ giúp" shows beside it in `ink`. Its accessible name is "Trợ giúp" at every width, and it reports `aria-expanded`.
-- Clearance: while the widget is on, pages outside `.app-shell` gain `support-launcher-clearance` (88px) of bottom padding on `body`; inside `.app-shell` the clearance moves onto the footer, so the launcher never covers a footer control and the sticky sidebar stays pinned on bottom scroll.
+- Clearance: while the widget is on, pages outside `.app-shell` gain `support-launcher-clearance` (88px) of bottom padding on `body`; inside `.app-shell` the clearance moves onto the footer, so the launcher never covers a footer control and the sticky sidebar stays pinned on bottom scroll. The chat page has no footer: its pane keeps the clearance, except from 1440px with the rail, where the centred composer ends left of the launcher.
 - Panel: a `role="dialog"` labelled "Trung tâm trợ giúp", 400 × min(640px, 100svh − 96px), sitting above the launcher; `paper` body, `paper-2` header and tab bar with `border-subtle` dividers, `xl` radius, `shadow-lg`. It enters with `opacity` and an 8px rise over `dur-standard`. Below 640px it fills the screen with no radius and a 44px close button. Escape or the close button closes it and returns focus to the launcher.
 - Tabs: a `role="tablist"` with a roving tabindex; arrow keys, Home and End move and select. A guest sees Trang chủ and Trợ lý; a member also sees Hướng dẫn and Yêu cầu. Tabs are `control-h` pills in `ink-3`; the selected one takes `primary` on `primary-soft`.
 - Lists (Bắt đầu articles, suggested questions, guide groups, search results): full-width 44px rows in the button style, section titles in small uppercase `ink-3`.
@@ -307,20 +307,13 @@ Legacy `ConfirmDialog` remains exported from `@flow-cortex/ui-kit` until UI-2..U
 - States: loading is placeholder rows inside a `role="status"` region; a failed read is the shared error block with "Try again"; an unknown, unpublished or malformed address says the document (or version) is not available in a `paper-2` status box, with the navigation still shown.
 - Footer menu: the member footer shows one "Legal" disclosure button in its row, `control-h` tall like the GitHub link, so the footer keeps its height. Its panel opens upward, out of flow, `paper-2` with a `chrome-border` edge, `lg` radius and `shadow-lg`, at most 22rem wide and 60% of the viewport tall, and closes on Escape (focus back on the button), an outside press or a followed link. The button is absent while the index loads, when it is empty and when its request fails.
 
-### Drive (shared parts)
+### Result history (shared parts)
 
 - Button: the `btn-bg` button on `md` radius; primary is `primary` fill, danger is `red` on `red-soft`. Disabled is flat `paper-3` with `ink-4`; pressed shrinks to 0.98 except when disabled or under reduced motion.
 - Dialogs (confirm, preview): native modal `dialog`, `paper-3` fill, `line` edge, `md` radius, `shadow`, up to `min(40rem, 100vw − 2rem)` wide (confirm `min(28rem, …)`) and `min(80svh, 45rem)` tall, scrolling inside. Focus starts on the safe choice (Cancel, Close), Escape cancels and focus returns to the opener; both buttons hold while the action runs. Below 480px the buttons stack.
 - Media: an image, video or audio player from a signed link; a link that cannot load shows a dashed `line-2` "not available" panel on `paper-3` in `ink-3`.
 - Pagination: previous, numbered and next buttons (current page `primary-soft` with a `primary` edge, `aria-current="page"`), the first, last and current pages with its neighbours, `…` for longer gaps, and an optional page-size select as a field.
 - Migration notice: a `primary-soft` bar with `card-edge`, `lg` radius, a title, one sentence and a "Got it" button; announced as a status.
-
-### Drive (items and suggestions)
-
-- Sub-tabs: Text, Image, Video, Audio as wrapping buttons (selected `primary-soft` with a `primary` edge, roving focus, arrow keys, Home and End), with the add button as a `primary` button at the end of the row.
-- Cards: `paper-2` fill, `card-edge` edge, `shadow-sm`, `lg` radius, in a grid of `repeat(auto-fill, minmax(min(100%, 15rem), 1fr))`; name in `ink`, text start in `ink-2` clamped to four lines, role, source, date and size in `ink-3`; Open, Edit and Delete (danger) buttons at the foot. A kept suggestion's button reads "Kept" and holds.
-- Forms and dialogs: native modal on `paper-3`; fields are `input-bg` with an `input-border` edge, `red` edge and message when refused; the text counter is `ink-3` and turns `red` over the limit; refusals with no field of their own show as one `red` on `red-soft` message above the buttons. An upload shows "Sending n%" with a determinate progress, then "Saving to Drive…" with an indeterminate one while Cancel holds.
-- Controls keep `control-h`, and `hit-min` on coarse pointers or below 1024px.
 
 ### Workflow builder
 
@@ -361,6 +354,16 @@ Legacy `ConfirmDialog` remains exported from `@flow-cortex/ui-kit` until UI-2..U
 - Duplicate: a "Copy" text button beside Edit and Delete on each row, a "Duplicate step" button in the panel header and the `D` key; the copy is selected and announced in the polite status line.
 - Save status: one line in `ink` at the start of the step panel's action row, a polite live region that reads the saved, saving, unsaved, not-saved-fix-the-field or could-not-save state in words; a failed save adds a Retry button beside it and the typed text stays. State is never carried by colour alone.
 
+### Sections
+
+- Menu: the sidebar holds at most seven entries: Home, Explore, Chat, My space, Community, Settings and Docs. A new member page joins a section instead of adding an entry; every page keeps its own address, and the entry stays current on all addresses below its pages.
+- My space: Workflows, Library, Entities, Runs and Trash share a `page-tabs` row above the page heading, which wraps on a phone and stays when a page fails; a tab carries the name of the page it opens. Detail pages show their breadcrumb instead of the tabs.
+- Settings: Profile, Integrations, Billing, Notifications and Wording memory share a menu: a `page-tabs` row above the page, and from 1760px, where four plan cards still fit beside it, a 12rem column at its left whose current entry is `primary` on `primary-soft`. Its pages keep their own widths but share one left edge.
+### Chat
+
+- The chat page fills the window under the topbar: the list and the thread scroll on their own, the page does not, and no footer follows. The app menu starts as the rail on every chat page; opening it there does not change the stored choice.
+- The composer is one box: its border and `focus-ring` belong to the box, never to the text area inside it. An icon in a button keeps a gap from its label.
+
 ### Home
 
 - Hero: centred layout with `NodiAvatar`, personalized greeting (`33px` from 768px, `24px` below), lede, and a `795px` central stage. When `chat` is enabled, a flat segmented `Agents | Tools` pill switch (`primary` sliding fill, `transform` only) toggles between the embedded chat `Composer` (creates a conversation and navigates to `/chat/:id`) and the `Tools` panel (`paper-2`, `card-edge`, roving-tabindex category tabs, 2-column tool grid); when `chat` is off, the `Tools` panel renders directly with the primary `/workflows` CTA.
@@ -373,7 +376,8 @@ Legacy `ConfirmDialog` remains exported from `@flow-cortex/ui-kit` until UI-2..U
 
 - Page: as wide as `--content-max` and centred, like the Workflows list. Tabs are a row of buttons on a `card-edge` rule, the selected one with a `primary` underline and `ink` text; a count sits beside each label in a `paper-3` pill.
 - Toolbar: a `paper-2` bar with a `card-edge` edge and `md` radius holding the search field and the order select. The search field grows from a 240px basis (the Workflows list toolbar's value) and wraps above the select on a narrow screen.
-- Chips: `control-h` tall, fully rounded, `card-edge` edge; pressed is a `primary` fill with `primary-foreground` text.
+- Chips: one row by what a member wants to make (All, Video, Audio, Documents, Text), one pressed at a time, never the names of steps; a job no published workflow does is left out. `control-h` tall, fully rounded, `card-edge` edge; pressed is a `primary` fill with `primary-foreground` text.
+- For you: the row shows only when it has three cards to fill it.
 - Cards: `paper-2` fill, `card-edge` edge, `shadow-sm`, `lg` radius, in a grid of `repeat(auto-fill, minmax(min(100%, 280px), 1fr))`, so a narrow screen stacks them. A focused card takes `focus-ring`.
 
 ### Integrations

@@ -969,8 +969,12 @@
       "placeholder": "Search by name…"
     },
     "filters": {
-      "legend": "Filter by step type",
-      "chip": "{{label}} ({{count}})"
+      "legend": "Filter by what you want to make",
+      "all": "All",
+      "video": "Video",
+      "audio": "Audio",
+      "documents": "Documents",
+      "text": "Text"
     },
     "sort": {
       "label": "Order",

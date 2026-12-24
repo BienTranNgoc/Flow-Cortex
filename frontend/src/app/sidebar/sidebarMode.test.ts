@@ -1,6 +1,12 @@
 import { act, renderHook } from '@testing-library/react';
 import { stubMatchMedia } from '../../test/matchMedia';
-import { parseSidebarMode, SIDEBAR_MODE_KEY, useIsDesktop, useSidebarMode } from './sidebarMode';
+import {
+  parseSidebarMode,
+  SIDEBAR_MODE_KEY,
+  useIsDesktop,
+  useShownSidebarMode,
+  useSidebarMode,
+} from './sidebarMode';
 
 describe('parseSidebarMode', () => {
   it.each([
@@ -11,6 +17,29 @@ describe('parseSidebarMode', () => {
     ['', 'pinned'],
   ] as const)('reads %j as %s', (raw, expected) => {
     expect(parseSidebarMode(raw)).toBe(expected);
+  });
+});
+
+describe('useShownSidebarMode', () => {
+  it.each(['/chat', '/chat/c1', '/chat/history'])('starts as the rail on %s', (pathname) => {
+    const { result } = renderHook(() => useShownSidebarMode('pinned', pathname));
+
+    expect(result.current.shown).toBe('rail');
+  });
+
+  it('keeps a toggle made in chat out of the other pages', () => {
+    const { result, rerender } = renderHook(
+      ({ pathname }) => useShownSidebarMode('pinned', pathname),
+      { initialProps: { pathname: '/chat' } },
+    );
+    act(() => result.current.toggleInChat());
+    expect(result.current.shown).toBe('pinned');
+    act(() => result.current.toggleInChat());
+
+    rerender({ pathname: '/chatter' });
+    expect(result.current.shown).toBe('pinned');
+    rerender({ pathname: '/chat/c1' });
+    expect(result.current.shown).toBe('rail');
   });
 });
 

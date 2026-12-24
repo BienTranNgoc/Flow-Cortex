@@ -1,8 +1,8 @@
 import { CaretDown, type Icon } from '@phosphor-icons/react';
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NavLink, useLocation } from 'react-router-dom';
-import { DOCS_ICON, DOCS_SUB_ITEMS, primaryNavGroups } from './navItems';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import { DOCS_ICON, DOCS_SUB_ITEMS, matchesPath, primaryNavGroups } from './navItems';
 import { useFeatures } from '../useFeatures';
 import './Sidebar.css';
 
@@ -18,7 +18,7 @@ interface EntryProps {
   readonly label: string;
   readonly icon: Icon;
   readonly rail: boolean;
-  readonly end?: boolean | undefined;
+  readonly isActive: boolean;
   readonly onNavigate?: (() => void) | undefined;
 }
 
@@ -27,42 +27,36 @@ function Entry({
   label,
   icon: EntryIcon,
   rail,
-  end = false,
+  isActive,
   onNavigate,
 }: Readonly<EntryProps>) {
   return (
-    <NavLink
+    <Link
       to={to}
-      end={end}
       onClick={onNavigate}
-      className={({ isActive }) =>
-        isActive ? 'sidebar-nav__link is-current' : 'sidebar-nav__link'
-      }
+      className={isActive ? 'sidebar-nav__link is-current' : 'sidebar-nav__link'}
+      aria-current={isActive ? 'page' : undefined}
     >
-      {({ isActive }) => (
-        <>
-          <EntryIcon
-            className="sidebar-nav__icon"
-            size={20}
-            weight={isActive ? 'fill' : 'regular'}
-            aria-hidden="true"
-          />
-          <span className="sidebar-nav__label">{label}</span>
-          {rail && (
-            <span className="sidebar-nav__tip" aria-hidden="true">
-              {label}
-            </span>
-          )}
-        </>
+      <EntryIcon
+        className="sidebar-nav__icon"
+        size={20}
+        weight={isActive ? 'fill' : 'regular'}
+        aria-hidden="true"
+      />
+      <span className="sidebar-nav__label">{label}</span>
+      {rail && (
+        <span className="sidebar-nav__tip" aria-hidden="true">
+          {label}
+        </span>
       )}
-    </NavLink>
+    </Link>
   );
 }
 
 export function SidebarNav({ rail, onNavigate }: Readonly<SidebarNavProps>) {
   const { t } = useTranslation();
   const { pathname } = useLocation();
-  const { chat, trash, community } = useFeatures();
+  const { chat, community } = useFeatures();
   const onDocs = pathname.startsWith('/docs');
   const [docsOpen, setDocsOpen] = useState(onDocs);
   const docsListId = useId();
@@ -73,7 +67,7 @@ export function SidebarNav({ rail, onNavigate }: Readonly<SidebarNavProps>) {
 
   const DocsIcon = DOCS_ICON;
   const docsLabel = t('common.nav.docs');
-  const groups = primaryNavGroups(t, { chat, trash, community });
+  const groups = primaryNavGroups(t, { chat, community });
 
   return (
     <nav className="sidebar-nav" aria-label={t('common.nav.label')}>
@@ -88,7 +82,7 @@ export function SidebarNav({ rail, onNavigate }: Readonly<SidebarNavProps>) {
                   to={item.to}
                   label={item.label}
                   icon={item.icon}
-                  end={item.end}
+                  isActive={matchesPath(pathname, item.paths)}
                   rail={rail}
                   onNavigate={onNavigate}
                 />
@@ -101,6 +95,7 @@ export function SidebarNav({ rail, onNavigate }: Readonly<SidebarNavProps>) {
                     to="/docs"
                     label={docsLabel}
                     icon={DOCS_ICON}
+                    isActive={onDocs}
                     rail
                     onNavigate={onNavigate}
                   />
