@@ -55,6 +55,12 @@ const memberTextPairs: [string, string][] = [
   ['auth-accent', 'auth-card'],
   ['auth-on-ocean', 'auth-google'],
   ['auth-ink-4', 'auth-field'],
+  ['auth-on-ocean', 'auth-noel-night'],
+  ['auth-on-ocean', 'auth-noel-dusk'],
+  ['auth-on-ocean', 'auth-tet-red'],
+  ['auth-on-ocean', 'auth-tet-deep'],
+  ['auth-tet-gold-light', 'auth-tet-red'],
+  ['auth-tet-gold-light', 'auth-tet-deep'],
 ];
 
 const compositeTextPairs: [string, string, number, string][] = [
@@ -62,6 +68,9 @@ const compositeTextPairs: [string, string, number, string][] = [
   ['auth-on-ocean', 'auth-glass-dark', 45, 'auth-ocean'],
   ['auth-accent', 'auth-card', 90, 'auth-ink'],
   ['auth-ink-3', 'auth-card', 90, 'auth-ink'],
+  // The greeting can reach the soft circle behind the banner mascot.
+  ['auth-on-ocean', 'auth-on-ocean', 7, 'auth-noel-dusk'],
+  ['auth-on-ocean', 'auth-on-ocean', 7, 'auth-tet-red'],
 ];
 
 const compositeBorderPairs: [string, number, string][] = [

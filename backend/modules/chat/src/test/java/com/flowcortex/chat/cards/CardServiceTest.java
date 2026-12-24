@@ -23,6 +23,7 @@ import com.flowcortex.media.api.UploadRejectedException;
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.workflow.api.AdVideoDraft;
 import com.flowcortex.workflow.api.AdVideoRuns;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.api.WorkflowEstimateView;
 import com.flowcortex.workflow.api.WorkflowEstimates;
@@ -126,6 +127,46 @@ class CardServiceTest {
 
         assertThat(refusal().code()).isEqualTo("chat-card-expired");
         assertNoRunStarted();
+    }
+
+    private static String adVideoCard(UUID workflowId, String state) {
+        return "{\"type\":\"ad_video\",\"workflowId\":\"" + workflowId + "\"," + state
+                + ",\"uploads\":[{\"uploadId\":\"" + UUID.randomUUID() + "\",\"fileName\":\"a.png\"}],"
+                + "\"adVideo\":{\"productName\":\"Lamp\",\"description\":\"A desk lamp\"},"
+                + "\"expiresAt\":\"2026-12-07T10:20:00Z\",\"estimate\":{\"totalCredits\":12,\"steps\":[]}}";
+    }
+
+    @Test
+    void aStoredMcVideoCardIsRefusedBeforeAnythingIsPricedStoredOrStarted() {
+        storedCard(adVideoCard(AdVideoWorkflow.MC_ID, "\"state\":\"pending\""));
+
+        ChatProblemException problem = refusal();
+
+        assertThat(problem.status()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(problem.code()).isEqualTo("chat-card-expired");
+        assertNoRunStarted();
+        verify(adVideoRuns, never()).start(any(), any(), any(), anyBoolean(), any());
+        verify(estimates, never()).estimateOf(any(), any());
+        verify(cards, never()).amendOpen(any(), any());
+    }
+
+    @Test
+    void anMcVideoCardThatAlreadyStartedStillAnswersItsRun() {
+        storedCard(adVideoCard(AdVideoWorkflow.MC_ID, "\"state\":\"started\",\"runId\":\"" + runId + "\""));
+
+        assertThat(service.confirm(owner, conversation, message, NO_EDITS).runId()).isEqualTo(runId);
+        verify(adVideoRuns, never()).start(any(), any(), any(), anyBoolean(), any());
+    }
+
+    @Test
+    void aShowroomVideoCardStillStartsItsRun() {
+        storedCard(adVideoCard(AdVideoWorkflow.ID, "\"state\":\"pending\""));
+        when(estimates.estimateOf(owner, AdVideoWorkflow.ID)).thenReturn(estimate(12));
+        when(adVideoRuns.start(eq(owner), any(AdVideoDraft.class), anyList(), eq(false),
+                eq("chat-card:" + message))).thenReturn(new RunView(runId, AdVideoWorkflow.ID, owner, "running", null,
+                        null, NOW, null, List.of()));
+
+        assertThat(service.confirm(owner, conversation, message, NO_EDITS).runId()).isEqualTo(runId);
     }
 
     @Test

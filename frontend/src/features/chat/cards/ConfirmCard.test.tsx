@@ -134,6 +134,24 @@ describe('ConfirmCard', () => {
     });
   });
 
+  it.each([
+    [0, false],
+    [1, true],
+    [2, true],
+    [3, true],
+    [4, false],
+  ])('an Ad Video card with %i images has Run enabled: %s', async (count, enabled) => {
+    stubApi({});
+    const uploads = Array.from({ length: count }, (_, i) => ({ uploadId: `u${i}`, fileName: `cup-${i}.png` }));
+    const product = { ...VIDEO_CARD.product, description: 'Slow-drip Vietnamese coffee' };
+    const { queryClient } = renderCard({ ...VIDEO_CARD, uploads, product });
+    await settled(queryClient);
+
+    const run = screen.getByRole('button', { name: 'Run' });
+    if (enabled) expect(run).toBeEnabled();
+    else expect(run).toBeDisabled();
+  });
+
   it('shows the total and what each step costs for a priced card', async () => {
     stubApi({});
     const { queryClient } = renderCard(PRICED_CARD);

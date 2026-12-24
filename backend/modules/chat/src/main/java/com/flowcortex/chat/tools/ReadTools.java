@@ -1,6 +1,7 @@
 package com.flowcortex.chat.tools;
 
 import com.flowcortex.shared.web.NotFoundException;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.api.ChatWorkflowView;
 import com.flowcortex.workflow.api.InputField;
 import com.flowcortex.workflow.api.RunHistoryService;
@@ -70,12 +71,16 @@ final class ReadTools {
         switch (workflow.get().inputKind()) {
             case "form" -> workflow.get().inputFields().forEach(field -> formField(inputs, field));
             case "image" -> input(inputs, "images", "image", true, "1 to " + ChatTools.MAX_IMAGES
-                    + " images the member attaches to their message; they are used automatically.");
+                    + " images; the latest ones the member attached in the conversation are used automatically.");
             case "document" -> input(inputs, "document", "file", true, "One PDF, DOCX or XLSX file. It cannot be "
                     + "attached in chat: the member starts this workflow from its own page.");
             case "ad_video" -> {
                 input(inputs, "images", "image", true, "1 to " + ChatTools.MAX_AD_VIDEO_IMAGES
-                        + " product images the member attaches to their message; they are used automatically.");
+                        + (AdVideoWorkflow.MC_ID.equals(workflow.get().id())
+                                ? " product images. MC videos cannot be started from chat yet: the member starts this "
+                                        + "workflow from its own page."
+                                : " product images; the latest ones the member attached in the conversation are used "
+                                        + "automatically."));
                 input(inputs, "productName", "text", true, "The product name, up to " + MAX_PRODUCT_NAME_CHARS
                         + " characters.");
                 input(inputs, "description", "text", true, "What the product is, up to " + MAX_DESCRIPTION_CHARS

@@ -26,6 +26,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -712,5 +713,85 @@ class ChatCardsIT extends ChatItSupport {
         assertThat(stub.requests).hasSize(1);
         assertThat(runsOf(owner)).isZero();
         assertThat(((LlmTurn.User) stub.requests.get(0).turns().getLast()).text()).contains("cup.png");
+    }
+
+    private static List<Att> photos(String... names) {
+        return Stream.of(names).map(name -> new Att(UUID.randomUUID(), name)).toList();
+    }
+
+    private void say(String token, UUID conversation, String words, List<Att> attachments) {
+        UUID answer = restTemplate.exchange(BASE + "/" + conversation + "/messages", HttpMethod.POST,
+                new HttpEntity<>(new SendRequest(words, attachments),
+                        idempotent(token, UUID.randomUUID().toString())), Sent.class).getBody().assistantMessageId();
+        await().atMost(WAIT).untilAsserted(() -> assertThat(status(answer)).isEqualTo("done"));
+        await().atMost(WAIT).until(runner::idle);
+    }
+
+    private void sayAndPropose(String token, UUID conversation, String words, List<Att> attachments) {
+        stub.script(new LlmChatOutcome.Finished("stub", 4, 2, List.of(new LlmChatOutcome.ToolCall("propose_run",
+                "{\"workflowId\":\"" + imageWorkflow.id() + "\"}", "sig-1"))));
+        say(token, conversation, words, attachments);
+    }
+
+    private UUID seedWithPhotos(UUID conversation, int seq, String role) {
+        UUID id = seedMessage(conversation, seq, role, "look", "done");
+        jdbcTemplate.update("UPDATE chat_message SET payload = ?::jsonb WHERE id = ?",
+                JSON.writeValueAsString(Map.of("attachments", photos("seeded.png"))), id);
+        return id;
+    }
+
+    private List<String> imagesOfTheNewestCard(UUID conversation) {
+        return jdbcTemplate.queryForList("SELECT u.image->>'uploadId' FROM (SELECT payload FROM chat_message "
+                + "WHERE conversation_id = ? AND kind = 'card' ORDER BY seq DESC LIMIT 1) card, "
+                + "jsonb_array_elements(card.payload->'uploads') WITH ORDINALITY AS u(image, n) "
+                + "ORDER BY u.n", String.class, conversation);
+    }
+
+    @Test
+    void aTextAnswerKeepsThePhotosSentBeforeItAndNewPhotosReplaceThem() {
+        workflows();
+        UserView owner = fundedMember("card-earlier-photos", 1000);
+        String token = login(owner.email());
+        UUID conversation = conversation(owner.id(), "Thread");
+        List<Att> first = photos("a.png", "b.png", "c.png");
+        List<Att> second = photos("d.png");
+
+        say(token, conversation, "make a clip", first);
+        sayAndPropose(token, conversation, "the blue one", null);
+        assertThat(imagesOfTheNewestCard(conversation))
+                .containsExactlyElementsOf(first.stream().map(photo -> photo.uploadId().toString()).toList());
+
+        sayAndPropose(token, conversation, "use this instead", second);
+        assertThat(imagesOfTheNewestCard(conversation))
+                .containsExactly(second.getFirst().uploadId().toString());
+    }
+
+    @Test
+    void replacedForeignAssistantAndOlderThanTheWindowPhotosNeverReachACard() {
+        workflows();
+        UserView owner = fundedMember("card-no-photos", 1000);
+        String token = login(owner.email());
+        seedWithPhotos(conversation(owner.id(), "Another thread"), 1, "user");
+        UUID replaced = conversation(owner.id(), "Replaced");
+        replace(seedWithPhotos(replaced, 1, "user"));
+        seedWithPhotos(replaced, 2, "assistant");
+        UUID outside = conversation(owner.id(), "Outside the window");
+        UUID inside = conversation(owner.id(), "Last of the window");
+        seedWithPhotos(outside, 1, "user");
+        seedWithPhotos(inside, 1, "user");
+        for (int seq = 2; seq <= 20; seq++) {
+            seedMessage(outside, seq, seq % 2 == 0 ? "assistant" : "user", "words", "done");
+            if (seq < 20) {
+                seedMessage(inside, seq, seq % 2 == 0 ? "assistant" : "user", "words", "done");
+            }
+        }
+
+        for (UUID conversation : List.of(replaced, outside, inside)) {
+            sayAndPropose(token, conversation, "go on", null);
+        }
+
+        assertThat(imagesOfTheNewestCard(replaced)).isEmpty();
+        assertThat(imagesOfTheNewestCard(outside)).isEmpty();
+        assertThat(imagesOfTheNewestCard(inside)).hasSize(1);
     }
 }

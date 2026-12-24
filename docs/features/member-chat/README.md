@@ -71,6 +71,12 @@ Phần học chạy khi `flowcortex.chat.memory.enabled` bật (mặc định t�
 
 [Nguồn PlantUML](diagrams/source/run-activity.puml) · [Kiểm thử](testing.md)
 
+## Thẻ chạy do trợ lý đề xuất
+
+- **Ảnh được dùng** — Ảnh của tin đang được trả lời; tin đó không có ảnh thì lấy ảnh của tin mới nhất có ảnh mà thành viên đã gửi, trong 20 tin gần nhất mô hình nhìn thấy. Thành viên trả lời thêm bằng chữ không phải đính kèm lại. Tin đã thay thế và cuộc trò chuyện khác không được dùng.
+- **Số ảnh** — Ad Video nhận 1 đến 3 ảnh, quy trình ảnh khác nhận 1 đến 10. Nút "Chạy" chỉ bật khi đủ ảnh.
+- **Ad Video MC** — Chưa bắt đầu được từ trò chuyện. Trợ lý nói rõ và chỉ thành viên tới trang của quy trình. Thẻ MC đã lưu từ trước bị từ chối với `409` `chat-card-expired`, không tạo lượt chạy và không trừ Credit; "Hỏi lại" đưa thành viên về câu trả lời đó.
+
 ## UC-CHAT-07 — Quản trị viên đọc cuộc trò chuyện có kiểm soát
 
 - **Điều kiện** — Cờ `FLOWCORTEX_CHAT_ADMIN_LOG_ENABLED` bật (mặc định tắt; khi tắt API trả `503` `chat-log-disabled`) và người gọi có quyền `chat.conversation.view`. Quyền này không được gán sẵn cho vai trò nào; vai trò quản trị tối cao có mọi quyền nên vẫn đọc được khi cờ bật.
