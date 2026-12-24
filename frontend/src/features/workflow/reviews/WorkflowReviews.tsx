@@ -13,6 +13,7 @@ import { useModalDialog } from '../../../lib/useModalDialog';
 import type { WorkflowSlotProps } from '../detailSlots/slotProps';
 import { ReviewForm } from './ReviewForm';
 import { ReviewImages, ReviewItem, Stars } from './ReviewItem';
+import { useBackdropClose } from './useBackdropClose';
 import { useDeleteReview, useMyReview, useReviewList, useReviewSummary } from './useReviews';
 import { useWorkflowQuery } from '../useWorkflows';
 import './reviews.css';
@@ -154,8 +155,7 @@ function ReviewsModal({ open, onClose, ...content }: Readonly<ReviewsModalProps>
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useModalDialog(open, closeRef);
-  // Text selected in the form and released on the backdrop also ends in a click on the dialog; it must not close.
-  const pressedBackdrop = useRef(false);
+  useBackdropClose(dialogRef, onClose);
 
   return (
     <dialog
@@ -171,12 +171,6 @@ function ReviewsModal({ open, onClose, ...content }: Readonly<ReviewsModalProps>
       // A browser may close the dialog on a repeated Escape despite `preventDefault`.
       onClose={(event) => {
         if (open && event.target === event.currentTarget) onClose();
-      }}
-      onPointerDown={(event) => {
-        pressedBackdrop.current = event.target === event.currentTarget;
-      }}
-      onClick={(event) => {
-        if (pressedBackdrop.current && event.target === event.currentTarget) onClose();
       }}
     >
       {open && (

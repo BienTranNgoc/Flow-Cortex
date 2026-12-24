@@ -3,6 +3,7 @@ import { CaretLeft, CaretRight, X } from '@phosphor-icons/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModalDialog } from '../../../lib/useModalDialog';
+import { useBackdropClose } from './useBackdropClose';
 
 interface ReviewLightboxProps {
   readonly images: readonly ReviewImageResponse[];
@@ -22,12 +23,23 @@ export function ReviewLightbox({
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useModalDialog(open, closeRef);
-  // A drag from the content to the backdrop also ends in a click on the dialog; it must not close.
-  const pressedBackdrop = useRef(false);
+  useBackdropClose(dialogRef, onClose);
 
   useEffect(() => {
     setIndex(initialIndex);
   }, [initialIndex, open]);
+
+  const count = images.length;
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog || count < 2) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'ArrowLeft') setIndex((prev) => (prev - 1 + count) % count);
+      else if (event.key === 'ArrowRight') setIndex((prev) => (prev + 1) % count);
+    };
+    dialog.addEventListener('keydown', onKeyDown);
+    return () => dialog.removeEventListener('keydown', onKeyDown);
+  }, [dialogRef, count]);
 
   const current = images[index] ?? images[0];
 
@@ -48,17 +60,6 @@ export function ReviewLightbox({
       // A browser may close the dialog on a repeated Escape despite `preventDefault`.
       onClose={(event) => {
         if (open && event.target === event.currentTarget) onClose();
-      }}
-      onPointerDown={(event) => {
-        pressedBackdrop.current = event.target === event.currentTarget;
-      }}
-      onClick={(event) => {
-        if (pressedBackdrop.current && event.target === event.currentTarget) onClose();
-      }}
-      onKeyDown={(event) => {
-        if (images.length < 2) return;
-        if (event.key === 'ArrowLeft') step(-1);
-        else if (event.key === 'ArrowRight') step(1);
       }}
     >
       {open && current && (
