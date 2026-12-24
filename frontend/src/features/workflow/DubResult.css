@@ -12,6 +12,11 @@
   margin-top: 0;
 }
 
+/* Keeps "Download video" on the first screen under a portrait video. */
+.dub-result-video .video-player-element {
+  max-height: min(480px, 55dvh);
+}
+
 .dub-result-video .video-download-btn {
   justify-content: center;
 }
