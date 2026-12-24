@@ -678,6 +678,8 @@
     "approvalManual": "Manual",
     "approvalAuto": "Auto-approve",
     "approvalAutoHint": "Automatically approves the script checkpoint so the video runs end to end without pausing.",
+    "approvalAutoHintMc": "The script is approved automatically. The run still stops at the opening picture for your approval.",
+    "approvalAutoMc": "Auto-approve script, review opening picture",
     "tabPreset": "Presets",
     "tabUpload": "Upload",
     "tabNote": "Describe",
@@ -717,7 +719,9 @@
         "sceneNote": "Background description"
       },
       "issues": {
-        "invalid_image": "{{target}} is invalid or has expired. Choose the image again.",
+        "invalid_image": "{{target}} is not a valid JPG, PNG or WebP image. Choose another image.",
+        "expired_image": "{{target}} has expired. Choose the image again.",
+        "image_too_large": "{{target}} is larger than 25 megapixels. Choose a smaller image.",
         "duplicate_image": "{{target}} duplicates {{related}}.",
         "product_mismatch": "The image appears to show a different kind of product.",
         "product_unclear": "The product is hard to identify in the image. Consider using a clearer photo.",

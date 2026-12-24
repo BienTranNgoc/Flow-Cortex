@@ -132,7 +132,8 @@ public class TurnRunner {
                     memberBlock(job), profiles.declarations(SURFACE), properties.maxOutputTokens(),
                     properties.thinkingBudget());
             ToolContext context = new ToolContext(job.ownerId(), job.conversationId(), Attachments.fromPayload(
-                    jsonMapper, store.payloadAt(job.conversationId(), job.userSeq())));
+                    jsonMapper, store.latestAttachments(job.conversationId(), job.userSeq(),
+                            ChatPromptBuilder.WINDOW)));
             int maxRounds = Math.min(profiles.profile(SURFACE).maxRounds(), properties.maxToolRounds());
             ToolRounds.Result result = ToolRounds.run(usage, request, tools, decider, SURFACE, context, listener,
                     maxRounds, listener::startNewRound);

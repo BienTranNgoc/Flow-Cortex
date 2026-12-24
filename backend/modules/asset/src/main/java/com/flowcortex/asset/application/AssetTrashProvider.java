@@ -20,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The Trash side of library assets. Restore clears the Trash mark; purge deletes the row and its tags, never the
- * stored file, and hands an upload asset's copy back to the run-input retention after commit.
+ * stored file itself, and after commit hands a run input's copy or a direct upload's file back to expiry.
  *
  * <p>Rank 100 puts assets after every type whose purge removes entity parts or other rows that name an asset.
  */
@@ -34,6 +34,7 @@ class AssetTrashProvider implements TrashProvider {
     private static final Logger LOG = LoggerFactory.getLogger(AssetTrashProvider.class);
     private static final int PURGE_RANK = 100;
     private static final String SOURCE_UPLOAD = "upload";
+    private static final String SOURCE_LIBRARY = "library";
 
     private final AssetTrashStore store;
     private final AssetUsage usage;
@@ -88,14 +89,16 @@ class AssetTrashProvider implements TrashProvider {
             return new PurgeOutcome.Blocked(IN_USE);
         }
         boolean upload = SOURCE_UPLOAD.equals(asset.source());
-        SourceType registration = upload ? SourceType.RUN_INPUTS : SourceType.RUN_OUTPUTS;
-        if (store.registrationPending(asset.runId(), registration)) {
+        boolean direct = SOURCE_LIBRARY.equals(asset.source());
+        // A direct upload belongs to no run, so no registration can insert it again.
+        if (!direct && store.registrationPending(asset.runId(),
+                upload ? SourceType.RUN_INPUTS : SourceType.RUN_OUTPUTS)) {
             LOG.info("asset.trash outcome=purge_blocked assetId={} spaceId={} code=registering", asset.id(),
                     asset.spaceId());
             return new PurgeOutcome.Blocked(REGISTERING);
         }
         store.delete(asset.id());
-        if (upload) {
+        if (upload || direct) {
             events.publishEvent(new AssetFileReleaseRequested(asset.id(), asset.bucket(), asset.objectKey()));
         }
         LOG.info("asset.trash outcome=purged assetId={} spaceId={}", asset.id(), asset.spaceId());
