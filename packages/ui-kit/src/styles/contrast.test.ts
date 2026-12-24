@@ -41,6 +41,8 @@ const textPairs: [string, string][] = [
   ]),
   ['primary-foreground', 'primary'],
   ['primary-foreground', 'primary-hover'],
+  ['red-foreground', 'red'],
+  ['red-foreground', 'red-hover'],
   ['input-placeholder', 'input-bg'],
   ['input-text', 'input-bg'],
   ['red', 'paper'],

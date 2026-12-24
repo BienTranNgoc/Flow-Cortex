@@ -359,14 +359,33 @@ class CardServiceTest {
         when(cards.markStarted(eq(message), eq(runId), anyString())).thenReturn(0);
         assertThat(service.confirm(owner, conversation, message, NO_EDITS).runId()).isEqualTo(runId);
 
-        // When upload is rejected, card is marked images-expired
+        // When the upload is gone, card is marked images-expired
         when(runs.startRun(eq(owner), eq(workflow), isNull(), isNull(), eq(List.of(upload1)), eq("pic.png"),
                 eq(false), eq("chat-card:" + message)))
-                .thenThrow(new UploadRejectedException("uploads", new LocalizedMessage("media.expired")));
+                .thenThrow(new UploadRejectedException("uploadIds", new LocalizedMessage("upload.again")));
         when(cards.markImagesExpired(message)).thenReturn(1, 0);
 
         assertThat(refusal().code()).isEqualTo("chat-card-images-expired");
         assertThat(refusal().code()).isEqualTo("chat-card-images-expired");
+    }
+
+    @Test
+    void anImageRefusedForItsContentAnswersInvalidWithTheReasonAndKeepsTheCardState() {
+        UUID upload = UUID.randomUUID();
+        storedCard("{\"type\":\"run\",\"workflowId\":\"" + workflow + "\",\"state\":\"pending\","
+                + "\"uploads\":[{\"uploadId\":\"" + upload + "\",\"fileName\":\"pic.png\","
+                + "\"contentType\":\"image/png\"}]}");
+        LocalizedMessage reason = new LocalizedMessage("upload.invalidImage", ".jpg, .jpeg, .png, .webp");
+        when(runs.startRun(eq(owner), eq(workflow), isNull(), isNull(), eq(List.of(upload)), eq("pic.png"),
+                eq(false), eq("chat-card:" + message)))
+                .thenThrow(new UploadRejectedException("uploadIds", reason));
+
+        ChatProblemException problem = refusal();
+
+        assertThat(problem.status()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(problem.code()).isEqualTo("chat-card-invalid");
+        assertThat(problem.fieldErrors()).containsOnlyKeys("attachments").containsEntry("attachments", reason);
+        verify(cards, never()).markImagesExpired(any());
     }
 
     @Test

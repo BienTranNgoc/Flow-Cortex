@@ -2215,6 +2215,85 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/auth-look/periods/{id}:
+    put:
+      tags:
+      - admin-auth-look-controller
+      operationId: updateAuthLookPeriod
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthLookPeriodUpdate"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAuthLook"
+        "404":
+          description: not-found (unknown id)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: auth_look_stale or _not_editable or _overlap
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: auth_look_end_past and other time refusals
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    delete:
+      tags:
+      - admin-auth-look-controller
+      operationId: deleteAuthLookPeriod
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: version
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAuthLook"
+        "404":
+          description: not-found (unknown id)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: auth_look_stale or auth_look_not_editable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/admin/ai/text-prices:
     get:
       tags:
@@ -9564,6 +9643,73 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PageViewAdminChatConversation"
+  /api/v1/admin/auth-look/periods:
+    post:
+      tags:
+      - admin-auth-look-controller
+      operationId: createAuthLookPeriod
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthLookPeriodCreate"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAuthLook"
+        "409":
+          description: auth_look_overlap
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: auth_look_end_past and other time refusals
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/auth-look/periods/{id}/end:
+    post:
+      tags:
+      - admin-auth-look-controller
+      operationId: endAuthLookPeriod
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthLookPeriodEnd"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAuthLook"
+        "404":
+          description: not-found (unknown id)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: auth_look_stale or auth_look_not_editable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/admin/ai/providers/{providerKey}/test:
     post:
       tags:
@@ -15382,6 +15528,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MeResponse"
+  /api/v1/auth-look:
+    get:
+      tags:
+      - auth-look-controller
+      operationId: getAuthLook
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthLook"
+      security: []
   /api/v1/assets/{id}/view-url:
     get:
       tags:
@@ -16851,6 +17010,49 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminChatLogPage"
+  /api/v1/admin/auth-look:
+    get:
+      tags:
+      - admin-auth-look-controller
+      operationId: getAdminAuthLook
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAuthLook"
+  /api/v1/admin/auth-look/history:
+    get:
+      tags:
+      - admin-auth-look-controller
+      operationId: listAuthLookHistory
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 100000
+          minimum: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageViewAuthLookHistoryEntry"
   /api/v1/admin/audit-log:
     get:
       tags:
@@ -19480,6 +19682,90 @@ components:
           format: date-time
       required:
       - enabled
+    AuthLookPeriodUpdate:
+      type: object
+      properties:
+        endsAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int32
+      required:
+      - endsAt
+      - version
+    AdminAuthLook:
+      type: object
+      properties:
+        serverTime:
+          type: string
+          format: date-time
+        live:
+          type:
+          - object
+          - "null"
+          $ref: "#/components/schemas/AuthLookPeriod"
+        next:
+          type:
+          - object
+          - "null"
+          $ref: "#/components/schemas/AuthLookPeriod"
+        periods:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuthLookPeriod"
+        loginUrl:
+          type:
+          - string
+          - "null"
+      required:
+      - live
+      - loginUrl
+      - next
+      - periods
+      - serverTime
+    AuthLookPeriod:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        look:
+          type: string
+          enum:
+          - christmas
+          - tet
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        state:
+          type: string
+          enum:
+          - LIVE
+          - UPCOMING
+          - ENDED
+        version:
+          type: integer
+          format: int32
+        updatedBy:
+          type:
+          - string
+          - "null"
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - endsAt
+      - id
+      - look
+      - startsAt
+      - state
+      - updatedAt
+      - updatedBy
+      - version
     ChangeTextPriceRequest:
       type: object
       properties:
@@ -24458,6 +24744,36 @@ components:
       - page
       - size
       - total
+    AuthLookPeriodCreate:
+      type: object
+      properties:
+        look:
+          type: string
+          enum:
+          - christmas
+          - tet
+          pattern: christmas|tet
+        startsAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        replaceLive:
+          type: boolean
+      required:
+      - endsAt
+      - look
+    AuthLookPeriodEnd:
+      type: object
+      properties:
+        version:
+          type: integer
+          format: int32
+      required:
+      - version
     ProbeResult:
       type: object
       properties:
@@ -29461,6 +29777,23 @@ components:
       required:
       - privacy
       - ui
+    AuthLook:
+      type: object
+      properties:
+        look:
+          type: string
+          enum:
+          - default
+          - christmas
+          - tet
+        endsAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+      required:
+      - endsAt
+      - look
     AssetCountsResponse:
       type: object
       properties:
@@ -31035,6 +31368,70 @@ components:
       required:
       - messages
       - nextAfter
+    AuthLookHistoryEntry:
+      type: object
+      properties:
+        previousValue:
+          type:
+          - object
+          - "null"
+          $ref: "#/components/schemas/AuthLookValues"
+        newValue:
+          type:
+          - object
+          - "null"
+          $ref: "#/components/schemas/AuthLookValues"
+        changedBy:
+          type:
+          - string
+          - "null"
+        changedAt:
+          type: string
+          format: date-time
+      required:
+      - changedAt
+      - changedBy
+      - newValue
+      - previousValue
+    AuthLookValues:
+      type: object
+      properties:
+        look:
+          type: string
+          enum:
+          - christmas
+          - tet
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+      required:
+      - endsAt
+      - look
+      - startsAt
+    PageViewAuthLookHistoryEntry:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuthLookHistoryEntry"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+      required:
+      - items
+      - page
+      - size
+      - total
     AuditLogItem:
       type: object
       properties:
