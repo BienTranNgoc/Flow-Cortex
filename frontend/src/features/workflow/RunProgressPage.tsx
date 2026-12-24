@@ -151,6 +151,16 @@ function StopControl({ runId, chargedCredits, onStopped }: Readonly<StopControlP
   return (
     <div className="run-stop">
       <button type="button" className="run-stop-button" aria-haspopup="dialog" onClick={onOpen}>
+        <svg
+          className="run-stop-icon"
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          <rect x="6" y="6" width="12" height="12" rx="2" />
+        </svg>
         {t('workflow.stop.open')}
       </button>
       {cancel.isError && (
@@ -237,9 +247,9 @@ function RunHeader({
           { label: runHeading(run.status, t) },
         ]}
         title={runHeading(run.status, t)}
+        actions={stopButton}
       />
       <RunMetaRow run={run} />
-      {stopButton}
     </>
   );
 }
@@ -658,7 +668,7 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
       showRetryAction={run.status === 'error' || run.status === 'cancelled'}
     />
   ) : (
-    <RunInputs runId={runId} />
+    <RunInputs runId={runId} collapsible fileName={fileName} />
   );
   const canvas = (
     <RunCanvas
@@ -734,12 +744,6 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
     return <CvCheckHistoryView run={run} step={steps[0]} />;
   }
 
-  const origin = (
-    <>
-      {fileName && <p className="run-file">{t('workflow.file', { name: fileName })}</p>}
-      {inputs}
-    </>
-  );
   const layout = (
     <>
       {selected && wide && (
@@ -764,7 +768,7 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
   const afterSteps = (
     <>
       {stopButton}
-      {origin}
+      {inputs}
     </>
   );
 
@@ -784,7 +788,7 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
           {t(NO_MESSAGE)}
         </p>
       )}
-      {!resultFirst && origin}
+      {!resultFirst && inputs}
       {dub && run.status === 'error' && backTo && (
         <Link className="run-dub-again action-link" to={`/workflows/${backTo}`}>
           {t('dub.run.again')}
