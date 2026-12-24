@@ -25866,7 +25866,10 @@ components:
           additionalProperties:
             type: integer
             format: int64
+        canReview:
+          type: boolean
       required:
+      - canReview
       - distribution
       - total
     Fault:
