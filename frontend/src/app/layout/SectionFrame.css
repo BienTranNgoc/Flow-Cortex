@@ -15,7 +15,8 @@
   margin-inline: 0;
 }
 
-@media (min-width: 1440px) {
+/* Only where four plan cards still fit in one row beside the column. */
+@media (min-width: 1760px) {
   .section-frame--settings {
     display: grid;
     grid-template-columns: 12rem minmax(0, 1fr);
@@ -37,12 +38,5 @@
 
   .section-frame--settings > .page-tabs .page-tabs__item[aria-current='page'] {
     background: var(--primary-soft);
-  }
-}
-
-/* Beside the settings menu four plan cards have no room for one row; two rows of two leave no gap. */
-@media (min-width: 1440px) and (max-width: 1759px) {
-  .section-frame--settings .shop-grid--plans:not([data-cards='3']) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
