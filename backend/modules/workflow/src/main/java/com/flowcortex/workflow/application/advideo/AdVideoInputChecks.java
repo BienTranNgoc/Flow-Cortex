@@ -25,12 +25,15 @@ public class AdVideoInputChecks {
     private final boolean enabled;
     private final boolean workflowEnabled;
     private final boolean mcEnabled;
+    private final boolean mcUploadEnabled;
 
     @Autowired
     AdVideoInputChecks(MediaJobs media, ImageInspection inspection,
             @Value("${flowcortex.ad-video.enabled:false}") boolean enabled,
             @Value("${flowcortex.workflow.enabled:true}") boolean workflowEnabled,
-            @Value("${flowcortex.ad-video.mc-enabled:false}") boolean mcEnabled) {
+            @Value("${flowcortex.ad-video.mc-enabled:false}") boolean mcEnabled,
+            @Value("${flowcortex.ad-video.mc-upload-enabled:false}") boolean mcUploadEnabled) {
+        this.mcUploadEnabled = mcUploadEnabled;
         this.media = media;
         this.inspection = inspection;
         this.enabled = enabled;
@@ -39,7 +42,7 @@ public class AdVideoInputChecks {
     }
 
     AdVideoInputChecks(MediaJobs media, ImageInspection inspection) {
-        this(media, inspection, true, true, true);
+        this(media, inspection, true, true, true, true);
     }
 
     public record Issue(String target, String code, @Schema(nullable = true) String relatedTarget) { }
@@ -48,6 +51,7 @@ public class AdVideoInputChecks {
 
     public Result check(UUID owner, AdVideoDraft draft, List<UUID> products, UUID mc, UUID background) {
         AdVideoService.requireAvailable(enabled, workflowEnabled, media.isEnabled(), mcEnabled, draft.templateId());
+        AdVideoService.requireMcUploadAllowed(mcUploadEnabled, mc);
         Map<String, UUID> inputs = new LinkedHashMap<>();
         for (int i = 0; i < products.size(); i++) {
             inputs.put("product_" + (i + 1), products.get(i));
@@ -72,7 +76,7 @@ public class AdVideoInputChecks {
                     issues.add(new Issue(target, "duplicate_image", first));
                 }
             } catch (UploadRejectedException ex) {
-                issues.add(new Issue(target, "invalid_image", null));
+                issues.add(new Issue(target, issueCode(ex), null));
             }
         }
         if (!issues.isEmpty()) {
@@ -83,5 +87,13 @@ public class AdVideoInputChecks {
         return new Result(result.status().name().toLowerCase(Locale.ROOT), result.findings().stream()
                 .map(finding -> new Issue(finding.target(), finding.code().name().toLowerCase(Locale.ROOT), null))
                 .toList());
+    }
+
+    private static String issueCode(UploadRejectedException refusal) {
+        return switch (refusal.detail().code()) {
+            case "upload.again" -> "expired_image";
+            case "upload.imageTooLarge" -> "image_too_large";
+            default -> "invalid_image";
+        };
     }
 }

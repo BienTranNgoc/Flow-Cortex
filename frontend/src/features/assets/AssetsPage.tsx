@@ -3,7 +3,8 @@ import type {
   AssetBulkResponse,
   AssetItemResponse,
 } from '@flow-cortex/api-client';
-import { useState } from 'react';
+import { UploadSimple } from '@phosphor-icons/react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PageHeading } from '../../app/PageHeading';
 import { activeLocale } from '../../lib/i18n';
@@ -14,7 +15,9 @@ import type { TileAction } from './components/AssetTile';
 import { BulkBar } from './components/BulkBar';
 import { FiltersBar } from './components/FiltersBar';
 import { GroupedView } from './components/GroupedView';
-import { GridFailed, GridLoading, LibraryEmpty } from './components/LibraryStates';
+import { GridFailed, GridLoading, LibraryEmpty, LibraryNoMatch } from './components/LibraryStates';
+import { UploadDialog } from './components/UploadDialog';
+import { UploadPanel } from './components/UploadPanel';
 import { UsageMeter } from './components/UsageMeter';
 import { groupParams, listParams } from './assetsApi';
 import { useAssetActions, type Notice } from './hooks/useAssetActions';
@@ -45,7 +48,7 @@ function skippedReasons(
     .join(', ');
 }
 
-/** `/assets`: the member's library of videos, images and audio, with filters, paging, grouping and bulk actions. */
+/** `/assets`: the member's library of videos, images, audio and documents, with uploads, filters, paging, grouping and bulk actions. */
 export function AssetsPage() {
   const { t } = useTranslation();
   const locale = activeLocale();
@@ -58,6 +61,8 @@ export function AssetsPage() {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [dialog, setDialog] = useState<DialogRequest | null>(null);
   const actions = useAssetActions(setNotice);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const uploadButtonRef = useRef<HTMLButtonElement>(null);
 
   // Shift-click ranges and "Select all loaded" follow the order the tiles are on screen.
   const visible: AssetItemResponse[] = grouped
@@ -67,6 +72,11 @@ export function AssetsPage() {
     visible.map((asset) => asset.id),
     filterSignature(filters),
   );
+
+  const shown = grouped ? groups : list;
+  // Nothing in the library at all: the empty state replaces the filters and the header action.
+  const bare = !active && !shown.isPending && !shown.isError && visible.length === 0;
+  const openUpload = () => setUploadOpen(true);
 
   function onAction(action: TileAction, asset: AssetItemResponse) {
     if (action === 'download') actions.download(asset);
@@ -116,25 +126,43 @@ export function AssetsPage() {
       <PageHeading
         title={t('assets.page.title')}
         lede={t('assets.page.lede')}
-        actions={<UsageMeter />}
+        actions={
+          bare ? undefined : (
+            <button
+              ref={uploadButtonRef}
+              type="button"
+              className="assets-button assets-button--primary"
+              onClick={openUpload}
+            >
+              <UploadSimple aria-hidden="true" />
+              {t('assets.upload.action')}
+            </button>
+          )
+        }
       />
-      <FiltersBar
-        filters={filters}
-        searchInput={searchInput}
-        onSearch={setSearchInput}
-        onChange={update}
-        counts={grouped ? undefined : list.meta?.counts}
-        tags={tags}
-        groupName={groupName}
-      />
-      <BulkBar
-        count={selection.count}
-        capped={selection.capped}
-        busy={bulk.isPending}
-        onSelectAll={selection.selectAllLoaded}
-        onClear={selection.clear}
-        onAction={runBulk}
-      />
+      <UploadPanel fallbackRef={uploadButtonRef} />
+      <UsageMeter />
+      {!bare && (
+        <>
+          <FiltersBar
+            filters={filters}
+            searchInput={searchInput}
+            onSearch={setSearchInput}
+            onChange={update}
+            counts={grouped ? undefined : list.meta?.counts}
+            tags={tags}
+            groupName={groupName}
+          />
+          <BulkBar
+            count={selection.count}
+            capped={selection.capped}
+            busy={bulk.isPending}
+            onSelectAll={selection.selectAllLoaded}
+            onClear={selection.clear}
+            onAction={runBulk}
+          />
+        </>
+      )}
       <div className="assets-notices">
         <output className="assets-notice">
           {notice?.tone === 'ok' ? notice.text : ''}
@@ -149,25 +177,26 @@ export function AssetsPage() {
         aria-label={t('assets.page.listLabel')}
         aria-busy={(grouped ? groups : list).isFetching}
       >
-        {grouped ? (
+        {bare && <LibraryEmpty onUpload={openUpload} buttonRef={uploadButtonRef} />}
+        {!bare && grouped && (
           <GroupedView
             query={groups}
             selected={selection.selected}
-            filtered={active}
             onClearFilters={clearAll}
             onToggleSelect={selection.toggle}
             onFavorite={actions.toggleFavorite}
             onAction={onAction}
             onSeeAll={(key) => update({ view: 'flat', group: key })}
           />
-        ) : (
+        )}
+        {!bare && !grouped && (
           <>
             {list.isPending && <GridLoading />}
             {list.isError && list.items.length === 0 && (
               <GridFailed onRetry={() => void list.refetch()} />
             )}
             {!list.isPending && !list.isError && list.items.length === 0 && (
-              <LibraryEmpty filtered={active} onClear={clearAll} />
+              <LibraryNoMatch onClear={clearAll} />
             )}
             {list.items.length > 0 && (
               <>
@@ -205,6 +234,7 @@ export function AssetsPage() {
           </>
         )}
       </section>
+      <UploadDialog open={uploadOpen} onClose={() => setUploadOpen(false)} />
       <AssetDialogs
         request={dialog}
         onClose={() => setDialog(null)}

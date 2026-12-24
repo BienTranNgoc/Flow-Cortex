@@ -3,6 +3,7 @@ package com.flowcortex.asset.application;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.flowcortex.media.api.RegistrableMedia;
@@ -21,6 +22,14 @@ class AssetFileReleaseListenerTest {
         listener.on(event);
 
         verify(media).releaseRunInput("media", "inputs/a.png");
+    }
+
+    @Test
+    void releasesALibraryFileByItsKey() {
+        listener.on(new AssetFileReleaseRequested(UUID.randomUUID(), "media", "drive/s/a"));
+
+        verify(media).releaseLibraryFile("media", "drive/s/a");
+        verify(media, never()).releaseRunInput("media", "drive/s/a");
     }
 
     @Test

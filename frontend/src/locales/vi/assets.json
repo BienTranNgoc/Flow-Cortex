@@ -1,7 +1,7 @@
 {
   "page": {
     "title": "Thư viện",
-    "lede": "Video, hình ảnh và âm thanh từ các lượt chạy và tệp tải lên của bạn.",
+    "lede": "Tệp bạn tải lên và tệp AI làm ra, ở cùng một chỗ. Chỉ mình bạn xem được.",
     "listLabel": "Tài sản",
     "loading": "Đang tải thư viện",
     "loadingMore": "Đang tải thêm",
@@ -15,16 +15,52 @@
     "loading": "Đang tải dung lượng đã dùng",
     "failed": "Không tải được dung lượng đã dùng.",
     "retry": "Thử lại",
-    "used": "Đã dùng {{size}}",
-    "files_one": "{{count}} tệp",
-    "files_other": "{{count}} tệp",
-    "kindLine": "{{kind}}: {{size}}"
+    "used": "Đã dùng {{size}} / {{max}}",
+    "meterLabel": "Dung lượng đã dùng",
+    "trash": "Thùng rác",
+    "note": "Chỉ tính tệp bạn tải lên, kể cả trong Thùng rác. Tệp AI tạo không tính.",
+    "full": "Đã hết chỗ cho tệp tải lên. Xóa vĩnh viễn tệp bạn đã tải lên để lấy lại chỗ. Quy trình vẫn chạy và kết quả AI vẫn được lưu bình thường."
   },
   "kind": {
     "all": "Tất cả",
     "video": "Video",
     "image": "Hình ảnh",
-    "audio": "Âm thanh"
+    "audio": "Âm thanh",
+    "document": "Tài liệu"
+  },
+  "upload": {
+    "action": "Tải lên",
+    "title": "Tải tệp lên thư viện",
+    "choose": "Chọn tệp trên máy",
+    "drop": "hoặc kéo tệp vào đây",
+    "limits": "Ảnh JPG, PNG, WebP: tối đa 10 MB. Video MP4, MOV: 500 MB. Âm thanh MP3, WAV, M4A: 100 MB. Tài liệu PDF, DOCX, PPTX: 20 MB.",
+    "chosenLabel": "Tệp đã chọn",
+    "remove": "Bỏ {{name}}",
+    "submit_one": "Tải lên {{count}} tệp",
+    "submit_other": "Tải lên {{count}} tệp",
+    "problem": {
+      "type": "Thư viện chưa nhận loại tệp này.",
+      "empty": "Tệp này rỗng.",
+      "size": "{{kind}} {{size}}, tối đa {{max}}. Chưa tải lên gì.",
+      "space": "Còn {{left}} cho tệp tải lên, tệp này {{size}}."
+    },
+    "queueLabel": "Tệp đang tải lên",
+    "waiting": "Đang chờ",
+    "sending": "Đang gửi {{percent}}% · {{sent}} / {{size}}",
+    "saving": "Đang lưu vào thư viện…",
+    "done": "Đã lưu vào thư viện",
+    "savedAnnounce": "Đã lưu {{name}} vào thư viện",
+    "stopped": "Tải dở {{percent}}%, mất kết nối. Tệp chưa có trong thư viện. Thử lại sẽ gửi từ đầu.",
+    "failed": "Không gửi được tệp. Thử lại sẽ gửi từ đầu.",
+    "saveFailed": "Tệp đã gửi xong nhưng chưa lưu được. Hãy thử lại.",
+    "retry": "Thử lại",
+    "retryNamed": "Thử lại với {{name}}",
+    "discard": "Bỏ",
+    "discardNamed": "Bỏ {{name}}",
+    "cancelNamed": "Hủy tải {{name}}",
+    "open": "Mở",
+    "openNamed": "Mở {{name}}",
+    "hide": "Ẩn dòng {{name}}"
   },
   "filters": {
     "label": "Bộ lọc",
@@ -33,7 +69,8 @@
     "sourceLabel": "Nguồn",
     "sourceAll": "Mọi nguồn",
     "sourceRun": "Từ lượt chạy",
-    "sourceUpload": "Tải lên",
+    "sourceUpload": "Đầu vào của lượt chạy",
+    "sourceLibrary": "Tải lên",
     "favorite": "Yêu thích",
     "favoriteCount": "Yêu thích ({{count}})",
     "tagLabel": "Thẻ",
@@ -80,13 +117,14 @@
   },
   "list": {
     "loadMore": "Tải thêm",
-    "emptyTitle": "Chưa có tệp nào. Chạy một quy trình hoặc tải một tệp lên, kết quả sẽ hiện ở đây.",
-    "emptyAction": "Xem các quy trình",
+    "emptyTitle": "Thư viện chưa có tệp nào",
+    "emptyBody": "Tải lên ảnh sản phẩm, bảng giá hoặc đoạn ghi âm. Kết quả AI làm ra cũng tự về đây.",
+    "emptyAction": "Tải tệp đầu tiên",
     "noMatch": "Không có tệp nào khớp bộ lọc.",
     "noMatchAction": "Xóa bộ lọc"
   },
   "groups": {
-    "uploads": "Tải lên",
+    "uploads": "Tải lên và đầu vào",
     "untitled": "Quy trình chưa đặt tên",
     "count_one": "{{count}} tệp",
     "count_other": "{{count}} tệp",
@@ -189,9 +227,12 @@
       "origin": "Xuất xứ"
     },
     "source": {
-      "run": "Lượt chạy quy trình",
-      "upload": "Tải lên"
+      "run": "Từ lượt chạy",
+      "upload": "Đầu vào của lượt chạy",
+      "library": "Tải lên"
     },
+    "noPreviewTitle": "Chưa xem trước được loại tệp này",
+    "noPreview": "Tệp vẫn nguyên vẹn. Tải xuống để mở bằng ứng dụng trên máy.",
     "noTags": "Chưa có thẻ",
     "openRun": "Mở lượt chạy",
     "openWorkflow": "Mở quy trình {{name}}",

@@ -13,7 +13,9 @@ public enum UploadPurpose {
     /** An image attached to a workflow review. */
     REVIEW_IMAGE,
     /** An image or video staff upload to the content media library (PNG, JPEG, WebP, MP4, WebM). */
-    CONTENT_MEDIA;
+    CONTENT_MEDIA,
+    /** An image, audio, video or document (PDF, DOCX, PPTX) a member uploads straight into the asset library. */
+    LIBRARY_ASSET;
 
     /** Size cap of one support-attachment image; the purpose table and the support module both read it here. */
     public static final long SUPPORT_ATTACHMENT_MAX_BYTES = 5L * 1024 * 1024;
