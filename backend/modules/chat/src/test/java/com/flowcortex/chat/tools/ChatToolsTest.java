@@ -27,6 +27,7 @@ import com.flowcortex.llm.api.LlmTurn;
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.PageView;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.api.ChatWorkflowView;
 import com.flowcortex.workflow.api.CheckedAnswers;
 import com.flowcortex.workflow.api.InputField;
@@ -709,6 +710,30 @@ class ChatToolsTest {
     }
 
     @Test
+    void anMcVideoIsListedButSentToItsOwnPageWhileTheShowroomVideoIsStillProposed() {
+        ChatWorkflowView mcFlow = new ChatWorkflowView(AdVideoWorkflow.MC_ID, "Ad Video MC",
+                List.of("generate_script", "lipsync_video"), "ad_video", 900L);
+        ChatWorkflowView showroom = new ChatWorkflowView(AdVideoWorkflow.ID, "Ad Video",
+                List.of("generate_script", "generate_video"), "ad_video", 600L);
+        catalog(mcFlow, showroom);
+        cardWillBeStored();
+        String product = "\",\"adVideo\":{\"productName\":\"Lamp\",\"description\":\"A lamp\"}}";
+
+        JsonNode found = JSON.readTree(tools.call(context(0), "find_workflows", "{}").json());
+        JsonNode refusal = propose(context(1), "{\"workflowId\":\"" + mcFlow.id() + product);
+        String images = JSON.readTree(tools.call(context(0), "get_workflow_inputs",
+                "{\"workflowId\":\"" + mcFlow.id() + "\"}").json()).path("inputs").get(0).path("description")
+                .asString();
+
+        assertThat(found.path("workflows")).hasSize(2);
+        assertRefused(refusal, "own_page");
+        assertThat(refusal.path("message").asString()).contains("cannot be started from chat", "own page");
+        assertThat(images).contains("cannot be started from chat").doesNotContain("automatically");
+        assertThat(propose(context(1), "{\"workflowId\":\"" + showroom.id() + product).path("proposed").asBoolean())
+                .isTrue();
+    }
+
+    @Test
     void theReadToolsAnswerNotFoundForAnUnknownOrForeignWorkflowAndNeverThrow() {
         catalog(textFlow);
         String foreign = "{\"workflowId\":\"" + UUID.randomUUID() + "\"}";
@@ -768,8 +793,8 @@ class ChatToolsTest {
             + "\"STRING\",\"description\":\"Words describing what the member wants to make; empty lists every "
             + "workflow.\"}}}";
     private static final String PREVIOUS_PROPOSE_DESCRIPTION = "Shows the member a confirmation card for a "
-            + "workflow. The run starts only when the member confirms; this call never starts it. Images the "
-            + "member attached to their message are used automatically.";
+            + "workflow. The run starts only when the member confirms; this call never starts it. The latest "
+            + "images the member attached in the conversation are used automatically.";
     private static final String PREVIOUS_PROPOSE_SCHEMA = "{\"type\":\"OBJECT\",\"properties\":{\"workflowId\":"
             + "{\"type\":\"STRING\",\"description\":\"The id of a workflow from find_workflows.\"},\"inputText\":"
             + "{\"type\":\"STRING\",\"description\":\"The text input, for a workflow whose inputKind is text.\"},"

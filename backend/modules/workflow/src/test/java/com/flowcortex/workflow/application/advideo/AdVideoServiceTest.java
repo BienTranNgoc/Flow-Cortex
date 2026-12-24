@@ -207,6 +207,29 @@ class AdVideoServiceTest {
     }
 
     @Test
+    void refusesAnUploadedMcPhotoWhileUploadIsOffBeforeAnythingIsRead() {
+        UUID ownerId = UUID.randomUUID();
+        when(media.isEnabled()).thenReturn(true);
+        List<Boolean> guardAsked = new ArrayList<>();
+        AdVideoService service = new AdVideoService(workflows, workflowSteps, runs, runSteps, inputs,
+                media, registry, events, runUpdates, transactions,
+                new RunStartGuards(List.of((owner, workflowId, steps, context) -> guardAsked.add(true))), Tracer.NOOP,
+                RunViewFactsFactories.insightOff(), true, true, true);
+        AdVideoDraft mcDraft = AdVideoDraft.of("Đồng hồ", "Chống nước", null, null, null, "9:16",
+                "mc-v1", "female", null, null, null);
+
+        assertThatThrownBy(() -> service.start(ownerId, mcDraft, List.of(UUID.randomUUID()),
+                UUID.randomUUID(), null, false, null))
+                .isInstanceOf(LocalizedStatusException.class)
+                .satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode().value())
+                        .isEqualTo(400));
+
+        assertThat(guardAsked).isEmpty();
+        verify(media, never()).resolveImageUploads(any(), any(), any());
+        verify(runs, never()).save(any());
+    }
+
+    @Test
     void refusesMcTemplateWithoutMcSourceOrWithInvalidPreset() {
         UUID ownerId = UUID.randomUUID();
         when(media.isEnabled()).thenReturn(true);
@@ -268,7 +291,7 @@ class AdVideoServiceTest {
                 "mc-v1", "female", null, null, "Quầy gỗ ánh nắng");
         AdVideoService mcEnabledService = new AdVideoService(workflows, workflowSteps, runs, runSteps, inputs,
                 media, registry, events, runUpdates, transactions, new RunStartGuards(List.of()), Tracer.NOOP,
-                RunViewFactsFactories.insightOff(), true, true, true);
+                RunViewFactsFactories.insightOff(), true, true, true, true);
         mcEnabledService.start(ownerId, mcDraft, List.of(productUpload), mcUpload, bgUpload, false, null);
 
         ArgumentCaptor<WorkflowRun> run = ArgumentCaptor.forClass(WorkflowRun.class);
@@ -624,7 +647,7 @@ class AdVideoServiceTest {
                 reviewTasks, stubPresetCatalog(), media, registry, events, runUpdates, transactions,
                 new RunStartGuards(List.of()), Tracer.NOOP,
                 RunViewFactsFactories.insightOff(), new ReviewSettings(Duration.ofHours(1), false),
-                true, true, true);
+                true, true, true, false);
 
         Instant before = Instant.now();
         service.reopenScriptReview(runId, ownerId);
@@ -671,7 +694,8 @@ class AdVideoServiceTest {
         AdVideoRedoService redoService = mock(AdVideoRedoService.class);
         AdVideoService autowired = new AdVideoService(workflows, workflowSteps, runs, runSteps, inputs,
                 stubPresetCatalog(), media, registry, events, runUpdates, transactions, new RunStartGuards(List.of()),
-                reviewActions, redoService, tracerProvider, RunViewFactsFactories.insightOff(), true, true, true);
+                reviewActions, redoService, tracerProvider, RunViewFactsFactories.insightOff(), true, true, true,
+                false);
 
         var view = autowired.start(ownerId, draft(), List.of(uploadId), false, "rk-1");
         assertThat(view.id()).isEqualTo(existingRun.getId());
