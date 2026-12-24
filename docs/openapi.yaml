@@ -7232,6 +7232,61 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/chat/conversations/{conversationId}/cards/{messageId}/price:
+    post:
+      tags:
+      - card-controller
+      operationId: priceChatScript
+      parameters:
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatScriptPriceRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatScriptPrice"
+        "400":
+          description: chat-card-invalid (errors per refused field)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: chat-conversation-not-found or chat-message-not-found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: chat-card-changed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "503":
+          description: composed video is switched off
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/chat/conversations/{conversationId}/cards/{messageId}/confirm:
     post:
       tags:
@@ -7282,8 +7337,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
         "409":
-          description: "chat-card-images-expired, chat-card-expired or chat-card-estimate-changed\
-            \ (the new price is in the estimate member); no run is started"
+          description: "chat-card-images-expired, chat-card-expired, chat-card-changed\
+            \ or chat-card-estimate-changed (the new price is in the estimate member);\
+            \ no run is started"
           content:
             application/problem+json:
               schema:
@@ -23010,6 +23066,36 @@ components:
         assistantMessageId:
           type: string
           format: uuid
+    ChatScriptPriceRequest:
+      type: object
+      properties:
+        revision:
+          type: integer
+          format: int32
+    ChatScriptPrice:
+      type: object
+      properties:
+        revision:
+          type: integer
+          format: int32
+        totalCredits:
+          type: integer
+          format: int64
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatScriptPriceStep"
+    ChatScriptPriceStep:
+      type: object
+      properties:
+        order:
+          type: integer
+          format: int32
+        type:
+          type: string
+        credits:
+          type: integer
+          format: int64
     ChatCardAdVideo:
       type: object
       properties:
@@ -23035,6 +23121,12 @@ components:
           items:
             $ref: "#/components/schemas/Attachment"
           maxItems: 10
+        revision:
+          type: integer
+          format: int32
+        agreedCredits:
+          type: integer
+          format: int64
     ChatCardConfirmed:
       type: object
       properties:

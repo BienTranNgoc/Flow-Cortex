@@ -3574,6 +3574,22 @@ export interface ChatMessageSent {
   assistantMessageId?: string;
 }
 
+export interface ChatScriptPriceRequest {
+  revision?: number;
+}
+
+export interface ChatScriptPriceStep {
+  order?: number;
+  type?: string;
+  credits?: number;
+}
+
+export interface ChatScriptPrice {
+  revision?: number;
+  totalCredits?: number;
+  steps?: ChatScriptPriceStep[];
+}
+
 export interface ChatCardAdVideo {
   productName?: string;
   description?: string;
@@ -3587,6 +3603,8 @@ export interface ChatCardConfirm {
   adVideo?: ChatCardAdVideo;
   /** @maxItems 10 */
   attachments?: Attachment[];
+  revision?: number;
+  agreedCredits?: number;
 }
 
 export interface ChatCardConfirmed {
@@ -22156,6 +22174,82 @@ export const editChatMessage = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(chatSendMessage),
+  });
+};
+
+export type priceChatScriptResponse200 = {
+  data: ChatScriptPrice;
+  status: 200;
+};
+
+export type priceChatScriptResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type priceChatScriptResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type priceChatScriptResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type priceChatScriptResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type priceChatScriptResponseSuccess = priceChatScriptResponse200 & {
+  headers: Headers;
+};
+export type priceChatScriptResponseError = (
+  | priceChatScriptResponse400
+  | priceChatScriptResponse404
+  | priceChatScriptResponse409
+  | priceChatScriptResponse503
+) & {
+  headers: Headers;
+};
+
+export type priceChatScriptResponse = priceChatScriptResponseSuccess | priceChatScriptResponseError;
+
+export const getPriceChatScriptUrl = (conversationId: string, messageId: string) => {
+  return `/api/v1/chat/conversations/${conversationId}/cards/${messageId}/price`;
+};
+
+export const priceChatScript = async (
+  conversationId: string,
+  messageId: string,
+  chatScriptPriceRequest: ChatScriptPriceRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<priceChatScriptResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<priceChatScriptResponse>(getPriceChatScriptUrl(conversationId, messageId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(chatScriptPriceRequest),
   });
 };
 

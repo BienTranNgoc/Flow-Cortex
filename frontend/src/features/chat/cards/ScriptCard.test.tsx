@@ -1,12 +1,24 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { renderRoute, stubApi, type RecordedCall } from '../../../test/fakeApi';
+import { renderRoute, stubApi, type Handler, type RecordedCall } from '../../../test/fakeApi';
 import { useMessages } from '../useConversations';
 import { ScriptCard } from './ScriptCard';
 import { SCRIPT_PAYLOAD, scriptMessage } from './scriptFixtures';
 import { readScriptCard } from './scriptModel';
 
 const THREAD = '/api/v1/chat/conversations/c1';
+const PRICE = `POST ${THREAD}/cards/m1/price`;
+const CONFIRM = `POST ${THREAD}/cards/m1/confirm`;
+const QUOTE = {
+  totalCredits: 70,
+  steps: [
+    { order: 1, type: 'generate_speech', credits: 10 },
+    { order: 2, type: 'still', credits: 5 },
+    { order: 3, type: 'image.gen', credits: 45 },
+    { order: 4, type: 'still', credits: 5 },
+    { order: 5, type: 'concat_video', credits: 5 },
+  ],
+};
 
 /** The card as the thread shows it: fed by the messages query. */
 function Harness({ answering }: Readonly<{ answering: boolean }>) {
@@ -23,8 +35,8 @@ function Harness({ answering }: Readonly<{ answering: boolean }>) {
   );
 }
 
-/** A server that holds one card message and applies saves and parking to it. */
-function serve(change: object = {}) {
+/** A server that holds one card message and applies saves, parking and a start to it. */
+function serve(change: object = {}, routes: Record<string, Handler> = {}) {
   let message = scriptMessage(change);
   const calls: RecordedCall[] = stubApi({
     [`GET ${THREAD}/messages`]: () => ({ status: 200, body: [message] }),
@@ -38,12 +50,22 @@ function serve(change: object = {}) {
       message = scriptMessage({ ...message.payload, state: parked ? 'parked' : 'pending' });
       return { status: 200, body: message };
     },
+    [PRICE]: { status: 200, body: QUOTE },
+    [CONFIRM]: () => {
+      message = scriptMessage({ ...message.payload, state: 'started' });
+      return { status: 200, body: { runId: 'r1' } };
+    },
+    ...routes,
   });
   return calls;
 }
 
-async function renderCard(change: object = {}, answering = false) {
-  const calls = serve(change);
+async function renderCard(
+  change: object = {},
+  answering = false,
+  routes: Record<string, Handler> = {},
+) {
+  const calls = serve(change, routes);
   renderRoute('/chat/:id', '/chat/c1', <Harness answering={answering} />);
   await screen.findByRole('region', { name: 'Video script' });
   return calls;
@@ -51,6 +73,11 @@ async function renderCard(change: object = {}, answering = false) {
 
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const openScene = (n: number) => userEvent.click(button(`Edit scene ${n}`));
+/** Run once its price is known. */
+const pricedRun = (amount = 70) =>
+  screen.findByRole('button', { name: `Run · ${amount} credits` }, { timeout: 3000 });
+const bodiesTo = (calls: RecordedCall[], end: string) =>
+  calls.filter((call) => call.path.endsWith(end)).map((call) => call.body);
 const lastSave = (calls: RecordedCall[]) =>
   calls.filter((call) => call.path.endsWith('/script')).at(-1)?.body;
 
@@ -250,5 +277,199 @@ describe('ScriptCard', () => {
     expect(button('Add scene')).toBeDisabled();
     expect(button('Not now')).toBeDisabled();
     expect(screen.getByText('Nodi is writing a new version.')).toBeInTheDocument();
+    expect(await pricedRun()).toBeDisabled();
+  });
+
+  it('shows what each kind of work costs and that nothing is charged before Run', async () => {
+    const calls = await renderCard();
+
+    expect(await pricedRun()).toBeEnabled();
+    expect(screen.getByText('Estimated cost: 70 credits')).toBeInTheDocument();
+    expect(screen.getByText('Motion · 2 × 5')).toBeInTheDocument();
+    expect(screen.getByText('AI pictures')).toBeInTheDocument();
+    expect(screen.getByText('Credits are charged only after you press Run.')).toBeInTheDocument();
+    expect(bodiesTo(calls, '/price')).toEqual([{ revision: 0 }]);
+  });
+
+  it('shows what is left of the balance after the run', async () => {
+    await renderCard({}, false, {
+      'GET /api/v1/features': { status: 200, body: { credits: true } },
+      'GET /api/v1/credits/balance': { status: 200, body: { balance: 100, granted: 100 } },
+    });
+
+    expect(
+      await screen.findByText('You have 100 · about 30 left after the run'),
+    ).toBeInTheDocument();
+  });
+
+  it('asks the price again after a save and starts at the revision and price shown', async () => {
+    const calls = await renderCard();
+    await pricedRun();
+    await openScene(2);
+    await userEvent.type(screen.getByLabelText('Narration'), '!');
+    expect(button('Run')).toBeDisabled();
+    expect(screen.getByText('Updating the price…')).toBeInTheDocument();
+
+    await userEvent.click(await pricedRun());
+
+    expect(await screen.findByText('Started', { selector: 'strong' })).toBeInTheDocument();
+    expect(bodiesTo(calls, '/price')).toEqual([{ revision: 0 }, { revision: 1 }]);
+    expect(bodiesTo(calls, '/confirm')).toEqual([
+      { revision: 1, agreedCredits: 70, acknowledgeCost: false },
+    ]);
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Video script' })).toHaveFocus());
+  });
+
+  it('asks no price and cannot run while a scene has a problem', async () => {
+    const calls = await renderCard({
+      scenes: [{ id: 's1', narration: '', source: 'ai', picture: 'A cup' }],
+    });
+
+    expect(button('Run')).toBeDisabled();
+    expect(bodiesTo(calls, '/price')).toEqual([]);
+  });
+
+  it('offers to ask a failed price again', async () => {
+    let asked = 0;
+    await renderCard({}, false, {
+      [PRICE]: () =>
+        asked++ === 0
+          ? { status: 500, body: { status: 500, detail: 'Broken' } }
+          : { status: 200, body: QUOTE },
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The price could not be worked out.',
+    );
+    expect(button('Run')).toBeDisabled();
+
+    await userEvent.click(button('Try again'));
+
+    expect(await pricedRun()).toBeEnabled();
+  });
+
+  it('says why a script has no price', async () => {
+    await renderCard({}, false, {
+      [PRICE]: {
+        status: 400,
+        body: {
+          status: 400,
+          code: 'chat-card-invalid',
+          detail: 'This card has values that cannot be used',
+          errors: { card: 'The price of this video is not available yet.' },
+        },
+      },
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The price of this video is not available yet.',
+    );
+  });
+
+  it('cannot be edited after a start that did not finish, but can be run again', async () => {
+    const calls = await renderCard({ state: 'starting' });
+
+    expect(screen.getByText(/Press Run again/)).toBeInTheDocument();
+    expect(button('Add scene')).toBeDisabled();
+    expect(button('Not now')).toBeDisabled();
+    await userEvent.click(await pricedRun());
+
+    expect(await screen.findByText('Started', { selector: 'strong' })).toBeInTheDocument();
+    expect(bodiesTo(calls, '/confirm')).toHaveLength(1);
+  });
+
+  it('sends one start for two quick presses and is read-only meanwhile', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const calls = await renderCard({}, false, {
+      [CONFIRM]: async () => {
+        await gate;
+        return { status: 200, body: { runId: 'r1' } };
+      },
+    });
+
+    await userEvent.dblClick(await pricedRun());
+
+    expect(button('Starting…')).toHaveAttribute('aria-disabled', 'true');
+    expect(button('Add scene')).toBeDisabled();
+    expect(button('Not now')).toBeDisabled();
+    release();
+    expect(await screen.findByText('Started', { selector: 'strong' })).toBeInTheDocument();
+    expect(bodiesTo(calls, '/confirm')).toHaveLength(1);
+  });
+
+  it('shows the old and the new price and starts at the new one', async () => {
+    let answers = 0;
+    const calls = await renderCard({}, false, {
+      [CONFIRM]: () =>
+        answers++ === 0
+          ? {
+              status: 409,
+              body: {
+                status: 409,
+                code: 'chat-card-estimate-changed',
+                estimate: { totalCredits: 80, steps: [] },
+              },
+            }
+          : { status: 200, body: { runId: 'r1' } },
+    });
+    await userEvent.click(await pricedRun());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The price changed to 80 credits, it was 70 credits. Nothing has started',
+    );
+    await userEvent.click(await pricedRun(80));
+
+    expect(await screen.findByText('Started', { selector: 'strong' })).toBeInTheDocument();
+    expect(bodiesTo(calls, '/confirm')).toMatchObject([
+      { agreedCredits: 70 },
+      { agreedCredits: 80 },
+    ]);
+  });
+
+  it('says how many credits are missing and keeps the script', async () => {
+    await renderCard({}, false, {
+      [CONFIRM]: {
+        status: 402,
+        body: {
+          status: 402,
+          code: 'INSUFFICIENT_CREDITS',
+          balance: 0,
+          required: 70,
+          shortfall: 70,
+        },
+      },
+    });
+    await userEvent.click(await pricedRun());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('needs 70 (short 70)');
+    expect(screen.getByText('Your script is kept.')).toBeInTheDocument();
+    expect(button('Edit scene 1')).toBeInTheDocument();
+  });
+
+  it('keeps the edits when a photo has expired, until the next edit', async () => {
+    await renderCard({}, false, {
+      [CONFIRM]: { status: 409, body: { status: 409, code: 'chat-card-images-expired' } },
+    });
+    await openScene(2);
+    await userEvent.type(screen.getByLabelText('Narration'), ' Yes.');
+    await userEvent.click(await pricedRun());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'A photo in this script has expired',
+    );
+    const narration = screen.getByLabelText('Narration');
+    expect(narration).toHaveValue('Slow drip coffee. Yes.');
+    await waitFor(() => expect(narration).not.toHaveAttribute('readonly'));
+    await userEvent.type(narration, '!');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('folds a started card to one line without controls', async () => {
+    const calls = await renderCard({ state: 'started' });
+
+    expect(screen.getByText('Started', { selector: 'strong' })).toBeInTheDocument();
+    expect(screen.getByText('Morning coffee')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(bodiesTo(calls, '/price')).toEqual([]);
   });
 });

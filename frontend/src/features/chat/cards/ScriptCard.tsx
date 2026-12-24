@@ -27,9 +27,12 @@ import {
   type ScriptCardModel,
   type ScriptDraft,
   type ScriptScene,
+  type ScriptState,
 } from './scriptModel';
 import { rememberPreview } from './scriptPreviews';
+import { ScriptRunPanel } from './ScriptRunPanel';
 import { ScriptSceneEditor, ScriptThumb } from './ScriptSceneEditor';
+import { useScriptRun } from './useScriptRun';
 import { useScriptSave, useStoreCardMessage, type SaveStatus } from './useScriptSave';
 
 const VOICES: readonly (readonly [ScriptAudio, string])[] = [
@@ -51,6 +54,12 @@ const SAVE_KEYS: Record<Exclude<SaveStatus, 'idle'>, string> = {
   saved: 'chat.script.saved',
   failed: 'chat.script.saveFailed',
   conflict: 'chat.script.conflict',
+};
+
+const FOLDED_KEYS: Record<Exclude<ScriptState, 'pending' | 'starting'>, string> = {
+  parked: 'chat.script.parked',
+  replaced: 'chat.script.replaced',
+  started: 'chat.script.started',
 };
 
 /** Field errors of a refused save, keyed as the server names the fields. */
@@ -81,7 +90,8 @@ interface ScriptCardProps {
 
 /**
  * The video script the assistant drafted. The member reads and changes it here; edits save by
- * themselves, and a card can be set aside and brought back.
+ * themselves, a card can be set aside and brought back, and Run starts the video at the price
+ * shown.
  */
 export function ScriptCard({
   conversationId,
@@ -94,7 +104,14 @@ export function ScriptCard({
   const prefix = useId();
   const queryClient = useQueryClient();
   const store = useStoreCardMessage(conversationId);
-  const { draft, edit, flush, status, error } = useScriptSave(conversationId, messageId, card);
+  const {
+    draft,
+    edit: editDraft,
+    flush,
+    status,
+    error,
+    revision,
+  } = useScriptSave(conversationId, messageId, card);
   const [openId, setOpenId] = useState<string | null>(null);
   const [titleOpen, setTitleOpen] = useState(false);
   const [removed, setRemoved] = useState<{ scene: ScriptScene; index: number } | null>(null);
@@ -104,6 +121,31 @@ export function ScriptCard({
   /** The scene each picked file was picked for. */
   const uploadTargets = useRef(new WeakMap<File, string>());
   const attachments = useAttachments(MAX_PHOTOS - draft.photos.length);
+  const blankTitle = draft.title.trim() === '';
+  const broken = blankTitle || draft.scenes.some((scene) => sceneProblems(scene, draft).length > 0);
+  const saved = status === 'idle' || status === 'saved' || status === 'conflict';
+  const run = useScriptRun({
+    conversationId,
+    messageId,
+    revision,
+    ready:
+      (card.state === 'pending' || card.state === 'starting') &&
+      saved &&
+      !broken &&
+      !attachments.uploading,
+    flush,
+  });
+  const { clearProblem, starting } = run;
+  // The thread is read again after a start; until then the stored card still says pending.
+  const state = run.started ? 'started' : card.state;
+
+  const edit = useCallback(
+    (change: (current: ScriptDraft) => ScriptDraft) => {
+      clearProblem();
+      editDraft(change);
+    },
+    [clearProblem, editDraft],
+  );
 
   const announce = useCallback(
     (text: string) => setAnnounced((last) => ({ count: last.count + 1, text })),
@@ -136,7 +178,7 @@ export function ScriptCard({
 
   useEffect(() => {
     // An upload that ends while the card is read-only waits: a save would refuse the version being written.
-    if (answering || card.state !== 'pending') return;
+    if (answering || starting || state !== 'pending') return;
     for (const item of attachments.items) {
       const { uploadId, fileName, file, localId } = item;
       if (item.status !== 'ready' || uploadId === undefined) continue;
@@ -151,7 +193,7 @@ export function ScriptCard({
       });
       attachments.remove(localId);
     }
-  }, [answering, attachments, card.state, edit]);
+  }, [answering, attachments, edit, starting, state]);
 
   const park = useMutation({
     mutationFn: async (parked: boolean) => {
@@ -177,6 +219,15 @@ export function ScriptCard({
   });
   const parkProblem = park.isError ? chatProblem(park.error, t).message : null;
 
+  const start = async (acknowledgeCost: boolean) => {
+    setRemoved(null);
+    announce(t('chat.script.starting'));
+    const outcome = await run.start(acknowledgeCost);
+    // Run is gone or locked after these two, and the focus with it.
+    if (outcome === 'started' || outcome === 'stale') pendingFocus.current = 'card';
+    if (outcome === 'started') announce(t('chat.script.started'));
+  };
+
   const version = (card.version > 1 || card.state === 'replaced') && (
     <span className="chat-script__tag">{t('chat.script.version', { n: card.version })}</span>
   );
@@ -193,18 +244,20 @@ export function ScriptCard({
     'aria-label': t('chat.script.card'),
   } as const;
 
-  if (card.state !== 'pending') {
+  if (state !== 'pending' && state !== 'starting') {
     return (
       <>
-        <section {...section} className="chat-card chat-card--slim" data-tone="off">
+        <section
+          {...section}
+          className="chat-card chat-card--slim"
+          data-tone={state === 'started' ? 'done' : 'off'}
+        >
           <p className="chat-script__kicker">
             {version}
             <span>{draft.title}</span>
-            <strong>
-              {t(card.state === 'parked' ? 'chat.script.parked' : 'chat.script.replaced')}
-            </strong>
+            <strong>{t(FOLDED_KEYS[state])}</strong>
           </p>
-          {card.state === 'parked' && (
+          {state === 'parked' && (
             <button
               type="button"
               className="chat-button chat-button--quiet"
@@ -226,7 +279,7 @@ export function ScriptCard({
     );
   }
 
-  const readOnly = answering || park.isPending;
+  const readOnly = answering || park.isPending || starting || state === 'starting';
   const voiced = draft.audio !== 'NONE';
   const errors = fieldErrors(error);
   const unshownError =
@@ -241,8 +294,6 @@ export function ScriptCard({
   );
   const assumptions = shownAssumptions(card.assumptions, draft);
   const full = draft.scenes.length >= MAX_SCENES;
-  const blankTitle = draft.title.trim() === '';
-  const broken = blankTitle || draft.scenes.some((scene) => sceneProblems(scene, draft).length > 0);
   const unavailable = card.notes.flatMap(({ code, value }) => {
     const key = UNAVAILABLE[code.toUpperCase()] ?? UNAVAILABLE[value.toUpperCase()];
     return key === undefined ? [] : [t(key)];
@@ -614,7 +665,17 @@ export function ScriptCard({
           <p>{t('chat.script.check')}</p>
         </div>
 
-        <div className="chat-script__foot">
+        <ScriptRunPanel
+          run={run}
+          pricing={!broken && status !== 'failed' && run.price === null && run.priceError === null}
+          locked={answering || park.isPending}
+          held={state === 'starting' && !starting}
+          onRun={(acknowledgeCost) => void start(acknowledgeCost)}
+          onAskPrice={() => {
+            pendingFocus.current = 'card';
+            run.askPrice();
+          }}
+        >
           <button
             type="button"
             className="chat-button chat-button--quiet"
@@ -636,7 +697,7 @@ export function ScriptCard({
               {t('chat.script.retry')}
             </button>
           )}
-        </div>
+        </ScriptRunPanel>
         {unshownError !== undefined && <p className="form-error">{unshownError}</p>}
         {parkProblem !== null && (
           <p role="alert" className="form-error">

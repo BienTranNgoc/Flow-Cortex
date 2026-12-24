@@ -1,6 +1,6 @@
 # Video theo kịch bản cảnh (composed video)
 
-Từ một kịch bản cảnh mà thành viên đã duyệt, backend báo giá từng bước rồi chạy đúng một lượt trên engine workflow để ra một video dọc. Đây là cổng nội bộ `ComposedVideos` (`quote`, `start`) cho các module backend; chưa có endpoint HTTP hay màn hình, và chưa bên nào gọi hai lệnh này. Trò chuyện đã soạn được kịch bản khi công tắc dưới đây bật ([UC-CHAT-08](../member-chat/README.md#uc-chat-08--soạn-kịch-bản-video)) nhưng chưa báo giá hay chạy được. Sơ đồ Use Case và Activity của phần chạy sẽ đi kèm thay đổi thêm nút chạy.
+Từ một kịch bản cảnh mà thành viên đã duyệt, backend báo giá từng bước rồi chạy đúng một lượt trên engine workflow để ra một video dọc. Đây là cổng nội bộ `ComposedVideos` (`quote`, `start`) cho các module backend. Bên gọi duy nhất là thẻ kịch bản của trò chuyện, khi công tắc dưới đây bật: thành viên soạn, xem giá và bấm chạy trên thẻ ([UC-CHAT-08](../member-chat/README.md#uc-chat-08--soạn-kịch-bản-video)). Request key của lượt chạy là `chat-card:<id tin của thẻ>`. Sơ đồ Use Case và Activity của phần chạy chưa được vẽ.
 
 ## Công tắc và cấu hình
 
@@ -41,6 +41,6 @@ Thử lại một bước hoặc thử lại cả lượt chạy (chủ lượt 
 
 ## Chưa có
 
-Giá và nút chạy trên thẻ trò chuyện, endpoint hay màn hình, clip video AI, phụ đề, nhạc nền, làm lại riêng một cảnh, lưu video thành workflow. Ảnh chuyển theo thời lượng ước lượng, không khớp từng lời đọc. Ảnh tải lên không đúng 9:16 có viền đen.
+Màn hình riêng ngoài thẻ trò chuyện, clip video AI, phụ đề, nhạc nền, làm lại riêng một cảnh, lưu video thành workflow. Ảnh chuyển theo thời lượng ước lượng, không khớp từng lời đọc. Ảnh tải lên không đúng 9:16 có viền đen.
 
 [Kiểm thử](testing.md)
