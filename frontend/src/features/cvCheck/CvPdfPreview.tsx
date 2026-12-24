@@ -18,6 +18,8 @@ import { formatFileSize } from './cvCheckFormat';
 const MIN_ZOOM = 0.6;
 const MAX_ZOOM = 2.5;
 const ZOOM_STEP = 0.2;
+/** The backend refuses a longer CV, and every rendered page holds a canvas of up to tens of MB. */
+const MAX_PREVIEW_PAGES = 8;
 const DEFAULT_VIEWPORT_SIZE = { width: 520, height: 480 };
 
 type LoadStatus = 'loading' | 'ready' | 'error';
@@ -202,6 +204,7 @@ export function CvPdfPreview({
   const activePageRef = useRef(1);
   const programmaticScrollTop = useRef<number | null>(null);
   const [pages, setPages] = useState<PDFPageProxy[]>([]);
+  const [documentPageCount, setDocumentPageCount] = useState(0);
   const [status, setStatus] = useState<LoadStatus>('loading');
   const [currentPage, setCurrentPage] = useState(1);
   const [zoom, setZoom] = useState(1);
@@ -242,6 +245,7 @@ export function CvPdfPreview({
 
     setStatus('loading');
     setPages([]);
+    setDocumentPageCount(0);
     setCurrentPage(1);
     activePageRef.current = 1;
     setZoom(1);
@@ -280,12 +284,13 @@ export function CvPdfPreview({
         }
 
         const loadedPages: PDFPageProxy[] = [];
-        for (let i = 1; i <= pdfDoc.numPages; i += 1) {
+        for (let i = 1; i <= Math.min(pdfDoc.numPages, MAX_PREVIEW_PAGES); i += 1) {
           loadedPages.push(await pdfDoc.getPage(i));
           if (cancelled) return;
         }
 
         setPages(loadedPages);
+        setDocumentPageCount(pdfDoc.numPages);
         setStatus('ready');
       } catch (error) {
         if (!cancelled) {
@@ -371,9 +376,9 @@ export function CvPdfPreview({
   const ready = status === 'ready' && pageCount > 0;
   const previewLabel = previewTitle ?? t('cvCheck.form.pdfPreviewTitle', 'Xem trước CV PDF');
   const metaLabel =
-    pageCount > 0
+    documentPageCount > 0
       ? `${formatFileSize(file.size)} · ${t('cvCheck.preview.pageCount', {
-          count: pageCount,
+          count: documentPageCount,
           defaultValue: '{{count}} trang',
         })}`
       : formatFileSize(file.size);
@@ -465,6 +470,14 @@ export function CvPdfPreview({
                   pageNumber={index + 1}
                 />
               ))}
+              {documentPageCount > pageCount && (
+                <p className="cv-check-pdf-state__text">
+                  {t('cvCheck.preview.truncated', {
+                    count: pageCount,
+                    defaultValue: 'Chỉ hiển thị {{count}} trang đầu.',
+                  })}
+                </p>
+              )}
             </div>
           )}
         </div>

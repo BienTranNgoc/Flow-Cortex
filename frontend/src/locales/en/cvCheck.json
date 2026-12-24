@@ -46,6 +46,7 @@
     "fitPage": "Fit page",
     "loading": "Loading PDF pages...",
     "loadError": "Unable to render this PDF preview.",
+    "truncated": "Showing the first {{count}} pages only.",
     "controlsAria": "PDF preview controls"
   },
   "progress": {
@@ -237,6 +238,8 @@
     "loading": "Finding matching Vietnam job openings...",
     "error": "Unable to load matching jobs right now. Please retry or search directly on job boards.",
     "retry": "Retry",
+    "searchHint": "Job matches are not saved with the report. Each search uses credits.",
+    "search": "Find matching jobs",
     "matchSuffix": "match",
     "viewAndApply": "View & Apply",
     "unconfigured": "SERPAPI_API_KEY or JSEARCH_API_KEY is not configured yet for live Vietnam job sync. Use the quick job board links below.",
@@ -264,7 +267,7 @@
     "insufficientCredits": "Your credit balance is too low to do this. Please top up your credits and try again.",
     "disabled": "The CV checker is temporarily switched off. Please come back later.",
     "busy": "The analysis service is overloaded. Please try again in a few minutes.",
-    "unavailable": "The CV analysis AI service is temporarily unavailable. Your credits have been refunded — please try again shortly.",
+    "unavailable": "The CV analysis AI service is temporarily unavailable. Please try again in a few minutes.",
     "translateFailed": "Could not translate the report right now. Showing the original language.",
     "general": "An error occurred while evaluating the CV. Please verify your PDF file or try again in a few moments."
   }

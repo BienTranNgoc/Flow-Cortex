@@ -61,7 +61,7 @@ const SPECIFIC_ERROR_COPY: Readonly<Record<string, { key: string; fallback: stri
   'cv-check-unavailable': {
     key: 'cvCheck.error.unavailable',
     fallback:
-      'Dịch vụ AI phân tích CV tạm thời không khả dụng. Điểm đã được hoàn lại, vui lòng thử lại sau ít phút.',
+      'Dịch vụ AI phân tích CV tạm thời không khả dụng. Vui lòng thử lại sau ít phút.',
   },
 };
 
@@ -69,4 +69,18 @@ export function specificErrorMessage(error: unknown, t: TFunction): string | und
   const code = error instanceof CvCheckError ? error.code : undefined;
   const copy = code ? SPECIFIC_ERROR_COPY[code] : undefined;
   return copy ? t(copy.key, copy.fallback) : undefined;
+}
+
+/** Copy for a failed recorded run; its stored message is a bare code or an exception text. */
+export function recordedErrorMessage(errorCode: string | undefined, t: TFunction): string {
+  const copy =
+    errorCode === 'unavailable' || errorCode === 'busy'
+      ? SPECIFIC_ERROR_COPY[`cv-check-${errorCode}`]
+      : undefined;
+  return copy
+    ? t(copy.key, copy.fallback)
+    : t(
+        'cvCheck.error.general',
+        'Đã xảy ra lỗi khi phân tích CV. Vui lòng kiểm tra lại file PDF hoặc thử lại sau ít phút.',
+      );
 }

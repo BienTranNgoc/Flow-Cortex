@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import {
   type ActiveTab,
+  recordedErrorMessage,
   specificErrorMessage,
 } from './cvCheckFormat';
 import {
@@ -39,15 +40,23 @@ function parseStoredCvReport(output: unknown): CvCheckReport | null {
   return record as CvCheckReport;
 }
 
+const VIETNAMESE_LETTER =
+  /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
+
+/** An English report may quote Vietnamese names, so the share of Vietnamese words decides. */
+const VIETNAMESE_WORD_SHARE = 0.2;
+
 function detectReportLanguage(report: CvCheckReport): 'en' | 'vi' {
-  const sample = [
+  const words = [
     ...(report.strengths ?? []),
     ...(report.weaknesses ?? []),
     report.jdFit?.summary ?? '',
-  ].join(' ');
-  return /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(sample)
-    ? 'vi'
-    : 'en';
+  ]
+    .join(' ')
+    .split(/\s+/)
+    .filter(Boolean);
+  const vietnameseWords = words.filter((word) => VIETNAMESE_LETTER.test(word)).length;
+  return vietnameseWords > words.length * VIETNAMESE_WORD_SHARE ? 'vi' : 'en';
 }
 
 export function CvCheckHistoryView({
@@ -84,12 +93,19 @@ export function CvCheckHistoryView({
   const jobsMutation = useRecommendJobsMutation();
   const translateMutation = useTranslateCvReportMutation();
 
+  // isPending only hides the button on the next render; each request costs credits.
+  const jobSearchInFlightRef = useRef(false);
+
   const triggerJobSearch = async (profile: CvJobProfile) => {
+    if (jobSearchInFlightRef.current) return;
+    jobSearchInFlightRef.current = true;
     try {
       const jobs = await jobsMutation.mutateAsync({ ...profile, lang: activeLang });
       setJobRecs(jobs);
     } catch {
       // Handled via jobsMutation.isError in CvDetailedTabs.
+    } finally {
+      jobSearchInFlightRef.current = false;
     }
   };
 
@@ -126,19 +142,6 @@ export function CvCheckHistoryView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeLang, reportLang]);
 
-  const handleSelectTab = (tab: ActiveTab) => {
-    setActiveTab(tab);
-    if (
-      tab === 'jobs' &&
-      report?.jobProfile &&
-      !jobRecs &&
-      !jobsMutation.isPending &&
-      !jobsMutation.isError
-    ) {
-      void triggerJobSearch(report.jobProfile);
-    }
-  };
-
   const isFailed = run.status === 'error';
   const statusBadge = isFailed
     ? t('cvCheck.run.failedBadge', 'Cần kiểm tra lại')
@@ -146,13 +149,6 @@ export function CvCheckHistoryView({
   const statusCls = isFailed ? 'is-failed' : 'is-completed';
   const title =
     run.input?.trim() || step.input?.trim() || t('cvCheck.pageTitle', 'Kiểm tra CV');
-  const failureMessage =
-    run.errorMessage?.trim() ||
-    step.errorMessage?.trim() ||
-    t(
-      'cvCheck.error.general',
-      'Đã xảy ra lỗi khi phân tích CV. Vui lòng kiểm tra lại file PDF hoặc thử lại sau ít phút.',
-    );
 
   return (
     <div className="cv-check-layout">
@@ -212,7 +208,7 @@ export function CvCheckHistoryView({
           <CvDetailedTabs
             report={report}
             activeTab={activeTab}
-            onSelectTab={handleSelectTab}
+            onSelectTab={setActiveTab}
             jobRecs={jobRecs}
             jobsPending={jobsMutation.isPending}
             jobsError={jobsMutation.isError}
@@ -225,7 +221,7 @@ export function CvCheckHistoryView({
       ) : (
         <div className="cv-check-error-banner" role="alert">
           <WarningCircle size={20} weight="fill" aria-hidden="true" />
-          <span>{failureMessage}</span>
+          <span>{recordedErrorMessage(step.errorCode, t)}</span>
         </div>
       )}
     </div>

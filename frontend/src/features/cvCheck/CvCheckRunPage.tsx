@@ -504,7 +504,8 @@ function CvRunPageContent({ session }: Readonly<{ session: CvCheckSession }>) {
               activeTab={activeTab}
               onSelectTab={setActiveTab}
               jobRecs={jobRecs}
-              jobsPending={jobsMutation.isPending}
+              // The results wait for the stage's dwell time after the request has succeeded.
+              jobsPending={jobsMutation.isPending || (jobsMutation.isSuccess && !jobRecs)}
               jobsError={jobsMutation.isError}
               jobsErrorMessage={specificErrorMessage(jobsMutation.error, t)}
               activeLang={activeLang}

@@ -162,6 +162,28 @@ describe('CvPdfPreview', () => {
     expect(canvas).toHaveStyle({ width: '200px', height: '283px' });
   });
 
+  it('renders only the first 8 pages of a longer document and says so', async () => {
+    const getPage = vi.fn().mockResolvedValue(makeMockPage());
+    mockGetDocument.mockReturnValue({
+      promise: Promise.resolve({ numPages: 12, getPage }),
+      destroy: vi.fn().mockResolvedValue(undefined),
+    });
+
+    const { container } = render(
+      <CvPdfPreview
+        file={new File(['%PDF-1.4 long'], 'long.pdf', { type: 'application/pdf' })}
+        pdfUrl="blob:long"
+        t={t}
+      />,
+    );
+
+    expect(await screen.findByText('1 / 8')).toBeInTheDocument();
+    expect(container.querySelectorAll('[data-page-number]')).toHaveLength(8);
+    expect(getPage).toHaveBeenCalledTimes(8);
+    expect(screen.getByText(/· 12 trang$/)).toBeInTheDocument();
+    expect(screen.getByText('Chỉ hiển thị 8 trang đầu.')).toBeInTheDocument();
+  });
+
   it('shows fallback error with new-tab link when PDF cannot be parsed', async () => {
     mockGetDocument.mockReturnValue({
       promise: Promise.reject(new Error('Invalid PDF')),
