@@ -20,7 +20,8 @@ class PatRoutePolicyTest {
             "POST,/api/v1/uploads",
             "GET,/api/v1/ad-videos/{id}",
             "GET,/api/v1/credits/balance",
-            "GET,/api/v1/auth/me"})
+            "GET,/api/v1/auth/me",
+            "GET,/api/v1/features"})
     void allowsTheTableRows(HttpMethod method, String pattern) {
         assertThat(PatRoutePolicy.allows(method, pattern)).isTrue();
     }
@@ -29,6 +30,7 @@ class PatRoutePolicyTest {
     @CsvSource({
             "PUT,/api/v1/auth/profile",
             "POST,/api/v1/auth/me",
+            "POST,/api/v1/features",
             "GET,/api/v1/auth/me/extra",
             "GET,/api/v1/admin/runs",
             "GET,/api/v1/users",

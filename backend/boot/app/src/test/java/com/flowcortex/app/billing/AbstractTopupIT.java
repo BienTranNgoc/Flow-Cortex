@@ -62,7 +62,11 @@ abstract class AbstractTopupIT extends AbstractWorkflowHttpIT {
     }
 
     protected Member freeMember() {
-        UserView user = newUser("topup");
+        return signedIn(newUser("topup"));
+    }
+
+    /** The account as a member whose payments are removed after the test. */
+    protected Member signedIn(UserView user) {
         members.add(user.id());
         return new Member(user.id(), loginAs(user));
     }

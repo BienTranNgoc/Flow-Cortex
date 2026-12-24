@@ -523,11 +523,12 @@ flowcortex:
       mode: ${FLOWCORTEX_BILLING_REGION_GATE_MODE:shadow}
       refresh-interval: ${FLOWCORTEX_BILLING_REGION_GATE_REFRESH_INTERVAL:PT24H}
       refresh-initial-delay: ${FLOWCORTEX_BILLING_REGION_GATE_REFRESH_INITIAL_DELAY:PT10M}
-    # Simulated VietQR top-up for development: no bank and no money. Enabling it fails startup unless the dev
-    # profile is active. The lifetime is how long an order stays open.
+    # Simulated VietQR payment: no bank and no money. With the dev profile every member may pay, without it only
+    # the members whose email is listed (none by default). The lifetime is how long an order stays open.
     vietqr-simulation:
       enabled: ${FLOWCORTEX_BILLING_VIETQR_SIMULATION_ENABLED:false}
       order-lifetime: ${FLOWCORTEX_BILLING_VIETQR_ORDER_LIFETIME:PT15M}
+      allowed-emails: ${FLOWCORTEX_BILLING_VIETQR_ALLOWED_EMAILS:}
     # MoMo: off until the merchant contract is signed. Enabling it fails startup on a missing credential or URL,
     # a callback URL off the receiver route, or an empty or unreadable source allowlist.
     momo:

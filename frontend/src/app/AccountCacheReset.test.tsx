@@ -1,7 +1,8 @@
-import { setToken } from '@flow-cortex/api-client';
+import { getToken, setToken } from '@flow-cortex/api-client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { writeDraft, writeQueue } from '../features/chat/chatStorage';
 import { SupportWidget } from '../features/support/SupportWidget';
@@ -9,16 +10,27 @@ import { keepDubDraft, readDubDraft } from '../features/workflow/dubDraft';
 import { stubApi } from '../test/fakeApi';
 import { jwt } from '../test/jwt';
 import { AccountCacheReset } from './AccountCacheReset';
+import { useFeaturesQuery } from './useFeatures';
 
 const chatEntries = () => Object.keys(window.sessionStorage).filter((key) => key.startsWith('chat:'));
 
 const KEY = ['support', 'assistant', 'latest', 'member'];
 
-function renderReset() {
+function TopupsFlag() {
+  const { data, isSuccess } = useFeaturesQuery();
+  return (
+    <p>
+      topups {data?.simulatedTopups ? 'on' : 'off'}, {isSuccess ? 'read' : 'waiting'}
+    </p>
+  );
+}
+
+function renderReset(page?: ReactNode) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
       <AccountCacheReset />
+      {page}
     </QueryClientProvider>,
   );
   return queryClient;
@@ -89,6 +101,55 @@ describe('AccountCacheReset', () => {
     act(() => setToken(jwt('a', 2), true));
 
     expect(queryClient.getQueryData(KEY)).toEqual({ conversationId: 'c-a', messages: [] });
+  });
+
+  it('reads the features again when a guest signs in', async () => {
+    stubApi({
+      'GET /api/v1/features': () => ({
+        status: 200,
+        body: { simulatedTopups: getToken() !== null },
+      }),
+    });
+    renderReset(<TopupsFlag />);
+    expect(await screen.findByText('topups off, read')).toBeInTheDocument();
+
+    act(() => setToken(jwt('a'), true));
+
+    expect(await screen.findByText('topups on, read')).toBeInTheDocument();
+  });
+
+  it('drops the guest answer still on its way when the guest signs in', async () => {
+    const replies: ((on: boolean) => void)[] = [];
+    stubApi({
+      'GET /api/v1/features': () =>
+        new Promise((resolve) => {
+          replies.push((on) => resolve({ status: 200, body: { simulatedTopups: on } }));
+        }),
+    });
+    renderReset(<TopupsFlag />);
+    await waitFor(() => expect(replies).toHaveLength(1));
+
+    act(() => setToken(jwt('a'), true));
+    await waitFor(() => expect(replies).toHaveLength(2));
+    replies[1]?.(true);
+    expect(await screen.findByText('topups on, read')).toBeInTheDocument();
+    await act(async () => replies[0]?.(false));
+
+    expect(screen.getByText('topups on, read')).toBeInTheDocument();
+  });
+
+  it('shows the guest features on a page that stays open when its token turns out dead', async () => {
+    setToken(jwt('a'), true);
+    stubApi({
+      'GET /api/v1/features': () =>
+        getToken() === null
+          ? { status: 200, body: { simulatedTopups: false } }
+          : { status: 401, body: { status: 401 } },
+      'POST /api/v1/auth/refresh': { status: 401, body: { status: 401 } },
+    });
+    renderReset(<TopupsFlag />);
+
+    expect(await screen.findByText('topups off, read')).toBeInTheDocument();
   });
 
   it("starts member B's help panel closed on Home, not on member A's half-filed request", async () => {
