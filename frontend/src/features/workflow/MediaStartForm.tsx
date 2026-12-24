@@ -1,6 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type FormEvent,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SalesRequest, StartRunRequest } from '@flow-cortex/api-client';
 import { useTransitionNavigate } from '../../app/useTransitionNavigate';
@@ -63,6 +71,16 @@ const problemText = (shown: FieldProblem, t: TFunction): string =>
     : t(shown.problem.messageKey, shown.problem.values ?? {});
 
 type SalesProblems = Partial<Record<SalesField, FieldProblem | undefined>>;
+
+function formatFileSize(bytes: number): string {
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+  if (bytes >= 1024) {
+    return `${Math.round(bytes / 1024)} KB`;
+  }
+  return `${bytes} B`;
+}
 
 function startButtonLabel(phase: StartPhase | null, t: TFunction): string {
   if (phase?.kind === 'uploading') {
@@ -149,6 +167,9 @@ export function MediaStartForm({
     offer: '',
   });
   const [salesProblems, setSalesProblems] = useState<SalesProblems>({});
+  const [salesOpen, setSalesOpen] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // A run started from here still starts after the member left, but must not pull them back to it.
   const mounted = useRef(false);
@@ -159,14 +180,29 @@ export function MediaStartForm({
     };
   }, []);
 
-  const onPick = (event: ChangeEvent<HTMLInputElement>) => {
+  const applyPickedFile = (picked: File | null) => {
     if (phase) {
       return;
     }
-    const picked = event.target.files?.[0] ?? null;
     setFile(picked);
     setFailure(null);
     setFieldProblem(picked ? asCheck(fileProblem(picked)) : null);
+  };
+
+  const onPick = (event: ChangeEvent<HTMLInputElement>) => {
+    applyPickedFile(event.target.files?.[0] ?? null);
+  };
+
+  const onDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setDragActive(false);
+    if (phase || unavailable) {
+      return;
+    }
+    const dropped = event.dataTransfer.files?.[0] ?? null;
+    if (dropped) {
+      applyPickedFile(dropped);
+    }
   };
 
   const showFailure = (error: unknown) => {
@@ -185,6 +221,7 @@ export function MediaStartForm({
         if (message) refused[name] = { kind: 'server', message };
       }
       setSalesProblems(refused);
+      setSalesOpen(true);
     } else if (problem.kind === 'incomplete') {
       onIncomplete(problem);
     } else if (problem.kind === 'credits') {
@@ -225,6 +262,9 @@ export function MediaStartForm({
   const priceRefused = () => {
     const refused = sales.price.trim() !== '' && !priceSchema.safeParse(sales.price).success;
     setSalesProblems(refused ? { price: { kind: 'check', problem: PRICE_PROBLEM } } : {});
+    if (refused) {
+      setSalesOpen(true);
+    }
     return refused;
   };
 
@@ -269,78 +309,87 @@ export function MediaStartForm({
       aria-label={t('workflow.start.formLabel')}
       className="media-start-form"
     >
-      {dub && (
-        <>
-          <fieldset className="voice-choice" disabled={phase !== null}>
-            <legend>{t('dub.start.voice')}</legend>
-            {VOICES.map((option) => (
-              <label key={option.value} className="voice-option">
-                <input
-                  type="radio"
-                  name="voice"
-                  value={option.value}
-                  checked={voice === option.value}
-                  onChange={(event) => {
-                    const picked = voiceSchema.safeParse(event.target.value);
-                    if (picked.success) setVoice(picked.data);
-                  }}
-                />
-                {t(option.labelKey)}
-              </label>
-            ))}
-          </fieldset>
-          <fieldset
-            className="voice-choice sales-details"
+      <div className="field media-dropzone-field">
+        <label htmlFor="run-file" className="media-dropzone-label">
+          {t(label)}
+        </label>
+        <div
+          className="media-dropzone"
+          data-picked={file ? 'true' : undefined}
+          data-drag={dragActive ? 'true' : undefined}
+          data-invalid={fieldProblem ? 'true' : undefined}
+          onDragOver={(event) => {
+            event.preventDefault();
+            if (!dragActive) setDragActive(true);
+          }}
+          onDragLeave={() => setDragActive(false)}
+          onDrop={onDrop}
+        >
+          <input
+            ref={fileInputRef}
+            id="run-file"
+            className="media-dropzone-input"
+            type="file"
+            accept={accept}
+            required
             disabled={phase !== null}
-            aria-describedby="run-sales-hint"
-          >
-            <legend>{t('dub.start.sales')}</legend>
-            <p id="run-sales-hint" className="field-hint">
-              {t('dub.start.salesHint')}
-            </p>
-            {SALES_FIELDS.map((name) => {
-              const problem = salesProblems[name];
-              return (
-                <div key={name} className="field">
-                  <label htmlFor={`run-sales-${name}`}>{t(`dub.start.${name}`)}</label>
-                  <input
-                    id={`run-sales-${name}`}
-                    type="text"
-                    lang="vi"
-                    autoComplete="off"
-                    inputMode={name === 'price' ? 'decimal' : undefined}
-                    maxLength={name === 'price' ? undefined : SALES_TEXT_MAX}
-                    value={sales[name]}
-                    onChange={(event) => {
-                      const typed = event.target.value;
-                      setSales((current) => ({ ...current, [name]: typed }));
-                      setSalesProblems((current) => ({ ...current, [name]: undefined }));
-                    }}
-                    aria-invalid={problem ? true : undefined}
-                    aria-describedby={problem ? `run-sales-${name}-problem` : undefined}
-                  />
-                  {problem && (
-                    <div id={`run-sales-${name}-problem`} className="field-error" role="alert">
-                      <p>{problemText(problem, t)}</p>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </fieldset>
-        </>
-      )}
-      <div className="field">
-        <label htmlFor="run-file">{t(label)}</label>
-        <input
-          id="run-file"
-          type="file"
-          accept={accept}
-          required
-          onChange={onPick}
-          aria-invalid={fieldProblem ? true : undefined}
-          aria-describedby={fileDescription}
-        />
+            onChange={onPick}
+            aria-invalid={fieldProblem ? true : undefined}
+            aria-describedby={fileDescription}
+          />
+          {file ? (
+            <div className="media-picked-card">
+              <span className="media-picked-icon" aria-hidden="true">
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <polyline points="14 2 14 8 20 8" />
+                </svg>
+              </span>
+              <div className="media-picked-info">
+                <span className="media-picked-name">{file.name}</span>
+                <span className="media-picked-size">{formatFileSize(file.size)}</span>
+              </div>
+              <button
+                type="button"
+                className="media-picked-change"
+                disabled={phase !== null}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                {t('workflow.detail.changeFile')}
+              </button>
+            </div>
+          ) : (
+            <div className="media-dropzone-visual" aria-hidden="true">
+              <span className="media-dropzone-icon">
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="17 8 12 3 7 8" />
+                  <line x1="12" y1="3" x2="12" y2="15" />
+                </svg>
+              </span>
+              <p className="media-dropzone-prompt">{t('workflow.detail.dropzonePrompt')}</p>
+              <span className="media-dropzone-cta">{t('workflow.detail.dropzoneAction')}</span>
+            </div>
+          )}
+        </div>
         {dub && (
           <p id="run-file-hint" className="field-hint run-file-hint">
             <span>{t('dub.start.length')}</span> <span>{t('dub.start.saveFirst')}</span>
@@ -352,24 +401,111 @@ export function MediaStartForm({
           </div>
         )}
       </div>
+      {dub && (
+        <>
+          <fieldset className="voice-choice" disabled={phase !== null}>
+            <legend>{t('dub.start.voice')}</legend>
+            <div className="voice-grid">
+              {VOICES.map((option) => (
+                <label
+                  key={option.value}
+                  className="voice-option"
+                  data-checked={voice === option.value ? 'true' : undefined}
+                >
+                  <input
+                    type="radio"
+                    name="voice"
+                    value={option.value}
+                    checked={voice === option.value}
+                    onChange={(event) => {
+                      const picked = voiceSchema.safeParse(event.target.value);
+                      if (picked.success) setVoice(picked.data);
+                    }}
+                  />
+                  {t(option.labelKey)}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <details
+            className="sales-disclosure"
+            open={salesOpen}
+            onToggle={(event) => setSalesOpen(event.currentTarget.open)}
+          >
+            <summary className="sales-disclosure-summary">
+              <span>{t('dub.start.sales')}</span>
+              <span className="sales-disclosure-hint">{t('workflow.detail.salesSummaryHint')}</span>
+            </summary>
+            <fieldset
+              className="sales-details"
+              disabled={phase !== null}
+              aria-describedby="run-sales-hint"
+            >
+              <legend className="visually-hidden">{t('dub.start.sales')}</legend>
+              <p id="run-sales-hint" className="field-hint">
+                {t('dub.start.salesHint')}
+              </p>
+              {SALES_FIELDS.map((name) => {
+                const problem = salesProblems[name];
+                return (
+                  <div key={name} className="field">
+                    <label htmlFor={`run-sales-${name}`}>{t(`dub.start.${name}`)}</label>
+                    <input
+                      id={`run-sales-${name}`}
+                      type="text"
+                      lang="vi"
+                      autoComplete="off"
+                      inputMode={name === 'price' ? 'decimal' : undefined}
+                      maxLength={name === 'price' ? undefined : SALES_TEXT_MAX}
+                      value={sales[name]}
+                      onChange={(event) => {
+                        const typed = event.target.value;
+                        setSales((current) => ({ ...current, [name]: typed }));
+                        setSalesProblems((current) => ({ ...current, [name]: undefined }));
+                      }}
+                      aria-invalid={problem ? true : undefined}
+                      aria-describedby={problem ? `run-sales-${name}-problem` : undefined}
+                    />
+                    {problem && (
+                      <div id={`run-sales-${name}-problem`} className="field-error" role="alert">
+                        <p>{problemText(problem, t)}</p>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </fieldset>
+          </details>
+        </>
+      )}
       {phase && (
-        <progress
-          className="upload-progress"
-          max={100}
-          value={phase.kind === 'uploading' ? phase.percent : 100}
-          aria-label={t('workflow.start.uploadProgress')}
-        />
+        <div className="media-upload-box">
+          <div className="media-upload-meta">
+            <span>{file?.name ?? t('workflow.start.uploadProgress')}</span>
+            {phase.kind === 'uploading' && <span>{phase.percent}%</span>}
+          </div>
+          <progress
+            className="upload-progress"
+            max={100}
+            value={phase.kind === 'uploading' ? phase.percent : 100}
+            aria-label={t('workflow.start.uploadProgress')}
+          />
+        </div>
       )}
       {failure?.kind === 'upload' && (
-        <div role="alert">
+        <div role="alert" className="form-error">
           <p>{t('workflow.start.uploadUnfinished')}</p>
-          <button type="button" onClick={() => file && !priceRefused() && void run(file)}>
+          <button
+            type="button"
+            className="cortex-btn"
+            onClick={() => file && !priceRefused() && void run(file)}
+          >
             {t('workflow.start.retry')}
           </button>
         </div>
       )}
       {failure?.kind === 'alert' && (
-        <div role="alert">
+        <div role="alert" className="form-error">
           <p>{failure.message}</p>
           <p>{t('workflow.start.nextActionLater')}</p>
         </div>
@@ -383,14 +519,16 @@ export function MediaStartForm({
       )}
       {dub && <p className="field-hint">{t('dub.start.sentToGemini')}</p>}
       {unavailable && <p className="start-switched-off">{t('dub.start.switchedOff')}</p>}
-      <button
-        type="submit"
-        className="cortex-btn cortex-btn--primary"
-        aria-busy={phase !== null}
-        disabled={disabled || unavailable}
-      >
-        {startButtonLabel(phase, t)}
-      </button>
+      <div className="media-start-actions">
+        <button
+          type="submit"
+          className="cortex-btn cortex-btn--primary"
+          aria-busy={phase !== null}
+          disabled={disabled || unavailable}
+        >
+          {startButtonLabel(phase, t)}
+        </button>
+      </div>
     </form>
   );
 }

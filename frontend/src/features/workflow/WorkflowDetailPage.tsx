@@ -12,22 +12,26 @@ import { Skeleton } from '../../app/Skeleton';
 import { StatusBlock } from '../../app/StatusBlock';
 import { useTransitionNavigate } from '../../app/useTransitionNavigate';
 import { activeLocale } from '../../lib/i18n';
+import { formatNumber } from '../../lib/format';
 import { problemDetailOf } from '../../lib/problemMessage';
 import { CreditsRefusal } from '../credits/CreditsRefusal';
 import { formatCredits } from '../credits/formatCredits';
-import { invalidateBalance } from '../credits/useBalance';
+import { invalidateBalance, useBalance } from '../credits/useBalance';
 import { SimilarWorkflows } from '../marketplace/SimilarWorkflows';
 import { sampleInputFrom } from '../onboarding/sampleHandoff';
 import './WorkflowPages.css';
+import './WorkflowDetailRedesign.css';
 import './ad-video/AdVideoStudio.css';
 import { WorkflowAfterStart } from './detailSlots/WorkflowAfterStart';
 import { WorkflowHeaderActions } from './detailSlots/WorkflowHeaderActions';
 import { FieldsStartForm } from './inputForm/FieldsStartForm';
 import { MediaStartForm } from './MediaStartForm';
 import { Pipeline } from './Pipeline';
+import { WorkflowStepTimeline } from './WorkflowStepTimeline';
 import { AdVideoStartForm } from './ad-video/AdVideoStartForm';
 import { AD_VIDEO_MC_WORKFLOW_ID } from './ad-video/adVideoSchemas';
 import { isDubWorkflow } from './dubWorkflow';
+import { useReviewSummary } from './reviews/useReviews';
 import { stepKey } from './stepDisplay';
 import { startProblem, type IncompleteStep, type IncompleteWorkflow } from './startProblem';
 import {
@@ -188,10 +192,85 @@ function incompleteLine(
     : t('workflow.incomplete.line', { order: step.order, reason: step.reason });
 }
 
+function WorkflowMetaStrip({
+  workflowId,
+  visibility,
+  owned,
+  stepCount,
+  estimatedCredits,
+}: Readonly<{
+  workflowId: string;
+  visibility: string | undefined;
+  owned: boolean;
+  stepCount: number;
+  estimatedCredits: number | null | undefined;
+}>) {
+  const { t } = useTranslation();
+  const locale = activeLocale();
+  const reviewSummary = useReviewSummary(workflowId, visibility === 'public').data;
+
+  return (
+    <div className="wf-detail-meta">
+      {visibility === 'public' && (
+        <span className="wf-detail-pill wf-detail-pill--public">{t('workflow.detail.shared')}</span>
+      )}
+      {visibility !== 'public' && owned && (
+        <span className="wf-detail-pill wf-detail-pill--neutral">
+          {t('workflow.detail.privateBadge')}
+        </span>
+      )}
+      {stepCount > 0 && (
+        <span className="wf-detail-pill wf-detail-pill--neutral">
+          {t('workflow.examples.stepCount', { count: stepCount, n: stepCount })}
+        </span>
+      )}
+      {typeof estimatedCredits === 'number' && (
+        <span className="wf-detail-pill wf-detail-pill--brand">
+          {t('credits.estimatedCost', { amount: formatCredits(estimatedCredits, locale) })}
+        </span>
+      )}
+      {reviewSummary && reviewSummary.total > 0 && (
+        <span className="wf-detail-pill wf-detail-pill--warning">
+          {t('workflow.detail.ratingBadge', {
+            average: formatNumber(reviewSummary.average ?? 0, locale, {
+              minimumFractionDigits: 1,
+              maximumFractionDigits: 1,
+            }),
+            count: formatNumber(reviewSummary.total, locale),
+          })}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function IncompleteAlert({
+  incomplete,
+  steps,
+}: Readonly<{
+  incomplete: IncompleteWorkflow;
+  steps: readonly WorkflowStepResponse[] | undefined;
+}>) {
+  const { t } = useTranslation();
+  return (
+    <div role="alert" className="form-error">
+      <p>{incomplete.summary}</p>
+      {incomplete.steps.length > 0 && (
+        <ul>
+          {incomplete.steps.map((step) => (
+            <li key={step.order}>{incompleteLine(step, steps, t)}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
   const { t } = useTranslation();
   const workflowQuery = useWorkflowQuery(workflowId);
   const capabilitiesQuery = useCapabilitiesQuery();
+  const wallet = useBalance();
   const workflow = workflowQuery.data;
   const [incomplete, setIncomplete] = useState<IncompleteWorkflow | null>(null);
   // Until the capabilities settle, no form renders: guessing would briefly show the generic form
@@ -254,26 +333,59 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
     }
   }
 
-  return (
-    <div>
-      {(!isAdVideo || workflowQuery.isError) && (
-        <>
-          <PageHeading
-            breadcrumbs={[
-              { label: t('common.nav.workflows'), to: '/workflows' },
-              { label: workflow?.name ?? t('workflow.detail.heading') },
-            ]}
-            title={workflow?.name ?? t('workflow.detail.heading')}
-            actions={
-              workflow && !isAdVideo && (
-                <WorkflowHeaderActions workflow={workflow} adVideo={isAdVideo} />
-              )
-            }
+  if (isAdVideo && !workflowQuery.isError) {
+    return (
+      <div>
+        {(workflowQuery.isLoading || capabilitiesQuery.isPending) && (
+          <BusyRegion label={t('workflow.detail.loading')}>
+            <Skeleton shape="card" />
+            <Skeleton shape="row" count={3} />
+          </BusyRegion>
+        )}
+        {workflow?.steps && workflow.steps.length > 0 && incomplete && (
+          <Pipeline
+            steps={workflow.steps.map((step) => ({
+              id: stepKey(step),
+              name: step.name ?? t('workflow.step.fallback', { order: step.stepOrder }),
+              order: step.stepOrder,
+            }))}
+            problemOrder={incomplete.firstOrder ?? undefined}
           />
-          {!isAdVideo && workflow?.visibility === 'public' && (
-            <p>{t('workflow.detail.shared')}</p>
-          )}
-        </>
+        )}
+        {incomplete && <IncompleteAlert incomplete={incomplete} steps={workflow?.steps} />}
+        {startForm}
+        {workflow && (
+          <WorkflowAfterStart
+            workflow={workflow}
+            adVideo
+            similarSlot={<SimilarWorkflows workflowId={workflowId} />}
+          />
+        )}
+      </div>
+    );
+  }
+
+  const locale = activeLocale();
+  const steps = workflow?.steps ?? [];
+
+  return (
+    <div className="wf-detail-page">
+      <PageHeading
+        breadcrumbs={[
+          { label: t('common.nav.workflows'), to: '/workflows' },
+          { label: workflow?.name ?? t('workflow.detail.heading') },
+        ]}
+        title={workflow?.name ?? t('workflow.detail.heading')}
+        actions={workflow && <WorkflowHeaderActions workflow={workflow} adVideo={false} />}
+      />
+      {workflow && (
+        <WorkflowMetaStrip
+          workflowId={workflowId}
+          visibility={workflow.visibility}
+          owned={workflow.owned}
+          stepCount={steps.length}
+          estimatedCredits={workflow.estimatedCredits}
+        />
       )}
       {workflowQuery.isError &&
         (workflowQuery.error instanceof ApiError && workflowQuery.error.status === 404 ? (
@@ -295,38 +407,53 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
           <Skeleton shape="row" count={3} />
         </BusyRegion>
       )}
-      {workflow?.steps && workflow.steps.length > 0 && (!isAdVideo || incomplete) && (
-        <Pipeline
-          steps={workflow.steps.map((step) => ({
-            id: stepKey(step),
-            name: step.name ?? t('workflow.step.fallback', { order: step.stepOrder }),
-            order: step.stepOrder,
-          }))}
-          problemOrder={incomplete?.firstOrder ?? undefined}
-        />
-      )}
-      {incomplete && (
-        <div role="alert" className="form-error">
-          <p>{incomplete.summary}</p>
-          {incomplete.steps.length > 0 && (
-            <ul>
-              {incomplete.steps.map((step) => (
-                <li key={step.order}>{incompleteLine(step, workflow?.steps, t)}</li>
-              ))}
-            </ul>
+      {workflow && (startForm || steps.length > 0) && (
+        <div className="wf-detail-split">
+          {startForm && (
+            <section
+              className="wf-detail-card wf-detail-start-card"
+              aria-label={t('workflow.detail.startHeading')}
+            >
+              <div className="wf-detail-start-header">
+                <h2 className="wf-detail-start-title">{t('workflow.detail.startHeading')}</h2>
+              </div>
+              {incomplete && <IncompleteAlert incomplete={incomplete} steps={steps} />}
+              {startForm}
+              {typeof workflow.estimatedCredits === 'number' && (
+                <div className="wf-detail-cost-bar">
+                  <p className="wf-detail-cost-estimate">
+                    {t('credits.estimatedCost', {
+                      amount: formatCredits(workflow.estimatedCredits, locale),
+                    })}
+                  </p>
+                  {wallet !== undefined && (
+                    <p className="wf-detail-cost-balance">
+                      {t('workflow.detail.currentBalance', {
+                        amount: formatCredits(wallet.balance, locale),
+                      })}
+                    </p>
+                  )}
+                </div>
+              )}
+            </section>
+          )}
+          {steps.length > 0 && (
+            <div className="wf-detail-steps-col">
+              <WorkflowStepTimeline
+                steps={steps}
+                problemOrder={incomplete?.firstOrder ?? undefined}
+              />
+            </div>
           )}
         </div>
       )}
-      {startForm}
-      {startForm && !isAdVideo && typeof workflow?.estimatedCredits === 'number' && (
-        <p className="field-hint">
-          {t('credits.estimatedCost', {
-            amount: formatCredits(workflow.estimatedCredits, activeLocale()),
-          })}
-        </p>
+      {workflow && (
+        <WorkflowAfterStart
+          workflow={workflow}
+          adVideo={false}
+          similarSlot={<SimilarWorkflows workflowId={workflowId} />}
+        />
       )}
-      {workflow && <SimilarWorkflows workflowId={workflowId} />}
-      {workflow && <WorkflowAfterStart workflow={workflow} adVideo={isAdVideo} />}
     </div>
   );
 }

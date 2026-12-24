@@ -1,5 +1,6 @@
 import { setToken, type WorkflowResponse } from '@flow-cortex/api-client';
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { renderRoute, settled, stubApi } from '../../../test/fakeApi';
 import { WorkflowDetailPage } from '../WorkflowDetailPage';
 
@@ -31,7 +32,8 @@ describe('WorkflowDetailPage slot children', () => {
     vi.unstubAllGlobals();
   });
 
-  it('puts Bookmark before Fork in the header and Schedule, Batch, Versions, Reviews after the start form', async () => {
+  it('puts Bookmark before Fork in the header and organizes after-start slots into sub-tabs', async () => {
+    const user = userEvent.setup();
     stubApi({
       'GET /api/v1/workflows/w1': { status: 200, body: OTHERS },
       'GET /api/v1/capabilities': {
@@ -52,16 +54,20 @@ describe('WorkflowDetailPage slot children', () => {
     expect(before(bookmark, fork)).toBe(true);
 
     const startForm = screen.getByRole('form');
+    const reviews = screen.getByRole('region', { name: 'Reviews' });
+    expect(before(startForm, reviews)).toBe(true);
+
+    await user.click(screen.getByRole('tab', { name: 'Automation & Batches' }));
     const schedule = await screen.findByRole('region', { name: 'Run on a schedule' });
     const batch = container.querySelector('.batch-entry');
-    const versions = container.querySelector('.wf-versions');
     expect(batch).not.toBeNull();
-    expect(versions).not.toBeNull();
     expect(before(startForm, schedule)).toBe(true);
     expect(before(schedule, batch as Element)).toBe(true);
-    expect(before(batch as Element, versions as Element)).toBe(true);
-    const reviews = screen.getByRole('region', { name: 'Reviews' });
-    expect(before(versions as Element, reviews)).toBe(true);
+
+    await user.click(screen.getByRole('tab', { name: 'Versions & Data' }));
+    const versions = container.querySelector('.wf-versions');
+    expect(versions).not.toBeNull();
+    expect(before(startForm, versions as Element)).toBe(true);
   });
 
   it('puts the owner Edit link before Bookmark in the header', async () => {

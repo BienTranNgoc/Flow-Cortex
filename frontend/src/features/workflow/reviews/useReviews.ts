@@ -83,10 +83,11 @@ export function useReviewList(workflowId: string, filters: ReviewFilters) {
   });
 }
 
-export function useReviewSummary(workflowId: string) {
+export function useReviewSummary(workflowId: string, enabled = true) {
   return useQuery({
     queryKey: [...reviewsKey(workflowId), 'summary'],
     queryFn: () => unwrap(getWorkflowReviewSummary(workflowId, authHeaders())),
+    enabled,
   });
 }
 
