@@ -12,7 +12,7 @@ import { StatusChip } from './StatusChip';
 import { TOPUP_ENTRY_PATH } from './topups';
 import { usePlans } from './usePlans';
 import { useRunningPlan } from './useRunningPlan';
-import { useTopupEntryOpen, useTopupsAvailable } from './useTopups';
+import { useTopupsAvailable } from './useTopups';
 import { useTransactionList } from './useTransactions';
 import './billing.css';
 
@@ -26,7 +26,6 @@ export function PaymentHistoryPage() {
   const [page, setPage] = useState(0);
   const [settled, setSettled] = useState(false);
   const list = useTransactionList(page, settled);
-  const topupOpen = useTopupEntryOpen();
 
   const rows = list.data?.data ?? [];
   const total = list.data?.meta.total ?? 0;
@@ -38,12 +37,11 @@ export function PaymentHistoryPage() {
     rows.some((row) => row.planId),
   );
   // Without a paid plan there is nothing to top up yet, so an empty list leads to the plans.
-  const vietQr = useTopupsAvailable();
+  const topupOpen = useTopupsAvailable();
   const running = useRunningPlan();
-  const start =
-    vietQr && !running.data?.plan
-      ? { label: t('billing.plans.tab'), to: PLANS_PATH }
-      : { label: t('billing.topup.tab'), to: TOPUP_ENTRY_PATH };
+  const start = running.data?.plan
+    ? { label: t('billing.topup.tab'), to: TOPUP_ENTRY_PATH }
+    : { label: t('billing.plans.tab'), to: PLANS_PATH };
 
   const onSettledChange = (next: boolean) => {
     setSettled(next);

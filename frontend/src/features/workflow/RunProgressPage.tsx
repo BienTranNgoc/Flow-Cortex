@@ -10,7 +10,7 @@ import {
   type RefObject,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { BusyRegion } from '../../app/BusyRegion';
 import { PageHeading } from '../../app/PageHeading';
 import { Skeleton } from '../../app/Skeleton';
@@ -40,6 +40,7 @@ import {
 import { DubResultVideo } from './DubResultVideo';
 import { dubVideo, isDubWorkflow } from './dubWorkflow';
 import { RunCanvas, useRunCanvasWide } from './RunCanvas';
+import { CvCheckHistoryView } from '../cvCheck/CvCheckHistoryView';
 import { RunEvalBar } from './RunEvalBar';
 import { RunInputPanel } from './RunInputPanel';
 import { RunInputs } from './RunInputs';
@@ -48,6 +49,8 @@ import { RunLogPanel } from './RunLogPanel';
 import { RetryRunControl } from './RetryRunControl';
 import { RunMetaRow } from './RunMetaRow';
 import { PinSampleControl } from './showcase/PinSampleControl';
+import { CompletedRunReviews } from './reviews/WorkflowReviews';
+import { useRefreshReviewsOnCompletion } from './reviews/useReviews';
 import { stepPosition } from './runResultModel';
 import { RunSplitHandle } from './RunSplitHandle';
 import { CompletedAdVideoStepDetail, StepDetail } from './StepDetail';
@@ -440,6 +443,7 @@ function CompletedAdVideoView({
           feedback={<RunEvalBar runId={runId} feedback={run.feedback} compact />}
         />
         <output className="visually-hidden">{announced}</output>
+        {backTo && <CompletedRunReviews workflowId={backTo} />}
         {run.insight && <RunInsightCard insight={run.insight} />}
         <RunDetails id={detailsId} open={detailsOpen} onToggle={onToggleDetails}>
           <div className="pv-run-details">
@@ -727,7 +731,7 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
 
   // A check made on the CV Checker page is recorded with its one step under the run's own id.
   if (steps.length === 1 && steps[0]?.type === 'evaluate_cv' && steps[0].id === run.id) {
-    return <Navigate to="/runs" replace />;
+    return <CvCheckHistoryView run={run} step={steps[0]} />;
   }
 
   const origin = (
@@ -808,6 +812,7 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
           {run.insight && <RunInsightCard insight={run.insight} />}
           <RunEvalBar runId={runId} feedback={run.feedback} />
           {backTo && !isAdVideo && <PinSampleControl runId={runId} workflowId={backTo} />}
+          {backTo && <CompletedRunReviews workflowId={backTo} />}
         </div>
       )}
       <RunLogPanel runId={runId} />
@@ -830,6 +835,7 @@ export function RunProgressPage() {
   const runQuery = useRunQuery(runId);
   const { t } = useTranslation();
   useRefreshOnboardingOnCompletion(runQuery.data?.status);
+  useRefreshReviewsOnCompletion(workflowId ?? runQuery.data?.workflowId, runQuery.data?.status);
 
   if (!runId) {
     return <p role="alert">{t('workflow.run.noRun')}</p>;
