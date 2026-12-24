@@ -730,7 +730,11 @@ export interface ChatScriptSave {
   scenes?: ChatScriptScene[];
 }
 
-export interface JsonNode {}
+/**
+ * Card or run payload; shape depends on kind
+ * @nullable
+ */
+export type ChatMessagePayload = { [key: string]: unknown } | null;
 
 export interface ChatMessage {
   id?: string;
@@ -742,7 +746,7 @@ export interface ChatMessage {
    * Card or run payload; shape depends on kind
    * @nullable
    */
-  payload?: JsonNode | null;
+  payload?: ChatMessagePayload;
   status?: string;
   createdAt?: string;
   /**
@@ -3347,6 +3351,8 @@ export interface DriveItemResponse {
   createdAt: string;
   updatedAt: string;
 }
+
+export interface JsonNode {}
 
 export interface CheckRequest {
   cvText?: string;

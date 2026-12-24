@@ -18781,7 +18781,6 @@ components:
           type:
           - object
           - "null"
-          $ref: "#/components/schemas/JsonNode"
           description: Card or run payload; shape depends on kind
         status:
           type: string
@@ -18792,7 +18791,6 @@ components:
           type: "null"
           $ref: "#/components/schemas/ChatMessageFeedback"
           description: The caller's rating of this answer; null without one
-    JsonNode: {}
     ChatCardParked:
       type: object
       properties:
@@ -22761,6 +22759,7 @@ components:
       - semanticRole
       - source
       - updatedAt
+    JsonNode: {}
     CheckRequest:
       type: object
       properties:

@@ -22,7 +22,7 @@ Kịch bản ngoài giới hạn bị từ chối (400, nêu tên trường sai)
 
 ## Các bước của một lượt chạy
 
-Code, không phải model, dịch kịch bản thành các bước: một bước giọng đọc (trừ khi `NONE`); với mỗi cảnh, một bước vẽ ảnh nếu cảnh không có ảnh tải lên, rồi một bước chuyển động (phóng to ở cảnh lẻ, thu nhỏ ở cảnh chẵn); cuối cùng một bước ghép.
+Code, không phải model, dịch kịch bản thành các bước: một bước giọng đọc (trừ khi `NONE`); với mỗi cảnh, một bước vẽ ảnh nếu cảnh không có ảnh tải lên, rồi một bước chuyển động (phóng to ở cảnh lẻ, thu nhỏ ở cảnh chẵn); cuối cùng một bước ghép. Kịch bản chỉ có một cảnh được chia thành hai nửa chuyển động, vì bước ghép cần ít nhất hai đoạn.
 
 Mỗi cảnh dài `số từ / 3,5 + 0,5` giây, làm tròn 0,1, trong khoảng 3 đến 20 giây; cảnh không lời dài 5 giây. Lời của mọi cảnh được nối thành một bản đọc cho cả phim; khi bản đọc dài hơn hình, khung hình cuối được giữ đến hết. Riêng lượt composed video được nhận bản đọc dài hơn 10 giây; mọi workflow khác vẫn báo `speech_too_long`.
 

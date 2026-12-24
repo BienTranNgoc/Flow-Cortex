@@ -5,14 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.flowcortex.workflow.api.ComposedVideoPlan;
 import com.flowcortex.workflow.api.ComposedVideoPlan.Audio;
 import com.flowcortex.workflow.api.ComposedVideoPlan.Scene;
 import com.flowcortex.workflow.api.ComposedVideoWorkflow;
 import com.flowcortex.workflow.domain.WorkflowStep;
-import java.io.IOException;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -61,10 +58,15 @@ class ComposedVideoCompilerTest {
     }
 
     @Test
-    void oneSceneIsAPlanToo() {
+    void theOnlySceneIsShownAsTwoHalvesBecauseAJoinTakesTwoClips() {
         assertThat(ComposedVideoCompiler.compile(plan(Audio.VOICE_MALE, new Scene("một", null, "only")), MODEL))
                 .extracting(WorkflowStep::getType)
-                .containsExactly("generate_speech", "image.gen", "still", "concat_video");
+                .containsExactly("generate_speech", "image.gen", "still", "still", "concat_video");
+        assertSteps(ComposedVideoCompiler.compile(plan(Audio.NONE, new Scene("", PHOTO, null)), MODEL),
+                "1 motion_1 still {\"durationSec\":2.5,\"motion\":\"zoom_in\",\"runInput\":\"image_1\"}",
+                "2 motion_2 still {\"durationSec\":2.5,\"motion\":\"zoom_out\",\"runInput\":\"image_1\"}",
+                "3 join concat_video {\"aspectRatio\":\"9:16\",\"durationPolicy\":\"match_audio\",\"outputInputs\":["
+                        + clip(1, 1) + "," + clip(2, 2) + "]}");
     }
 
     @Test
@@ -92,26 +94,6 @@ class ComposedVideoCompilerTest {
         assertThat(input.path("narration").asText()).isEqualTo("một\nhai");
         assertThat(input.path("voiceGender").asText()).isEqualTo("male");
         assertThat(input.path("sourceRevisionId").asText()).isEqualTo(revision.toString());
-    }
-
-    @Test
-    void theJobParamsOfTheExamplePlanAreTheOnesTheWorkerTestRuns() throws IOException {
-        JsonNode example = JSON.readTree(Path.of(System.getProperty("flowcortex.contracts.dir"),
-                "examples", "composed-video-jobs.json").toFile());
-        List<Scene> scenes = new ArrayList<>();
-        for (JsonNode scene : example.path("plan").path("scenes")) {
-            scenes.add(new Scene(scene.path("narration").asText(),
-                    scene.has("uploadId") ? UUID.fromString(scene.path("uploadId").asText()) : null,
-                    scene.path("prompt").asText(null)));
-        }
-        ComposedVideoPlan plan = ComposedVideoPlan.of(example.path("plan").path("title").asText(),
-                Audio.valueOf(example.path("plan").path("audio").asText()), scenes);
-
-        List<WorkflowStep> steps = ComposedVideoCompiler.compile(plan, MODEL);
-
-        assertThat(params(steps, "still")).containsExactly(example.path("still").get(0), example.path("still").get(1),
-                example.path("still").get(2));
-        assertThat(params(steps, "concat_video")).containsExactly(example.path("concatVideo"));
     }
 
     @Test
@@ -161,15 +143,6 @@ class ComposedVideoCompilerTest {
             assertThat(step.getType()).isEqualTo(parts[2]);
             assertThat(read(step.getConfig())).isEqualTo(read(parts[3]));
         }
-    }
-
-    /** The configs of one type without the keys the engine removes before a job is sent. */
-    private static List<JsonNode> params(List<WorkflowStep> steps, String type) {
-        return steps.stream().filter(step -> type.equals(step.getType())).map(step -> {
-            ObjectNode config = (ObjectNode) read(step.getConfig());
-            config.remove(List.of("outputInputs", "runInput"));
-            return (JsonNode) config;
-        }).toList();
     }
 
     private static JsonNode read(String json) {

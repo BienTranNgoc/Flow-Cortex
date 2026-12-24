@@ -79,7 +79,10 @@ final class ComposedVideoCompiler {
             ComposedVideoPlan.Scene scene = plan.scenes().get(i);
             int number = i + 1;
             ObjectNode motion = JSON.createObjectNode();
-            motion.put("durationSec", durationSec(scene.narration()));
+            // The join takes two clips or more, so the only scene of a plan is shown as two halves.
+            boolean only = plan.scenes().size() == 1;
+            double seconds = durationSec(scene.narration());
+            motion.put("durationSec", only ? Math.round(seconds * 5) / 10.0 : seconds);
             motion.put("motion", number % 2 == 1 ? "zoom_in" : "zoom_out");
             if (scene.uploadId() != null) {
                 motion.put(RunInputShape.RUN_INPUT_KEY, "image_" + (photos.indexOf(scene.uploadId()) + 1));
@@ -96,6 +99,9 @@ final class ComposedVideoCompiler {
                 }
             }
             motionOrders.add(add(steps, "motion_" + number, "still", motion));
+            if (only) {
+                motionOrders.add(add(steps, "motion_2", "still", motion.deepCopy().put("motion", "zoom_out")));
+            }
         }
         ObjectNode join = JSON.createObjectNode();
         join.put("aspectRatio", ASPECT_RATIO);

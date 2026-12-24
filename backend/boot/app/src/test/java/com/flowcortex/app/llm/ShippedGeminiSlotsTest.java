@@ -260,7 +260,7 @@ class ShippedGeminiSlotsTest {
 
     @Test
     void everyShippedSlotHasReaskOff() {
-        assertThat(bind().slots()).hasSize(10).allSatisfy((name, slot) -> assertThat(slot.reask()).isFalse());
+        assertThat(bind().slots()).hasSize(11).allSatisfy((name, slot) -> assertThat(slot.reask()).isFalse());
     }
 
     @Test

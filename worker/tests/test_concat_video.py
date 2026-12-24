@@ -167,39 +167,16 @@ def refused(
 # --- the job's shape is checked before any process ----------------------------------------
 
 
-def test_no_clip_is_refused_by_the_bounds(tmp_path: Path, build: Build) -> None:
-    failure = refused(tmp_path, build, [])
+def test_one_clip_is_not_a_join(tmp_path: Path, build: Build) -> None:
+    failure = refused(tmp_path, build, ["clip_1"])
 
-    assert "1 to 20" in failure.message
-
-
-def test_one_clip_is_normalised_and_shipped(tmp_path: Path, build: Build) -> None:
-    inputs = staged(tmp_path, "clip_1")
-    runner = build(clips_for(inputs))
-
-    outcome = concat_video.handle(job_with(aspectRatio="9:16"), inputs, runner)
-
-    assert len(runner.normalised()) == 1
-    assert runner.overlays() == []
-    assert outcome.data["clipCount"] == 1
-    assert [file.name for file in outcome.files] == ["video.mp4"]
-
-
-def test_one_clip_takes_a_narration(tmp_path: Path, build: Build) -> None:
-    inputs = staged(tmp_path, "clip_1", "narration")
-    runner = build(clips_for(inputs, narration=Clip(25.0, video=False)), final_seconds=25.0)
-
-    outcome = concat_video.handle(job_with(aspectRatio="9:16"), inputs, runner)
-
-    [overlay] = runner.overlays()
-    assert str(inputs["narration"]) in listed(overlay)
-    assert outcome.data == {"clipCount": 1, "durationMs": 25000}
+    assert "2 to 20" in failure.message
 
 
 def test_twenty_one_clips_are_refused_by_the_bounds(tmp_path: Path, build: Build) -> None:
     failure = refused(tmp_path, build, clip_keys(21))
 
-    assert "1 to 20" in failure.message
+    assert "2 to 20" in failure.message
 
 
 def test_a_foreign_key_is_refused_by_name(tmp_path: Path, build: Build) -> None:
