@@ -230,6 +230,23 @@ class MediaStepParamSchemasTest {
     }
 
     @Test
+    void concatVideoPadsUnlessItIsAskedToCoverAndTakesALengthPerClip() {
+        assertThat(field("concat_video", "fit").choices()).containsExactly("pad", "cover");
+        assertThat(field("concat_video", "fit").defaultValue()).isEqualTo("pad");
+        accepts("concat_video", "{\"fit\":\"cover\",\"clipSeconds\":[4,6.5]}");
+        assertThat(field("concat_video", "clipSeconds").required()).isFalse();
+        refuses("concat_video", "{\"fit\":\"stretch\"}", "fit: NOT_IN_LIST (pad, cover)");
+    }
+
+    @Test
+    void timelineAudioPlacesEachNamedClipOnATrackOfAGivenLength() {
+        accepts("timeline_audio", "{\"trackSec\":12.5,\"clips\":[{\"input\":\"clip_1\",\"start\":0,"
+                + "\"speedUp\":1.2}]}");
+        assertThat(field("timeline_audio", "trackSec").required()).isTrue();
+        assertThat(field("timeline_audio", "clips").required()).isTrue();
+    }
+
+    @Test
     void captionBurnRequiresWordsAndDeclaresTheStyleKeys() {
         ParamField words = field("caption_burn", "words");
         assertThat(words.kind()).isEqualTo(Kind.LIST);

@@ -144,7 +144,7 @@ class H3Adapter:
                 "model": self.config.model,
                 "content": [{"type": "text", "text": request.prompt}, *_image_content(request)],
                 "resolution": resolution,
-                "ratio": self.config.ratio,
+                "ratio": request.aspect_ratio or self.config.ratio,
                 "duration": duration,
                 "generate_audio": False,
             }

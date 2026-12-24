@@ -6102,6 +6102,99 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/films:
+    post:
+      tags:
+      - film-controller
+      operationId: createFilm
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilmStart"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FilmCreated"
+  /api/v1/films/{id}/storyboard:
+    post:
+      tags:
+      - film-controller
+      operationId: startFilmStoryboard
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilmAgreement"
+        required: true
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Film"
+  /api/v1/films/{id}/shoot:
+    post:
+      tags:
+      - film-controller
+      operationId: shootFilm
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilmAgreement"
+        required: true
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Film"
+  /api/v1/films/{id}/resume:
+    post:
+      tags:
+      - film-controller
+      operationId: resumeFilm
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilmAgreement"
+        required: true
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Film"
   /api/v1/entities:
     get:
       tags:
@@ -13756,6 +13849,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthResponse"
+  /api/v1/films/{id}:
+    get:
+      tags:
+      - film-controller
+      operationId: getFilm
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Film"
+  /api/v1/films/estimate:
+    get:
+      tags:
+      - film-controller
+      operationId: getFilmEstimate
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FilmEstimate"
   /api/v1/features:
     get:
       tags:
@@ -22441,6 +22565,273 @@ components:
       required:
       - cancelledAt
       - state
+    FilmStart:
+      type: object
+      properties:
+        requestKey:
+          type: string
+        story:
+          type: string
+        note:
+          type: string
+        style:
+          type: string
+        frame:
+          type: string
+        wishedSecondsMin:
+          type: integer
+          format: int32
+        wishedSecondsMax:
+          type: integer
+          format: int32
+        ceilingCredits:
+          type: integer
+          format: int64
+    FilmCreated:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+      required:
+      - id
+    FilmAgreement:
+      type: object
+      properties:
+        credits:
+          type: integer
+          format: int64
+      required:
+      - credits
+    Film:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        status:
+          type: string
+          enum:
+          - DRAFTING
+          - STORYBOARD
+          - SHOOTING
+          - FINISHING
+          - DONE
+          - FAILED
+        failureCode:
+          type: string
+        style:
+          type: string
+        frame:
+          type: string
+        leftOut:
+          type: array
+          items:
+            type: string
+        seconds:
+          type: integer
+          format: int32
+        characters:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmEntry"
+        places:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmEntry"
+        scenes:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmScene"
+        progress:
+          $ref: "#/components/schemas/FilmProgress"
+        storyboardCredits:
+          type: integer
+          format: int64
+        shootCredits:
+          type: integer
+          format: int64
+        shootClipCredits:
+          type: integer
+          format: int64
+        shootFinishCredits:
+          type: integer
+          format: int64
+        ceilingCredits:
+          type: integer
+          format: int64
+        spentCredits:
+          type: integer
+          format: int64
+        offers:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmOffer"
+        film:
+          $ref: "#/components/schemas/FilmFinished"
+      required:
+      - characters
+      - frame
+      - id
+      - leftOut
+      - offers
+      - places
+      - progress
+      - scenes
+      - seconds
+      - spentCredits
+      - status
+      - style
+    FilmEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        picture:
+          $ref: "#/components/schemas/FilmItem"
+      required:
+      - id
+      - name
+      - picture
+    FilmFinished:
+      type: object
+      properties:
+        playUrl:
+          type: string
+        downloadUrl:
+          type: string
+        durationMs:
+          type: integer
+          format: int32
+      required:
+      - playUrl
+    FilmItem:
+      type: object
+      properties:
+        state:
+          type: string
+          enum:
+          - PENDING
+          - RUNNING
+          - DONE
+          - FAILED
+        url:
+          type: string
+        failureCode:
+          type: string
+      required:
+      - state
+    FilmLine:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        speakerId:
+          type: string
+          format: uuid
+        voice:
+          type: string
+        words:
+          type: string
+        sound:
+          $ref: "#/components/schemas/FilmItem"
+        durationMs:
+          type: integer
+          format: int32
+      required:
+      - id
+      - sound
+      - voice
+      - words
+    FilmOffer:
+      type: object
+      properties:
+        action:
+          type: string
+          enum:
+          - STORYBOARD
+          - SHOOT
+          - RESUME
+        credits:
+          type: integer
+          format: int64
+      required:
+      - action
+    FilmProgress:
+      type: object
+      properties:
+        storyboardDone:
+          type: integer
+          format: int32
+        storyboardTotal:
+          type: integer
+          format: int32
+        clipsDone:
+          type: integer
+          format: int32
+        clipsTotal:
+          type: integer
+          format: int32
+      required:
+      - clipsDone
+      - clipsTotal
+      - storyboardDone
+      - storyboardTotal
+    FilmScene:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        position:
+          type: integer
+          format: int32
+        seconds:
+          type: integer
+          format: int32
+        summary:
+          type: string
+        timeOfDay:
+          type: string
+        placeId:
+          type: string
+          format: uuid
+        characterIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        picture:
+          $ref: "#/components/schemas/FilmItem"
+        clip:
+          $ref: "#/components/schemas/FilmItem"
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmLine"
+        lineFit:
+          type: string
+          enum:
+          - FITS
+          - FASTER
+          - CUT_WORDS
+      required:
+      - characterIds
+      - clip
+      - id
+      - lines
+      - picture
+      - placeId
+      - position
+      - seconds
+      - summary
+      - timeOfDay
     CreateEntityRequest:
       type: object
       properties:
@@ -27844,6 +28235,18 @@ components:
           type: string
           description: Identifier of the service reporting its health.
           example: flow-cortex
+    FilmEstimate:
+      type: object
+      properties:
+        expectedCredits:
+          type: integer
+          format: int64
+        highestCredits:
+          type: integer
+          format: int64
+        shootSecondCredits:
+          type: integer
+          format: int64
     FeaturesResponse:
       type: object
       properties:
@@ -27887,6 +28290,8 @@ components:
           type: boolean
         cvStudio:
           type: boolean
+        filmStudio:
+          type: boolean
       required:
       - chat
       - community
@@ -27895,6 +28300,7 @@ components:
       - drive
       - emailConfirmation
       - emailDelivery
+      - filmStudio
       - onboarding
       - passwordReset
       - personalAccessTokens

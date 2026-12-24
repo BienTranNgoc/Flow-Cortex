@@ -728,6 +728,23 @@ flowcortex:
   composed-video:
     enabled: ${FLOWCORTEX_COMPOSED_VIDEO_ENABLED:false}
     image-model: ${FLOWCORTEX_COMPOSED_VIDEO_IMAGE_MODEL:nano-banana-2-lite}
+  # Film studio: films made from a story. Off by default; turning it off blocks new films and leaves started ones.
+  # The models below are stored with each film at its start. image-model must take 7 reference pictures: startup
+  # fails otherwise while the switch is on. The script is written by the film-writer and film-reviewer slots.
+  film:
+    enabled: ${FLOWCORTEX_FILM_ENABLED:false}
+    image-model: ${FLOWCORTEX_FILM_IMAGE_MODEL:nano-banana-2-lite}
+    video-profile: vertical_ad_clip_v2
+    video-resolution: 720p
+    speech-profile: vi_voice_v1
+    # The voices a film gives its roles: preset names of the local speech engine and what the writer is told.
+    voices:
+      - id: ${FLOWCORTEX_FILM_VOICE_FEMALE:Trúc Ly}
+        description: a woman, bright and clear
+        gender: female
+      - id: ${FLOWCORTEX_FILM_VOICE_MALE:Hải Đăng}
+        description: a man, warm and steady
+        gender: male
   # Region block and daily run limit for clip steps; applies only while the provider is h3 (the worker's
   # own VIDEO_PROVIDER). A blank blocked-countries keeps the built-in list; a daily-runs of 0 turns the limit off;
   # without a geoip-db-path file no region is blocked.
@@ -927,6 +944,18 @@ flowcortex:
           attempts: 2
           retry-waits: 2s
           call-timeout: ${FLOWCORTEX_CHAT_SCRIPT_CALL_TIMEOUT:40s}
+        # The two passes over a film's script, up to 18,000 tokens of answer. Hosted models only by default: a local
+        # model's answer is capped at 4,096 tokens. The writer takes the stronger model. Both run in the background.
+        film-writer:
+          models: ${FLOWCORTEX_FILM_WRITER_MODELS:gemini-3.8-flash}
+          attempts: 2
+          retry-waits: 10s
+          call-timeout: ${FLOWCORTEX_FILM_WRITER_CALL_TIMEOUT:180s}
+        film-reviewer:
+          models: ${FLOWCORTEX_FILM_REVIEWER_MODELS:gemini-3.5-flash-lite}
+          attempts: 2
+          retry-waits: 10s
+          call-timeout: ${FLOWCORTEX_FILM_REVIEWER_CALL_TIMEOUT:180s}
   # CV checker. Off answers both endpoints with 503 before any model, job feed or charge is touched; the
   # limits are per member, and each call is also charged in credits (evaluate_cv, recommend_jobs).
   cvcheck:
@@ -1070,6 +1099,7 @@ flowcortex:
       clean_overlay: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CLEAN_OVERLAY:10m}
       transcribe: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_TRANSCRIBE:5m}
       compose_sales_dub: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_COMPOSE_SALES_DUB:10m}
+      timeline_audio: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_TIMELINE_AUDIO:5m}
     # The broker's per-delivery ack deadline; must outlast every max run time.
     consumer-timeout: ${FLOWCORTEX_MEDIA_CONSUMER_TIMEOUT:20m}
     # The provider runtime runs on the same ack deadline, so its ceilings are checked against

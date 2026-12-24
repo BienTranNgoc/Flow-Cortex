@@ -24,7 +24,8 @@ public enum MediaCapability {
     CAPTION_BURN("caption_burn"),
     CLEAN_OVERLAY("clean_overlay"),
     TRANSCRIBE("transcribe"),
-    COMPOSE_SALES_DUB("compose_sales_dub");
+    COMPOSE_SALES_DUB("compose_sales_dub"),
+    TIMELINE_AUDIO("timeline_audio");
 
     private final String value;
 

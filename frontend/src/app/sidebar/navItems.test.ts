@@ -24,6 +24,14 @@ describe('primaryNavItems', () => {
     expect(DOCS_ICON).toBe(BookOpen);
   });
 
+  it('adds Film studio only while its switch is on', () => {
+    const to = (filmStudio: boolean) =>
+      primaryNavItems(undefined, { filmStudio }).map((item) => item.to);
+
+    expect(to(true)).toContain('/films');
+    expect(to(false)).not.toContain('/films');
+  });
+
   it('leaves Chat and Community out while their switches are off', () => {
     expect(primaryNavItems().map((item) => item.label)).toEqual([
       'Home',

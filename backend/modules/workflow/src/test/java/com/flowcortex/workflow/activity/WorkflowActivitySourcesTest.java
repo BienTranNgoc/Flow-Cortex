@@ -85,6 +85,8 @@ class WorkflowActivitySourcesTest {
             assertThat(sql).contains("FROM workflow_run r JOIN workflow w");
             assertThat(params.getValue("owner")).isEqualTo(ownerId);
             assertThat(params.getValue("limit")).isEqualTo(5);
+            assertThat(sql).contains("r.workflow_id <> :film");
+            assertThat(params.getValue("film")).isEqualTo(com.flowcortex.workflow.api.FilmWorkflow.ID);
             return List.of(mapper.mapRow(rs, 0));
         });
 

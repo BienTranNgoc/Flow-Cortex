@@ -16,7 +16,12 @@ public class RunRecordQueries {
 
     /** A run row; {@code workflowName} and {@code productName} are null when no such row joins. */
     public record RunRow(UUID runId, UUID ownerId, UUID workflowId, String workflowName, String status,
-            String input, String productName, Instant finishedAt) {
+            String input, String productName, Instant finishedAt, boolean keptResult) {
+
+        public RunRow(UUID runId, UUID ownerId, UUID workflowId, String workflowName, String status, String input,
+                String productName, Instant finishedAt) {
+            this(runId, ownerId, workflowId, workflowName, status, input, productName, finishedAt, false);
+        }
     }
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -27,7 +32,7 @@ public class RunRecordQueries {
 
     public Optional<RunRow> findRun(UUID runId) {
         return jdbc.query("SELECT r.id, r.owner_id, r.workflow_id, w.name AS workflow_name, r.status, r.input, "
-                + "p.product_name, r.finished_at FROM workflow_run r "
+                + "p.product_name, r.finished_at, r.keep_result FROM workflow_run r "
                 + "LEFT JOIN workflow w ON w.id = r.workflow_id "
                 + "LEFT JOIN ad_video_input p ON p.run_id = r.id WHERE r.id = :run",
                 new MapSqlParameterSource("run", runId),
@@ -36,7 +41,7 @@ public class RunRecordQueries {
                     return new RunRow(rs.getObject("id", UUID.class), rs.getObject("owner_id", UUID.class),
                             rs.getObject("workflow_id", UUID.class), rs.getString("workflow_name"),
                             rs.getString("status"), rs.getString("input"), rs.getString("product_name"),
-                            finished == null ? null : finished.toInstant());
+                            finished == null ? null : finished.toInstant(), rs.getBoolean("keep_result"));
                 }).stream().findFirst();
     }
 

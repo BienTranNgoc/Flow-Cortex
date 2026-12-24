@@ -1,0 +1,44 @@
+package com.flowcortex.film.domain;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.Test;
+
+class LayoutTest {
+
+    private static Layout layout() {
+        Script script = ScriptCheck.check(ScriptAnswers.accepted().toString()).script();
+        return Layout.of(script, Voices.assign(script, ScriptAnswers.voices()));
+    }
+
+    @Test
+    void oneItemPerCharacterPlaceSceneAndLineLinkedByTheirIds() {
+        Layout layout = layout();
+
+        assertThat(layout.characters()).extracting(Film.Cast::name).containsExactly("Bé Na", "Bà");
+        assertThat(layout.places()).hasSize(2);
+        assertThat(layout.scenes()).extracting(Film.Scene::position).containsExactly(1, 2, 3, 4);
+        assertThat(layout.scenes().get(2).placeId()).isEqualTo(layout.places().get(1).id());
+        assertThat(layout.scenes().get(1).characterIds()).containsExactly(layout.characters().get(1).id());
+        assertThat(layout.lines()).extracting(Film.Line::position).containsExactly(1, 2, 3, 4);
+        assertThat(layout.lines().get(0).speakerId()).isNull();
+        assertThat(layout.lines().get(1).speakerId()).isEqualTo(layout.characters().get(1).id());
+        assertThat(layout.narratorVoice()).isEqualTo("v3");
+        assertThat(layout.characters()).allSatisfy(character -> assertThat(character.voice()).isNotNull());
+    }
+
+    @Test
+    void picturesCarryTheStyleAndNoRuleOfTheWriter() {
+        Layout layout = layout();
+
+        String sheet = FilmPrompts.characterSheet(FilmStyle.THREE_D, layout.characters().get(0));
+        String place = FilmPrompts.place(FilmStyle.THREE_D, layout.places().get(0));
+        String picture = FilmPrompts.scene(FilmStyle.THREE_D, layout.scenes().get(0), layout.characters());
+
+        assertThat(sheet).startsWith(FilmStyle.THREE_D.drawing()).contains("yellow dress", "whole figure", "No text");
+        assertThat(place).startsWith(FilmStyle.THREE_D.drawing()).contains("No people", "No text");
+        assertThat(picture).startsWith(FilmStyle.THREE_D.drawing()).contains("Bé Na", "No text");
+        assertThat(sheet + place + picture + FilmPrompts.clip(layout.scenes().get(0)))
+                .doesNotContain("syllable", "leftOut", "JSON");
+    }
+}

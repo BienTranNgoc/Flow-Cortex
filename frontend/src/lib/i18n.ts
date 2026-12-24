@@ -10,6 +10,7 @@ import enDashboard from '../locales/en/dashboard.json';
 import enDrive from '../locales/en/drive.json';
 import enDriveMemory from '../locales/en/driveMemory.json';
 import enEntities from '../locales/en/entities.json';
+import enFilm from '../locales/en/film.json';
 import enIntegrations from '../locales/en/integrations.json';
 import enLegal from '../locales/en/legal.json';
 import enOnboarding from '../locales/en/onboarding.json';
@@ -45,6 +46,7 @@ import viDashboard from '../locales/vi/dashboard.json';
 import viDrive from '../locales/vi/drive.json';
 import viDriveMemory from '../locales/vi/driveMemory.json';
 import viEntities from '../locales/vi/entities.json';
+import viFilm from '../locales/vi/film.json';
 import viIntegrations from '../locales/vi/integrations.json';
 import viLegal from '../locales/vi/legal.json';
 import viOnboarding from '../locales/vi/onboarding.json';
@@ -96,6 +98,7 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
     workflowActions: viWorkflowActions,
     assets: viAssets,
     entities: viEntities,
+    film: viFilm,
     dub: viDub,
     passport: viPassport,
     wording: viWording,
@@ -132,6 +135,7 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
     workflowActions: enWorkflowActions,
     assets: enAssets,
     entities: enEntities,
+    film: enFilm,
     dub: enDub,
     passport: enPassport,
     wording: enWording,

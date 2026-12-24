@@ -20,8 +20,9 @@ import java.util.TreeMap;
  * <li>still.py:55, clean_overlay.py:34: {@code set(inputs) != {"image"}}, exactly one image.</li>
  * <li>grade_match.py:25,112: {@code shot_1} required, {@code shot_2} optional, nothing else; clips are probed as video
  * (probe_clip, :121).</li>
- * <li>concat_video.py:28-31,47: {@code clip_1..clip_N}, N 2..20, contiguous; {@code narration} (:29) is an optional
- * role checked with require_audio (:67).</li>
+ * <li>concat_video.py: {@code clip_1..clip_N}, N 2..21, contiguous; {@code narration} is an optional role checked
+ * with require_audio.</li>
+ * <li>timeline_audio.py: {@code clip_1..clip_N}, N 1..200, voice files placed on one track.</li>
  * <li>align_audio.py:21,59: exactly one {@code speech}, audio.</li>
  * <li>probe.py:37, extract_audio.py:22: {@code media}, the run-bound upload (assembly/inputs.py:11-18), so optional
  * with {@code runUpload}.</li>
@@ -71,8 +72,9 @@ final class StepFileInputs {
             types.put(type, List.of(plain("image", true, false, "image")));
         }
         types.put("grade_match", List.of(numbered("shot", 1, 2, true, false, "video")));
-        types.put("concat_video", List.of(numbered("clip", 2, 20, true, false, "video"),
+        types.put("concat_video", List.of(numbered("clip", 2, 21, true, false, "video"),
                 plain("narration", false, false, "audio")));
+        types.put("timeline_audio", List.of(numbered("clip", 1, 200, true, false, "audio")));
         types.put("align_audio", List.of(plain("speech", true, false, "audio")));
         for (String type : List.of("probe", "extract_audio")) {
             types.put(type, List.of(plain("media", false, true, "video", "audio")));

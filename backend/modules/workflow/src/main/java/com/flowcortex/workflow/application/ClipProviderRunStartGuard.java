@@ -4,6 +4,7 @@ import com.flowcortex.workflow.api.ClipAvailability;
 import com.flowcortex.workflow.api.ClipAvailabilityReader;
 import com.flowcortex.workflow.api.ClipDailyLimitException;
 import com.flowcortex.workflow.api.ClipRegionBlockedException;
+import com.flowcortex.workflow.api.FilmWorkflow;
 import com.flowcortex.workflow.api.RunStartGuard;
 import java.time.Clock;
 import java.time.Instant;
@@ -56,7 +57,8 @@ class ClipProviderRunStartGuard implements RunStartGuard, ClipAvailabilityReader
             return;
         }
         requireAllowedRegion();
-        if (!properties.limitOn()) {
+        // A film's clips are held by region only; no member can start the film workflow.
+        if (!properties.limitOn() || FilmWorkflow.ID.equals(workflowId)) {
             return;
         }
         Instant now = clock.instant();
@@ -71,6 +73,13 @@ class ClipProviderRunStartGuard implements RunStartGuard, ClipAvailabilityReader
     /** The region block alone, for a schedule being saved or enabled. */
     void checkRegion(UUID ownerId, List<StepDef> steps) {
         if (properties.active() && hasClip(ownerId, steps)) {
+            requireAllowedRegion();
+        }
+    }
+
+    /** The region block alone, for a press that leads to clips which start later without a request. */
+    void requireRegionForClips() {
+        if (properties.active()) {
             requireAllowedRegion();
         }
     }

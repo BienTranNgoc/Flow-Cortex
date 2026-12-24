@@ -39,6 +39,9 @@ public class StepTypesView {
      */
     static final Set<String> PIN_REQUIRED_TYPES = Set.of(ImageGenStepExecutor.TYPE);
 
+    /** Step types only server-made runs use: the engine runs them, the builder's list does not offer them. */
+    static final Set<String> SYSTEM_ONLY = Set.of("timeline_audio");
+
     /**
      * One step type. {@code prices} is {@code null} while credits are switched off; {@code models} and {@code tiers}
      * are empty for a type no catalog row runs; {@code pinRequired} is true when the config needs a {@code model}.
@@ -84,10 +87,11 @@ public class StepTypesView {
         this.creditAccounts = creditAccounts;
     }
 
-    /** Every step type the engine runs or a person decides, in natural string order. */
+    /** Every step type a workflow may offer, run by the engine or decided by a person, in natural string order. */
     public List<Entry> list() {
         Set<String> types = new TreeSet<>(registry.knownTypes());
         types.addAll(HumanSteps.TYPES);
+        types.removeAll(SYSTEM_ONLY);
         Map<String, List<ModelOption>> models = capabilityModels.runnable(types);
         Map<String, PriceTable> prices = creditAccounts.enabled() ? creditAccounts.priceTables(types) : null;
         Set<String> childTypes = new TreeSet<>(registry.iterateChildTypes());

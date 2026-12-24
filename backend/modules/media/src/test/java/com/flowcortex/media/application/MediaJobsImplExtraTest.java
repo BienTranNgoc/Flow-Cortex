@@ -15,6 +15,7 @@ import static org.mockito.Mockito.when;
 import com.flowcortex.media.api.MediaAssetInput;
 import com.flowcortex.media.api.MediaCapability;
 import com.flowcortex.media.api.MediaJobInput;
+import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.media.api.MediaLimits;
 import com.flowcortex.media.api.MediaOutput;
 import com.flowcortex.media.api.RunInput;
@@ -360,6 +361,11 @@ class MediaJobsImplExtraTest {
 
         assertThatThrownBy(() -> jobs.bindRunInputs(UUID.randomUUID(), eleven))
                 .isInstanceOf(IllegalArgumentException.class);
+        // A run of sources has its own, larger bound.
+        assertThatThrownBy(() -> jobs.bindRunSources(UUID.randomUUID(),
+                java.util.Collections.nCopies(MediaJobs.MAX_RUN_SOURCES + 1, dummy)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("256");
     }
 
     @Test

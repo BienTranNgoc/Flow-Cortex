@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flowcortex.media.api.MediaJobInput;
 import com.flowcortex.workflow.api.ComposedVideoWorkflow;
+import com.flowcortex.workflow.api.FilmWorkflow;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -70,6 +71,24 @@ class RunInputShapeTest {
 
         assertThat(RunInputShape.forStep(other, config, true, "upload", photos)).isEqualTo("upload");
         assertThat(RunInputShape.forStep(other, config, false, "upload", photos)).isNull();
+    }
+
+    @Test
+    void aFilmStepReadsSeveralNamedInputsInTheOrderItListsThem() throws Exception {
+        String stored = RunInputShape.forStep(FilmWorkflow.ID,
+                "{\"runInput\":[\"place\",{\"source\":\"voice_b\",\"as\":\"clip_1\"}]}", false, null,
+                List.of(input("voice_b"), input("other"), input("place")));
+
+        JsonNode json = MAPPER.readTree(stored);
+        assertThat(json).hasSize(2);
+        assertThat(json.get(0).get("key").asText()).isEqualTo("place");
+        assertThat(json.get(1).get("key").asText()).isEqualTo("clip_1");
+        assertThat(json.get(1).get("objectKey").asText()).isEqualTo("runs/r/inputs/voice_b");
+    }
+
+    @Test
+    void aFilmStepThatNamesNoInputReadsNone() {
+        assertThat(RunInputShape.forStep(FilmWorkflow.ID, "{}", true, "upload", List.of(input("a")))).isNull();
     }
 
     @Test

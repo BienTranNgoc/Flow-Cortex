@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import io
 import json
 import urllib.error
@@ -12,6 +13,7 @@ from unittest.mock import MagicMock
 from uuid import UUID
 
 import pytest
+from PIL import Image
 
 from flowcortex_worker.contracts.media_progress import VendorWait
 from flowcortex_worker.errors import PermanentError
@@ -241,12 +243,23 @@ def test_submit_refuses_what_the_requested_resolution_does_not_allow(
     assert calls == []
 
 
-def _execute_clip(monkeypatch: pytest.MonkeyPatch, **payload: Any) -> ProviderOutcome:
-    monkeypatch.setattr(capabilities, "_normalize_video", lambda body, context, **kw: body)
+def _execute_clip(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    picture: bytes | None = None,
+    normalised: list[dict[str, Any]] | None = None,
+    **payload: Any,
+) -> ProviderOutcome:
+    def normalise(body: bytes, context: ExecutionContext, **options: Any) -> bytes:
+        if normalised is not None:
+            normalised.append(options)
+        return body
+
+    monkeypatch.setattr(capabilities, "_normalize_video", normalise)
     storage = MagicMock()
     storage.head_object.return_value = None
     storage.fetch_bytes.side_effect = lambda bucket, key, abort: (
-        b"\xff\xd8\xff\xe0" + key.encode() + b"\0" * 16
+        picture or b"\xff\xd8\xff\xe0" + key.encode() + b"\0" * 16
     )
     storage.presigned_get_url.side_effect = lambda bucket, key, **_: (
         f"https://media.example.com/{key}"
@@ -303,6 +316,93 @@ def test_a_clip_job_sends_signed_links_of_every_input(
     assert (body["resolution"], body["duration"]) == ("720p", 8)
     data = ProviderVideoData.model_validate(outcome.data)
     assert (data.provider, data.resolution, data.durationSeconds) == ("h3", "720p", 8)
+
+
+def _picture(width: int, height: int) -> bytes:
+    output = io.BytesIO()
+    Image.new("RGB", (width, height), "teal").save(output, "PNG")
+    return output.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("aspect_ratio", "resolution", "drawn", "size"),
+    [
+        ("16:9", "720p", (1536, 864), (1344, 768)),
+        ("9:16", "720p", (864, 1536), (768, 1344)),
+        ("16:9", "480p", (1536, 864), (832, 480)),
+        ("9:16", "480p", (864, 1536), (480, 832)),
+    ],
+)
+def test_a_fitted_first_frame_is_the_only_picture_and_has_the_delivered_size(
+    monkeypatch: pytest.MonkeyPatch,
+    aspect_ratio: str,
+    resolution: str,
+    drawn: tuple[int, int],
+    size: tuple[int, int],
+) -> None:
+    calls = _fake_http(monkeypatch, [{"id": "task-9"}, *_DONE, _mp4()])
+    normalised: list[dict[str, Any]] = []
+
+    outcome = _execute_clip(
+        monkeypatch,
+        picture=_picture(*drawn),
+        normalised=normalised,
+        aspectRatio=aspect_ratio,
+        resolution=resolution,
+        firstFrameKey="keyframe",
+        fitFirstFrame=True,
+    )
+
+    body = calls[0]["body"]
+    assert body["ratio"] == aspect_ratio
+    text, image = body["content"]
+    assert (text["type"], image["role"]) == ("text", "first_frame")
+    header, encoded = image["image_url"]["url"].split(",", 1)
+    assert header == "data:image/jpeg;base64"
+    with Image.open(io.BytesIO(base64.b64decode(encoded))) as sent:
+        assert sent.size == size
+    # The stored clip keeps the delivered size, so the join can fill its frame without bars.
+    assert [options["size"] for options in normalised] == [size]
+    assert ProviderVideoData.model_validate(outcome.data).aspectRatio == aspect_ratio
+
+
+@pytest.mark.parametrize(
+    ("picture", "payload", "code"),
+    [
+        (None, {}, "input_rejected"),
+        (_picture(1024, 1024), {}, "input_rejected"),
+        (_picture(1536, 864), {"firstFrameKey": "absent"}, "contract_violation"),
+    ],
+    ids=["unreadable", "another shape", "unknown key"],
+)
+def test_a_first_frame_that_cannot_be_fitted_is_refused_before_any_http_call(
+    monkeypatch: pytest.MonkeyPatch,
+    picture: bytes | None,
+    payload: dict[str, Any],
+    code: str,
+) -> None:
+    calls = _fake_http(monkeypatch, [])
+
+    with pytest.raises(PermanentError) as info:
+        _execute_clip(
+            monkeypatch, picture=picture, aspectRatio="16:9", fitFirstFrame=True, **payload
+        )
+
+    assert info.value.code == code
+    assert calls == []
+
+
+def test_a_clip_without_the_film_options_is_sent_and_normalised_as_before(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = _fake_http(monkeypatch, [{"id": "task-10"}, *_DONE, _mp4()])
+    normalised: list[dict[str, Any]] = []
+
+    _execute_clip(monkeypatch, normalised=normalised, fitFirstFrame=False)
+
+    assert calls[0]["body"]["ratio"] == "9:16"
+    assert len(calls[0]["body"]["content"]) == 4
+    assert normalised == [{}]
 
 
 def test_a_clip_job_at_768p_is_refused_before_any_http_call(

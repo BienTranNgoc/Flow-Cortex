@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -28,10 +29,13 @@ from ._assembly_io import (
 PREFIX = "clip"
 NARRATION_KEY = "narration"
 MIN_CLIPS = 1
-MAX_CLIPS = 20
+MAX_CLIPS = 21
 LIMIT_SECONDS = 600
 ASPECT_DIMS = {"16:9": (1280, 720), "9:16": (720, 1280), "1:1": (1080, 1080)}
 DEFAULT_ASPECT = "16:9"
+# "pad" keeps the whole picture inside black bars; "cover" fills the frame and cuts the overflow.
+FITS = ("pad", "cover")
+MIN_CLIP_SECONDS = 0.1
 OUTPUT_NAME = "video.mp4"
 OUTPUT_MIME = "video/mp4"
 JOINED_NAME = "joined.mp4"
@@ -46,6 +50,8 @@ def handle(
 ) -> HandlerOutcome:
     ordered, roles = numbered(inputs, PREFIX, MIN_CLIPS, MAX_CLIPS, extra=(NARRATION_KEY,))
     frame = _frame(job.params)
+    fit = _fit(job.params)
+    clip_seconds = _clip_seconds(job.params, len(ordered))
     drop_audio = flag_param(job.params, "dropAudio")
     policy = resolve_policy(job.params.get("durationPolicy"))
     # A muted join wins over a narration: the narration is neither read nor probed.
@@ -58,6 +64,8 @@ def handle(
         require_video(key, path, processes)
         total_seconds += input_seconds(key, path, processes, "input_rejected")
         with_audio.append(not drop_audio and _has_audio(key, path, processes))
+    if clip_seconds is not None:
+        total_seconds = sum(clip_seconds)
     if ceil_ms(total_seconds) > LIMIT_SECONDS * 1000:
         raise PermanentError(
             "duration_exceeded", f"the clips are longer than the limit of {LIMIT_SECONDS} seconds"
@@ -83,7 +91,15 @@ def handle(
         key = f"{PREFIX}_{number}"
         target = scratch / f"norm_{number}.mp4"
         run_ffmpeg(
-            _normalise_argv(path, audible, drop_audio, frame, target),
+            _normalise_argv(
+                path,
+                audible,
+                drop_audio,
+                frame,
+                target,
+                cover=fit == "cover",
+                seconds=None if clip_seconds is None else clip_seconds[number - 1],
+            ),
             processes,
             "video_concat_failed",
             f"normalising {key}",
@@ -135,6 +151,42 @@ def _frame(params: Mapping[str, Any]) -> tuple[int, int]:
     return ASPECT_DIMS[value]
 
 
+def _fit(params: Mapping[str, Any]) -> str:
+    value = params.get("fit")
+    if value is None:
+        return FITS[0]
+    if not isinstance(value, str) or value not in FITS:
+        raise PermanentError(
+            "contract_violation",
+            f"param 'fit' must be one of {', '.join(FITS)} (got {value!r})",
+        )
+    return value
+
+
+def _clip_seconds(params: Mapping[str, Any], count: int) -> list[float] | None:
+    """The wanted length of each clip in input-number order; None keeps the clips' own lengths."""
+    value = params.get("clipSeconds")
+    if value is None:
+        return None
+    if (
+        not isinstance(value, list)
+        or len(value) != count
+        or not all(
+            isinstance(item, int | float)
+            and not isinstance(item, bool)
+            and MIN_CLIP_SECONDS <= item < math.inf
+            for item in value
+        )
+    ):
+        raise PermanentError(
+            "contract_violation",
+            f"param 'clipSeconds' must list one length of at least {MIN_CLIP_SECONDS} seconds "
+            f"for each of the {count} clips (got {value!r})",
+        )
+    # An int beyond the float range is over the film limit anyway.
+    return [float(min(item, LIMIT_SECONDS + 1)) for item in value]
+
+
 def _has_audio(key: str, path: Path, processes: ProcessRunner) -> bool:
     try:
         return has_stream(path, "audio", processes, "input_rejected")
@@ -148,17 +200,30 @@ def _quoted(path: Path) -> str:
 
 
 def _normalise_argv(
-    source: Path, has_audio: bool, drop_audio: bool, frame: tuple[int, int], target: Path
+    source: Path,
+    has_audio: bool,
+    drop_audio: bool,
+    frame: tuple[int, int],
+    target: Path,
+    *,
+    cover: bool = False,
+    seconds: float | None = None,
 ) -> list[str]:
     width, height = frame
+    size = f"{width}:{height}"
+    shape = "increase" if cover else "decrease"
+    place = f"crop={size}" if cover else f"pad={size}:(ow-iw)/2:(oh-ih)/2:black"
     # The colour tags are forced because a clip made from a still image (pc range, no matrix) next
     # to one from a video model changes frame properties at the join; ffmpeg 7.x then rebuilds the
     # filter graph and the audio after the seam is lost.
     video_filter = (
-        f"scale={width}:{height}:force_original_aspect_ratio=decrease"
+        f"scale={size}:force_original_aspect_ratio={shape}"
         ":out_color_matrix=bt709:out_range=tv,"
-        f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,format=yuv420p"
+        f"{place},setsar=1,format=yuv420p"
     )
+    if seconds is not None:
+        # A clip that ends early holds its last frame; `-t` below cuts both cases to length.
+        video_filter += f",tpad=stop_mode=clone:stop_duration={seconds:.3f}"
     silent = not drop_audio and not has_audio
     argv = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", *input_args(source)]
     if silent:
@@ -175,7 +240,11 @@ def _normalise_argv(
     # stream-copy join of mixed rates yields audio the players cannot decode.
     argv += ["-an"] if drop_audio else ["-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2"]
     argv += ["-r", "30"]
-    if silent:
+    if seconds is not None:
+        if not drop_audio:
+            argv += ["-af", "apad"]
+        argv += ["-t", f"{seconds:.3f}"]
+    elif silent:
         argv.append("-shortest")
     argv.append(str(target))
     return argv

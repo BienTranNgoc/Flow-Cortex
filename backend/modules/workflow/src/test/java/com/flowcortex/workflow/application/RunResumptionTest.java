@@ -119,6 +119,25 @@ class RunResumptionTest {
     }
 
     @Test
+    void noStepOfAFilmRunCanBeRetriedResetOrExecutedByItsOwner() {
+        when(workflowRunRepository.findByIdAndOwnerId(runId, ownerId)).thenReturn(java.util.Optional.of(
+                new com.flowcortex.workflow.domain.WorkflowRun(runId,
+                        com.flowcortex.workflow.api.FilmWorkflow.ID, ownerId, "in", java.time.Instant.EPOCH)));
+        UUID stepId = UUID.randomUUID();
+
+        for (org.assertj.core.api.ThrowableAssert.ThrowingCallable action
+                : java.util.List.<org.assertj.core.api.ThrowableAssert.ThrowingCallable>of(
+                        () -> resumption(false).retryStep(ownerId, runId, stepId, true),
+                        () -> resumption(false).resetStep(ownerId, runId, stepId),
+                        () -> resumption(false).executeStep(ownerId, runId, stepId, true))) {
+            assertThatThrownBy(action).isInstanceOf(com.flowcortex.shared.web.LocalizedStatusException.class);
+        }
+
+        verify(runStepRepository, never()).reArm(any(), any(), anyShort(), any());
+        verify(events, never()).publishEvent(any());
+    }
+
+    @Test
     void retryingARunIsRefusedWhenAnIterateStepsChildTypeIsUnavailable() {
         givenFailedIterateRun(true);
 

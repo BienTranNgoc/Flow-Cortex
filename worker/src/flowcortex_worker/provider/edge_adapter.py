@@ -13,6 +13,7 @@ import asyncio
 import logging
 import os
 import random
+import re
 from dataclasses import dataclass
 
 import edge_tts
@@ -75,16 +76,19 @@ FEMALE_EDGE_VOICE = "vi-VN-HoaiMyNeural"
 MALE_EDGE_VOICE = "vi-VN-NamMinhNeural"
 DEFAULT_EDGE_RATE = "+10%"
 DEFAULT_EDGE_TIMEOUT_SECONDS = 60.0
+# Such as vi-VN-HoaiMyNeural or zh-CN-liaoning-XiaobeiNeural.
+_EDGE_VOICE_NAME = re.compile(r"[a-z]{2,3}(?:-[A-Za-z]+)+-[A-Za-z:]+Neural")
 
 
 def resolve_edge_voice(request: SpeechRequest, default_voice: str) -> str:
-    if request.voice and request.voice.strip():
-        return request.voice.strip()
-    if request.voice_gender == "female":
-        return FEMALE_EDGE_VOICE
-    if request.voice_gender == "male":
-        return MALE_EDGE_VOICE
-    return default_voice
+    gendered = {"female": FEMALE_EDGE_VOICE, "male": MALE_EDGE_VOICE}.get(
+        request.voice_gender or ""
+    )
+    voice = (request.voice or "").strip()
+    # Another provider's voice name means nothing to Edge; the gender still does.
+    if voice and (gendered is None or _EDGE_VOICE_NAME.fullmatch(voice)):
+        return voice
+    return gendered or default_voice
 _MAX_SPEECH_MS = MAX_SPEECH_MS
 _SOFT_FIT_CEILING_MS = SOFT_FIT_CEILING_MS
 _TARGET_FIT_MS = TARGET_FIT_MS

@@ -109,6 +109,9 @@ class VideoRequest:
     resolution: str | None = None
     first_frame_image_bytes: bytes | None = None
     first_frame_image_url: str | None = None
+    aspect_ratio: str | None = None
+    # The first frame is scaled to the delivered size and is the only picture sent.
+    fit_first_frame: bool = False
 
 
 @dataclass(frozen=True)

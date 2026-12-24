@@ -220,15 +220,15 @@ describe('FileRefsSection', () => {
   });
 
   it('disables Add at the maximum with the reason «At most N»', () => {
-    const steps = Array.from({ length: 21 }, () => 'ingest_video');
-    const stored = Array.from({ length: 20 }, (_, index) =>
+    const steps = Array.from({ length: 22 }, () => 'ingest_video');
+    const stored = Array.from({ length: 21 }, (_, index) =>
       item(index + 1, 'video', `clip_${index + 1}`),
     );
     renderSection('concat_video', steps, { stored });
 
     const add = screen.getByRole('button', { name: 'Add Clip' });
     expect(add).toBeDisabled();
-    const reason = screen.getByText('At most 20');
+    const reason = screen.getByText('At most 21');
     expect(add.getAttribute('aria-describedby')).toContain(reason.id);
   });
 

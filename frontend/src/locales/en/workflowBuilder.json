@@ -545,6 +545,8 @@
     "body": "Body",
     "bodyFromInput": "Body from input",
     "child": "Child",
+    "clipSeconds": "Length of each clip (seconds)",
+    "fit": "How a clip fills the frame",
     "concurrency": "Concurrency",
     "config": "Config",
     "connector": "Connector",
@@ -654,6 +656,10 @@
     }
   },
   "paramChoices": {
+    "concat_video": {
+      "pad": "Whole picture with black bars",
+      "cover": "Fill the frame and cut the overflow"
+    },
     "table": {
       "compute": {
         "eq": "equals",

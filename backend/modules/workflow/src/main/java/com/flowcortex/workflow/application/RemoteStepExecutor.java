@@ -112,7 +112,9 @@ class RemoteStepExecutor implements StepExecutor {
         try {
             if (objectMapper.readTree(storedInput).isArray()) {
                 List<MediaJobInput> inputs = objectMapper.readValue(storedInput, new TypeReference<>() { });
-                int maximum = MAX_BOUND_ASSETS + outputInputCount(config);
+                // A system-made run names its bound inputs, and may name more than a member can upload.
+                int named = RunInputShape.namedInputs(config).size();
+                int maximum = Math.max(MAX_BOUND_ASSETS, named) + outputInputCount(config);
                 if (inputs.isEmpty() || inputs.size() > maximum) {
                     throw new StepFailedException("contract_violation",
                             "The step must have between 1 and " + maximum + " inputs");

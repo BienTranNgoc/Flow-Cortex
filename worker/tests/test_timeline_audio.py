@@ -25,8 +25,7 @@ needs_ffmpeg = pytest.mark.skipif(
 
 
 def job_with(params: dict[str, Any]) -> MediaJob:
-    # The capability enum does not name timeline_audio yet, and the handler reads only params.
-    return MediaJob.model_validate(job_body(capability="extract_audio", params=params))
+    return MediaJob.model_validate(job_body(capability="timeline_audio", params=params))
 
 
 @dataclass

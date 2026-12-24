@@ -27,6 +27,14 @@ describe('useShownSidebarMode', () => {
     expect(result.current.shown).toBe('rail');
   });
 
+  it('starts as the rail on a film page but not on the start page', () => {
+    const film = renderHook(() => useShownSidebarMode('pinned', '/films/f1'));
+    const start = renderHook(() => useShownSidebarMode('pinned', '/films'));
+
+    expect(film.result.current.shown).toBe('rail');
+    expect(start.result.current.shown).toBe('pinned');
+  });
+
   it('keeps a toggle made in chat out of the other pages', () => {
     const { result, rerender } = renderHook(
       ({ pathname }) => useShownSidebarMode('pinned', pathname),

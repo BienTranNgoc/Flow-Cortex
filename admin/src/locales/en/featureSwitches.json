@@ -72,6 +72,10 @@
     "cvStudio": {
       "label": "CV studio",
       "help": "Members can keep and edit a copy of a checked CV. When off, they can still delete their copies."
+    },
+    "filmStudio": {
+      "label": "Film studio",
+      "help": "Members can make a film from a story. Turning it off blocks new films; started ones are still finished."
     }
   }
 }

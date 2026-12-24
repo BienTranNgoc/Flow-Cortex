@@ -59,6 +59,9 @@ class StepFilePortsContractTest {
 
         assertThat(names).containsExactlyInAnyOrderElementsOf(StepParamSchemasTest.ALL_TYPES);
         StepFileOutputs.all().forEach((type, files) -> {
+            if (StepTypesView.SYSTEM_ONLY.contains(type)) {
+                return;
+            }
             Set<String> published = new TreeSet<>();
             types.get(type).get("outputs").forEach(output -> published.add(output.get("name").asText()));
             assertThat(published).as("outputs of %s", type).isEqualTo(files);

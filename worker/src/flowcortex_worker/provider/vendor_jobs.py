@@ -147,6 +147,7 @@ def fingerprint_document(
             if request.first_frame_image_bytes
             else None
         ),
+        "fitFirstFrame": True if request.fit_first_frame else None,
     }
     return {key: value for key, value in document.items() if value is not None}
 

@@ -42,10 +42,17 @@ class StepFileInputsTest {
     }
 
     @Test
-    void concatVideoTakesTwoToTwentyClipsAndAnOptionalNarration() {
+    void concatVideoTakesTwoToTwentyOneClipsAndAnOptionalNarration() {
         assertThat(slots("concat_video")).containsExactly(
-                new FileSlot("clip", true, 2, 20, true, List.of("video"), false),
+                new FileSlot("clip", true, 2, 21, true, List.of("video"), false),
                 new FileSlot("narration", false, 0, 1, false, List.of("audio"), false));
+    }
+
+    @Test
+    void timelineAudioTakesOneToTwoHundredNumberedVoiceClips() {
+        assertThat(slots("timeline_audio")).containsExactly(
+                new FileSlot("clip", true, 1, 200, true, List.of("audio"), false));
+        assertThat(StepFileOutputs.declared("timeline_audio")).contains(java.util.Set.of("timeline.mp3"));
     }
 
     @Test

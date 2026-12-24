@@ -1,0 +1,68 @@
+import type { Film, FilmScene } from '@flow-cortex/api-client';
+
+export const FILM_ID = 'f1';
+export const FILM_PATH = `/api/v1/films/${FILM_ID}`;
+
+/** The server sends `null` for every missing value; the generated types only say `undefined`. */
+export const NONE = null as never;
+
+export function scene(position: number, over: Partial<FilmScene> = {}): FilmScene {
+  return {
+    id: `s${position}`,
+    position,
+    seconds: 6,
+    summary: `Mây cầm đèn ra bến ${position}`,
+    timeOfDay: 'night',
+    placeId: 'p1',
+    characterIds: ['c1'],
+    picture: {
+      state: 'DONE',
+      url: `https://files.test/scene-${position}.png?sig=1`,
+      failureCode: NONE,
+    },
+    clip: { state: 'PENDING', url: NONE, failureCode: NONE },
+    lineFit: NONE,
+    lines: [
+      {
+        id: `l${position}`,
+        speakerId: 'c1',
+        voice: 'Trúc Ly',
+        words: `Đèn ơi ${position}`,
+        durationMs: NONE,
+        sound: { state: 'DONE', url: `https://files.test/line-${position}.mp3?sig=1` },
+      },
+    ],
+    ...over,
+  };
+}
+
+/** A film waiting at its storyboard with two scenes and a price for the shoot. */
+export function film(over: Partial<Film> = {}): Film {
+  return {
+    id: FILM_ID,
+    title: 'Ngọn đèn bến sông',
+    status: 'STORYBOARD',
+    style: '3d',
+    frame: '16:9',
+    leftOut: [],
+    seconds: 12,
+    characters: [
+      { id: 'c1', name: 'Mây', picture: { state: 'DONE', url: 'https://files.test/c.png' } },
+    ],
+    places: [
+      { id: 'p1', name: 'Bến Sậy', picture: { state: 'DONE', url: 'https://files.test/p.png' } },
+    ],
+    scenes: [scene(1), scene(2)],
+    progress: { storyboardDone: 6, storyboardTotal: 6, clipsDone: 0, clipsTotal: 2 },
+    failureCode: NONE,
+    film: NONE,
+    storyboardCredits: NONE,
+    shootCredits: 540,
+    shootClipCredits: NONE,
+    shootFinishCredits: NONE,
+    ceilingCredits: NONE,
+    spentCredits: 130,
+    offers: [{ action: 'SHOOT', credits: 540 }],
+    ...over,
+  };
+}

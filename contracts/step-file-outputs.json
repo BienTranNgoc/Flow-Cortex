@@ -36,6 +36,7 @@
     "render_video": ["manifest.json", "video.mp4"],
     "separate_audio": ["no_vocals.m4a", "vocals.m4a"],
     "still": ["still.mp4"],
+    "timeline_audio": ["timeline.mp3"],
     "transcribe": [],
     "translate": [],
     "tts": ["voice-manifest.json", "voice.wav"]

@@ -1,0 +1,127 @@
+import type { Film, FilmItem, FilmOffer, FilmScene } from '@flow-cortex/api-client';
+import type { TFunction } from 'i18next';
+import { activeLocale } from '../../lib/i18n';
+import { stepErrorSentence } from '../workflow/stepErrorMessages';
+
+const POLL_MS = 4000;
+
+const FILM_CODES: ReadonlySet<string> = new Set([
+  'script_rejected',
+  'story_refused',
+  'writer_busy',
+  'writer_unavailable',
+  'insufficient_credits',
+  'picture_unfit',
+]);
+
+function items(film: Film): FilmItem[] {
+  return [
+    ...[...film.characters, ...film.places].map((entry) => entry.picture),
+    ...film.scenes.flatMap((scene) => [
+      scene.picture,
+      scene.clip,
+      ...scene.lines.map((line) => line.sound),
+    ]),
+  ];
+}
+
+/** Every 4 s until the film is done or failed with nothing still being made. */
+export function pollInterval(film: Film): number | false {
+  const settled = film.status === 'DONE' || film.status === 'FAILED';
+  return !settled || items(film).some((item) => item.state === 'RUNNING') ? POLL_MS : false;
+}
+
+export function shootBegan(film: Film): boolean {
+  return film.scenes.some((scene) => scene.clip.state !== 'PENDING');
+}
+
+export function statusText(film: Film, t: TFunction): string {
+  const { clipsDone, clipsTotal } = film.progress;
+  return film.status === 'STORYBOARD' && clipsDone > 0
+    ? t('film.status.partShot', { done: clipsDone, total: clipsTotal })
+    : t(`film.status.${film.status}`);
+}
+
+export function offerLabel(film: Film, offer: FilmOffer, t: TFunction): string {
+  if (offer.action === 'STORYBOARD') return t('film.action.storyboard');
+  if (offer.action === 'SHOOT') return t('film.action.shoot', { seconds: film.seconds });
+  if (film.scenes.length === 0) return t('film.action.rewrite');
+  if (film.scenes.every((scene) => scene.clip.state === 'DONE'))
+    return t('film.action.resumeFinish');
+  return t(shootBegan(film) ? 'film.action.resumeShoot' : 'film.action.resume');
+}
+
+/** The member's sentence for a failure code; an unknown one also names the code. */
+export function failureText(code: string | null | undefined, t: TFunction): string {
+  if (code && FILM_CODES.has(code)) return t(`film.failure.${code}`);
+  const sentence = stepErrorSentence(code ?? undefined, undefined, true, t, activeLocale());
+  return code ? t('film.failure.code', { sentence, code }) : sentence;
+}
+
+// shortcut: the view names no language, so it is read from the letters; use the field once there is one.
+const VIETNAMESE = /[ăâđêôơưĂÂĐÊÔƠƯ\u1EA0-\u1EF9]/;
+
+/** The language of the film's own words. */
+export function filmLang(film: Film): 'vi' | 'en' {
+  const words = [film.title ?? '', ...film.scenes.map((scene) => scene.summary)].join(' ');
+  return VIETNAMESE.test(words.normalize('NFC')) ? 'vi' : 'en';
+}
+
+export function speakerName(film: Film, speakerId: string | null | undefined): string | undefined {
+  return film.characters.find((character) => character.id === speakerId)?.name;
+}
+
+export function sceneFailed(scene: FilmScene): boolean {
+  return [scene.picture, scene.clip, ...scene.lines.map((line) => line.sound)].some(
+    (item) => item.state === 'FAILED',
+  );
+}
+
+/** The scene a resting film opens on: the first failed one, or `null`. */
+export function failedScene(film: Film): number | null {
+  if (film.status !== 'STORYBOARD' && film.status !== 'FAILED') return null;
+  const index = film.scenes.findIndex(sceneFailed);
+  return index < 0 ? null : index;
+}
+
+const LINE_LEAD_SECONDS = 0.25;
+const LINE_GAP_SECONDS = 0.2;
+
+/**
+ * When each line of a scene starts on the storyboard, and how long the scene lasts there: as in the
+ * finished film. While a line's length is unknown the lines share the scene equally.
+ */
+export function boardTimes(scene: FilmScene): { seconds: number; starts: number[] } {
+  const lengths = scene.lines.flatMap((line) => (line.durationMs ? [line.durationMs / 1000] : []));
+  if (lengths.length < scene.lines.length) {
+    const share = scene.seconds / scene.lines.length;
+    return { seconds: scene.seconds, starts: scene.lines.map((_, index) => index * share) };
+  }
+  let next = LINE_LEAD_SECONDS;
+  const starts = lengths.map((length) => {
+    const start = next;
+    next += length + LINE_GAP_SECONDS;
+    return start;
+  });
+  return { seconds: Math.max(scene.seconds, next - LINE_GAP_SECONDS), starts };
+}
+
+/** The scene at `time` seconds of `scenes` played in a row, and the time within it. */
+export function sceneAt<Scene extends { readonly seconds: number }>(
+  scenes: readonly Scene[],
+  time: number,
+) {
+  let start = 0;
+  for (const [index, scene] of scenes.entries()) {
+    if (time < start + scene.seconds || index === scenes.length - 1) {
+      return { scene, into: time - start };
+    }
+    start += scene.seconds;
+  }
+  return undefined;
+}
+
+export function clock(seconds: number): string {
+  const whole = Math.floor(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+}

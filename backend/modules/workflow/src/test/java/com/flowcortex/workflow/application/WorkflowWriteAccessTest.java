@@ -109,6 +109,16 @@ class WorkflowWriteAccessTest {
     }
 
     @Test
+    void anAdminCannotChangeTheFilmWorkflow() {
+        UUID id = com.flowcortex.workflow.api.FilmWorkflow.ID;
+        Workflow film = new Workflow(id, UUID.randomUUID(), "Film", false);
+        when(workflowRepository.findByIdAndDeletedAtIsNull(id)).thenReturn(Optional.of(film));
+
+        assertThatThrownBy(() -> access.lockForWrite(Caller.admin(UUID.randomUUID()), id))
+                .isInstanceOf(ConflictException.class);
+    }
+
+    @Test
     void anAdminCannotChangeTheComposedVideoWorkflow() {
         Workflow composed = new Workflow(ComposedVideoWorkflow.ID, UUID.randomUUID(), "Composed", false);
         when(workflowRepository.findByIdAndDeletedAtIsNull(ComposedVideoWorkflow.ID)).thenReturn(Optional.of(composed));

@@ -24,6 +24,7 @@ const FEATURES = {
   slackDelivery: false,
   simulatedTopups: false,
   cvStudio: false,
+  filmStudio: false,
 };
 
 const ANSWERED = {

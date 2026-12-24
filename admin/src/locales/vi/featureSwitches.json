@@ -72,6 +72,10 @@
     "cvStudio": {
       "label": "CV studio",
       "help": "Thành viên có thể lưu và sửa một bản CV đã được đánh giá. Khi tắt, họ vẫn xóa được các bản đã lưu."
+    },
+    "filmStudio": {
+      "label": "Xưởng phim",
+      "help": "Thành viên có thể làm phim từ một câu chuyện. Tắt thì không tạo phim mới; phim đã bắt đầu vẫn được làm xong."
     }
   }
 }
