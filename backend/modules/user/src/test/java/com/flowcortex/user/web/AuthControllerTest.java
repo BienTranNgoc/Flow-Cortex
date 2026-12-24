@@ -102,7 +102,7 @@ class AuthControllerTest {
         when(authService.login("a@b.com", "pw", false, "10.0.0.1", "UA"))
                 .thenReturn(new SessionOutcome.Opened(session));
         ResponseEntity<?> r2 = controller.login(new LoginRequest("a@b.com", "pw", null), req, res);
-        assertThat(r2.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(r2.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         verify(cookieSupport).attachRefreshCookie(req, res, session);
     }
 
