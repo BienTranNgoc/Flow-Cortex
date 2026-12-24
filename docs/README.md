@@ -10,7 +10,7 @@ Xem [Phân tích hệ thống](SYSTEM-ANALYSIS.md) để hiểu tác nhân và p
 - [Tạo video quảng cáo](features/product-video/README.md) — có định nghĩa workflow và test tích hợp.
 - [Xưởng Phim](features/film-studio/README.md) — từ câu chuyện tới bảng phân cảnh rồi phim có lời thoại, sau công tắc mặc định tắt.
 - [Dịch video tiếng Trung](features/video-translation/README.md) — có các bước dịch và lồng tiếng trong mã nguồn. Phạm vi ghép bước và cấu hình chạy được ghi trong đặc tả.
-- [Video theo kịch bản cảnh](features/composed-video/README.md) — cổng backend biến kịch bản đã duyệt thành một lượt chạy có giá biết trước và một video dọc, sau công tắc mặc định tắt. Chưa có endpoint hay màn hình.
+- [Video theo kịch bản cảnh](features/composed-video/README.md) — cổng backend biến kịch bản đã duyệt thành một lượt chạy có giá biết trước và một video dọc, sau công tắc mặc định tắt. Thành viên soạn, xem giá và chạy trên thẻ kịch bản trong trò chuyện.
 - [Trình soạn quy trình](features/workflow-builder/README.md) — lát soạn theo danh sách đã có mã và test frontend. Các lát canvas, biểu mẫu theo schema và xuất bản là dự kiến.
 - [Check CV](features/check-cv/README.md) — dự kiến. Tài liệu gồm đặc tả, thiết kế, kiểm thử và thực nghiệm NLP.
 - [Lưu và sao chép workflow](features/workflow-bookmark-fork/README.md) — đã gắn vào giao diện: nút lưu trên thẻ, danh sách và đầu trang chi tiết workflow, bộ lọc Đã lưu, nút Sao chép (`ForkButton`) và liên kết "Forked from" trong vùng đầu trang.

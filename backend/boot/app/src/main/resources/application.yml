@@ -937,6 +937,13 @@ flowcortex:
           retry-waits: 5s
           call-timeout: ${FLOWCORTEX_CHAT_MEMORY_CALL_TIMEOUT:60s}
           thinking: "off"
+        # The chat's video script writer. The turn gives one draft, repair included, 120 s in all; a second
+        # model is the fallback.
+        chat-script:
+          models: ${FLOWCORTEX_CHAT_SCRIPT_MODELS:${flowcortex.llm.local-model}}
+          attempts: 2
+          retry-waits: 2s
+          call-timeout: ${FLOWCORTEX_CHAT_SCRIPT_CALL_TIMEOUT:40s}
         # The two passes over a film's script, up to 18,000 tokens of answer. Hosted models only by default: a local
         # model's answer is capped at 4,096 tokens. The writer takes the stronger model. Both run in the background.
         film-writer:
@@ -970,6 +977,11 @@ flowcortex:
     embed-budget: ${FLOWCORTEX_CVCHECK_EMBED_BUDGET:10s}
     serpapi-api-key: ${SERPAPI_API_KEY:}
     jsearch-api-key: ${JSEARCH_API_KEY:}
+    # CV studio: the stored, editable CV of a check run. Off answers its endpoints with 503 except deletion. Its
+    # per-minute budget per member is separate from the check's, so saving while typing is never charged to it.
+    studio:
+      enabled: ${FLOWCORTEX_CV_STUDIO_ENABLED:false}
+      member-per-minute: ${FLOWCORTEX_CV_STUDIO_PER_MINUTE:120}
   # Help Center. Off: no help button, member and guest support routes answer 503 (admin routes stay
   # up). The assistant switch and the four daily limits below are configured here and changed at
   # runtime in the console Settings page; FLOWCORTEX_SUPPORT_ASSISTANT_ENABLED=false keeps the

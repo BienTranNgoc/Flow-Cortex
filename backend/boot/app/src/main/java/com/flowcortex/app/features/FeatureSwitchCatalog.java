@@ -59,6 +59,7 @@ class FeatureSwitchCatalog implements SmartInitializingSingleton {
                 // The top-up routes exist only for the value `true`, which a boolean read would widen.
                 new Entry("simulatedTopups", null, "true".equalsIgnoreCase(
                         environment.getProperty("flowcortex.billing.vietqr-simulation.enabled"))),
+                environmentOnly("cvStudio", environment, "flowcortex.cvcheck.studio.enabled", false),
                 environmentOnly("filmStudio", environment, "flowcortex.film.enabled", false));
     }
 

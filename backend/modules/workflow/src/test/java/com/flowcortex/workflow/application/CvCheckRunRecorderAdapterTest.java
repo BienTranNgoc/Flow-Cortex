@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.flowcortex.cvcheck.api.CvCheckRunRecorder.RecordedCheck;
 import com.flowcortex.workflow.api.WorkflowService;
 import com.flowcortex.workflow.api.WorkflowView;
 import com.flowcortex.workflow.api.WorkflowVisibility;
@@ -21,6 +22,7 @@ import com.flowcortex.workflow.infrastructure.WorkflowRepository;
 import com.flowcortex.workflow.infrastructure.WorkflowRunRepository;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -70,6 +72,63 @@ class CvCheckRunRecorderAdapterTest {
         assertThat(savedStep.getType()).isEqualTo(EvaluateCvStepExecutor.TYPE);
         assertThat(savedStep.getStatus()).isEqualTo(RunStepStatus.COMPLETED);
         assertThat(savedStep.getOutput()).isEqualTo("{\"overallScore\":85}");
+    }
+
+    private final UUID run = UUID.randomUUID();
+    private final UUID owner = UUID.randomUUID();
+
+    private WorkflowRun storedRun() {
+        WorkflowRun stored = new WorkflowRun(run, UUID.randomUUID(), owner, "cv.pdf", Instant.EPOCH);
+        stored.rename("cv.pdf");
+        when(runs.findByIdAndOwnerId(run, owner)).thenReturn(Optional.of(stored));
+        return stored;
+    }
+
+    private RunStep cvStep(String type) {
+        RunStep step = new RunStep(run, run, (short) 1, type, "cv.pdf");
+        step.markRunning(Instant.EPOCH);
+        when(steps.findByRunIdOrderByStepOrderAsc(run)).thenReturn(List.of(step));
+        return step;
+    }
+
+    @Test
+    void readsTheReportAndTitleOfTheOwnersCompletedRun() {
+        storedRun().markCompleted(Instant.EPOCH);
+        cvStep(EvaluateCvStepExecutor.TYPE).markCompleted("cv.pdf", "{\"overallScore\":85}", Instant.EPOCH);
+
+        assertThat(adapter.findCompletedReport(run, owner))
+                .contains(new RecordedCheck("cv.pdf", "{\"overallScore\":85}"));
+    }
+
+    @Test
+    void readsNothingForAnotherOwnerOrADeletedRun() {
+        // Both are left out by findByIdAndOwnerId, the only read the adapter makes of a run.
+        storedRun().markCompleted(Instant.EPOCH);
+        cvStep(EvaluateCvStepExecutor.TYPE).markCompleted("cv.pdf", "{\"overallScore\":85}", Instant.EPOCH);
+
+        assertThat(adapter.findCompletedReport(run, UUID.randomUUID())).isEmpty();
+        when(runs.findByIdAndOwnerId(run, owner)).thenReturn(Optional.empty());
+        assertThat(adapter.findCompletedReport(run, owner)).isEmpty();
+    }
+
+    @Test
+    void readsNothingFromARunThatFailedOrStillRuns() {
+        WorkflowRun stored = storedRun();
+        cvStep(EvaluateCvStepExecutor.TYPE).markCompleted("cv.pdf", "{\"overallScore\":85}", Instant.EPOCH);
+
+        assertThat(adapter.findCompletedReport(run, owner)).isEmpty();
+        stored.markError("boom", Instant.EPOCH);
+        assertThat(adapter.findCompletedReport(run, owner)).isEmpty();
+    }
+
+    @Test
+    void readsNothingFromARunWithoutACompletedCvStep() {
+        storedRun().markCompleted(Instant.EPOCH);
+        cvStep("llm.text").markCompleted("in", "out", Instant.EPOCH);
+
+        assertThat(adapter.findCompletedReport(run, owner)).isEmpty();
+        cvStep(EvaluateCvStepExecutor.TYPE);
+        assertThat(adapter.findCompletedReport(run, owner)).isEmpty();
     }
 
     @Test

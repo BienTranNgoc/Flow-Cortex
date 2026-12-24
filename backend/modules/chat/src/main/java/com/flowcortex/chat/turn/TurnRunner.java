@@ -19,8 +19,10 @@ import com.flowcortex.llm.api.LlmChats;
 import io.micrometer.context.ContextSnapshotFactory;
 import jakarta.annotation.PreDestroy;
 import java.time.Clock;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -49,6 +51,7 @@ public class TurnRunner {
 
     private static final Logger LOG = LoggerFactory.getLogger(TurnRunner.class);
     private static final ChatSurface SURFACE = ChatSurface.MEMBER_CHAT;
+    private static final String WRITING_SCRIPT = "{\"activity\":\"video_script\"}";
 
     private final TurnStore store;
     private final ChatEvents events;
@@ -127,23 +130,30 @@ public class TurnRunner {
                 telemetry.turn("gone", "before_start", 0, 0, started);
                 return;
             }
-            LlmChatRequest request = ChatPromptBuilder.request(properties.model(),
-                    store.window(job.conversationId(), job.userSeq(), ChatPromptBuilder.WINDOW), job.language(),
+            List<TurnStore.Turn> window = store.window(job.conversationId(), job.userSeq(), ChatPromptBuilder.WINDOW);
+            LlmChatRequest request = ChatPromptBuilder.request(properties.model(), window, job.language(),
                     memberBlock(job), profiles.declarations(SURFACE), properties.maxOutputTokens(),
                     properties.thinkingBudget());
             ToolContext context = new ToolContext(job.ownerId(), job.conversationId(), Attachments.fromPayload(
                     jsonMapper, store.latestAttachments(job.conversationId(), job.userSeq(),
-                            ChatPromptBuilder.WINDOW)));
+                            ChatPromptBuilder.WINDOW)),
+                    window.stream().filter(turn -> "user".equals(turn.role()) && "text".equals(turn.kind())
+                            && turn.body() != null && !turn.body().isBlank()).map(TurnStore.Turn::body).toList(),
+                    listener);
             int maxRounds = Math.min(profiles.profile(SURFACE).maxRounds(), properties.maxToolRounds());
             ToolRounds.Result result = ToolRounds.run(usage, request, tools, decider, SURFACE, context, listener,
                     maxRounds, listener::startNewRound);
             if (result.limitReached()) {
                 LOG.warn("chat.turn outcome=tool_rounds_exhausted rounds={}", maxRounds);
             }
+            if (result.failure() != null) {
+                conclude(job, "failed", listener.sanitized(), result.failure(), started, usage);
+                return;
+            }
             if (result.cardProposed() && listener.sanitized().isBlank()
                     && (result.outcome() instanceof LlmChatOutcome.Finished
                             || result.outcome() instanceof LlmChatOutcome.Truncated)) {
-                cardFallback(job).ifPresent(listener::onText);
+                cardFallback(job, listener.writingScript).ifPresent(listener::onText);
             }
             end(job, listener, result.outcome(), result.cardProposed(), started, usage);
         } catch (RuntimeException e) {
@@ -153,9 +163,10 @@ public class TurnRunner {
     }
 
     /** The line that invites the member to review the card, in their language; empty when the bundle has none. */
-    private Optional<String> cardFallback(TurnJob job) {
-        String line = messages.getMessage("chat.turn.cardFallback", null, null,
-                Locale.forLanguageTag(job.language() == null ? "en" : job.language()));
+    private Optional<String> cardFallback(TurnJob job, boolean script) {
+        Locale locale = Locale.forLanguageTag(job.language() == null ? "en" : job.language());
+        String line = script ? messages.getMessage("chat.turn.scriptFallback", null, null, locale)
+                : messages.getMessage("chat.turn.cardFallback", null, null, locale);
         return line == null || line.isBlank() ? Optional.empty() : Optional.of(line);
     }
 
@@ -256,13 +267,15 @@ public class TurnRunner {
      * One streamed round. {@link #cancelled()} is polled from a watcher thread as well as the calling one:
      * it reads the row at most every 500 ms and caches the verdict, and the first reason found is kept.
      */
-    private final class TurnListener implements LlmChatListener {
+    private final class TurnListener implements LlmChatListener, ToolContext.ScriptTurn {
 
         private final TurnJob job;
         private final StringBuilder buffer = new StringBuilder();
         private final AtomicReference<EndedBy> ended = new AtomicReference<>(EndedBy.NONE);
         private final AtomicLong lastPoll = new AtomicLong(System.nanoTime() - POLL_NANOS);
         private volatile boolean pendingBreak;
+        /** The turn's card, if any, is a video script. */
+        private boolean writingScript;
         private int checkpointedLength;
         private long lastCheckpoint = System.nanoTime();
 
@@ -310,6 +323,41 @@ public class TurnRunner {
                 ended.compareAndSet(EndedBy.NONE, EndedBy.TIMEOUT);
             }
             return ended.get() != EndedBy.NONE;
+        }
+
+        @Override
+        public UUID answerId() {
+            return job.assistantId();
+        }
+
+        @Override
+        public boolean stopped() {
+            return cancelled();
+        }
+
+        @Override
+        public boolean stoppedNow() {
+            lastPoll.set(System.nanoTime());
+            if (ended.get() == EndedBy.NONE) {
+                poll();
+            }
+            return cancelled();
+        }
+
+        @Override
+        public void writing(boolean active) {
+            writingScript = active;
+            try {
+                // The thread reloads the row, so the text streamed so far has to be in it.
+                if (!buffer.isEmpty()) {
+                    store.checkpoint(job.assistantId(), sanitized());
+                }
+                if (store.activity(job.assistantId(), active ? WRITING_SCRIPT : null) == 1) {
+                    events.updated(job.conversationId(), job.assistantId());
+                }
+            } catch (RuntimeException e) {
+                LOG.warn("chat.turn outcome=activity_failed", e);
+            }
         }
 
         EndedBy endedBy() {

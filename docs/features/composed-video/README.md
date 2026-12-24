@@ -1,12 +1,12 @@
 # Video theo kịch bản cảnh (composed video)
 
-Từ một kịch bản cảnh mà thành viên đã duyệt, backend báo giá từng bước rồi chạy đúng một lượt trên engine workflow để ra một video dọc. Đây là cổng nội bộ `ComposedVideos` (`quote`, `start`) cho các module backend; chưa có endpoint HTTP, màn hình hay bên gọi nào. Vì chưa workflow nào dùng được nên chưa có sơ đồ: thay đổi thêm bên gọi đầu tiên sẽ kèm sơ đồ Use Case và Activity.
+Từ một kịch bản cảnh mà thành viên đã duyệt, backend báo giá từng bước rồi chạy đúng một lượt trên engine workflow để ra một video dọc. Đây là cổng nội bộ `ComposedVideos` (`quote`, `start`) cho các module backend. Bên gọi duy nhất là thẻ kịch bản của trò chuyện, khi công tắc dưới đây bật: thành viên soạn, xem giá và bấm chạy trên thẻ ([UC-CHAT-08](../member-chat/README.md#uc-chat-08--soạn-kịch-bản-video)). Request key của lượt chạy là `chat-card:<id tin của thẻ>`. Sơ đồ Use Case và Activity của phần chạy chưa được vẽ.
 
 ## Công tắc và cấu hình
 
 | Thuộc tính | Biến môi trường | Mặc định | Ý nghĩa |
 |---|---|---|---|
-| `flowcortex.composed-video.enabled` | `FLOWCORTEX_COMPOSED_VIDEO_ENABLED` | `false` | Bật báo giá và bắt đầu lượt chạy. |
+| `flowcortex.composed-video.enabled` | `FLOWCORTEX_COMPOSED_VIDEO_ENABLED` | `false` | Bật báo giá và bắt đầu lượt chạy, và cho trợ lý trò chuyện soạn kịch bản video. |
 | `flowcortex.composed-video.image-model` | `FLOWCORTEX_COMPOSED_VIDEO_IMAGE_MODEL` | `nano-banana-2-lite` | Model vẽ ảnh cho cảnh không có ảnh tải lên; phải vẽ được 9:16. |
 
 `quote` và `start` trả 503 khi công tắc này, công tắc chạy workflow hoặc bộ xử lý media đang tắt. Khi công tắc này bật mà model không tồn tại hoặc không vẽ được 9:16, ứng dụng không khởi động. Tắt công tắc không dừng các lượt đã bắt đầu, kể cả khi thử lại chúng.
@@ -41,6 +41,6 @@ Thử lại một bước hoặc thử lại cả lượt chạy (chủ lượt 
 
 ## Chưa có
 
-Thẻ trò chuyện, sinh kịch bản, endpoint hay màn hình, clip video AI, phụ đề, nhạc nền, làm lại riêng một cảnh, lưu video thành workflow. Ảnh chuyển theo thời lượng ước lượng, không khớp từng lời đọc. Ảnh tải lên không đúng 9:16 có viền đen.
+Màn hình riêng ngoài thẻ trò chuyện, clip video AI, phụ đề, nhạc nền, làm lại riêng một cảnh, lưu video thành workflow. Ảnh chuyển theo thời lượng ước lượng, không khớp từng lời đọc. Ảnh tải lên không đúng 9:16 có viền đen.
 
 [Kiểm thử](testing.md)

@@ -24,6 +24,7 @@ const ALL_OFF = {
   emailDelivery: false,
   slackDelivery: false,
   simulatedTopups: false,
+  cvStudio: false,
   filmStudio: false,
 };
 
