@@ -7,6 +7,7 @@ import { useFeaturesQuery } from '../../app/useFeatures';
 import { formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { BillingHubHeader } from './BillingHubHeader';
+import { NotOpenButton } from './NotOpenButton';
 import { TickIcon, TierIcon } from './ShopIcons';
 import { TopupOpenDialog } from './TopupOpenDialog';
 import { bestValueId, safeReturnPath, withReturn } from './topups';
@@ -18,7 +19,7 @@ import './billing.css';
 import './shop.css';
 import './topups.css';
 
-/** The credit packages; choosing one opens an order. */
+/** The credit packages; choosing one opens an order. Prices show while payment is off too. */
 export function TopupPage() {
   const { t } = useTranslation();
   const [params] = useSearchParams();
@@ -190,7 +191,7 @@ function PackageCard({
           {busy ? t('billing.topup.creating') : t('billing.topup.choose', { name })}
         </button>
       ) : (
-        <span />
+        <NotOpenButton name={name} />
       )}
     </li>
   );

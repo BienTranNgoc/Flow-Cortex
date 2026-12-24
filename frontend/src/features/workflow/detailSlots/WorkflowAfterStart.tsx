@@ -12,7 +12,11 @@ import type { WorkflowSlotProps } from './slotProps';
  * VersionsPanel (member-ui), WorkflowReviews.
  * Each panel decides for itself whether it shows (start input, feature flag, Ad Video, visibility).
  */
-export function WorkflowAfterStart({ workflow, adVideo }: Readonly<WorkflowSlotProps>) {
+export function WorkflowAfterStart({
+  workflow,
+  adVideo,
+  showReviews = true,
+}: Readonly<WorkflowSlotProps & { showReviews?: boolean }>) {
   return (
     <>
       <WorkflowShowcase workflow={workflow} adVideo={adVideo} />
@@ -20,7 +24,7 @@ export function WorkflowAfterStart({ workflow, adVideo }: Readonly<WorkflowSlotP
       <BatchSlot workflow={workflow} adVideo={adVideo} />
       <DataStorePanel workflow={workflow} adVideo={adVideo} />
       <VersionsPanel workflow={workflow} adVideo={adVideo} />
-      <WorkflowReviews workflow={workflow} />
+      {showReviews && <WorkflowReviews workflow={workflow} />}
     </>
   );
 }

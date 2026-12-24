@@ -161,13 +161,15 @@ public class WorkflowReviewService {
     }
 
     @Transactional(readOnly = true)
-    public RatingSummary summary(UUID callerId, UUID workflowId) {
-        requireVisible(callerId, workflowId);
+    public ReviewViews.ReviewSummaryView summary(UUID callerId, UUID workflowId) {
+        Workflow workflow = requireVisible(callerId, workflowId);
         Map<Integer, Long> counts = new HashMap<>();
         for (RatingCount count : reviews.ratingCounts(workflowId)) {
             counts.put(count.getRating(), count.getTotal());
         }
-        return RatingSummary.of(counts);
+        boolean canReview = !workflow.getOwnerId().equals(callerId)
+                && runs.existsByWorkflowIdAndOwnerIdAndStatus(workflowId, callerId, RunStatus.COMPLETED);
+        return new ReviewViews.ReviewSummaryView(RatingSummary.of(counts), canReview);
     }
 
     @Transactional(readOnly = true)

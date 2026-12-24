@@ -5,6 +5,7 @@ import com.flowcortex.workflow.application.ReviewViews.HelpfulResult;
 import com.flowcortex.workflow.application.ReviewViews.ReviewImageView;
 import com.flowcortex.workflow.application.ReviewViews.ReviewListItemView;
 import com.flowcortex.workflow.application.ReviewViews.ReviewPage;
+import com.flowcortex.workflow.application.ReviewViews.ReviewSummaryView;
 import com.flowcortex.workflow.application.ReviewViews.ReviewView;
 import com.flowcortex.workflow.application.WorkflowReviewService;
 import com.flowcortex.workflow.domain.ReviewSort;
@@ -214,10 +215,13 @@ class WorkflowReviewsController {
     record ReviewSummaryResponse(
             @Schema(nullable = true) BigDecimal average,
             @Schema(requiredMode = RequiredMode.REQUIRED) long total,
-            @Schema(requiredMode = RequiredMode.REQUIRED) Map<String, Long> distribution) {
+            @Schema(requiredMode = RequiredMode.REQUIRED) Map<String, Long> distribution,
+            @Schema(requiredMode = RequiredMode.REQUIRED) boolean canReview) {
 
-        static ReviewSummaryResponse from(RatingSummary summary) {
-            return new ReviewSummaryResponse(summary.average(), summary.total(), summary.distribution());
+        static ReviewSummaryResponse from(ReviewSummaryView view) {
+            RatingSummary summary = view.ratings();
+            return new ReviewSummaryResponse(summary.average(), summary.total(), summary.distribution(),
+                    view.canReview());
         }
     }
 
