@@ -38,7 +38,11 @@ Khi thành viên không chọn bối cảnh, không ghi chú và không gửi �
 
 ## Ảnh gửi tới dịch vụ H3
 
-Khi `VIDEO_PROVIDER=h3`, worker gửi mọi ảnh của bước tạo clip dưới dạng liên kết ký sẵn, hết hạn sau đúng thời gian chạy tối đa của tác vụ clip và không quá một giờ ([PV-UT-14](testing.md#pv-ut-14)). Ảnh được chỉ định bằng `firstFrameKey` (keyframe của mẫu MC) là khung hình đầu, các ảnh còn lại là ảnh tham chiếu. Khi không có `firstFrameKey`, ảnh sản phẩm đầu tiên là khung hình đầu. Dịch vụ nhận tối đa 9 ảnh tham chiếu và không có độ phân giải `768p`; yêu cầu vượt các giới hạn này bị từ chối với `contract_violation` trước khi gọi dịch vụ. Clip H3 cũ tạo từ nhiều ảnh nhưng chỉ dùng ảnh đầu tiên không được dùng lại. [Ca kiểm thử](testing.md#pv-ut-12)
+Khi `VIDEO_PROVIDER=h3`, worker gửi mọi ảnh của bước tạo clip, trừ ảnh khung hình đầu được chỉnh kích thước ở đoạn dưới, dưới dạng liên kết ký sẵn, hết hạn sau đúng thời gian chạy tối đa của tác vụ clip và không quá một giờ ([PV-UT-14](testing.md#pv-ut-14)). Ảnh được chỉ định bằng `firstFrameKey` (keyframe của mẫu MC) là khung hình đầu, các ảnh còn lại là ảnh tham chiếu. Khi không có `firstFrameKey`, ảnh sản phẩm đầu tiên là khung hình đầu. Dịch vụ nhận tối đa 9 ảnh tham chiếu và không có độ phân giải `768p`; yêu cầu vượt các giới hạn này bị từ chối với `contract_violation` trước khi gọi dịch vụ. Clip H3 cũ tạo từ nhiều ảnh nhưng chỉ dùng ảnh đầu tiên không được dùng lại. [Ca kiểm thử](testing.md#pv-ut-12)
+
+Ảnh khung hình đầu có tỷ lệ lệch không quá 6% so với clip được chỉnh về đúng kích thước đầu ra (480×832 ở `480p`, 768×1344 ở `720p`) và gửi kèm trong yêu cầu thay cho liên kết, vì H3 thu nhỏ ảnh khác kích thước và tô đen một phần. Ảnh có tỷ lệ khác, chẳng hạn ảnh vuông, vẫn gửi bằng liên kết. [Ca kiểm thử](testing.md#pv-ut-17)
+
+Khi nhận clip H3, worker so khung hình đầu của clip với ảnh khung hình đầu đã gửi; kết quả luôn được ghi log. Chỉ khi yêu cầu có `firstFrameKey` (mẫu MC) và ảnh lệch mạnh từ 20% diện tích, worker mới báo tác vụ đó thất bại và tạo lại đúng một lần. Clip tạo lại vẫn lệch thì bước kết thúc với `provider_response_invalid`; không đọc được ảnh hoặc khung hình thì clip vẫn được giao. [Ca kiểm thử](testing.md#pv-ut-16)
 
 ## Chặn khu vực và giới hạn lượt chạy clip
 

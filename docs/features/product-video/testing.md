@@ -72,6 +72,14 @@ Giả lập thiếu credit ở clip đầu hoặc clip thứ hai. Kỳ vọng cl
 
 **UC-PV-01 · Unit (worker).** Chỉ dẫn hệ thống gửi cho mô hình viết storyboard Showroom yêu cầu: bối cảnh theo mẫu bối cảnh hoặc ghi chú, rồi ảnh bối cảnh, rồi ảnh sản phẩm đầu tiên, và chỉ dùng phòng trưng bày tối khi không có ảnh nào; mô tả sản phẩm đúng như ảnh; không quay tới mặt sau khi không ảnh nào chụp mặt sau. Mẫu MC vẫn nhận đúng chỉ dẫn riêng của mẫu MC. Ca này kiểm tra chỉ dẫn được gửi, không kiểm tra video tạo ra. [Showroom](../../../worker/tests/test_openai_adapter.py#L1170) · [MC](../../../worker/tests/test_openai_adapter.py#L1193)
 
+### PV-UT-16
+
+**UC-PV-01 · Unit (worker).** Clip H3 có `firstFrameKey` mở đầu lệch với ảnh đã gửi được báo thất bại và tạo lại một lần; lệch lần thứ hai thì bước lỗi `provider_response_invalid` và không tạo lần ba. Không có `firstFrameKey` (Showroom) thì chỉ ghi log và vẫn giao clip. Không đọc được khung hình thì vẫn giao clip; nhà cung cấp khác hoặc yêu cầu không có ảnh thì không kiểm tra. [Tạo lại](../../../worker/tests/test_opening_frame.py#L255) · [Lệch hai lần](../../../worker/tests/test_opening_frame.py#L277) · [Giao lại tác vụ](../../../worker/tests/test_opening_frame.py#L325) · [Không đọc được](../../../worker/tests/test_opening_frame.py#L384) · [Showroom chỉ ghi log](../../../worker/tests/test_opening_frame.py#L397) · [Không kiểm tra](../../../worker/tests/test_opening_frame.py#L425)
+
+### PV-UT-17
+
+**UC-PV-01 · Unit (worker).** Với H3, ảnh khung hình đầu 720×1280 được gửi kèm dạng JPEG đúng kích thước đầu ra, kể cả khi đó là ảnh tham chiếu đầu tiên; khóa chống trùng và dấu vân tay vẫn tính từ ảnh gốc. Ảnh vuông, ảnh ngang, ảnh không đọc được, độ phân giải khác và nhà cung cấp khác giữ nguyên liên kết. [Ảnh chỉ định](../../../worker/tests/test_opening_frame.py#L452) · [Ảnh tham chiếu đầu tiên](../../../worker/tests/test_opening_frame.py#L484) · [Giữ liên kết](../../../worker/tests/test_opening_frame.py#L511)
+
 ## Component test
 
 ### PV-CT-01
