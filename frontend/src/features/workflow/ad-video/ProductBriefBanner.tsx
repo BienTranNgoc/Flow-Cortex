@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { linkNeedsRenewal } from '../../../lib/signedLinks';
-import { templateName } from './adVideoPresets';
 import type { ProductBrief } from './adVideoSchemas';
 import { MAX_IMAGES } from './adVideoUpload';
 import { useRunInputsQuery } from '../useWorkflows';
@@ -80,7 +79,7 @@ export function ProductBriefBanner({
           {isMcTemplate !== undefined && (
             <span className="pv-spec-chip">
               {isFilm
-                ? templateName(t, 'film-v1')
+                ? t('workflow.adVideo.template.film-v1.name')
                 : isMcTemplate
                   ? t('workflow.adVideo.previewMetaTemplateMc')
                   : t('workflow.adVideo.previewMetaTemplateShowroom')}

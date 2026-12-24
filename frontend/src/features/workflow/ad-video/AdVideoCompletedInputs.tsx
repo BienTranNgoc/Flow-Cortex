@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { linkNeedsRenewal } from '../../../lib/signedLinks';
 import { RunInputs } from '../RunInputs';
 import { useRunInputsQuery } from '../useWorkflows';
-import { backgroundPresetLabel, templateName } from './adVideoPresets';
+import { backgroundPresetLabel } from './adVideoPresets';
 import { parseSpeechOutput, type ProductBrief } from './adVideoSchemas';
 import { MAX_IMAGES } from './adVideoUpload';
 import { FILM_SCENES } from './filmScenes';
@@ -137,7 +137,7 @@ function BriefMetaList({
           <dt>{t('workflow.adVideo.completedInputs.template')}</dt>
           <dd>
             {isFilm
-              ? templateName(t, 'film-v1')
+              ? t('workflow.adVideo.template.film-v1.name')
               : isMcTemplate
                 ? t('workflow.adVideo.previewMetaTemplateMc')
                 : t('workflow.adVideo.previewMetaTemplateShowroom')}
