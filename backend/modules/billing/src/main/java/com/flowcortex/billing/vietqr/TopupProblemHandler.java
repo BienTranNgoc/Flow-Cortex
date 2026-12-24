@@ -38,14 +38,12 @@ class TopupProblemHandler {
 
     @ExceptionHandler(PlanRefusedException.class)
     ProblemDetail planRefused(PlanRefusedException e, HttpServletRequest request) {
-        String code = e.samePlan() ? "plan_already_active" : "plan_change_not_allowed";
-        ProblemDetail detail = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, messages.getMessage(
-                e.samePlan() ? "billing.planAlreadyActive" : "billing.planChangeNotAllowed", null,
-                localeResolver.resolveLocale(request)));
+        String code = e.reason().code();
+        ProblemDetail detail = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                messages.getMessage(e.reason().messageKey(), null, localeResolver.resolveLocale(request)));
         detail.setType(URI.create("https://flow-cortex.dev/problems/" + code.replace('_', '-')));
         detail.setProperty("code", code);
-        detail.setProperty("planId", e.planId());
-        detail.setProperty("endsAt", e.endsAt().toString());
+        e.properties().forEach(detail::setProperty);
         return detail;
     }
 

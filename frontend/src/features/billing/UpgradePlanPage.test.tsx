@@ -3,7 +3,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, useLocation } from 'react-router-dom';
 import { renderRoute, stubApi, type Handler } from '../../test/fakeApi';
-import { PLANS, plans, RUNNING, runningPlan } from '../../test/planFixtures';
+import { NEXT_STARTER, PLANS, plans, RUNNING, runningPlan } from '../../test/planFixtures';
 import { FEATURES, features, order } from '../../test/topupFixtures';
 import { addVietnamMonth } from './plans';
 import { UpgradePlanPage } from './UpgradePlanPage';
@@ -63,10 +63,34 @@ describe('UpgradePlanPage', () => {
     ['the plan already running', 'basic', runningPlan('basic')],
     ['a lower plan', 'basic', runningPlan('advanced')],
     ['an unknown plan', 'gold', runningPlan('basic')],
+    ['a member with a plan waiting', 'advanced', runningPlan('basic', { next: NEXT_STARTER })],
   ])('sends %s back to the plans', async (_case, planId, running) => {
     show(planId, { [RUNNING]: running });
 
     await waitFor(() => expect(screen.getByText('at /billing/plans')).toBeInTheDocument());
+  });
+
+  it('keeps a refusal on screen after the running plan is read again', async () => {
+    let reply = runningPlan('basic');
+    show('advanced', {
+      [RUNNING]: () => reply,
+      'POST /api/v1/billing/plan-orders': () => {
+        reply = runningPlan('basic', { next: NEXT_STARTER });
+        return {
+          status: 409,
+          body: {
+            status: 409,
+            code: 'next_plan_waiting',
+            detail: 'You already bought a plan for your next period. Nothing has been charged.',
+          },
+        };
+      },
+    });
+
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Pay 1,099,000 ₫' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('You already bought a plan');
+    expect(screen.queryByText('at /billing/plans')).not.toBeInTheDocument();
   });
 });
 

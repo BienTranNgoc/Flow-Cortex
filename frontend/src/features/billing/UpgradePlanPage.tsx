@@ -34,6 +34,7 @@ export function UpgradePlanPage() {
   const available = useTopupsAvailable();
   const plans = usePlans();
   const running = useRunningPlan();
+  const opener = useOpenTopup(returnTo);
 
   if (features.isPending || (available && (plans.isPending || running.isPending))) {
     return (
@@ -44,27 +45,38 @@ export function UpgradePlanPage() {
   }
   const current: RunningPlan | null = running.data?.plan ?? null;
   const plan = plans.data?.find((item) => item.id === planId);
+  // No upgrade starts while a next plan waits, nor to a plan that is not higher.
+  const blocked =
+    current !== null &&
+    plan !== undefined &&
+    (Boolean(running.data?.next) || !isHigherPlan(plans.data ?? [], current.planId, plan.id));
   if (
     !available ||
     !current ||
     !plan ||
     !monthlyCycle(plan) ||
-    !isHigherPlan(plans.data ?? [], current.planId, plan.id)
+    // A refusal the member has just been given stays on screen.
+    (blocked && !opener.failure)
   ) {
     return <Navigate to={withReturn(PLANS_PATH, returnTo)} replace />;
   }
-  return <Confirmation current={current} plan={plan} returnTo={returnTo} />;
+  return <Confirmation current={current} plan={plan} returnTo={returnTo} opener={opener} />;
 }
 
 function Confirmation({
   current,
   plan,
   returnTo,
-}: Readonly<{ current: RunningPlan; plan: PlanItem; returnTo: string | null }>) {
+  opener,
+}: Readonly<{
+  current: RunningPlan;
+  plan: PlanItem;
+  returnTo: string | null;
+  opener: ReturnType<typeof useOpenTopup>;
+}>) {
   const { t } = useTranslation();
   const locale = activeLocale();
   const wallet = useBalance();
-  const opener = useOpenTopup(returnTo);
   const back = withReturn(PLANS_PATH, returnTo);
   const cycle = monthlyCycle(plan)!;
 

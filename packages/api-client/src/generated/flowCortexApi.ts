@@ -3634,6 +3634,7 @@ export const OrderPlanOutcome = {
   waiting: 'waiting',
   active: 'active',
   held: 'held',
+  scheduled: 'scheduled',
 } as const;
 
 export interface OrderPlan {
@@ -3643,6 +3644,8 @@ export interface OrderPlan {
   outcome: OrderPlanOutcome;
   /** @nullable */
   endsAt: string | null;
+  /** @nullable */
+  startsAt: string | null;
 }
 
 export type TopupOrderResponseKind =
@@ -3800,11 +3803,59 @@ export interface BillingProfileResponse {
   updatedAt: string;
 }
 
+export type SkipPlanTimeRequestTo =
+  (typeof SkipPlanTimeRequestTo)[keyof typeof SkipPlanTimeRequestTo];
+
+export const SkipPlanTimeRequestTo = {
+  renewal_window: 'renewal_window',
+  period_end: 'period_end',
+} as const;
+
+export interface SkipPlanTimeRequest {
+  to: SkipPlanTimeRequestTo;
+}
+
+export interface EndedPlan {
+  periodId: string;
+  name: string;
+  nameEn: string;
+  endedAt: string;
+}
+
+export interface NextPlan {
+  planId: string;
+  name: string;
+  nameEn: string;
+  startsAt: string;
+  endsAt: string;
+}
+
+export interface RunningPlan {
+  planId: string;
+  name: string;
+  nameEn: string;
+  startedAt: string;
+  endsAt: string;
+  paymentId: string;
+  renewalOpensAt: string;
+  boughtAhead: boolean;
+}
+
+export interface RunningPlanResponse {
+  /** @nullable */
+  plan: RunningPlan | null;
+  /** @nullable */
+  next: NextPlan | null;
+  /** @nullable */
+  ended: EndedPlan | null;
+}
+
 export interface OpenPlanOrderRequest {
   /** @minLength 1 */
   planId: string;
   /** @nullable */
   replaceOrderId?: string | null;
+  forNextPeriod?: boolean;
 }
 
 export interface RetryBatchRequest {
@@ -6678,6 +6729,8 @@ export interface TopupCreditResponse {
   balance?: number;
   /** @nullable */
   carriedOver?: number | null;
+  /** @nullable */
+  expired?: number | null;
 }
 
 export type CreditLedgerItemType = (typeof CreditLedgerItemType)[keyof typeof CreditLedgerItemType];
@@ -6708,10 +6761,17 @@ export interface CreditLedgerPage {
   nextCursor?: string | null;
 }
 
+export interface PlanExpiry {
+  periodId: string;
+  amount: number;
+}
+
 export interface BalanceResponse {
   balance?: number;
   granted?: number;
   planBalance?: number;
+  /** @nullable */
+  lastPlanExpiry?: PlanExpiry | null;
 }
 
 export interface LegalIndexEntry {
@@ -7099,6 +7159,8 @@ export interface TransactionRow {
   late: boolean;
   /** @nullable */
   planId: string | null;
+  /** @nullable */
+  planStartsAt: string | null;
 }
 
 export interface TransactionListResponse {
@@ -7148,6 +7210,7 @@ export type TransactionDetailResponseCreditStatus =
 
 export const TransactionDetailResponseCreditStatus = {
   held: 'held',
+  scheduled: 'scheduled',
 } as const;
 
 export type TransactionTimelineEventKind =
@@ -7200,6 +7263,8 @@ export interface TransactionDetailResponse {
   late: boolean;
   /** @nullable */
   planId: string | null;
+  /** @nullable */
+  planStartsAt: string | null;
 }
 
 export interface LatestRefundRequestResponse {
@@ -7358,19 +7423,6 @@ export interface PlanItem {
 
 export interface PlanListResponse {
   data: PlanItem[];
-}
-
-export interface RunningPlan {
-  planId: string;
-  name: string;
-  nameEn: string;
-  startedAt: string;
-  endsAt: string;
-}
-
-export interface RunningPlanResponse {
-  /** @nullable */
-  plan: RunningPlan | null;
 }
 
 export type ChangeOfMindRightViewKind =
@@ -22623,6 +22675,76 @@ export const createBillingProfile = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(billingProfileRequest),
+  });
+};
+
+export type skipPlanTimeResponse200 = {
+  data: RunningPlanResponse;
+  status: 200;
+};
+
+export type skipPlanTimeResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type skipPlanTimeResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type skipPlanTimeResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type skipPlanTimeResponseSuccess = skipPlanTimeResponse200 & {
+  headers: Headers;
+};
+export type skipPlanTimeResponseError = (
+  skipPlanTimeResponse401 | skipPlanTimeResponse409 | skipPlanTimeResponse503
+) & {
+  headers: Headers;
+};
+
+export type skipPlanTimeResponse = skipPlanTimeResponseSuccess | skipPlanTimeResponseError;
+
+export const getSkipPlanTimeUrl = () => {
+  return `/api/v1/billing/plan/simulated-time`;
+};
+
+/**
+ * For testing the simulated payment: moves the running period, and the next one with it, to the start of its last seven days or to its end.
+ * @summary Move the member's own plan dates earlier, to try them
+ */
+export const skipPlanTime = async (
+  skipPlanTimeRequest: SkipPlanTimeRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<skipPlanTimeResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<skipPlanTimeResponse>(getSkipPlanTimeUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(skipPlanTimeRequest),
   });
 };
 

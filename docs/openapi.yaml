@@ -7553,6 +7553,42 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/billing/plan/simulated-time:
+    post:
+      tags:
+      - plan-orders-controller
+      summary: "Move the member's own plan dates earlier, to try them"
+      description: "For testing the simulated payment: moves the running period, and\
+        \ the next one with it, to the start of its last seven days or to its end."
+      operationId: skipPlanTime
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SkipPlanTimeRequest"
+        required: true
+      responses:
+        "200":
+          description: The plans after the move
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunningPlanResponse"
+        "401":
+          description: Not signed in
+        "409":
+          description: "No plan is running (code no_running_plan), or its last seven\
+            \ days have begun already (code already_in_renewal_window)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "503":
+          description: Switched off
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/billing/plan-orders:
     post:
       tags:
@@ -7589,7 +7625,10 @@ paths:
         "409":
           description: "Another order is open (code open_order_exists), or the plan\
             \ running is the same (code plan_already_active) or higher (code plan_change_not_allowed),\
-            \ with its planId and endsAt"
+            \ with its planId, endsAt and renewalOpensAt, or a next plan is waiting\
+            \ (code next_plan_waiting, with planId, name, nameEn and startsAt), or\
+            \ for the next period no plan is running (code no_running_plan) or its\
+            \ last days have not begun (code renewal_not_open, with opensAt and endsAt)"
           content:
             application/problem+json:
               schema:
@@ -15118,7 +15157,7 @@ paths:
       operationId: getRunningPlan
       responses:
         "200":
-          description: "The running plan, or null"
+          description: "The running, waiting and ended plan, each or null"
           content:
             application/json:
               schema:
@@ -23014,7 +23053,13 @@ components:
           - waiting
           - active
           - held
+          - scheduled
         endsAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        startsAt:
           type:
           - string
           - "null"
@@ -23025,6 +23070,7 @@ components:
       - nameEn
       - outcome
       - planId
+      - startsAt
     TopupOrderResponse:
       type: object
       properties:
@@ -23277,6 +23323,109 @@ components:
       - legalName
       - type
       - updatedAt
+    SkipPlanTimeRequest:
+      type: object
+      properties:
+        to:
+          type: string
+          enum:
+          - renewal_window
+          - period_end
+      required:
+      - to
+    EndedPlan:
+      type: object
+      properties:
+        periodId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        nameEn:
+          type: string
+        endedAt:
+          type: string
+          format: date-time
+      required:
+      - endedAt
+      - name
+      - nameEn
+      - periodId
+    NextPlan:
+      type: object
+      properties:
+        planId:
+          type: string
+        name:
+          type: string
+        nameEn:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+      required:
+      - endsAt
+      - name
+      - nameEn
+      - planId
+      - startsAt
+    RunningPlan:
+      type: object
+      properties:
+        planId:
+          type: string
+        name:
+          type: string
+        nameEn:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        paymentId:
+          type: string
+          format: uuid
+        renewalOpensAt:
+          type: string
+          format: date-time
+        boughtAhead:
+          type: boolean
+      required:
+      - boughtAhead
+      - endsAt
+      - name
+      - nameEn
+      - paymentId
+      - planId
+      - renewalOpensAt
+      - startedAt
+    RunningPlanResponse:
+      type: object
+      properties:
+        plan:
+          type:
+          - object
+          - "null"
+          $ref: "#/components/schemas/RunningPlan"
+        next:
+          type:
+          - object
+          - "null"
+          $ref: "#/components/schemas/NextPlan"
+        ended:
+          type:
+          - object
+          - "null"
+          $ref: "#/components/schemas/EndedPlan"
+      required:
+      - ended
+      - next
+      - plan
     OpenPlanOrderRequest:
       type: object
       properties:
@@ -23287,6 +23436,9 @@ components:
           type:
           - string
           - "null"
+        forNextPeriod:
+          type: boolean
+          default: false
       required:
       - planId
     RetryBatchRequest:
@@ -28082,6 +28234,11 @@ components:
           - integer
           - "null"
           format: int64
+        expired:
+          type:
+          - integer
+          - "null"
+          format: int64
     CreditLedgerItem:
       type: object
       properties:
@@ -28140,6 +28297,23 @@ components:
         planBalance:
           type: integer
           format: int64
+        lastPlanExpiry:
+          type:
+          - object
+          - "null"
+          $ref: "#/components/schemas/PlanExpiry"
+    PlanExpiry:
+      type: object
+      properties:
+        periodId:
+          type: string
+          format: uuid
+        amount:
+          type: integer
+          format: int64
+      required:
+      - amount
+      - periodId
     LegalIndex:
       type: object
       properties:
@@ -28839,6 +29013,11 @@ components:
           type:
           - string
           - "null"
+        planStartsAt:
+          type:
+          - string
+          - "null"
+          format: date-time
       required:
       - amountVnd
       - credits
@@ -28849,6 +29028,7 @@ components:
       - late
       - openedAt
       - planId
+      - planStartsAt
       - simulated
       - status
       - succeededAt
@@ -28920,6 +29100,7 @@ components:
           - "null"
           enum:
           - held
+          - scheduled
         timeline:
           type: array
           items:
@@ -28937,6 +29118,11 @@ components:
           type:
           - string
           - "null"
+        planStartsAt:
+          type:
+          - string
+          - "null"
+          format: date-time
       required:
       - amountVnd
       - creditStatus
@@ -28951,6 +29137,7 @@ components:
       - orderRef
       - outcomeCode
       - planId
+      - planStartsAt
       - provider
       - providerPayType
       - providerTransactionId
@@ -29292,37 +29479,6 @@ components:
       - campaign
       - percent
       - priceVnd
-    RunningPlan:
-      type: object
-      properties:
-        planId:
-          type: string
-        name:
-          type: string
-        nameEn:
-          type: string
-        startedAt:
-          type: string
-          format: date-time
-        endsAt:
-          type: string
-          format: date-time
-      required:
-      - endsAt
-      - name
-      - nameEn
-      - planId
-      - startedAt
-    RunningPlanResponse:
-      type: object
-      properties:
-        plan:
-          type:
-          - object
-          - "null"
-          $ref: "#/components/schemas/RunningPlan"
-      required:
-      - plan
     ChangeOfMindResponse:
       type: object
       properties:

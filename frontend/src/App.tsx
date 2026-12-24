@@ -24,6 +24,7 @@ import { AcceptedTermsPage } from './features/billing/AcceptedTermsPage';
 import { BillingProfilesPage } from './features/billing/BillingProfilesPage';
 import { PaymentHistoryPage } from './features/billing/PaymentHistoryPage';
 import { PlansPage } from './features/billing/PlansPage';
+import { RenewPlanPage } from './features/billing/RenewPlanPage';
 import { TopupEntryPage } from './features/billing/TopupEntryPage';
 import { TopupPaymentPage } from './features/billing/TopupPaymentPage';
 import { TransactionDetailPage } from './features/billing/TransactionDetailPage';
@@ -286,6 +287,7 @@ export function App() {
                 </Route>
               </Route>
               <Route path="billing/plans/upgrade/:planId" element={<UpgradePlanPage />} />
+              <Route path="billing/renew" element={<RenewPlanPage />} />
               <Route path="billing/topups/:orderId" element={<TopupPaymentPage />} />
               <Route
                 path="billing/transactions/:transactionId"
