@@ -16,8 +16,6 @@ const ALL_OFF: FeaturesResponse = {
   drive: false,
   schedules: false,
   community: false,
-  checkout: false,
-  testPayments: false,
   trash: false,
   telegramDelivery: false,
   emailDelivery: false,

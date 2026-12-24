@@ -28,6 +28,8 @@ Khi bước duyệt nhận danh sách câu thoại có thời gian, máy chủ �
 - **Máy chủ đánh dấu câu đã sửa.** `edited` là `true` ở câu có phần tiếng Việt khác bản của máy chủ hoặc đã được đánh dấu ở lần duyệt trước, và `false` ở các câu còn lại, bất kể giá trị được gửi lên. Bước đọc không tự rút gọn câu có `edited` là `true`.
 - **Độ dài tối đa của câu đã sửa** là hai lần giới hạn của câu. Giới hạn là số ký tự nguyên đọc kịp trong thời lượng của câu, theo tốc độ `flowcortex.dub.chars-per-second` (mặc định 13 ký tự mỗi giây). Câu dài hơn bị từ chối tại `segments[i].vi`, kèm số ký tự tối đa. Câu không sửa không bị từ chối vì độ dài. Câu để trống được chấp nhận và không được đọc.
 
+Trên màn duyệt, video gốc nằm cạnh các câu: chọn thời gian của một câu, hoặc đặt con trỏ vào câu đó, thì video chuyển tới đúng chỗ. Có thể lọc câu quá dài hoặc câu đã sửa và khôi phục từng câu về bản gốc. Bản sửa chưa gửi được giữ trong tab trình duyệt tới khi máy chủ nhận quyết định hoặc thành viên đăng xuất. [SegmentReview](../../../frontend/src/features/workflow/SegmentReview.tsx)
+
 Duyệt mà không gửi nội dung sửa thì danh sách gốc đi tiếp nguyên vẹn. Danh sách có câu thiếu `zh` hoặc `vi`, trùng `index` hoặc sai khoảng thời gian không áp dụng ba quy tắc cuối: nội dung được duyệt như văn bản thường.
 
 Seed [Douyin Video Repurpose](../../../backend/boot/app/src/main/resources/db/migration/V2026.10.02.002__douyin_workflow_seed.sql) chứa ba bước `echo_input`, `approval_checkpoint` và `echo_output`. Định nghĩa đầy đủ ghép các bước dịch và lồng tiếng trên môi trường đích vẫn cần được xác nhận.

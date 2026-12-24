@@ -188,6 +188,17 @@ describe('WorkflowDetailPage', () => {
       expect(pipeline.textContent).not.toMatch(/Pending|Running|Waiting|Completed|Error|Needs you/);
     });
 
+    it('show the label of a step whose stored name is a code', async () => {
+      renderForm({
+        ...THREE,
+        steps: [{ id: 'ws1', stepOrder: 1, name: 'check_video', type: 'probe', mode: 'remote' }],
+      });
+
+      const pipeline = await screen.findByRole('region', { name: 'Steps' });
+      expect(pipeline).toHaveTextContent('Inspect the file');
+      expect(pipeline).not.toHaveTextContent('check_video');
+    });
+
     it('draw no pipeline for a workflow with no steps', async () => {
       renderForm({ ...ECHO, steps: [] });
 

@@ -92,12 +92,12 @@ class LedgerApplierAndTelemetryTest {
                 "ev-3", NOW, NOW);
         verify(publisher).publishEvent(any(PaymentStatusChangedEvent.class));
         verify(reviews, never()).insert(any(), any(), any(), any(), any());
-        verify(reviews, never()).holdOrder(any(), any());
 
-        when(reviews.orderWithdrawn(TX)).thenReturn(true);
+        when(payments.lockByOrderRef("momo", ORDER_REF))
+                .thenReturn(Optional.of(new TransactionSnapshot(TX, MoneyStatus.FAILED, 50_000L, null)));
         applier.apply("momo", Optional.of(success), "ev-5", NOW);
         verify(reviews).insert(TX, ReviewReason.PAID_AFTER_CLOSE, success, "ev-5", NOW);
-        verify(reviews).holdOrder(TX, NOW);
+        when(payments.lockByOrderRef("momo", ORDER_REF)).thenReturn(Optional.of(pending));
 
         when(payments.applyMove(eq(TX), eq(MoneyStatus.PENDING), eq(MoneyStatus.SUCCEEDED), any(), eq(NOW)))
                 .thenReturn(0);

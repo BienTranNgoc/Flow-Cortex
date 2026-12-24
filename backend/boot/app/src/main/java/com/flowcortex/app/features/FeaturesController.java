@@ -42,9 +42,9 @@ public class FeaturesController {
                 byName.get("uploadContentCheck"), byName.get("runCancellation"), byName.get("credits"),
                 byName.get("passwordReset"), byName.get("supportWidget"), byName.get("supportAssistant"),
                 byName.get("personalAccessTokens"), byName.get("onboarding"), byName.get("chat"), byName.get("drive"),
-                byName.get("schedules"), byName.get("community"), byName.get("checkout"), byName.get("testPayments"),
-                byName.get("trash"), byName.get("telegramDelivery"), byName.get("emailDelivery"),
-                byName.get("slackDelivery"), byName.get("simulatedTopups"), byName.get("cvStudio"));
+                byName.get("schedules"), byName.get("community"), byName.get("trash"),
+                byName.get("telegramDelivery"), byName.get("emailDelivery"), byName.get("slackDelivery"),
+                byName.get("simulatedTopups"), byName.get("cvStudio"));
     }
 
     public record FeaturesResponse(
@@ -62,8 +62,6 @@ public class FeaturesController {
             @Schema(requiredMode = RequiredMode.REQUIRED) boolean drive,
             @Schema(requiredMode = RequiredMode.REQUIRED) boolean schedules,
             @Schema(requiredMode = RequiredMode.REQUIRED) boolean community,
-            @Schema(requiredMode = RequiredMode.REQUIRED) boolean checkout,
-            @Schema(requiredMode = RequiredMode.REQUIRED) boolean testPayments,
             @Schema(requiredMode = RequiredMode.REQUIRED) boolean trash,
             @Schema(requiredMode = RequiredMode.REQUIRED) boolean telegramDelivery,
             @Schema(requiredMode = RequiredMode.REQUIRED) boolean emailDelivery,

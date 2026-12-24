@@ -7581,47 +7581,6 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-  /api/v1/billing/test-gateway/orders/{orderRef}/answer:
-    post:
-      tags:
-      - test-gateway-controller
-      summary: "Pay, fail or cancel an order at the test gateway"
-      description: "No real money moves. The first answer to an order counts; the\
-        \ order changes a few seconds later, once the answer is applied."
-      operationId: answerTestPayment
-      parameters:
-      - name: orderRef
-        in: path
-        required: true
-        schema:
-          type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/TestPaymentRequest"
-        required: true
-      responses:
-        "200":
-          description: The answer was taken; the order as it stands now
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CheckoutOrderResponse"
-        "401":
-          description: Not signed in
-        "404":
-          description: "No test gateway here, or not the member's order (code checkout_order_not_found)"
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-        "409":
-          description: The order no longer waits (code checkout_order_closed)
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/billing/profiles:
     get:
       tags:
@@ -7743,61 +7702,6 @@ paths:
           description: Not application/json
         "429":
           description: More than 30 requests in a minute; Retry-After gives the wait
-  /api/v1/billing/checkout/topups:
-    post:
-      tags:
-      - checkout-controller
-      summary: Open or continue the order of a top-up package
-      description: "A repeated key answers the order it opened. With a new key, the\
-        \ member's order of the same package that still waits for a payment is continued."
-      operationId: openTopupCheckout
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/TopupCheckoutRequest"
-        required: true
-      responses:
-        "200":
-          description: The order; send the payer to payUrl while it is WAITING
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CheckoutOrderResponse"
-        "400":
-          description: A field is missing or malformed
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-        "401":
-          description: Not signed in
-        "403":
-          description: Payments are not available where the caller is (code payments_region_unavailable)
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-        "404":
-          description: Package not on sale (code topup_package_not_found)
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-        "409":
-          description: The key opened another package's order (code idempotency_key_reused)
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-        "429":
-          description: More than 10 attempts in a minute; Retry-After gives the wait
-        "503":
-          description: "Checkout is off, or the gateway does not answer"
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/batches/{id}/retry:
     post:
       tags:
@@ -15380,35 +15284,6 @@ paths:
           description: Not signed in
         "503":
           description: Switched off
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-  /api/v1/billing/checkout/orders/{orderRef}:
-    get:
-      tags:
-      - checkout-controller
-      summary: Read where one of the member's orders stands
-      description: The only source a result page may trust. It answers while checkout
-        is off too.
-      operationId: getCheckoutOrder
-      parameters:
-      - name: orderRef
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          description: The order
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CheckoutOrderResponse"
-        "401":
-          description: Not signed in
-        "404":
-          description: Not the member's order (code checkout_order_not_found)
           content:
             application/problem+json:
               schema:
@@ -23621,73 +23496,6 @@ components:
       - serverTime
       - status
       - transferCode
-    TestPaymentRequest:
-      type: object
-      properties:
-        choice:
-          type: string
-          enum:
-          - PAY
-          - FAIL
-          - CANCEL
-      required:
-      - choice
-    CheckoutOrderResponse:
-      type: object
-      properties:
-        transactionId:
-          type: string
-          format: uuid
-        orderRef:
-          type: string
-        packageId:
-          type: string
-        description:
-          type: string
-        amountVnd:
-          type: integer
-          format: int64
-        credits:
-          type: integer
-          format: int64
-        state:
-          type: string
-          enum:
-          - WAITING
-          - PAID
-          - FAILED
-          - CANCELLED
-          - EXPIRED
-          - REFUNDED
-          - HELD
-          - HELD_REFUNDED
-        credited:
-          type: boolean
-        testPayment:
-          type: boolean
-        payUrl:
-          type:
-          - string
-          - "null"
-        openedAt:
-          type: string
-          format: date-time
-        expiresAt:
-          type: string
-          format: date-time
-      required:
-      - amountVnd
-      - credited
-      - credits
-      - description
-      - expiresAt
-      - openedAt
-      - orderRef
-      - packageId
-      - payUrl
-      - state
-      - testPayment
-      - transactionId
     BillingProfileRequest:
       type: object
       properties:
@@ -23777,18 +23585,6 @@ components:
           - "null"
       required:
       - planId
-    TopupCheckoutRequest:
-      type: object
-      properties:
-        packageId:
-          type: string
-          format: uuid
-        idempotencyKey:
-          type: string
-          format: uuid
-      required:
-      - idempotencyKey
-      - packageId
     RetryBatchRequest:
       type: object
       properties:
@@ -28151,10 +27947,6 @@ components:
           type: boolean
         community:
           type: boolean
-        checkout:
-          type: boolean
-        testPayments:
-          type: boolean
         trash:
           type: boolean
         telegramDelivery:
@@ -28169,7 +27961,6 @@ components:
           type: boolean
       required:
       - chat
-      - checkout
       - community
       - credits
       - cvStudio
@@ -28187,7 +27978,6 @@ components:
       - supportAssistant
       - supportWidget
       - telegramDelivery
-      - testPayments
       - trash
       - uploadContentCheck
     EntityKindCounts:
@@ -29512,9 +29302,6 @@ components:
           - string
           - "null"
           enum:
-          - waiting
-          - added
-          - taken_back
           - held
         timeline:
           type: array
