@@ -116,6 +116,12 @@ public class ChatProblemException extends RuntimeException {
                 new LocalizedMessage("chat.card.invalid")).withFieldErrors(errors);
     }
 
+    /** 409 {@code chat-card-changed}: the script card was saved, replaced or set aside since the client read it. */
+    public static ChatProblemException cardChanged() {
+        return new ChatProblemException(HttpStatus.CONFLICT, "chat-card-changed",
+                new LocalizedMessage("chat.card.changed"));
+    }
+
     /** 409 {@code chat-card-images-expired}: an image of the card is gone, so the member attaches new ones. */
     public static ChatProblemException cardImagesExpired() {
         return new ChatProblemException(HttpStatus.CONFLICT, "chat-card-images-expired",

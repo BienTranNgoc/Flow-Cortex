@@ -707,6 +707,55 @@ export interface ChatMessageFeedback {
   reason?: string | null;
 }
 
+export interface Attachment {
+  uploadId?: string;
+  fileName?: string;
+}
+
+export interface ChatScriptScene {
+  id?: string;
+  narration?: string;
+  source?: string;
+  uploadId?: string;
+  picture?: string;
+}
+
+export interface ChatScriptSave {
+  revision?: number;
+  title?: string;
+  audio?: string;
+  /** @maxItems 10 */
+  photos?: Attachment[];
+  /** @maxItems 6 */
+  scenes?: ChatScriptScene[];
+}
+
+export interface JsonNode {}
+
+export interface ChatMessage {
+  id?: string;
+  seq?: number;
+  role?: string;
+  kind?: string;
+  body?: string;
+  /**
+   * Card or run payload; shape depends on kind
+   * @nullable
+   */
+  payload?: JsonNode | null;
+  status?: string;
+  createdAt?: string;
+  /**
+   * The caller's rating of this answer; null without one
+   * @nullable
+   */
+  feedback?: ChatMessageFeedback;
+}
+
+export interface ChatCardParked {
+  parked: boolean;
+}
+
 export interface ProfileUpdateRequest {
   /**
    * @minLength 0
@@ -3299,8 +3348,6 @@ export interface DriveItemResponse {
   updatedAt: string;
 }
 
-export interface JsonNode {}
-
 export interface CheckRequest {
   cvText?: string;
   jobDescription?: string;
@@ -3484,11 +3531,6 @@ export interface CommunityBlock {
   blockedAt: string;
 }
 
-export interface Attachment {
-  uploadId?: string;
-  fileName?: string;
-}
-
 export interface ChatFirstMessage {
   /**
    * @minLength 1
@@ -3503,26 +3545,6 @@ export interface ChatConversationCreate {
   /** @maxLength 80 */
   title?: string;
   firstMessage: ChatFirstMessage;
-}
-
-export interface ChatMessage {
-  id?: string;
-  seq?: number;
-  role?: string;
-  kind?: string;
-  body?: string;
-  /**
-   * Card or run payload; shape depends on kind
-   * @nullable
-   */
-  payload?: JsonNode | null;
-  status?: string;
-  createdAt?: string;
-  /**
-   * The caller's rating of this answer; null without one
-   * @nullable
-   */
-  feedback?: ChatMessageFeedback;
 }
 
 export interface ChatConversationCreated {
@@ -12619,6 +12641,142 @@ export const unrateChatMessage = async (
       method: 'DELETE',
     },
   );
+};
+
+export type saveChatScriptResponse200 = {
+  data: ChatMessage;
+  status: 200;
+};
+
+export type saveChatScriptResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type saveChatScriptResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type saveChatScriptResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type saveChatScriptResponseSuccess = saveChatScriptResponse200 & {
+  headers: Headers;
+};
+export type saveChatScriptResponseError = (
+  saveChatScriptResponse400 | saveChatScriptResponse404 | saveChatScriptResponse409
+) & {
+  headers: Headers;
+};
+
+export type saveChatScriptResponse = saveChatScriptResponseSuccess | saveChatScriptResponseError;
+
+export const getSaveChatScriptUrl = (conversationId: string, messageId: string) => {
+  return `/api/v1/chat/conversations/${conversationId}/cards/${messageId}/script`;
+};
+
+export const saveChatScript = async (
+  conversationId: string,
+  messageId: string,
+  chatScriptSave: ChatScriptSave,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<saveChatScriptResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<saveChatScriptResponse>(getSaveChatScriptUrl(conversationId, messageId), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(chatScriptSave),
+  });
+};
+
+export type parkChatCardResponse200 = {
+  data: ChatMessage;
+  status: 200;
+};
+
+export type parkChatCardResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type parkChatCardResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type parkChatCardResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type parkChatCardResponseSuccess = parkChatCardResponse200 & {
+  headers: Headers;
+};
+export type parkChatCardResponseError = (
+  parkChatCardResponse400 | parkChatCardResponse404 | parkChatCardResponse409
+) & {
+  headers: Headers;
+};
+
+export type parkChatCardResponse = parkChatCardResponseSuccess | parkChatCardResponseError;
+
+export const getParkChatCardUrl = (conversationId: string, messageId: string) => {
+  return `/api/v1/chat/conversations/${conversationId}/cards/${messageId}/parked`;
+};
+
+export const parkChatCard = async (
+  conversationId: string,
+  messageId: string,
+  chatCardParked: ChatCardParked,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<parkChatCardResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<parkChatCardResponse>(getParkChatCardUrl(conversationId, messageId), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(chatCardParked),
+  });
 };
 
 export type getOwnProfileResponse200 = {

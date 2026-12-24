@@ -1,6 +1,8 @@
 package com.flowcortex.chat.tools;
 
+import com.flowcortex.workflow.api.ComposedVideos;
 import java.util.List;
+import java.util.stream.Stream;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -50,6 +52,14 @@ class ChatToolsConfig {
             + "per step.";
     static final String ESTIMATE_SCHEMA = INPUTS_SCHEMA;
 
+    static final String SCRIPT_DESCRIPTION = "Writes the script of a video from the member's words and photos and "
+            + "shows it as a card they can edit. Nothing runs and no credits are spent.";
+    static final String SCRIPT_SCHEMA = "{\"type\":\"OBJECT\",\"properties\":{"
+            + "\"request\":{\"type\":\"STRING\",\"description\":\"What to make, or what to change, in the member's "
+            + "own terms.\"},"
+            + "\"revise\":{\"type\":\"BOOLEAN\",\"description\":\"True when the member asks to change the current "
+            + "script.\"}},\"required\":[\"request\"]}";
+
     /** Most rounds of tool calls a member chat turn may use; the configured cap can only lower it. */
     static final int MEMBER_CHAT_MAX_ROUNDS = 6;
 
@@ -81,14 +91,28 @@ class ChatToolsConfig {
                 MEMBER_CHAT_MAX_ROUNDS));
     }
 
-    @Bean
-    ToolRegistry toolRegistry() {
-        return new ToolRegistry(builtIn());
+    /** {@link #builtIn()} and the tools that exist only while the feature behind them is on. */
+    static List<ToolDescriptor> catalogue() {
+        return Stream.concat(builtIn().stream(), Stream.of(new ToolDescriptor(ChatTools.DRAFT_VIDEO_SCRIPT,
+                SCRIPT_DESCRIPTION, SCRIPT_SCHEMA, ToolRisk.WRITE, true, ToolPermission.MODEL))).toList();
+    }
+
+    /** The surfaces with every tool of {@link #catalogue()} they may offer; the video script tool comes last. */
+    static List<SurfaceProfile> catalogueProfiles() {
+        return builtInProfiles().stream().map(profile -> new SurfaceProfile(profile.surface(),
+                Stream.concat(profile.tools().stream(), Stream.of(ChatTools.DRAFT_VIDEO_SCRIPT)).toList(),
+                profile.maxRounds())).toList();
     }
 
     @Bean
-    SurfaceProfiles surfaceProfiles(ToolRegistry registry) {
-        return new SurfaceProfiles(registry, builtInProfiles());
+    ToolRegistry toolRegistry() {
+        return new ToolRegistry(catalogue());
+    }
+
+    @Bean
+    SurfaceProfiles surfaceProfiles(ToolRegistry registry, ComposedVideos videos) {
+        return new SurfaceProfiles(registry, catalogueProfiles(),
+                name -> !ChatTools.DRAFT_VIDEO_SCRIPT.equals(name) || videos.available());
     }
 
     @Bean

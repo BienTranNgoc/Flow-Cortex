@@ -1,18 +1,21 @@
 package com.flowcortex.chat.turn;
 
+import com.flowcortex.chat.cards.ScriptCard;
+import com.flowcortex.chat.tools.ChatTools;
 import com.flowcortex.chat.turn.TurnStore.Turn;
 import com.flowcortex.llm.api.LlmChatRequest;
 import com.flowcortex.llm.api.LlmTool;
 import com.flowcortex.llm.api.LlmTurn;
 import java.util.ArrayList;
 import java.util.List;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Turns the last messages of a conversation into a model request. Member text only ever reaches the model
  * inside {@code <<<MESSAGE>>>} blocks with the delimiter characters removed, and the instruction says those
  * blocks are data.
  */
-final class ChatPromptBuilder {
+public final class ChatPromptBuilder {
 
     static final int WINDOW = 20;
 
@@ -36,6 +39,20 @@ final class ChatPromptBuilder {
 
     private static final String LANGUAGE_LINE = "Answer in {language}.";
 
+    /** Added only while the video script tool is offered. */
+    private static final String SCRIPT_RULES = """
+            When the member wants a video about anything, write its script with draft_video_script: it shows them a \
+            script card they can read and edit, and it starts nothing. Say in request what to make, in the member's \
+            own terms, and set revise to true when they ask to change the current script. Use propose_run for a \
+            video only when the member names a workflow or Ad Video.
+            When you do not know what the video should be about, ask one question, and only one, instead of \
+            drafting. A missing name, price or detail is no reason to ask.
+            A script card the member set aside stays aside: never bring it or a new video up unless the member \
+            speaks of a video.
+            """;
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
     private ChatPromptBuilder() {
     }
 
@@ -45,8 +62,9 @@ final class ChatPromptBuilder {
      */
     static LlmChatRequest request(String model, List<Turn> history, String language, String memberBlock,
             List<LlmTool> tools, int maxOutputTokens, int thinkingBudget) {
-        return new LlmChatRequest(model, instruction(language, memberBlock), turns(history), tools, TEMPERATURE,
-                maxOutputTokens, language, thinkingBudget);
+        boolean scripts = tools.stream().anyMatch(tool -> ChatTools.DRAFT_VIDEO_SCRIPT.equals(tool.name()));
+        return new LlmChatRequest(model, instruction(language, memberBlock, scripts), turns(history), tools,
+                TEMPERATURE, maxOutputTokens, language, thinkingBudget);
     }
 
     /**
@@ -54,14 +72,18 @@ final class ChatPromptBuilder {
      * spliced in as text, never run through the template, so member-derived content cannot touch the placeholder.
      */
     static String instruction(String language, String memberBlock) {
+        return instruction(language, memberBlock, false);
+    }
+
+    private static String instruction(String language, String memberBlock, boolean scripts) {
         int languageLine = INSTRUCTION.indexOf(LANGUAGE_LINE);
-        String rules = INSTRUCTION.substring(0, languageLine);
+        String rules = INSTRUCTION.substring(0, languageLine) + (scripts ? SCRIPT_RULES : "");
         String answerIn = INSTRUCTION.substring(languageLine)
                 .replace("{language}", "vi".equals(language) ? "Vietnamese (tiếng Việt)" : "English");
         return memberBlock == null || memberBlock.isBlank() ? rules + answerIn : rules + memberBlock + "\n" + answerIn;
     }
 
-    static String wrap(String memberText) {
+    public static String wrap(String memberText) {
         return "<<<MESSAGE>>>\n" + memberText.replace("<<<", "").replace(">>>", "") + "\n<<<END>>>";
     }
 
@@ -72,6 +94,11 @@ final class ChatPromptBuilder {
     private static List<LlmTurn> turns(List<Turn> history) {
         List<LlmTurn> turns = new ArrayList<>();
         for (Turn turn : history) {
+            if (turn.script() != null) {
+                ScriptCard.read(JSON, turn.script())
+                        .ifPresent(card -> append(turns, new LlmTurn.Model(scriptLine(card))));
+                continue;
+            }
             if ("card".equals(turn.kind()) && turn.cardName() != null) {
                 append(turns, new LlmTurn.Model("[Proposed run card: " + clean(turn.cardName()) + " — state "
                         + clean(turn.cardState()) + ", run " + (turn.runId() == null ? "none" : clean(turn.runId()))
@@ -95,6 +122,27 @@ final class ChatPromptBuilder {
             turns.removeFirst();
         }
         return turns;
+    }
+
+    /** A script card's title and state; the open card's scenes too, as member data the model can talk about. */
+    private static String scriptLine(ScriptCard card) {
+        boolean open = "pending".equals(card.state());
+        String state = open ? "open" : "parked".equals(card.state()) ? "set aside" : clean(card.state());
+        StringBuilder line = new StringBuilder("[Video script card \"").append(clean(card.title()))
+                .append("\" — state ").append(state);
+        if (open) {
+            StringBuilder scenes = new StringBuilder();
+            for (int i = 0; i < card.scenes().size(); i++) {
+                ScriptCard.Scene scene = card.scenes().get(i);
+                scenes.append(i == 0 ? "" : "\n").append("scene ").append(i + 1).append(": ")
+                        .append(clean(scene.narration())).append(" (")
+                        .append(ScriptCard.SOURCE_PHOTO.equals(scene.source()) ? "member's photo"
+                                : "picture: " + clean(scene.picture()))
+                        .append(')');
+            }
+            line.append("; its scenes:\n").append(wrap(scenes.toString())).append('\n');
+        }
+        return line.append(']').toString();
     }
 
     /** Names are authored by members: no delimiters, no line breaks. */

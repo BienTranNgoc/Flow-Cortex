@@ -73,7 +73,17 @@ class ShippedGeminiSlotsTest {
 
         assertThat(bind().slots()).containsOnlyKeys("dub-translate", "dub-audience", "dub-speech",
                 "support-assistant", "image-inspection", "qa-questions", "run-insight", "chat-memory", "cv-check",
-                "cv-rank");
+                "cv-rank", "chat-script");
+    }
+
+    @Test
+    void theChatScriptSlotTriesEachModelTwiceForAtMostFortySecondsACall() {
+        Slot script = bind().slots().get("chat-script");
+
+        assertThat(script.models()).containsExactly(LOCAL_MODEL);
+        assertThat(script.attempts()).isEqualTo(2);
+        assertThat(script.retryWaits()).containsExactly(Duration.ofSeconds(2));
+        assertThat(script.callTimeout()).isEqualTo(Duration.ofSeconds(40));
     }
 
     @Test
@@ -164,15 +174,16 @@ class ShippedGeminiSlotsTest {
         env.put("FLOWCORTEX_QA_QUESTIONS_MODELS", "ollama/qwen2.5:3b");
         env.put("FLOWCORTEX_RUN_INSIGHT_MODELS", "ollama/qwen2.5:3b");
         env.put("FLOWCORTEX_CHAT_MEMORY_MODELS", "ollama/qwen2.5:3b");
+        env.put("FLOWCORTEX_CHAT_SCRIPT_MODELS", "ollama/qwen2.5:3b");
         // dub-audience has no models of its own here: it takes the translate slot's.
         for (String slot : List.of("DUB_TRANSLATE", "DUB_AUDIENCE", "SUPPORT_ASSISTANT", "CV_CHECK", "CV_RANK",
-                "QA_QUESTIONS", "RUN_INSIGHT", "CHAT_MEMORY")) {
+                "QA_QUESTIONS", "RUN_INSIGHT", "CHAT_MEMORY", "CHAT_SCRIPT")) {
             env.put("FLOWCORTEX_" + slot + "_CALL_TIMEOUT", "180s");
         }
 
         Map<String, Slot> slots = bindWith(env).slots();
 
-        assertThat(slots).hasSize(10);
+        assertThat(slots).hasSize(11);
         slots.forEach((name, slot) -> {
             if ("dub-speech".equals(name)) {
                 assertThat(slot.models()).containsExactly("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts");

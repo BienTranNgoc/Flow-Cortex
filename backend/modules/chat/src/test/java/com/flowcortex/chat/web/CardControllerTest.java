@@ -1,6 +1,7 @@
 package com.flowcortex.chat.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -11,10 +12,15 @@ import com.flowcortex.chat.cards.CardService;
 import com.flowcortex.chat.cards.CardService.Confirmation;
 import com.flowcortex.chat.cards.CardService.Edits;
 import com.flowcortex.chat.cards.ProductFields;
+import com.flowcortex.chat.cards.ScriptCard;
+import com.flowcortex.chat.cards.ScriptCardService;
 import com.flowcortex.chat.conversation.ConversationStore.StoredMessage;
 import com.flowcortex.chat.web.CardController.AdVideoEdit;
 import com.flowcortex.chat.web.CardController.ConfirmRequest;
 import com.flowcortex.chat.web.CardController.ConfirmedView;
+import com.flowcortex.chat.web.CardController.ParkedRequest;
+import com.flowcortex.chat.web.CardController.ScriptSaveRequest;
+import com.flowcortex.chat.web.CardController.ScriptSceneEdit;
 import com.flowcortex.user.api.CurrentUser;
 import java.time.Instant;
 import java.util.List;
@@ -32,7 +38,8 @@ class CardControllerTest {
     private final CardService cards = mock(CardService.class);
     private final ChatCaller caller = mock(ChatCaller.class);
     private final MessageViews views = new MessageViews(JsonMapper.builder().build());
-    private final CardController controller = new CardController(cards, caller, views);
+    private final ScriptCardService scripts = mock(ScriptCardService.class);
+    private final CardController controller = new CardController(cards, scripts, caller, views);
 
     private final UUID owner = UUID.randomUUID();
     private final UUID convId = UUID.randomUUID();
@@ -45,6 +52,25 @@ class CardControllerTest {
         CurrentUser user = mock(CurrentUser.class);
         when(user.id()).thenReturn(owner);
         when(caller.require(jwt)).thenReturn(user);
+    }
+
+    @Test
+    void theScriptRoutesPassTheMemberAndTheBodyOn() {
+        StoredMessage stored = new StoredMessage(msgId, 2, "assistant", "card", null, "{\"type\":\"video_script\"}",
+                "done", NOW);
+        UUID photo = UUID.randomUUID();
+        List<Attachment> photos = List.of(new Attachment(photo, "p.png"));
+        ScriptCardService.Save save = new ScriptCardService.Save(3, "T", "NONE", photos,
+                List.of(new ScriptCard.Scene("s1", "", "photo", photo, "")));
+        when(scripts.save(owner, convId, msgId, save)).thenReturn(stored);
+        when(scripts.park(owner, convId, msgId, true)).thenReturn(stored);
+
+        assertThat(controller.saveScript(jwt, convId, msgId, new ScriptSaveRequest(3, "T", "NONE", photos,
+                List.of(new ScriptSceneEdit("s1", "", "photo", photo, "")))).id()).isEqualTo(msgId);
+        assertThat(controller.park(jwt, convId, msgId, new ParkedRequest(true)).id()).isEqualTo(msgId);
+        assertThatThrownBy(() -> controller.park(jwt, convId, msgId, new ParkedRequest(null)))
+                .isInstanceOfSatisfying(ChatProblemException.class,
+                        e -> assertThat(e.fieldErrors()).containsOnlyKeys("parked"));
     }
 
     @Test
