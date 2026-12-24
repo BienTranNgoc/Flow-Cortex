@@ -513,13 +513,13 @@ public class RunStep {
         this.deliveryCount = 0;
     }
 
-    /** Resets a completed or errored step back to {@code PENDING} with a new attempt while preserving snapshotted inputs. */
+    /** Resets a completed or errored step back to {@code PENDING} with a new attempt, keeping its config and input. */
     public void resetToPendingForReopen() {
-        resetToPendingForReopen(null);
+        resetToPendingForReopen(null, null);
     }
 
-    /** Resets a completed or errored step back to {@code PENDING}, optionally updating its stored config. */
-    public void resetToPendingForReopen(String updatedConfig) {
+    /** Resets a completed or errored step back to {@code PENDING}; a null config or input keeps the current one. */
+    public void resetToPendingForReopen(String updatedConfig, String updatedInput) {
         if (this.status != RunStepStatus.COMPLETED && this.status != RunStepStatus.ERROR) {
             throw new IllegalStateException("Cannot reopen step from " + status);
         }
@@ -527,6 +527,9 @@ public class RunStep {
         this.attempt = (short) (this.attempt + 1);
         if (updatedConfig != null) {
             this.config = updatedConfig;
+        }
+        if (updatedInput != null) {
+            this.input = updatedInput;
         }
         this.output = null;
         this.outputs = null;

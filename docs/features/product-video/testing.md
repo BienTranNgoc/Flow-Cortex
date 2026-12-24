@@ -72,6 +72,10 @@ Giả lập thiếu credit ở clip đầu hoặc clip thứ hai. Kỳ vọng cl
 
 **UC-PV-01 · Unit (worker).** Chỉ dẫn hệ thống gửi cho mô hình viết storyboard Showroom yêu cầu: bối cảnh theo mẫu bối cảnh hoặc ghi chú, rồi ảnh bối cảnh, rồi ảnh sản phẩm đầu tiên, và chỉ dùng phòng trưng bày tối khi không có ảnh nào; mô tả sản phẩm đúng như ảnh; không quay tới mặt sau khi không ảnh nào chụp mặt sau. Mẫu MC vẫn nhận đúng chỉ dẫn riêng của mẫu MC. Ca này kiểm tra chỉ dẫn được gửi, không kiểm tra video tạo ra. [Showroom](../../../worker/tests/test_openai_adapter.py#L1170) · [MC](../../../worker/tests/test_openai_adapter.py#L1193)
 
+### PV-UT-18
+
+**UC-PV-01 · Unit.** Mở lại kịch bản của lượt chạy lỗi ở bước tạo giọng đọc. Bước storyboard trở về `pending` ở lần chạy thứ 2 và nhận lại đúng danh sách ảnh sản phẩm của lượt chạy; bước tạo giọng đọc không nhận danh sách ảnh; bước tạo clip chưa chạy giữ nguyên đầu vào. [Mở lại kịch bản](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/advideo/AdVideoReviewActionsTest.java#L292)
+
 ## Component test
 
 ### PV-CT-01
