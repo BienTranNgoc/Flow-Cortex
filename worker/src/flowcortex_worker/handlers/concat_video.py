@@ -27,7 +27,7 @@ from ._assembly_io import (
 
 PREFIX = "clip"
 NARRATION_KEY = "narration"
-MIN_CLIPS = 2
+MIN_CLIPS = 1
 MAX_CLIPS = 20
 LIMIT_SECONDS = 600
 ASPECT_DIMS = {"16:9": (1280, 720), "9:16": (720, 1280), "1:1": (1080, 1080)}

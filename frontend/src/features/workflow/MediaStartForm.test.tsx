@@ -1,5 +1,5 @@
 import { setToken, type WorkflowResponse } from '@flow-cortex/api-client';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route } from 'react-router-dom';
 import { renderRoute, settled, stubApi, type RecordedCall } from '../../test/fakeApi';
@@ -219,6 +219,33 @@ describe('MediaStartForm — the dub workflow', () => {
 
     expect(await screen.findByText(SWITCHED_OFF)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start run' })).toBeDisabled();
+  });
+
+  it('takes the first file again when it is picked after another one was dropped', async () => {
+    const user = userEvent.setup();
+    renderForm(CHECK);
+    const field = await screen.findByLabelText('Media file');
+    const dropzone = field.closest('.media-dropzone')!;
+    const first = clip();
+
+    await user.upload(field, first);
+    expect(dropzone).toHaveTextContent('clip.mp4');
+    fireEvent.drop(dropzone, { dataTransfer: { files: [new File(['x'], 'dropped.mp4')] } });
+    expect(dropzone).toHaveTextContent('dropped.mp4');
+
+    // Like a browser, `upload` fires no change when the input already holds this very file.
+    await user.upload(field, first);
+    expect(dropzone).toHaveTextContent('clip.mp4');
+    expect(dropzone).not.toHaveTextContent('dropped.mp4');
+  });
+
+  it('refuses a dropped file of another type', async () => {
+    renderForm(CHECK);
+    const dropzone = (await screen.findByLabelText('Media file')).closest('.media-dropzone')!;
+
+    fireEvent.drop(dropzone, { dataTransfer: { files: [new File(['x'], 'notes.txt')] } });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("This file type can't be checked yet.");
   });
 
   it('keeps the voice control and dub sentences off any other upload workflow', async () => {
