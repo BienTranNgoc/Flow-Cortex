@@ -91,6 +91,14 @@ describe('auth frame fit', () => {
     expect(css.indexOf(TIGHT)).toBeGreaterThan(css.indexOf(COMPACT));
   });
 
+  it('gives a short, narrow window the bottom gap back below the language toggle', () => {
+    const narrow = '@media (min-width: 640px) and (max-width: 799px)';
+    const short = `${narrow} and (max-height: 860px)`;
+    const top = lengths(blockAfter(css, narrow))['--auth-gap']![0]!;
+    expect(pixels(blockAfter(css, short), 'padding-bottom')).toBeLessThan(top);
+    expect(css.indexOf(short)).toBeGreaterThan(css.indexOf('\n.auth-shell__zone {'));
+  });
+
   it('keeps the mascot inside the window above the card', () => {
     for (const block of [
       topRule('.auth-shell'),
