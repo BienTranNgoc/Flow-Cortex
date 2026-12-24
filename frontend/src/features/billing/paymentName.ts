@@ -1,7 +1,7 @@
 import type { PlanItem } from '@flow-cortex/api-client';
 import type { TFunction } from 'i18next';
 import { formatNumber } from '../../lib/format';
-import { catalogueName } from './plans';
+import { catalogueName, isNextPeriodOrder } from './plans';
 
 /** A payment in the active language; the stored description where the catalogue no longer has it. */
 export function paymentName(
@@ -17,7 +17,10 @@ export function paymentName(
 ): string {
   if (payment.planId) {
     const name = catalogueName(plans, payment.planId, locale);
-    return name ? t('billing.plans.orderName', { name }) : payment.description;
+    const key = isNextPeriodOrder(payment.description)
+      ? 'billing.plans.orderNameNext'
+      : 'billing.plans.orderName';
+    return name ? t(key, { name }) : payment.description;
   }
   return locale === 'en' && payment.simulated && payment.credits != null
     ? t('billing.topup.orderName', { credits: formatNumber(payment.credits, locale) })

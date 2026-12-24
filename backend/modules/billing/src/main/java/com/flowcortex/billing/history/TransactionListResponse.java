@@ -13,7 +13,7 @@ record TransactionListResponse(
         @Schema(requiredMode = RequiredMode.REQUIRED) List<TransactionRow> data,
         @Schema(requiredMode = RequiredMode.REQUIRED) TransactionListMeta meta) {
 
-    /** One payment of the list. */
+    /** One payment of the list; {@code planStartsAt} is set while the plan it bought waits, its credits with it. */
     record TransactionRow(
             @Schema(requiredMode = RequiredMode.REQUIRED) UUID id,
             @Schema(requiredMode = RequiredMode.REQUIRED, allowableValues = {"plan_purchase", "topup"}) String kind,
@@ -27,12 +27,13 @@ record TransactionListResponse(
             @Schema(requiredMode = RequiredMode.REQUIRED) boolean simulated,
             @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) Instant expiresAt,
             @Schema(requiredMode = RequiredMode.REQUIRED) boolean late,
-            @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) String planId) {
+            @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) String planId,
+            @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) Instant planStartsAt) {
 
         static TransactionRow from(Row row) {
             return new TransactionRow(row.id(), row.kind(), row.description(), row.amountVnd(), row.status(),
                     row.openedAt(), row.succeededAt(), row.credits(), row.simulated(), row.expiresAt(), row.late(),
-                    row.planId());
+                    row.planId(), row.planStartsAt());
         }
     }
 

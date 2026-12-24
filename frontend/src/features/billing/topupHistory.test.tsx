@@ -18,6 +18,7 @@ const row = (overrides: Record<string, unknown>) => ({
   simulated: true,
   expiresAt: '2026-12-23T10:15:00Z',
   late: false,
+  planStartsAt: null,
   ...overrides,
 });
 
@@ -83,6 +84,32 @@ describe('top-ups in the payment history', () => {
     expect(within(momo!).queryByText('Test')).not.toBeInTheDocument();
   });
 
+  it('says from which day a booked plan adds its credits in the list', async () => {
+    stubApi({
+      [FEATURES]: features(),
+      [PLANS]: plans(),
+      'GET /api/v1/billing/transactions': {
+        status: 200,
+        body: {
+          data: [
+            row({
+              kind: 'plan_purchase',
+              planId: 'basic',
+              description: 'Gói Cơ bản (1 tháng, kỳ tiếp theo)',
+              credits: 140000,
+              planStartsAt: '2027-01-23T03:00:00Z',
+            }),
+          ],
+          meta: { page: 0, size: 20, total: 1 },
+        },
+      },
+    });
+    renderRoute('/billing/transactions', '/billing/transactions', <PaymentHistoryPage />);
+
+    expect(await screen.findByText('+140,000 credits from Jan 23, 2027')).toBeInTheDocument();
+    expect(screen.queryByText('+140,000 credits')).not.toBeInTheDocument();
+  });
+
   it('shows credits and the test label on a paid test order, with no refund section', async () => {
     const { calls, queryClient } = showDetail();
 
@@ -121,6 +148,40 @@ describe('top-ups in the payment history', () => {
       screen.getByText('The money arrived. It is waiting for review; no plan or credits changed.'),
     ).toBeInTheDocument();
     expect(screen.queryByText(/^\+/)).not.toBeInTheDocument();
+  });
+
+  it('shows the credits of a booked plan as coming, not as added', async () => {
+    const calls = stubApi({
+      [FEATURES]: features(),
+      [PLANS]: plans(),
+      'GET /api/v1/billing/transactions/o1': {
+        status: 200,
+        body: detail({
+          kind: 'plan_purchase',
+          planId: 'basic',
+          description: 'Gói Cơ bản (1 tháng, kỳ tiếp theo)',
+          credits: 140000,
+          creditStatus: 'scheduled',
+          planStartsAt: '2027-01-23T03:00:00Z',
+        }),
+      },
+    });
+    const { queryClient } = renderRoute(
+      '/billing/transactions/:transactionId',
+      '/billing/transactions/o1',
+      <TransactionDetailPage />,
+    );
+
+    expect(await screen.findByText('Starter plan (1 month, next period)')).toBeInTheDocument();
+    expect(screen.getByText('Credits to be added')).toBeInTheDocument();
+    expect(screen.queryByText('Credits added')).not.toBeInTheDocument();
+    expect(screen.getByText('+140,000 credits from Jan 23, 2027')).toBeInTheDocument();
+    await settled(queryClient);
+    expect(screen.getByText(/already paid\./)).toHaveTextContent(
+      'The Starter plan will start on Jan 23, 2027, already paid. 140,000 credits are added when the new period starts.',
+    );
+    expect(screen.queryByText('+140,000 credits')).not.toBeInTheDocument();
+    expect(calls.map((call) => call.path)).not.toContain('/api/v1/credits/topups/o1');
   });
 
   it('leads an open test order back to its payment screen', async () => {

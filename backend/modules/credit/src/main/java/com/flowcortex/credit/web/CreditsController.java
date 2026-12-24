@@ -55,8 +55,11 @@ class CreditsController {
     ResponseEntity<BalanceResponse> balance(@AuthenticationPrincipal Jwt jwt) {
         UUID userId = caller(jwt);
         Wallet wallet = planCredits.wallet(userId);
+        PlanExpiry lastPlanExpiry = planCredits.lastExpiry(userId)
+                .map(expiry -> new PlanExpiry(expiry.periodId(), expiry.amount()))
+                .orElse(null);
         return ResponseEntity.ok(new BalanceResponse(wallet.balance(), creditAccounts.granted(userId),
-                wallet.planBalance()));
+                wallet.planBalance(), lastPlanExpiry));
     }
 
     /** Never says who made an adjustment or why: both are for staff. */
@@ -82,8 +85,9 @@ class CreditsController {
         Long amount = plan != null ? Long.valueOf(plan.credits())
                 : creditAccounts.toppedUp(userId, paymentId).orElse(null);
         Long carriedOver = plan != null ? Long.valueOf(plan.carried()) : null;
+        Long expired = plan != null ? Long.valueOf(plan.expired()) : null;
         return ResponseEntity.ok(new TopupCreditResponse(amount != null, amount, creditAccounts.balance(userId),
-                carriedOver));
+                carriedOver, expired));
     }
 
     private UUID caller(Jwt jwt) {
@@ -100,8 +104,17 @@ class CreditsController {
         }
     }
 
-    /** {@code planBalance} is the part of {@code balance} that came from a plan. */
-    record BalanceResponse(long balance, long granted, long planBalance) {
+    /**
+     * {@code planBalance} is the part of {@code balance} that came from a plan. {@code lastPlanExpiry} is what was
+     * removed at the end of the newest ended plan period, null while nothing was.
+     */
+    record BalanceResponse(long balance, long granted, long planBalance,
+            @Schema(types = {"object", "null"}) PlanExpiry lastPlanExpiry) {
+    }
+
+    record PlanExpiry(
+            @Schema(requiredMode = RequiredMode.REQUIRED) UUID periodId,
+            @Schema(requiredMode = RequiredMode.REQUIRED) long amount) {
     }
 
     /** {@code amount} is what the entry did to the balance: negative for a charge. */
@@ -124,9 +137,10 @@ class CreditsController {
 
     /**
      * {@code amount} is what the payment added, null while {@code credited} is false. {@code carriedOver} is the
-     * plan credit a credited plan payment carried over, else null.
+     * plan credit a credited plan payment carried over, else null; {@code expired} is the plan credit its grant
+     * removed, else null.
      */
     record TopupCreditResponse(boolean credited, Long amount, long balance,
-            @Schema(nullable = true) Long carriedOver) {
+            @Schema(nullable = true) Long carriedOver, @Schema(nullable = true) Long expired) {
     }
 }

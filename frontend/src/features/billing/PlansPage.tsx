@@ -1,22 +1,31 @@
 import type { PlanItem, RunningPlan } from '@flow-cortex/api-client';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Skeleton } from '../../app/Skeleton';
 import { StatusBlock } from '../../app/StatusBlock';
 import { useFeaturesQuery } from '../../app/useFeatures';
-import { formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
+import { useBalance } from '../credits/useBalance';
 import { BillingHubHeader } from './BillingHubHeader';
-import { LowerPlanDialog } from './LowerPlanDialog';
-import { NotOpenButton } from './NotOpenButton';
-import { isHigherPlan, localized, monthlyCycle, planUpgradePath } from './plans';
+import { LowerPlanDialog, type PlanHold } from './LowerPlanDialog';
+import { PlanCard, type PlanAction } from './PlanCard';
+import { usePlanNotices } from './planNotices';
+import {
+  inRenewalWindow,
+  isHigherPlan,
+  localized,
+  monthlyCycle,
+  planUpgradePath,
+  RENEW_PATH,
+} from './plans';
 import { RunningPlanCard } from './RunningPlanCard';
-import { TickIcon, TierIcon } from './ShopIcons';
+import { SkipPlanCard } from './SkipPlanCard';
 import { TopupOpenDialog } from './TopupOpenDialog';
 import { safeReturnPath, withReturn } from './topups';
 import { useOpenTopup } from './useOpenTopup';
 import { usePlans } from './usePlans';
+import { usePlanSkip } from './usePlanSkip';
 import { useRunningPlan } from './useRunningPlan';
 import { useTopupsAvailable } from './useTopups';
 import './billing.css';
@@ -69,7 +78,17 @@ function Catalogue({ available }: Readonly<{ available: boolean }>) {
   const returnTo = safeReturnPath(params.get('returnTo'));
   const navigate = useNavigate();
   const opener = useOpenTopup(returnTo);
-  const [lowerEndsAt, setLowerEndsAt] = useState<string | null>(null);
+  const skip = usePlanSkip();
+  const wallet = useBalance();
+  // Nothing about the member's plan is said while plan pages are off.
+  const answer = available ? running.data : undefined;
+  const notices = usePlanNotices(answer, wallet);
+  const [hold, setHold] = useState<PlanHold | null>(null);
+  const planHeading = useRef<HTMLHeadingElement>(null);
+  // The button that was pressed is disabled or gone after a skip.
+  useEffect(() => {
+    if (skip.moved) planHeading.current?.focus();
+  }, [skip.moved]);
 
   if (plans.isPending || (available && running.isPending)) return <Loading />;
   // A failed re-read keeps the plans already on screen.
@@ -94,7 +113,25 @@ function Catalogue({ available }: Readonly<{ available: boolean }>) {
   const compared = all.find((plan) => plan.id === COMPARED_PLAN_ID);
   const off = !available || opener.failure?.kind === 'off';
   const current: RunningPlan | null = running.data?.plan ?? null;
+  const next = running.data?.next ?? null;
   const shown = current ? all.filter((plan) => (monthlyCycle(plan)?.priceVnd ?? 0) > 0) : all;
+  const free = all.find((plan) => (monthlyCycle(plan)?.priceVnd ?? 0) === 0);
+  const renewPath = withReturn(RENEW_PATH, returnTo);
+  const planShown = Boolean(answer?.plan || answer?.ended);
+  const skippablePlan = skip.off ? null : (answer?.plan ?? null);
+
+  const pressOnPlan = (running: RunningPlan, plan: PlanItem, lower: boolean) => {
+    if (!lower) {
+      if (next) setHold({ kind: 'upgradeWaiting', next });
+      else navigate(withReturn(planUpgradePath(plan.id), returnTo));
+    } else if (next) {
+      setHold({ kind: 'lowerWaiting', next });
+    } else if (inRenewalWindow(running, Date.now())) {
+      setHold({ kind: 'lowerNow' });
+    } else {
+      setHold({ kind: 'lower', renewalOpensAt: running.renewalOpensAt });
+    }
+  };
 
   // Nothing can be bought until the running plan is known.
   const actionFor = (plan: PlanItem): PlanAction => {
@@ -104,19 +141,47 @@ function Catalogue({ available }: Readonly<{ available: boolean }>) {
     }
     if (off) return { kind: 'notOpen' };
     if (!running.data) return { kind: 'none' };
-    let press = () => opener.openPlan(plan.id);
-    if (current) {
-      press = isHigherPlan(all, current.planId, plan.id)
-        ? () => navigate(withReturn(planUpgradePath(plan.id), returnTo))
-        : () => setLowerEndsAt(current.endsAt);
-    }
     const lower = current !== null && !isHigherPlan(all, current.planId, plan.id);
+    const press = current
+      ? () => pressOnPlan(current, plan, lower)
+      : () => opener.openPlan(plan.id);
     return { kind: 'buy', press, lower, busy: opener.busyId === plan.id };
   };
 
+  const announcement = skip.moved
+    ? notices.flatMap((notice) => [notice.title, ...notice.lines]).join(' ')
+    : '';
+
   return (
     <>
-      {current && <RunningPlanCard plan={current} />}
+      <p className="visually-hidden" aria-live="polite">
+        {announcement}
+      </p>
+      {planShown && (
+        <div className="plan-now">
+          <div className={skippablePlan ? 'billing-detail__grid' : undefined}>
+            <RunningPlanCard
+              ref={planHeading}
+              plan={answer?.plan ?? null}
+              wallet={wallet}
+              notices={notices}
+              freeName={free ? localized(activeLocale(), free.name, free.nameEn) : ''}
+              renewPath={renewPath}
+            />
+            {skippablePlan && <SkipPlanCard plan={skippablePlan} skip={skip} />}
+          </div>
+          {skip.off && (
+            <p role="alert" className="form-error">
+              {t('billing.plans.paymentOff')}
+            </p>
+          )}
+          {skip.failed && (
+            <p role="alert" className="form-error">
+              {skip.detail ?? t('billing.plans.skip.failed')}
+            </p>
+          )}
+        </div>
+      )}
       {available && !running.data && (
         <div className="topup-block">
           <StatusBlock
@@ -156,147 +221,8 @@ function Catalogue({ available }: Readonly<{ available: boolean }>) {
         ))}
       </ul>
       <p className="shop-trust">{t('billing.plans.trust')}</p>
-      <LowerPlanDialog endsAt={lowerEndsAt} onClose={() => setLowerEndsAt(null)} />
+      <LowerPlanDialog hold={hold} renewPath={renewPath} onClose={() => setHold(null)} />
       <TopupOpenDialog opener={opener} />
     </>
-  );
-}
-
-type PlanAction =
-  | { readonly kind: 'inUse' }
-  | { readonly kind: 'none' }
-  | { readonly kind: 'notOpen' }
-  | {
-      readonly kind: 'buy';
-      readonly press: () => void;
-      readonly lower: boolean;
-      readonly busy: boolean;
-    };
-
-/** Cheaper per credit at the prices shown, compared without dividing. */
-function cheaperPerCredit(plan: PlanItem, other: PlanItem): boolean {
-  const mine = monthlyCycle(plan);
-  const theirs = monthlyCycle(other);
-  if (!mine || !theirs) return false;
-  const price = mine.sale?.priceVnd ?? mine.priceVnd;
-  const otherPrice = theirs.sale?.priceVnd ?? theirs.priceVnd;
-  return price * theirs.includedCreditsPerMonth < otherPrice * mine.includedCreditsPerMonth;
-}
-
-function PlanCard({
-  plan,
-  step,
-  steps,
-  compared,
-  action,
-}: Readonly<{
-  plan: PlanItem;
-  step: number;
-  steps: number;
-  compared: PlanItem | undefined;
-  action: PlanAction;
-}>) {
-  const { t } = useTranslation();
-  const locale = activeLocale();
-  const cycle = monthlyCycle(plan);
-  if (!cycle) return null;
-
-  const paid = cycle.priceVnd > 0;
-  const { sale } = cycle;
-  const name = localized(locale, plan.name, plan.nameEn);
-  const campaign = sale && localized(locale, sale.campaign.name, sale.campaign.nameEn);
-  const { vi, en } = plan.marketingFeatures;
-  const features = locale === 'en' && en.length > 0 ? en : vi;
-  const amount = (value: number) => t('billing.amount', { amount: formatNumber(value, locale) });
-  const cheaper =
-    plan.isPopular && compared && compared.id !== plan.id && cheaperPerCredit(plan, compared)
-      ? compared
-      : undefined;
-
-  return (
-    <li className="shop-card" data-popular={plan.isPopular || undefined}>
-      {plan.isPopular && <span className="shop-card__badge">{t('billing.plans.popular')}</span>}
-      <div className="shop-card__top">
-        <span className="shop-card__icon" aria-hidden="true">
-          <TierIcon step={step} steps={steps} />
-        </span>
-        {sale && <span className="shop-sale">{campaign}</span>}
-      </div>
-      <h3 className="shop-card__name">{paid ? t('billing.plans.planName', { name }) : name}</h3>
-      <p className="shop-card__text">{localized(locale, plan.taglineVi, plan.taglineEn)}</p>
-      <div>
-        <p className="shop-card__was">
-          {sale && (
-            <>
-              <span className="visually-hidden">
-                {t('billing.plans.was', { amount: amount(cycle.priceVnd) })}
-              </span>
-              <s aria-hidden="true">{amount(cycle.priceVnd)}</s>
-              <span
-                className="shop-sale"
-                role="img"
-                aria-label={t('billing.plans.percentOff', { percent: sale.percent, campaign })}
-              >
-                -{sale.percent}%
-              </span>
-            </>
-          )}
-        </p>
-        <p className="shop-card__price">{amount(sale?.priceVnd ?? cycle.priceVnd)}</p>
-        {paid && (
-          <p className="shop-card__unit shop-card__unit--lines">{t('billing.plans.unit')}</p>
-        )}
-      </div>
-      <div>
-        {paid && (
-          <p className="shop-card__check">
-            <TickIcon />
-            <span>
-              {t('billing.plans.perMonth', {
-                credits: formatNumber(cycle.includedCreditsPerMonth, locale),
-              })}
-            </span>
-          </p>
-        )}
-        {cheaper && (
-          <p className="shop-card__check">
-            <TickIcon />
-            <span>
-              {t('billing.plans.cheaper', {
-                name: localized(locale, cheaper.name, cheaper.nameEn),
-              })}
-            </span>
-          </p>
-        )}
-      </div>
-      <ul className="shop-card__features">
-        {features.map((feature) => (
-          <li key={feature}>
-            <TickIcon />
-            <span>{feature}</span>
-          </li>
-        ))}
-      </ul>
-      {action.kind === 'inUse' && (
-        <button type="button" className="cortex-btn cortex-btn--secondary" disabled>
-          {t('billing.plans.current')}
-        </button>
-      )}
-      {action.kind === 'none' && <span />}
-      {action.kind === 'notOpen' && <NotOpenButton name={name} />}
-      {action.kind === 'buy' && (
-        <button
-          type="button"
-          className={`cortex-btn cortex-btn--${plan.isPopular && !action.lower ? 'primary' : 'secondary'}`}
-          aria-busy={action.busy}
-          aria-label={action.lower ? t('billing.plans.chooseNamed', { name }) : undefined}
-          onClick={action.press}
-        >
-          {action.lower && t('billing.plans.choose')}
-          {!action.lower && action.busy && t('billing.topup.creating')}
-          {!action.lower && !action.busy && t('billing.plans.upgradeTo', { name })}
-        </button>
-      )}
-    </li>
   );
 }

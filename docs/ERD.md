@@ -1003,15 +1003,30 @@ erDiagram
   }
 ```
 
-- Kỳ đang chạy là dòng đã bắt đầu, chưa hết hạn và `ended_early_at` còn trống.
+- Kỳ đang chạy là dòng đã bắt đầu, chưa hết hạn và `ended_early_at` còn trống. Kỳ tiếp theo là một dòng bắt đầu
+  đúng lúc kỳ đang chạy kết thúc (`started_at` ở tương lai); mỗi thành viên có nhiều nhất một kỳ đang chạy và một kỳ
+  chờ. Kỳ được mua sẵn khi `started_at > created_at`. Tua thời gian để thử dời `started_at` và `ends_at` sớm lại.
 - Chỉ mục một phần `idx_member_plan_period_uncredited (started_at, id) WHERE credited_at IS NULL` phục vụ tác vụ cấp bù credit.
 - `credit_wallet.plan_balance` (mặc định 0, `0 <= plan_balance <= balance`) là phần số dư đến từ gói.
 - `credit_ledger.plan_amount` và `credit_reservation.plan_amount` (mặc định 0) ghi bao nhiêu của khoản phí hoặc tạm giữ lấy từ phần đó.
 - `credit_ledger.kind` thêm `plan` (dương) và `expiry` (âm), cả hai cần `source_id`; chỉ mục duy nhất
-  `uq_credit_ledger_plan (source_id, kind)`.
+  `uq_credit_ledger_plan (source_id, kind)` (thu hẹp ở [hết kỳ gói](#hết-kỳ-gói-v20261224130)).
 - `payment_review.reason` thêm `plan_not_applicable`.
 
 Phần đầu tệp migration ghi cách hoàn tác (chỉ khi chưa có khoản mua gói nào).
+
+## Hết kỳ gói (`V2026.12.24.130`)
+
+Không có bảng hay cột mới.
+
+- `uq_credit_ledger_plan (source_id, kind)` chỉ còn áp dụng cho bút toán `plan` và `expiry` có
+  `source_kind = 'payment'`.
+- Credit gói bị xóa khi hết kỳ là bút toán `expiry` với `source_kind = 'plan_period'` và `source_id` là
+  `member_plan_period.id` của kỳ kết thúc gần nhất. Một kỳ có thể có nhiều dòng: credit của lượt chạy lỗi quay về ví
+  thì bị xóa lần nữa.
+- Chỉ mục một phần `idx_credit_wallet_plan (user_id) WHERE plan_balance > 0` để tác vụ mỗi phút tìm ví còn credit gói.
+
+Phần đầu tệp migration ghi cách hoàn tác (gộp trước các dòng xóa của một kỳ có hơn một dòng).
 
 ## Teammate core (`V2026.12.12.200`)
 

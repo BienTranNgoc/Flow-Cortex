@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { formatDateTime, formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { useModalDialog } from '../../lib/useModalDialog';
-import { localized } from './plans';
+import { isNextPeriodOrder, localized } from './plans';
 import type { useOpenTopup } from './useOpenTopup';
 import { usePlans } from './usePlans';
 import { useTopupPackages } from './useTopups';
@@ -21,9 +21,14 @@ export function TopupOpenDialog({ opener }: Readonly<{ opener: ReturnType<typeof
   // The server names the order in Vietnamese; the catalogues give the English name.
   const pack = packages.data?.find((item) => item.name === conflict?.description);
   const plans = usePlans(undefined, conflict !== null);
-  const plan = plans.data?.find((item) => `Gói ${item.name} (1 tháng)` === conflict?.description);
+  const next = isNextPeriodOrder(conflict?.description ?? '');
+  const plan = plans.data?.find(
+    (item) => `Gói ${item.name} (1 tháng${next ? ', kỳ tiếp theo' : ''})` === conflict?.description,
+  );
   const name = plan
-    ? t('billing.plans.orderName', { name: localized(locale, plan.name, plan.nameEn) })
+    ? t(next ? 'billing.plans.orderNameNext' : 'billing.plans.orderName', {
+        name: localized(locale, plan.name, plan.nameEn),
+      })
     : (locale === 'en' && pack?.nameEn) || conflict?.description;
 
   return (

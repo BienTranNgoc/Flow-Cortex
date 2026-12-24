@@ -31,7 +31,10 @@ public class TransactionHistoryReader {
     private static final String ROW_COLUMNS = "id, kind, description, amount_vnd, status, created_at, "
             + "succeeded_at, credits, provider, expires_at, provider_status_at, "
             + PLAN_HELD + "payment_transaction.id) AS plan_held, "
-            + "CASE WHEN kind = 'plan_purchase' THEN split_part(item_ref, ':', 1) END AS plan_id";
+            + "CASE WHEN kind = 'plan_purchase' THEN split_part(item_ref, ':', 1) END AS plan_id, "
+            + "(SELECT p.started_at FROM member_plan_period p WHERE p.payment_id = payment_transaction.id "
+            + "AND p.started_at > p.created_at) "
+            + "AS plan_started_at";
 
     private static final String SIMULATED_PROVIDER = "vietqr";
 
@@ -43,9 +46,10 @@ public class TransactionHistoryReader {
         this.clock = clock;
     }
 
-    /** One payment of the list. */
+    /** One payment of the list; {@code planStartsAt} is set only while the plan it bought waits to start. */
     public record Row(UUID id, String kind, String description, long amountVnd, String status, Instant openedAt,
-            Instant succeededAt, Long credits, boolean simulated, Instant expiresAt, boolean late, String planId) {
+            Instant succeededAt, Long credits, boolean simulated, Instant expiresAt, boolean late, String planId,
+            Instant planStartsAt) {
     }
 
     /** One page of rows and the count of every payment the filter matches. */
@@ -56,7 +60,8 @@ public class TransactionHistoryReader {
     public record Detail(UUID id, String kind, String description, long amountVnd, String status, Instant openedAt,
             Instant succeededAt, String orderRef, String provider, String instrument, String providerPayType,
             String providerTransactionId, String outcomeCode, Long credits, String creditStatus,
-            List<TimelineEvent> timeline, boolean simulated, Instant expiresAt, boolean late, String planId) {
+            List<TimelineEvent> timeline, boolean simulated, Instant expiresAt, boolean late, String planId,
+            Instant planStartsAt) {
     }
 
     /** Newest first by opening time, then id; two queries on {@code idx_payment_transaction_user_created}. */
@@ -90,8 +95,10 @@ public class TransactionHistoryReader {
                     t.provider, t.instrument, t.provider_pay_type, t.provider_transaction_id, t.expires_at,
                     t.provider_status_at, t.credits, held.plan_held,
                     CASE WHEN t.kind = 'plan_purchase' THEN split_part(t.item_ref, ':', 1) END AS plan_id,
-                    CASE WHEN held.plan_held THEN 'held' END AS credit_status
+                    CASE WHEN held.plan_held THEN 'held' END AS credit_status, period.started_at AS plan_started_at
                 FROM payment_transaction t
+                LEFT JOIN member_plan_period period ON period.payment_id = t.id
+                    AND period.started_at > period.created_at
                 CROSS JOIN LATERAL (SELECT\s""" + PLAN_HELD + "t.id) AS plan_held) held WHERE " + condition,
                 params, (rs, i) -> detail(rs, now)).stream().findFirst();
         return payment.map(this::withTimeline);
@@ -111,19 +118,20 @@ public class TransactionHistoryReader {
                 payment.openedAt(), payment.succeededAt(), payment.orderRef(), payment.provider(),
                 payment.instrument(), payment.providerPayType(), payment.providerTransactionId(),
                 composed.outcomeCode(), payment.credits(), payment.creditStatus(), composed.events(),
-                payment.simulated(), payment.expiresAt(), payment.late(), payment.planId());
+                payment.simulated(), payment.expiresAt(), payment.late(), payment.planId(), payment.planStartsAt());
     }
 
     private static Row row(ResultSet rs, Instant now) throws SQLException {
         Instant succeededAt = instant(rs.getTimestamp("succeeded_at"));
         Instant expiresAt = instant(rs.getTimestamp("expires_at"));
+        Instant planStart = instant(rs.getTimestamp("plan_started_at"));
         return new Row(rs.getObject("id", UUID.class), rs.getString("kind"), rs.getString("description"),
                 rs.getLong("amount_vnd"), OrderTiming.shownStatus(rs.getString("status"), expiresAt, now),
                 instant(rs.getTimestamp("created_at")), succeededAt,
                 rs.getBoolean("plan_held") ? null : rs.getObject("credits", Long.class),
                 SIMULATED_PROVIDER.equals(rs.getString("provider")), expiresAt,
                 OrderTiming.paidLate(instant(rs.getTimestamp("provider_status_at")), succeededAt, expiresAt),
-                rs.getString("plan_id"));
+                rs.getString("plan_id"), planStart != null && planStart.isAfter(now) ? planStart : null);
     }
 
     private static Detail detail(ResultSet rs, Instant now) throws SQLException {
@@ -131,7 +139,8 @@ public class TransactionHistoryReader {
         return new Detail(row.id(), row.kind(), row.description(), row.amountVnd(), row.status(), row.openedAt(),
                 row.succeededAt(), rs.getString("order_ref"), rs.getString("provider"), rs.getString("instrument"),
                 rs.getString("provider_pay_type"), rs.getString("provider_transaction_id"), null, row.credits(),
-                rs.getString("credit_status"), List.of(), row.simulated(), row.expiresAt(), row.late(), row.planId());
+                row.planStartsAt() != null ? "scheduled" : rs.getString("credit_status"), List.of(), row.simulated(),
+                row.expiresAt(), row.late(), row.planId(), row.planStartsAt());
     }
 
     private static MoneyStatus status(String wire) {

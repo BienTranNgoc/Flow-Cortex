@@ -16,6 +16,6 @@ class PlanStartedListener {
 
     @ApplicationModuleListener
     void on(PlanStartedEvent event) {
-        credits.grant(event.paymentId(), event.userId(), event.credits(), event.previousPaymentId());
+        credits.catchUp(event.userId(), event.startedAt());
     }
 }

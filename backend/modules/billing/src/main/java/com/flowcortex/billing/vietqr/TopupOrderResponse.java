@@ -33,15 +33,18 @@ record TopupOrderResponse(
 
     /**
      * The plan a plan order buys. {@code outcome} is {@code held} when the money arrived but the plan no longer
-     * fits, {@code active} once its period started, else {@code waiting}; {@code endsAt} is the end of that
-     * period, null while there is none.
+     * fits, {@code scheduled} while its period waits for the running one to end, {@code active} once the period
+     * started, else {@code waiting}; {@code endsAt} is the end of that period, null while there is none, and
+     * {@code startsAt} is its start while {@code scheduled}, else null.
      */
     record OrderPlan(
             @Schema(requiredMode = REQUIRED) String planId,
             @Schema(requiredMode = REQUIRED) String name,
             @Schema(requiredMode = REQUIRED) String nameEn,
-            @Schema(requiredMode = REQUIRED, allowableValues = {"waiting", "active", "held"}) String outcome,
-            @Schema(requiredMode = REQUIRED, nullable = true) Instant endsAt) {
+            @Schema(requiredMode = REQUIRED, allowableValues = {"waiting", "active", "held", "scheduled"})
+            String outcome,
+            @Schema(requiredMode = REQUIRED, nullable = true) Instant endsAt,
+            @Schema(requiredMode = REQUIRED, nullable = true) Instant startsAt) {
     }
 
     /** The amount of the newest notice refused for its amount, beside what the order asks for. */

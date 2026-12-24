@@ -211,10 +211,12 @@
     "soon": "Sắp mở bán",
     "soonNamed": "{{name}}: sắp mở bán",
     "orderName": "Gói {{name}} (1 tháng)",
+    "orderNameNext": "Gói {{name}} (1 tháng, kỳ tiếp theo)",
     "running": {
       "title": "Gói hiện tại",
       "ends": "Ngày hết kỳ",
-      "endsValue": "{{date}} (còn {{days}} ngày)",
+      "endsValue_one": "{{date}} (còn {{count}} ngày)",
+      "endsValue_other": "{{date}} (còn {{count}} ngày)",
       "planLeft": "Điểm của gói còn lại",
       "otherLeft": "Điểm đã mua và được tặng còn lại",
       "loadError": "Không tải được gói hiện tại của bạn."
@@ -222,7 +224,47 @@
     "lower": {
       "title": "Gói nhỏ hơn áp dụng từ kỳ gia hạn",
       "body": "Kỳ bạn đã trả tiền vẫn đang chạy nên chưa chuyển xuống gói nhỏ hơn được. Từ ngày {{date}} bạn chọn gói cho kỳ tiếp theo, kể cả gói nhỏ hơn. Chưa có gì bị tính tiền.",
-      "close": "Đóng"
+      "close": "Đóng",
+      "now": "Kỳ bạn đã trả tiền vẫn đang chạy nên chưa chuyển xuống gói nhỏ hơn được. Bạn chọn gói cho kỳ tiếp theo, kể cả gói nhỏ hơn, ở trang Gia hạn. Chưa có gì bị tính tiền.",
+      "openRenew": "Mở trang Gia hạn",
+      "blockedUpgrade": "Bạn đã mua gói {{name}} cho kỳ bắt đầu {{date}}, nên chưa nâng gói ngay bây giờ được. Chưa có gì bị tính tiền.",
+      "blockedLower": "Bạn đã mua gói {{name}} cho kỳ bắt đầu {{date}}, nên chưa chọn được gói khác. Chưa có gì bị tính tiền."
+    },
+    "notice": {
+      "near_one": "Gói {{name}} của bạn sẽ hết hạn sau {{count}} ngày ({{date}}).",
+      "near_other": "Gói {{name}} của bạn sẽ hết hạn sau {{count}} ngày ({{date}}).",
+      "nearNext": "Mua sớm ngay — gói mới bắt đầu từ {{date}}, bạn vẫn dùng gói hiện tại tới đó.",
+      "renew": "Gia hạn",
+      "scheduledTitle": "Đã đặt lịch cho kỳ tiếp theo",
+      "scheduledBody": "Gói {{name}} sẽ bắt đầu từ {{date}}, đã thanh toán.",
+      "endedTitle": "Gói {{name}} đã hết hạn ngày {{date}}. Bạn đã về gói Miễn phí.",
+      "endedExpired": "{{credits}} Điểm chưa dùng của gói đã hết hiệu lực.",
+      "endedKept": "{{credits}} Điểm đã mua và được tặng vẫn còn và vẫn dùng được.",
+      "startTitle": "Kỳ mới đã bắt đầu với gói {{name}}.",
+      "startExpired": "{{credits}} Điểm chưa dùng của kỳ trước đã hết hiệu lực."
+    },
+    "renew": {
+      "title": "Chọn gói cho kỳ tiếp theo",
+      "badge": "GỢI Ý",
+      "held": "Tiếp tục hiện tại",
+      "higher": "Gói cao hơn",
+      "lower": "Gói thấp hơn",
+      "keep": "Gia hạn gói này",
+      "compare": "SO VỚI KỲ HIỆN TẠI",
+      "same": "Giữ nguyên Điểm & mức giá",
+      "creditsUp": "Tăng {{credits}} Điểm/tháng",
+      "creditsDown": "Giảm {{credits}} Điểm/tháng",
+      "priceUp": "Tăng {{amount}} ₫/kỳ tháng",
+      "priceDown": "Giảm {{amount}} ₫/kỳ tháng",
+      "closedTitle": "Chưa tới lúc mua chu kỳ tiếp theo",
+      "closedBody": "Gói bạn đang dùng vẫn còn hiệu lực. Từ ngày {{date}} bạn mua được chu kỳ tiếp theo, và lúc đó chọn được mọi gói. Chưa có gì bị tính tiền."
+    },
+    "skip": {
+      "text": "Dời ngày của gói sớm lại để xem gói lúc gần hết kỳ và sau khi hết kỳ. Giá và đơn hàng không đổi.",
+      "window": "Tua tới 7 ngày trước khi hết kỳ",
+      "end": "Tua tới hết kỳ",
+      "inWindow": "Đang trong 7 ngày cuối kỳ.",
+      "failed": "Không tua được thời gian. Vui lòng thử lại."
     },
     "confirm": {
       "title": "Xác nhận nâng cấp",
@@ -244,6 +286,9 @@
     },
     "paid": {
       "lede": "Gói {{name}}, 1 tháng: {{credits}} Điểm",
+      "ledeNext": "Gói {{name}}, 1 tháng, kỳ tiếp theo: {{credits}} Điểm",
+      "later": "{{credits}} Điểm được cộng khi kỳ mới bắt đầu. Gói hiện tại vẫn chạy đến lúc đó.",
+      "balanceNow": "Số dư: {{balance}} Điểm",
       "processing": "Đã nhận tiền, đang xử lý.",
       "active": "Gói {{name}} đã được kích hoạt.",
       "until": "Kỳ này kéo dài đến {{date}}.",
@@ -323,12 +368,14 @@
     "loadError": "Không thể tải khoản thanh toán này.",
     "retry": "Thử lại",
     "factsLabel": "Thông tin thanh toán",
+    "plusLater": "+{{credits}} Điểm từ {{date}}",
     "fact": {
       "description": "Mô tả",
       "kind": "Loại",
       "amount": "Số tiền",
       "status": "Trạng thái",
       "credits": "Điểm đã cộng",
+      "creditsLater": "Điểm sẽ cộng",
       "openedAt": "Thời điểm tạo",
       "paidAt": "Thời điểm thanh toán",
       "payType": "Hình thức thanh toán",

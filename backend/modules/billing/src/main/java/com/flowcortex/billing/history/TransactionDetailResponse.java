@@ -11,7 +11,9 @@ import java.util.UUID;
  * One payment of the member with the facts the provider reported and its timeline. {@code outcomeCode} is the
  * provider's code when the payment ended failed or expired, else null. {@code credits} is what an order buys, else
  * null, and null too for a plan payment held for a person; {@code creditStatus} is {@code held} for such a plan
- * payment, else null. {@code simulated}, {@code expiresAt} and {@code late} describe a VietQR order.
+ * payment, {@code scheduled} while the plan it bought waits to start, else null. {@code planStartsAt} is that start
+ * while {@code scheduled}, when the credits are added. {@code simulated}, {@code expiresAt} and {@code late}
+ * describe a VietQR order.
  */
 record TransactionDetailResponse(
         @Schema(requiredMode = RequiredMode.REQUIRED) UUID id,
@@ -31,12 +33,13 @@ record TransactionDetailResponse(
         @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) String outcomeCode,
         @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) Long credits,
         @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true,
-                allowableValues = {"held"}) String creditStatus,
+                allowableValues = {"held", "scheduled"}) String creditStatus,
         @Schema(requiredMode = RequiredMode.REQUIRED) List<TransactionTimelineEvent> timeline,
         @Schema(requiredMode = RequiredMode.REQUIRED) boolean simulated,
         @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) Instant expiresAt,
         @Schema(requiredMode = RequiredMode.REQUIRED) boolean late,
-        @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) String planId) {
+        @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) String planId,
+        @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) Instant planStartsAt) {
 
     /** One line of the timeline; {@code code} is the provider's code for a failure or an expiry. */
     record TransactionTimelineEvent(
@@ -55,6 +58,6 @@ record TransactionDetailResponse(
                 detail.timeline().stream()
                         .map(event -> new TransactionTimelineEvent(event.at(), event.kind(), event.code()))
                         .toList(),
-                detail.simulated(), detail.expiresAt(), detail.late(), detail.planId());
+                detail.simulated(), detail.expiresAt(), detail.late(), detail.planId(), detail.planStartsAt());
     }
 }
