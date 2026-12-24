@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flowcortex.media.api.MediaAssetInput;
 import com.flowcortex.media.api.MediaJobInput;
 import com.flowcortex.media.api.MediaJobs;
@@ -24,6 +25,7 @@ import com.flowcortex.workflow.application.StepExecutorRegistry;
 import com.flowcortex.workflow.domain.ReviewTask;
 import com.flowcortex.workflow.domain.RunStatus;
 import com.flowcortex.workflow.domain.RunStep;
+import com.flowcortex.workflow.domain.RunStepStatus;
 import com.flowcortex.workflow.domain.WorkflowRun;
 import com.flowcortex.workflow.domain.WorkflowStep;
 import com.flowcortex.workflow.infrastructure.ReviewTaskRepository;
@@ -284,6 +286,48 @@ class AdVideoReviewActionsTest {
 
         assertThat(errored.getStatus()).isEqualTo(RunStatus.WAITING_APPROVAL);
         assertThat(speechProviderErr.getConfig()).contains("\"templateId\":\"mc-v1\"");
+    }
+
+    @Test
+    void reopenScriptReviewGivesTheStoryboardStepItsProductImagesBack() throws Exception {
+        UUID runId = UUID.randomUUID();
+        UUID ownerId = UUID.randomUUID();
+        ObjectMapper mapper = new ObjectMapper();
+        List<MediaJobInput> images = List.of(
+                new MediaJobInput("image_1", "media", "runs/" + runId + "/image_1"),
+                new MediaJobInput("image_2", "media", "runs/" + runId + "/image_2"));
+        String imageList = mapper.writeValueAsString(images);
+        String resolvedScript = "{\"hook\":\"Hello\",\"voiceover\":\"A cup\"}";
+        WorkflowRun run = new WorkflowRun(runId, AdVideoWorkflow.ID, ownerId, "{}", NOW);
+        run.markError("speech too long", NOW);
+        RunStep script = completed(runId, 1, "generate_script", "{}");
+        RunStep checkpoint = completed(runId, 2, HumanSteps.APPROVAL_CHECKPOINT, "{}");
+        RunStep storyboard = pending(runId, 3, "generate_storyboard", "{\"referenceImages\":\"all\"}");
+        storyboard.markRunning(NOW);
+        storyboard.markCompleted(resolvedScript, "{}", NOW);
+        RunStep speech = pending(runId, 4, "generate_speech", "{}");
+        speech.markRunning(NOW);
+        speech.markError(resolvedScript, "speech_too_long", "too long", NOW);
+        RunStep video = new RunStep(UUID.randomUUID(), runId, (short) 5, "generate_video", imageList, "{}", null);
+        ReviewTask task = new ReviewTask(UUID.randomUUID(), runId, checkpoint.getId(), "approval", "{}", NOW,
+                NOW.plusSeconds(60), null);
+        task.approve(ownerId, "{}", NOW);
+        when(runs.findByIdAndOwnerId(runId, ownerId)).thenReturn(Optional.of(run));
+        when(runSteps.findByRunIdOrderByStepOrderAsc(runId))
+                .thenReturn(List.of(script, checkpoint, storyboard, speech, video));
+        when(reviewTasks.findByRunStepId(checkpoint.getId())).thenReturn(Optional.of(task));
+        when(mediaJobs.boundRunInputs(runId)).thenReturn(images.stream()
+                .map(image -> new MediaAssetInput(UUID.randomUUID(), image)).toList());
+
+        actions(true, true, reviewTasks).reopenScriptReview(runId, ownerId);
+
+        assertThat(storyboard.getStatus()).isEqualTo(RunStepStatus.PENDING);
+        assertThat(storyboard.getAttempt()).isEqualTo((short) 2);
+        assertThat(mapper.readTree(storyboard.getInput())).isEqualTo(mapper.readTree(imageList));
+        assertThat(speech.getStatus()).isEqualTo(RunStepStatus.PENDING);
+        assertThat(speech.getInput()).isEqualTo(resolvedScript);
+        assertThat(video.getStatus()).isEqualTo(RunStepStatus.PENDING);
+        assertThat(video.getInput()).isEqualTo(imageList);
     }
 
     private static RunStep pending(UUID runId, int order, String type, String config) {
