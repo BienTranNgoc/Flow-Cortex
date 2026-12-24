@@ -73,6 +73,25 @@ class AdVideoRedoRulesTest {
     }
 
     @Test
+    void expandsAFilmSceneRedoToThatClipAndTheJoin() {
+        UUID runId = UUID.randomUUID();
+        List<RunStep> steps = List.of(
+                completed(runId, 1, "generate_video", null),
+                completed(runId, 2, "generate_video", null),
+                completed(runId, 3, "generate_video", null),
+                completed(runId, 4, "concat_video",
+                        "{\"outputInputs\":[{\"stepOrder\":1,\"outputName\":\"clip.mp4\",\"inputKey\":\"clip_1\"},"
+                                + "{\"stepOrder\":2,\"outputName\":\"clip.mp4\",\"inputKey\":\"clip_2\"},"
+                                + "{\"stepOrder\":3,\"outputName\":\"clip.mp4\",\"inputKey\":\"clip_3\"}]}"));
+
+        AdVideoRedoRules.Plan plan = AdVideoRedoRules.resolve(
+                AdVideoWorkflow.FILM_ID, RunStatus.COMPLETED, steps, List.of(2));
+
+        assertThat(plan.rerunOrders()).containsExactlyInAnyOrder(2, 4);
+        assertThat(plan.reusedSteps()).extracting(RunStep::getStepOrder).containsExactly((short) 1, (short) 3);
+    }
+
+    @Test
     void rejectsNonRedoableStepOrRunningRun() {
         List<RunStep> steps = completedMcSteps();
         assertThatThrownBy(() -> AdVideoRedoRules.resolve(

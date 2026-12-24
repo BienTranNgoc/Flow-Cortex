@@ -9,11 +9,13 @@ interface StepActivityCardProps {
   step: RunStepResponse;
   stepTitle: string;
   productName?: string | undefined;
+  isFilm?: boolean | undefined;
 }
 
 function runningSentence(
   stepType: string | undefined,
   productName: string | undefined,
+  isFilm: boolean,
   t: TFunction,
 ): string {
   switch (stepType) {
@@ -26,9 +28,15 @@ function runningSentence(
     case 'generate_speech':
       return t('workflow.step.activity.running.generate_speech');
     case 'generate_video':
-      return t('workflow.step.activity.running.generate_video');
+      return t(
+        isFilm
+          ? 'workflow.step.activity.running.generate_video_film'
+          : 'workflow.step.activity.running.generate_video',
+      );
     case 'render_video':
       return t('workflow.step.activity.running.render_video');
+    case 'concat_video':
+      return t('workflow.step.activity.running.concat_video');
     default:
       return t('workflow.step.activity.running.fallback');
   }
@@ -43,6 +51,7 @@ export function StepActivityCard({
   step,
   stepTitle,
   productName,
+  isFilm = false,
 }: Readonly<StepActivityCardProps>) {
   const { t } = useTranslation();
   const isRunning = step.status === 'running';
@@ -115,7 +124,7 @@ export function StepActivityCard({
           <p className="pv-activity-line">
             {waitingPickup
               ? t('workflow.step.activity.waitingPickup')
-              : runningSentence(step.type, productName, t)}
+              : runningSentence(step.type, productName, isFilm, t)}
           </p>
         )}
       </div>

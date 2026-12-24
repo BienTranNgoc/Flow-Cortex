@@ -33,6 +33,7 @@ import { AdVideoRunHeader } from './ad-video/AdVideoRunHeader';
 import { AdVideoShowcaseCard } from './ad-video/AdVideoShowcaseCard';
 import {
   findFinalVideoArtifact,
+  isFilmAdVideoRun,
   isMcAdVideoRun,
   isAdVideoRun,
   parseProductBrief,
@@ -447,6 +448,7 @@ function CompletedAdVideoView({
                   runId={runId}
                   brief={brief}
                   isMcTemplate={isMcTemplate}
+                  isFilm={isFilmAdVideoRun(run)}
                   steps={steps}
                   fileName={fileName}
                 />
@@ -597,6 +599,7 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
           fileName={fileName}
           isAdVideo={isAdVideo}
           isMcTemplate={isMcTemplate}
+          isFilm={isFilmAdVideoRun(run)}
           isSingleShot={isSingleShotAdVideo(steps, isAdVideo, isMcTemplate)}
           keyframeStep={keyframeStep}
           stepTitle={stepLabel(selected, t, steps, isAdVideo)}
@@ -618,6 +621,7 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
       brief={brief}
       workflowId={backTo}
       isMcTemplate={isMcTemplate}
+      isFilm={isFilmAdVideoRun(run)}
       showRetryAction={run.status === 'error' || run.status === 'cancelled'}
     />
   ) : (

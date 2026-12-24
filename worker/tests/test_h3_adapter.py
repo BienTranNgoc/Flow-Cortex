@@ -305,6 +305,42 @@ def test_a_clip_job_sends_signed_links_of_every_input(
     assert (data.provider, data.resolution, data.durationSeconds) == ("h3", "720p", 8)
 
 
+def test_a_film_clip_sends_landscape_and_every_picture_as_a_reference(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = _fake_http(monkeypatch, [{"id": "task-8"}, *_DONE, _mp4()])
+
+    outcome = _execute_clip(
+        monkeypatch,
+        resolution="480p",
+        durationSeconds=10,
+        aspectRatio="16:9",
+        imageUse="reference",
+    )
+
+    body = calls[0]["body"]
+    assert body["content"] == [
+        {"type": "text", "text": "p"},
+        *[
+            _image(f"https://media.example.com/{key}.jpg", "reference_image")
+            for key in ("product_1", "keyframe", "product_2")
+        ],
+    ]
+    assert (body["ratio"], body["resolution"], body["duration"]) == ("16:9", "480p", 10)
+    data = ProviderVideoData.model_validate(outcome.data)
+    assert (data.aspectRatio, data.durationSeconds) == ("16:9", 10)
+
+
+def test_a_clip_that_asks_for_references_and_a_first_frame_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = _fake_http(monkeypatch, [])
+    with pytest.raises(PermanentError) as info:
+        _execute_clip(monkeypatch, imageUse="reference", firstFrameKey="keyframe")
+    assert info.value.code == "contract_violation"
+    assert calls == []
+
+
 def test_a_clip_job_at_768p_is_refused_before_any_http_call(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

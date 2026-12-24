@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { activeLocale } from '../../lib/i18n';
 import { ApprovalPanel } from './ApprovalPanel';
 import {
+  isFinalVideoStep,
   parseAdVideoScriptOutput,
   parseSpeechOutput,
   parseStoryboardOutput,
@@ -167,6 +168,7 @@ interface StepDetailProps {
   fileName: string | undefined;
   isAdVideo?: boolean | undefined;
   isMcTemplate?: boolean | undefined;
+  isFilm?: boolean | undefined;
   isSingleShot?: boolean | undefined;
   keyframeStep?: RunStepResponse | undefined;
   stepTitle?: string | undefined;
@@ -179,7 +181,7 @@ function visibleAdVideoArtifacts(
   artifacts: readonly NonNullable<RunStepResponse['outputs']>[number][],
 ) {
   if (
-    stepType === 'render_video' ||
+    isFinalVideoStep(stepType) ||
     stepType === 'generate_video' ||
     stepType === 'lipsync_video'
   ) {
@@ -222,7 +224,7 @@ export function CompletedAdVideoStepDetail({
   const storyboard = type === 'generate_storyboard' ? parseStoryboardOutput(output) : null;
   const stepOrder = step.stepOrder;
   const artifacts =
-    completed && stepOrder !== undefined && type !== 'render_video'
+    completed && stepOrder !== undefined && !isFinalVideoStep(type)
       ? visibleAdVideoArtifacts(type, step.outputs ?? [])
       : [];
   const audioDuration =
@@ -230,7 +232,7 @@ export function CompletedAdVideoStepDetail({
       ? parseSpeechOutput(output)?.durationMs
       : undefined;
   const isApproval = type === 'APPROVAL_CHECKPOINT';
-  const isRender = type === 'render_video' && completed;
+  const isRender = isFinalVideoStep(type) && completed;
 
   return (
     <section id={id} ref={panelRef} className="step-detail" aria-labelledby={headingId}>
@@ -280,6 +282,7 @@ interface StepRunningSectionProps {
   state: StepState;
   needsYou: boolean;
   isAdVideo: boolean;
+  isFilm: boolean | undefined;
   runStatus: string | undefined;
   runStartedAt: string | undefined;
   stepTitle: string | undefined;
@@ -292,6 +295,7 @@ function StepRunningSection({
   state,
   needsYou,
   isAdVideo,
+  isFilm,
   runStatus,
   runStartedAt,
   stepTitle,
@@ -304,6 +308,7 @@ function StepRunningSection({
         step={step}
         stepTitle={stepTitle ?? t('workflow.step.fallback', { order: step.stepOrder })}
         productName={productName}
+        isFilm={isFilm}
       />
     );
   }
@@ -431,6 +436,7 @@ export function StepDetail({
   fileName,
   isAdVideo = false,
   isMcTemplate = false,
+  isFilm = false,
   isSingleShot = false,
   keyframeStep,
   stepTitle,
@@ -451,14 +457,14 @@ export function StepDetail({
     isAdVideo && step.type === 'generate_storyboard'
       ? parseStoryboardOutput(shownOutput)
       : null;
-  const allowDownloadForStep = !isAdVideo || step.type === 'render_video';
+  const allowDownloadForStep = !isAdVideo || isFinalVideoStep(step.type);
   const stepOrder = step.stepOrder;
   const duration = stepDuration(step, t, locale);
   const started = formatTime(step.startedAt, locale);
   const finished = formatTime(step.finishedAt, locale);
   const showCompletedAdVideoOutput = status === 'completed' && isAdVideo;
   const downloadLabelFor = (artifactName: string) =>
-    isAdVideo && step.type === 'render_video'
+    isAdVideo && isFinalVideoStep(step.type)
       ? t('workflow.download.downloadFinalStepVideo', { name: artifactName })
       : undefined;
 
@@ -508,6 +514,7 @@ export function StepDetail({
           state={state}
           needsYou={needsYou}
           isAdVideo={isAdVideo}
+          isFilm={isFilm}
           runStatus={runStatus}
           runStartedAt={runStartedAt}
           stepTitle={stepTitle}

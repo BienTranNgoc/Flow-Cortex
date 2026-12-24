@@ -48,6 +48,18 @@ class AdVideoClipPairTest {
     }
 
     @Test
+    void theClipsOfAFilmNeverPairSoTheyRunInOrder() {
+        UUID runId = UUID.randomUUID();
+        List<RunStep> film = List.of(
+                step(runId, 1, "generate_video", null),
+                step(runId, 2, "generate_video", null),
+                step(runId, 3, "generate_video", null),
+                step(runId, 4, "concat_video", null));
+
+        assertThat(AdVideoClipPair.match(AdVideoWorkflow.FILM_ID, film)).isEmpty();
+    }
+
+    @Test
     void rejectsNonAdVideoOrInvalidStepLayouts() {
         UUID runId = UUID.randomUUID();
         assertThat(AdVideoClipPair.match(UUID.randomUUID(), showroomSteps(runId, "{step:3}", "{step:3}"))).isEmpty();

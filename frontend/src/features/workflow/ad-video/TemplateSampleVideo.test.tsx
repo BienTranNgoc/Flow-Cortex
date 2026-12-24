@@ -164,5 +164,6 @@ describe('TemplateChoiceStep preview', () => {
 
     expect(screen.getByRole('button', { name: /Product showroom/ })).toBeEnabled();
     expect(screen.getByRole('button', { name: /MC presents the product/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Product film/ })).toBeDisabled();
   });
 });

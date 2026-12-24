@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { z } from 'zod';
 import { MAX_IMAGES } from './adVideoUpload';
+import { FILM_SCENES } from './filmScenes';
 
 export const TEXT_FIELDS = [
   {
@@ -37,6 +38,7 @@ const ProductDraftStateSchema = z.object({
     productName: z.string().optional(),
     description: z.string().optional(),
     images: z.array(DraftImageSchema).optional(),
+    sceneTexts: z.array(z.string()).optional(),
   }),
 });
 
@@ -64,6 +66,13 @@ export function readInitialDraft(state: unknown): Record<TextFieldName, string> 
     productName: parsed.data.productDraft.productName ?? '',
     description: parsed.data.productDraft.description ?? '',
   };
+}
+
+/** One text per film scene; empty where the previous run had none. */
+export function readInitialScenes(state: unknown): string[] {
+  const parsed = ProductDraftStateSchema.safeParse(state);
+  const texts = parsed.success ? (parsed.data.productDraft.sceneTexts ?? []) : [];
+  return FILM_SCENES.map((_, index) => texts[index] ?? '');
 }
 
 function readInitialImages(state: unknown): DraftImage[] {

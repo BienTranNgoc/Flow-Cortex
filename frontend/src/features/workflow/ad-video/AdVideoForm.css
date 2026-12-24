@@ -127,7 +127,7 @@
   }
 }
 
-/* Step 1: Compact centered Studio Stage with 2 vertical 9:16 hover-to-play video cards */
+/* Step 1: Compact centered Studio Stage with one vertical 9:16 card per template */
 .pv-choice-step {
   display: flex;
   flex-direction: column;
@@ -137,7 +137,7 @@
 
 .pv-choice-stage {
   width: 100%;
-  max-width: 41.25rem;
+  max-width: 51.5rem;
   padding: 1rem 1.25rem;
   border-radius: var(--radius-lg);
   border: 1px solid var(--card-edge);
@@ -261,6 +261,16 @@
   justify-content: center;
   background: var(--paper-3);
   color: var(--ink-3);
+}
+
+.pv-choice-spec {
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem 1rem 4rem;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  text-align: center;
 }
 
 .pv-choice-overlay {
@@ -446,6 +456,14 @@
   font-size: 1rem;
   font-weight: 600;
   color: var(--ink);
+}
+
+.pv-film-notes {
+  margin: 0;
+  padding-left: 1.125rem;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  line-height: 1.5;
 }
 
 .pv-section-rule {
@@ -1068,6 +1086,11 @@
   flex-direction: column;
   justify-content: space-between;
   box-shadow: var(--shadow);
+}
+
+.pv-phone-frame--wide {
+  max-width: 20rem;
+  aspect-ratio: 16 / 9;
 }
 
 .pv-phone-media {

@@ -695,7 +695,7 @@ class AdVideoServiceTest {
         AdVideoService autowired = new AdVideoService(workflows, workflowSteps, runs, runSteps, inputs,
                 stubPresetCatalog(), media, registry, events, runUpdates, transactions, new RunStartGuards(List.of()),
                 reviewActions, redoService, tracerProvider, RunViewFactsFactories.insightOff(), true, true, true,
-                false);
+                false, false);
 
         var view = autowired.start(ownerId, draft(), List.of(uploadId), false, "rk-1");
         assertThat(view.id()).isEqualTo(existingRun.getId());
@@ -705,6 +705,78 @@ class AdVideoServiceTest {
         assertThat(AdVideoService.hasMcSteps(List.of(step(1, "lipsync_video")))).isFalse();
         assertThat(AdVideoService.hasMcSteps(List.of(step(1, "generate_keyframe"), step(2, "lipsync_video"))))
                 .isTrue();
+    }
+
+    @Test
+    void refusesAFilmWhileItsSwitchIsOffAndWhileItsWorkflowIsNotSetUp() {
+        UUID ownerId = UUID.randomUUID();
+        when(media.isEnabled()).thenReturn(true);
+
+        assertThatThrownBy(() -> filmService(false).start(ownerId, filmDraft(), List.of(UUID.randomUUID())))
+                .isInstanceOf(LocalizedStatusException.class)
+                .satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode().value())
+                        .isEqualTo(400));
+
+        Workflow workflow = new Workflow(AdVideoWorkflow.FILM_ID, Workflow.SYSTEM_OWNER_ID, "Ad Video Film", true);
+        when(workflows.findVisibleTo(AdVideoWorkflow.FILM_ID, ownerId)).thenReturn(Optional.of(workflow));
+        when(workflowSteps.findByWorkflowIdOrderByStepOrderAsc(AdVideoWorkflow.FILM_ID)).thenReturn(List.of());
+        assertThatThrownBy(() -> filmService(true).start(ownerId, filmDraft(), List.of(UUID.randomUUID())))
+                .isInstanceOf(LocalizedStatusException.class)
+                .satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode().value())
+                        .isEqualTo(503));
+        verify(runs, never()).save(any());
+    }
+
+    @Test
+    void startsAFilmWithOneScenePerClipAndThePicturesOnEveryClip() {
+        UUID ownerId = UUID.randomUUID();
+        UUID upload = UUID.randomUUID();
+        Workflow workflow = new Workflow(AdVideoWorkflow.FILM_ID, Workflow.SYSTEM_OWNER_ID, "Ad Video Film", true);
+        String clip = "{\"profile\":\"vertical_ad_clip_v2\",\"payloadFields\":{\"sourceRevisionId\":"
+                + "\"sourceRevisionId\"},\"payloadDefaults\":{\"aspectRatio\":\"16:9\"},\"referenceImages\":\"all\"}";
+        List<WorkflowStep> definitions = List.of(configured(1, "generate_video", clip, null),
+                configured(2, "generate_video", clip, null), configured(3, "generate_video", clip, null),
+                configured(4, "concat_video", "{\"aspectRatio\":\"16:9\"}", null));
+        List<MediaAssetInput> assets = List.of(
+                new MediaAssetInput(upload, new MediaJobInput("image_1", "media", "runs/x/inputs/image_1")));
+        when(media.isEnabled()).thenReturn(true);
+        when(workflows.findVisibleTo(AdVideoWorkflow.FILM_ID, ownerId)).thenReturn(Optional.of(workflow));
+        when(workflowSteps.findByWorkflowIdOrderByStepOrderAsc(AdVideoWorkflow.FILM_ID)).thenReturn(definitions);
+        when(media.resolveImageUploads(UploadPurpose.RUN_INPUT, ownerId, List.of(upload))).thenReturn(assets);
+        when(media.copyDistinctImageRunInputs(any(), eq(assets))).thenReturn(assets);
+        when(runs.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(runSteps.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        filmService(true).start(ownerId, filmDraft(), List.of(upload));
+
+        ArgumentCaptor<WorkflowRun> run = ArgumentCaptor.forClass(WorkflowRun.class);
+        verify(runs).save(run.capture());
+        assertThat(run.getValue().getWorkflowId()).isEqualTo(AdVideoWorkflow.FILM_ID);
+        assertThat(run.getValue().getInput()).contains("\"templateId\":\"film-v1\"", "\"sceneTexts\":[",
+                "\"sourceRevisionId\":\"");
+        ArgumentCaptor<List<RunStep>> steps = ArgumentCaptor.forClass(List.class);
+        verify(runSteps).saveAll(steps.capture());
+        for (int i = 0; i < 3; i++) {
+            RunStep step = steps.getValue().get(i);
+            assertThat(step.getConfig()).contains(filmDraft().sceneTexts().get(i), "\"aspectRatio\":\"16:9\"");
+            assertThat(step.getInput()).contains("image_1");
+        }
+        assertThat(steps.getValue().get(3).getConfig()).isEqualTo("{\"aspectRatio\":\"16:9\"}");
+    }
+
+    @SuppressWarnings("unchecked")
+    private AdVideoService filmService(boolean filmEnabled) {
+        ObjectProvider<Tracer> tracer = mock(ObjectProvider.class);
+        when(tracer.getIfAvailable(any())).thenReturn(Tracer.NOOP);
+        return new AdVideoService(workflows, workflowSteps, runs, runSteps, inputs, stubPresetCatalog(), media,
+                registry, events, runUpdates, transactions, new RunStartGuards(List.of()),
+                mock(AdVideoReviewActions.class), mock(AdVideoRedoService.class), tracer,
+                RunViewFactsFactories.insightOff(), true, true, true, false, filmEnabled);
+    }
+
+    private static AdVideoDraft filmDraft() {
+        return AdVideoDraft.of("Lamp", "A desk lamp", null, null, null, "16:9", "film-v1", null, null, null, null,
+                null, false, List.of("The lamp on a desk", "The lamp lights up", "A hand turns it off"));
     }
 
     private static RunStep completedStep(UUID runId, int order, String type) {

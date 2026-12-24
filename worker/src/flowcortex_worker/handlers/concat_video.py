@@ -8,6 +8,8 @@ from typing import Any
 
 from ..assembly.duration import plan, resolve_policy
 from ..assembly.inputs import numbered
+from ..captions.ass import CaptionWord, build_ass
+from ..captions.style import resolve_style
 from ..contracts.media_job import MediaJob
 from ..errors import PermanentError
 from ..runtime import ProcessRunner
@@ -24,6 +26,7 @@ from ._assembly_io import (
     require_video,
     run_ffmpeg,
 )
+from .luxury_bgm import write_luxury_bgm_wav
 
 PREFIX = "clip"
 NARRATION_KEY = "narration"
@@ -36,6 +39,17 @@ OUTPUT_NAME = "video.mp4"
 OUTPUT_MIME = "video/mp4"
 JOINED_NAME = "joined.mp4"
 LIST_NAME = "list.txt"
+MUSIC_NAME = "music.wav"
+NOTE_NAME = "note.ass"
+NOTE_TEXT = "Video được tạo bằng AI"
+# The box keeps the white text readable on light and dark pictures alike.
+NOTE_STYLE = {
+    "fontSizePct": 3,
+    "marginPct": 4,
+    "highlightMode": "off",
+    "backdrop": "dark_soft",
+    "bold": False,
+}
 SILENCE = "anullsrc=r=48000:cl=stereo"
 
 
@@ -47,9 +61,18 @@ def handle(
     ordered, roles = numbered(inputs, PREFIX, MIN_CLIPS, MAX_CLIPS, extra=(NARRATION_KEY,))
     frame = _frame(job.params)
     drop_audio = flag_param(job.params, "dropAudio")
+    music = flag_param(job.params, "backgroundMusic")
+    ai_note = flag_param(job.params, "aiNote")
     policy = resolve_policy(job.params.get("durationPolicy"))
+    if music and NARRATION_KEY in roles:
+        raise PermanentError(
+            "contract_violation",
+            f"param 'backgroundMusic' cannot be combined with input '{NARRATION_KEY}'",
+        )
     # A muted join wins over a narration: the narration is neither read nor probed.
     narration = None if drop_audio else roles.get(NARRATION_KEY)
+    # The music replaces the sound of the clips.
+    drop_audio = drop_audio or music
 
     total_seconds = 0.0
     with_audio: list[bool] = []
@@ -95,7 +118,8 @@ def handle(
     listing = scratch / LIST_NAME
     listing.write_text("".join(f"file '{_quoted(path)}'\n" for path in normalised))
     final = scratch / OUTPUT_NAME
-    joined = scratch / JOINED_NAME if narration is not None else final
+    finishing = narration is not None or music or ai_note
+    joined = scratch / JOINED_NAME if finishing else final
     run_ffmpeg(
         _join_argv(listing, drop_audio, joined),
         processes,
@@ -105,14 +129,24 @@ def handle(
         output=joined,
     )
 
-    if narration is not None:
-        film_seconds = duration_seconds(joined, processes, "video_concat_failed")
-        chosen = plan(film_seconds, narration_seconds, policy, keep_longer=True)
+    if finishing:
+        target_seconds = duration_seconds(joined, processes, "video_concat_failed")
+        filters: list[str] = []
+        sound = narration
+        if narration is not None:
+            chosen = plan(target_seconds, narration_seconds, policy, keep_longer=True)
+            target_seconds = chosen.target
+            if chosen.tpad:
+                filters.append(chosen.tpad)
+        elif music:
+            sound = write_luxury_bgm_wav(scratch / MUSIC_NAME, target_seconds)
+        if ai_note:
+            filters.append(f"ass={_write_note(scratch / NOTE_NAME, target_seconds, frame)}")
         run_ffmpeg(
-            _overlay_argv(joined, narration, chosen.tpad, chosen.target, final),
+            _overlay_argv(joined, sound, ",".join(filters), target_seconds, final),
             processes,
             "video_concat_failed",
-            "the narration overlay",
+            "the narration overlay" if narration is not None else "the finishing pass",
             hide,
             output=final,
         )
@@ -192,23 +226,35 @@ def _join_argv(listing: Path, drop_audio: bool, target: Path) -> list[str]:
     return argv
 
 
+def _write_note(path: Path, seconds: float, frame: tuple[int, int]) -> Path:
+    width, height = frame
+    words = [CaptionWord(NOTE_TEXT, 0.0, seconds)]
+    script, _ = build_ass(words, 0.0, resolve_style(NOTE_STYLE, height), width, height)
+    path.write_text(script, encoding="utf-8")
+    return path
+
+
 def _overlay_argv(
-    film: Path, narration: Path, tpad: str | None, length: float, target: Path
+    film: Path, sound: Path | None, filters: str, length: float, target: Path
 ) -> list[str]:
-    argv = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y"]
-    for source in (film, narration):
-        argv += input_args(source)
+    argv = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", *input_args(film)]
+    if sound is not None:
+        argv += input_args(sound)
     # A stream copy cannot go through a filter, so the picture is re-encoded only when the
-    # narration outlasts it and its last frame must be held.
+    # narration outlasts it and its last frame must be held, or a note is drawn on it.
     picture: Sequence[str] = (
-        ["-vf", tpad, "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"]
-        if tpad
+        ["-vf", filters, "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"]
+        if filters
         else ["-c:v", "copy"]
+    )
+    audio: Sequence[str] = (
+        ["-c:a", "copy", "-map", "0:v:0", "-map", "0:a:0?"]
+        if sound is None
+        else ["-c:a", "aac", "-b:a", "128k", "-map", "0:v:0", "-map", "1:a:0"]
     )
     argv += [
         *picture,
-        "-c:a", "aac", "-b:a", "128k",
-        "-map", "0:v:0", "-map", "1:a:0",
+        *audio,
         "-movflags", "+faststart",
         "-t", f"{length:.3f}",
         str(target),

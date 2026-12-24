@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import json
 import wave
+from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
 from uuid import UUID
@@ -24,6 +25,7 @@ from flowcortex_worker.provider.adapter import (
 )
 from flowcortex_worker.provider.capabilities import (
     ExecutionContext,
+    _normalize_video,
     _speech_idempotency_key,
     _video_idempotency_key,
     execute,
@@ -635,6 +637,44 @@ def skip_ffmpeg(monkeypatch: pytest.MonkeyPatch) -> None:
     from flowcortex_worker.provider import capabilities
 
     monkeypatch.setattr(capabilities, "_normalize_video", lambda body, context: body)
+
+
+@pytest.mark.parametrize("option", [{"aspectRatio": "16:9"}, {"imageUse": "reference"}])
+def test_a_provider_without_the_film_options_refuses_before_any_submit(
+    option: dict[str, str],
+) -> None:
+    events: list[str] = []
+    context, _ = video_context(events)
+    request = ProviderJob.model_validate(
+        job(
+            "generate_video",
+            "vertical_ad_clip_v2",
+            {"prompt": VIDEO_PROMPT, "sourceRevisionId": REVISION_ID} | option,
+        )
+    )
+
+    with pytest.raises(PermanentError) as info:
+        execute(request, LedgerVideoAdapter(events), context)
+
+    assert info.value.code == "provider_capability_unavailable"
+    assert events == []
+
+
+@pytest.mark.parametrize(("aspect_ratio", "size"), [("9:16", "480:854"), ("16:9", "854:480")])
+def test_a_clip_is_normalised_to_the_size_of_its_shape(aspect_ratio: str, size: str) -> None:
+    commands: list[list[str]] = []
+
+    def run(argv: list[str]) -> Any:
+        commands.append(argv)
+        Path(argv[-1]).write_bytes(b"clip")
+        return MagicMock(returncode=0)
+
+    context = ExecutionContext(MagicMock(), BUCKET, "runs/r/", MagicMock(run=run))
+
+    assert _normalize_video(b"raw", context, aspect_ratio=aspect_ratio) == b"clip"
+    filters = commands[0][commands[0].index("-vf") + 1]
+    assert filters.startswith(f"scale={size}:")
+    assert f"pad={size}:" in filters
 
 
 @pytest.mark.usefixtures("skip_ffmpeg")

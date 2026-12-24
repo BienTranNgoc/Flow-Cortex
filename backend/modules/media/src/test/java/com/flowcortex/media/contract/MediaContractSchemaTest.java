@@ -14,6 +14,7 @@ import com.flowcortex.media.api.MediaResult;
 import com.flowcortex.media.api.VendorTaskReport;
 import com.flowcortex.media.api.VendorWait;
 import com.flowcortex.media.api.provider.ProviderJob;
+import com.flowcortex.media.api.provider.ProviderJobPayload;
 import com.flowcortex.media.api.provider.ProviderScriptData;
 import com.flowcortex.media.api.provider.ProviderSpeechData;
 import com.flowcortex.media.api.provider.ProviderStoryboardData;
@@ -459,6 +460,27 @@ class MediaContractSchemaTest {
 
         assertThat(providerVideoSchema.validate(MAPPER.valueToTree(result))).isEmpty();
         assertThat(VALIDATOR.validate(result)).isEmpty();
+    }
+
+    @Test
+    void aLandscapeClipWithReferencePicturesConformsAndAPlainClipCarriesNeitherOption() {
+        ProviderJobPayload.Video film = new ProviderJobPayload.Video("Cinematic water pour", REVISION_ID, 10,
+                "480p", null, "16:9", "reference");
+        ProviderJob job = new ProviderJob("1", JOB_ID, RUN_ID, RUN_ID, 1, "generate_video",
+                Map.of("profile", "vertical_ad_clip_v2", "payload", MAPPER.convertValue(film, Map.class)),
+                List.of(), MediaJob.outputPrefix(RUN_ID, 1, 1), 1, 900, AT, null);
+        ProviderVideoData result = new ProviderVideoData("vertical_ad_clip_v2", 10, "h3", "minimax-h3", "16:9",
+                "480p", REVISION_ID, IDEMPOTENCY_KEY, "task-1", "mp4");
+
+        assertThat(errors(providerJobSchema, job)).isEmpty();
+        assertThat(VALIDATOR.validate(film)).isEmpty();
+        assertThat(providerVideoSchema.validate(MAPPER.valueToTree(result))).isEmpty();
+        assertThat(VALIDATOR.validate(result)).isEmpty();
+        assertThat(VALIDATOR.validate(new ProviderJobPayload.Video("p", REVISION_ID, 10, "480p", null, "9:16",
+                "first_frame"))).hasSize(2);
+        JsonNode plain = MAPPER.valueToTree(new ProviderJobPayload.Video("p", REVISION_ID));
+        assertThat(plain.has("aspectRatio")).isFalse();
+        assertThat(plain.has("imageUse")).isFalse();
     }
 
     @Test

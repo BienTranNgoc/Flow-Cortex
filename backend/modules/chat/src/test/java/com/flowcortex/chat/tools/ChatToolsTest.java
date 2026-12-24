@@ -710,6 +710,22 @@ class ChatToolsTest {
     }
 
     @Test
+    void aProductFilmIsSentToItsOwnPage() {
+        ChatWorkflowView film = new ChatWorkflowView(AdVideoWorkflow.FILM_ID, "Ad Video Film",
+                List.of("generate_video", "concat_video"), "ad_video", 650L);
+        catalog(film);
+
+        JsonNode refusal = propose(context(1), "{\"workflowId\":\"" + film.id()
+                + "\",\"adVideo\":{\"productName\":\"Lamp\",\"description\":\"A lamp\"}}");
+        String images = JSON.readTree(tools.call(context(0), "get_workflow_inputs",
+                "{\"workflowId\":\"" + film.id() + "\"}").json()).path("inputs").get(0).path("description")
+                .asString();
+
+        assertRefused(refusal, "own_page");
+        assertThat(images).contains("cannot be started from chat").doesNotContain("automatically");
+    }
+
+    @Test
     void anMcVideoIsListedButSentToItsOwnPageWhileTheShowroomVideoIsStillProposed() {
         ChatWorkflowView mcFlow = new ChatWorkflowView(AdVideoWorkflow.MC_ID, "Ad Video MC",
                 List.of("generate_script", "lipsync_video"), "ad_video", 900L);

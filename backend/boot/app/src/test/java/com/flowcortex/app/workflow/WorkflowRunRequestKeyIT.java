@@ -185,7 +185,7 @@ class WorkflowRunRequestKeyIT extends AbstractWorkflowHttpIT {
                 .satisfies(error -> assertThat(fieldsOf(error)).containsExactly("description"));
         assertThatThrownBy(() -> AdVideoDraft.of("Lamp", "desc", " ", "9".repeat(201), null, "16:9"))
                 .satisfies(error -> assertThat(fieldsOf(error))
-                        .containsExactlyInAnyOrder("price", "aspectRatio", "noBlankOptionalClaims"));
+                        .containsExactlyInAnyOrder("price", "aspectRatioOfTemplate", "noBlankOptionalClaims"));
     }
 
     @Test

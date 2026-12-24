@@ -82,10 +82,12 @@ public final class ProviderJobPayload {
             @NotNull UUID sourceRevisionId,
             @JsonInclude(JsonInclude.Include.NON_NULL) @Min(4) @Max(10) Integer durationSeconds,
             @JsonInclude(JsonInclude.Include.NON_NULL) @Pattern(regexp = "480p|720p|768p") String resolution,
-            @JsonInclude(JsonInclude.Include.NON_NULL) @Size(min = 1, max = 64) String firstFrameKey) {
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Size(min = 1, max = 64) String firstFrameKey,
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Pattern(regexp = "16:9") String aspectRatio,
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Pattern(regexp = "reference") String imageUse) {
 
         public Video(String prompt, UUID sourceRevisionId) {
-            this(prompt, sourceRevisionId, null, null, null);
+            this(prompt, sourceRevisionId, null, null, null, null, null);
         }
     }
 

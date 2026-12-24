@@ -4,7 +4,7 @@ import type { TFunction } from 'i18next';
 import { z } from 'zod';
 
 const AdVideoTemplateSpecSchema = z.object({
-  id: z.enum(['showroom-v1', 'mc-v1']),
+  id: z.enum(['showroom-v1', 'mc-v1', 'film-v1']),
   version: z.number().int().positive(),
   estimatedCredits: z.number().nonnegative().nullable().optional(),
   maxProductImages: z.number().int().positive(),
@@ -40,7 +40,7 @@ export const AdVideoTemplatesCatalogSchema = z.object({
   mcUploadEnabled: z.boolean().optional(),
 });
 
-export type AdVideoTemplateId = 'showroom-v1' | 'mc-v1';
+export type AdVideoTemplateId = 'showroom-v1' | 'mc-v1' | 'film-v1';
 export type VoiceGender = 'male' | 'female';
 export type AdVideoTemplateSpec = z.infer<typeof AdVideoTemplateSpecSchema>;
 export type McPresetOption = z.infer<typeof McPresetOptionSchema>;

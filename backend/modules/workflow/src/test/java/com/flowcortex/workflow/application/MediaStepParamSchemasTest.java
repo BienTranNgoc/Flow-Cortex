@@ -154,6 +154,8 @@ class MediaStepParamSchemasTest {
         }
         assertThat(field("compose_dub", "videoAudioAsBackground").defaultValue()).isEqualTo(false);
         assertThat(field("concat_video", "dropAudio").defaultValue()).isEqualTo(false);
+        assertThat(field("concat_video", "backgroundMusic").defaultValue()).isEqualTo(false);
+        assertThat(field("concat_video", "aiNote").defaultValue()).isEqualTo(false);
         assertThat(field("concat_video", "aspectRatio").choices()).containsExactly("16:9", "9:16", "1:1");
         assertThat(field("concat_video", "aspectRatio").defaultValue()).isEqualTo("16:9");
     }

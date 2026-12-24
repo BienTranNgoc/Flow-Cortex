@@ -62,6 +62,8 @@ _DURATION_OVERRIDE_PROVIDERS = frozenset(
 )
 # Resolution and first-frame overrides (the MC clips) are narrower.
 _FULL_OVERRIDE_PROVIDERS = frozenset({"minimax", "wan", "fixture", PROVIDER_H3})
+# Only H3 takes a landscape shape and pictures that are references instead of the first frame.
+_FILM_PROVIDERS = frozenset({"fixture", PROVIDER_H3})
 
 
 def _split_first_frame(
@@ -104,11 +106,21 @@ def _build_video_request(
             f"Provider '{provider}' does not support vertical_ad_clip_v2 "
             "overrides (durationSeconds/resolution/firstFrameKey)",
         )
+    has_film_option = payload.aspectRatio is not None or payload.imageUse is not None
+    if has_film_option and provider not in _FILM_PROVIDERS:
+        raise PermanentError(
+            "provider_capability_unavailable",
+            f"Provider '{provider}' does not support the aspectRatio and imageUse options",
+        )
+    if payload.imageUse is not None and payload.firstFrameKey is not None:
+        raise PermanentError(
+            "contract_violation", "imageUse 'reference' cannot be combined with firstFrameKey"
+        )
     identity = VideoIdentity(
         base_identity.provider,
         base_identity.model,
         payload.durationSeconds or base_identity.duration_seconds,
-        base_identity.aspect_ratio,
+        payload.aspectRatio or base_identity.aspect_ratio,
         payload.resolution or base_identity.resolution,
         base_identity.generate_audio,
     )
@@ -130,6 +142,8 @@ def _build_video_request(
         resolution=payload.resolution,
         first_frame_image_bytes=first_frame_bytes,
         first_frame_image_url=first_frame_url,
+        aspect_ratio=payload.aspectRatio,
+        references_only=payload.imageUse is not None,
     )
     return identity, request
 
@@ -331,13 +345,19 @@ def _generate_video(
         data["fingerprint"] = fingerprint
         data["requestKey"] = ledger.requestKey
     effective_duration = identity.duration_seconds
-    normalized = (
-        capabilities_pkg._normalize_video(video.body, context)
-        if effective_duration == 5
-        else capabilities_pkg._normalize_video(
+    if request.aspect_ratio is not None:
+        normalized = capabilities_pkg._normalize_video(
+            video.body,
+            context,
+            duration_seconds=effective_duration,
+            aspect_ratio=request.aspect_ratio,
+        )
+    elif effective_duration == 5:
+        normalized = capabilities_pkg._normalize_video(video.body, context)
+    else:
+        normalized = capabilities_pkg._normalize_video(
             video.body, context, duration_seconds=effective_duration
         )
-    )
     manifest = json.dumps(data, ensure_ascii=False, sort_keys=True).encode()
     return ProviderOutcome(
         data=data,

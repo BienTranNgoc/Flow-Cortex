@@ -8,6 +8,7 @@
 - **Luồng thay thế** — Thành viên có thể sửa kịch bản trước khi duyệt. Hệ thống lưu bản sửa mới và yêu cầu duyệt đúng bản hiện tại. Nếu thao tác duyệt dùng phiên bản đã cũ, API trả `409`. Nếu một clip lỗi, backend ghi lỗi gốc, yêu cầu hủy nhánh còn lại và bỏ qua kết quả đến muộn.
 - **Duyệt ảnh mở đầu (mẫu MC)** — Mỗi lượt chạy MC mới dừng ở `waiting_approval` sau khi ghép xong ảnh mở đầu (`approve_mc_keyframe`) và không tạo clip nào trước khi thành viên duyệt, kể cả khi bật duyệt tự động. Migration `V2026.12.23.971` bỏ cấu hình tự duyệt mà `V2026.12.23.955` đã đặt; lượt chạy đã khởi chạy trước đó giữ nguyên hành vi cũ. [PV-UT-09](testing.md#pv-ut-09) · [PV-CT-09](testing.md#pv-ct-09)
 - **MC có sẵn** — Mặc định MC chỉ lấy từ ba MC có sẵn. `FLOWCORTEX_AD_VIDEO_MC_UPLOAD_ENABLED=true` mở tải ảnh MC lên. Khi tắt, khởi chạy và kiểm tra ảnh có `mcUploadId` bị từ chối `400`, không tạo lượt chạy, không trừ tín dụng, và biểu mẫu không có chỗ tải ảnh MC (ảnh bối cảnh vẫn tải được). `GET /api/v1/ad-videos/templates` trả `mcUploadEnabled`. [PV-UT-13](testing.md#pv-ut-13) · [PV-CT-10](testing.md#pv-ct-10)
+- **Mẫu Phim sản phẩm** — Mẫu thứ ba, mặc định tắt. Quy tắc riêng nằm ở mục [Phim sản phẩm](#phim-sản-phẩm).
 - **Nhà cung cấp cho mẫu MC** — Ảnh mở đầu và khớp miệng chạy trên Replicate, nên cả `provider-worker` và `provider-video-worker` nhận `REPLICATE_API_TOKEN` (trả phí theo lượt, được dùng cả khi nhà cung cấp clip là `fixture`).
 - **Duyệt tự động (tùy chọn)** — Thành viên có thể bật `autoApprove` khi khởi chạy để tự động duyệt bước duyệt kịch bản: lượt chạy không chuyển sang `waiting_approval` ở bước này, bản kịch bản vẫn được lưu thành bản sửa số 1 để các bước sau dùng đúng bản đã duyệt. Với mẫu Showroom lượt chạy đi đến hết không dừng. Khi `autoApprove` vắng mặt hoặc là `false`, hành vi duyệt kịch bản thủ công giữ nguyên; bước `qa.review` không bao giờ tự duyệt. Nếu lượt chạy đã bị dừng hoặc bước đã được xử lý bởi luồng khác, hệ thống không tạo tác vụ duyệt.
 - **Dừng lượt chạy** — Khi thành viên dừng lượt chạy, lượt chạy chuyển sang `cancelling`, các bước chưa chạy bị bỏ qua và backend gửi quyết định `cancel_run` cho mọi clip video đang chạy. Worker hủy tác vụ ở nhà cung cấp, kể cả khi chưa xác nhận được việc hủy, và trả lỗi `run_cancelled`; lượt chạy chuyển sang `cancelled` khi các clip kết thúc. Clip đã hoàn tất trước khi lệnh hủy có hiệu lực vẫn được giữ. Hành vi cũ "để cả hai clip chạy tiếp tới khi xong" không còn áp dụng.
@@ -23,7 +24,19 @@ Trước khi nhập thông tin sản phẩm, thành viên có thể xem thử m�
 
 Mỗi ảnh đã chọn hiển thị một dòng tên tệp bên dưới ảnh xem trước. Tên vượt quá chiều rộng ô được rút gọn bằng dấu chấm lửng. Rê chuột lên tên để xem tên đầy đủ. [Kiểm tra chú thích ảnh](testing.md#pv-ct-06)
 
-Khung xem trước 9:16 hiển thị toàn bộ ảnh sản phẩm đầu tiên. Bảng tóm tắt hiển thị tên MC và bối cảnh đã chọn. [Kiểm tra khung xem trước](testing.md#pv-ct-07)
+Khung xem trước 9:16 (16:9 với mẫu Phim sản phẩm) hiển thị toàn bộ ảnh sản phẩm đầu tiên. Bảng tóm tắt hiển thị tên MC và bối cảnh đã chọn. [Kiểm tra khung xem trước](testing.md#pv-ct-07)
+
+## Phim sản phẩm
+
+Mẫu `film-v1` tạo một phim ngang 16:9 dài khoảng 30 giây từ ba cảnh do thành viên tự viết. Phim có nhạc nền, không có giọng đọc và không có bước duyệt.
+
+- **Công tắc** — `FLOWCORTEX_AD_VIDEO_FILM_ENABLED` mặc định `false`. Khi tắt, `GET /api/v1/ad-videos/templates` trả `available: false` nên thẻ mẫu ghi «Sắp ra mắt»; khởi chạy và kiểm tra ảnh bị từ chối trước khi đọc ảnh hoặc tạo lượt chạy. [PV-UT-16](testing.md#pv-ut-16)
+- **Đầu vào** — Tên, mô tả, 1 đến 3 ảnh sản phẩm và đúng ba cảnh, mỗi cảnh 10 đến 500 ký tự sau khi cắt khoảng trắng. API trả `400` khi thiếu cảnh, khi tỉ lệ khác 16:9 hoặc khi yêu cầu có giọng đọc, MC, bối cảnh, `sceneNote` hay `audioMode`. Hai mẫu còn lại vẫn chỉ nhận 9:16 và không nhận `sceneTexts`. [PV-UT-16](testing.md#pv-ut-16) · [PV-CT-11](testing.md#pv-ct-11)
+- **Các bước** — Ba bước `generate_video`, mỗi bước 10 giây, chạy lần lượt theo thứ tự cảnh; sau đó `concat_video` ghép ba clip, thay âm thanh bằng nhạc nền và vẽ dòng ghi chú video do AI tạo. Prompt của mỗi clip giữ nguyên văn cảnh, không chứa giá hoặc khuyến mãi; mô tả dài bị rút gọn. Mọi ảnh sản phẩm là ảnh tham chiếu, không ảnh nào là khung hình đầu. [PV-UT-17](testing.md#pv-ut-17) · [PV-IT-07](testing.md#pv-it-07)
+- **Nhà cung cấp** — Chỉ `h3` và `fixture` nhận tỉ lệ 16:9 và ảnh tham chiếu theo kiểu này. Với nhà cung cấp khác, worker từ chối trước khi gọi dịch vụ. Clip của `fixture` là clip mẫu dọc 5 giây nên phim thử ngắn hơn và có viền hai bên.
+- **Chi phí** — Giá ước tính tính từ danh sách bước (650 tín dụng với bảng giá mặc định). Một phim chiếm một lượt trong giới hạn lượt chạy clip mỗi ngày.
+- **Trang lượt chạy** — Các bước clip mang số cảnh, trình phát có tỉ lệ 16:9. Khi một clip lỗi, các bước sau không chạy và clip đã xong vẫn xem được. Làm lại một cảnh tạo clip của cảnh đó rồi ghép lại phim; nút làm lại cảnh theo cờ `VITE_AD_VIDEO_SCENE_REDO_ENABLED` như các mẫu khác. [PV-CT-12](testing.md#pv-ct-12)
+- **Triển khai** — Triển khai worker trước backend, rồi mới bật công tắc. Worker cũ không hiểu các trường mới của clip và bước ghép.
 
 ## Kiểm tra ảnh trước khi tạo video
 
@@ -38,7 +51,7 @@ Khi thành viên không chọn bối cảnh, không ghi chú và không gửi �
 
 ## Ảnh gửi tới dịch vụ H3
 
-Khi `VIDEO_PROVIDER=h3`, worker gửi mọi ảnh của bước tạo clip dưới dạng liên kết ký sẵn, hết hạn sau đúng thời gian chạy tối đa của tác vụ clip và không quá một giờ ([PV-UT-14](testing.md#pv-ut-14)). Ảnh được chỉ định bằng `firstFrameKey` (keyframe của mẫu MC) là khung hình đầu, các ảnh còn lại là ảnh tham chiếu. Khi không có `firstFrameKey`, ảnh sản phẩm đầu tiên là khung hình đầu. Dịch vụ nhận tối đa 9 ảnh tham chiếu và không có độ phân giải `768p`; yêu cầu vượt các giới hạn này bị từ chối với `contract_violation` trước khi gọi dịch vụ. Clip H3 cũ tạo từ nhiều ảnh nhưng chỉ dùng ảnh đầu tiên không được dùng lại. [Ca kiểm thử](testing.md#pv-ut-12)
+Khi `VIDEO_PROVIDER=h3`, worker gửi mọi ảnh của bước tạo clip dưới dạng liên kết ký sẵn, hết hạn sau đúng thời gian chạy tối đa của tác vụ clip và không quá một giờ ([PV-UT-14](testing.md#pv-ut-14)). Ảnh được chỉ định bằng `firstFrameKey` (keyframe của mẫu MC) là khung hình đầu, các ảnh còn lại là ảnh tham chiếu. Khi không có `firstFrameKey`, ảnh sản phẩm đầu tiên là khung hình đầu; riêng mẫu Phim sản phẩm gửi mọi ảnh làm ảnh tham chiếu. Dịch vụ nhận tối đa 9 ảnh tham chiếu và không có độ phân giải `768p`; yêu cầu vượt các giới hạn này bị từ chối với `contract_violation` trước khi gọi dịch vụ. Clip H3 cũ tạo từ nhiều ảnh nhưng chỉ dùng ảnh đầu tiên không được dùng lại. [Ca kiểm thử](testing.md#pv-ut-12)
 
 ## Chặn khu vực và giới hạn lượt chạy clip
 

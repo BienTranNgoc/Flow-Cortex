@@ -22,6 +22,7 @@ import {
 } from '../../test/fakeApi';
 import { stubMatchMedia } from '../../test/matchMedia';
 import { stubModalDialog } from '../../test/modalDialog';
+import { AD_VIDEO_FILM_WORKFLOW_ID } from './ad-video/adVideoSchemas';
 import { openInCurrentTab } from './browser';
 import { RunProgressPage } from './RunProgressPage';
 
@@ -2529,6 +2530,90 @@ describe('RunProgressPage', () => {
         }),
       ];
     }
+
+    const filmClip = (order: number, overrides: Partial<RunStepResponse> = {}) =>
+      step({
+        id: `clip-${order}`,
+        stepOrder: order,
+        type: 'generate_video',
+        status: 'completed',
+        output: JSON.stringify({ aspectRatio: '16:9', durationSeconds: 10 }),
+        outputs: [{ name: 'clip.mp4', mime: 'video/mp4', bytes: 300_000 }],
+        ...overrides,
+      });
+    const filmRun = (steps: RunStepResponse[], status: 'completed' | 'error') =>
+      run(steps, {
+        status,
+        workflowId: AD_VIDEO_FILM_WORKFLOW_ID,
+        input: JSON.stringify({
+          productName: 'Perfume',
+          description: 'A gift for her.',
+          sceneTexts: ['The bottle on a table.', 'Morning light on it.', 'A hand lifts it.'],
+        }),
+      });
+
+    it('keeps the finished clip of a failed film viewable and names its steps by scene', async () => {
+      const user = userEvent.setup();
+      renderRun(
+        filmRun(
+          [
+            filmClip(1),
+            filmClip(2, { status: 'error', errorCode: 'provider_timeout', outputs: [] }),
+            filmClip(3, { status: 'pending', outputs: [] }),
+            step({ id: 'join', stepOrder: 4, type: 'concat_video', status: 'pending' }),
+          ],
+          'error',
+        ),
+      );
+
+      const banner = await screen.findByRole('region', { name: 'Product brief' });
+      expect(within(banner).getByText('Product film')).toBeInTheDocument();
+      expect(within(banner).getByText('16:9')).toBeInTheDocument();
+      expect(within(banner).queryByText('9:16')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Video clip 2/ })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Video clip 3/ })).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: /Video clip 1/ }));
+      expect(await screen.findByRole('button', { name: 'Preview clip' })).toBeInTheDocument();
+    });
+
+    it('shows the joined film in a wide player with its download', async () => {
+      renderRun(
+        filmRun(
+          [
+            filmClip(1),
+            filmClip(2),
+            filmClip(3),
+            step({
+              id: 'join',
+              stepOrder: 4,
+              type: 'concat_video',
+              status: 'completed',
+              outputs: [{ name: 'video.mp4', mime: 'video/mp4', bytes: 900_000 }],
+            }),
+          ],
+          'completed',
+        ),
+        {
+          'GET /api/v1/runs/r1/steps/4/outputs/video.mp4/url': {
+            status: 200,
+            body: { url: 'http://localhost:9000/out/film.mp4', expiresAt: '2099-01-01T00:00:00Z' },
+          },
+        },
+      );
+
+      const showcase = await screen.findByRole('region', { name: 'Video is ready' });
+      expect(showcase).toHaveClass('pv-showcase--wide');
+      expect(
+        within(showcase).getByRole('button', { name: 'Download video (.mp4)' }),
+      ).toBeInTheDocument();
+      await waitFor(() =>
+        expect(showcase.querySelector('video')).toHaveAttribute(
+          'src',
+          'http://localhost:9000/out/film.mp4',
+        ),
+      );
+    });
 
     it('shows one final video download and keeps step results in collapsed run details', async () => {
       const user = userEvent.setup();

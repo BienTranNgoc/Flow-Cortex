@@ -2,14 +2,17 @@ import type { RunResponse, RunStepOutputResponse, RunStepResponse } from '@flow-
 import { z } from 'zod';
 
 export const AD_VIDEO_MC_WORKFLOW_ID = '9aa35334-b672-4b6c-93e8-1a4c2cc14302';
+export const AD_VIDEO_FILM_WORKFLOW_ID = '9aa35334-b672-4b6c-93e8-1a4c2cc14303';
 
-/** Hides the secondary MC workflow entry so members only see one unified Ad-Video card. */
+/** Hides the MC and film workflow entries so members only see one unified Ad-Video card. */
 export function isHiddenAdVideoWorkflow(
   workflowId: string | undefined,
   capabilities?: { adVideoEnabled?: boolean | undefined; adVideoWorkflowId?: string | undefined },
 ): boolean {
   if (!workflowId) return false;
-  if (workflowId === AD_VIDEO_MC_WORKFLOW_ID) return true;
+  if (workflowId === AD_VIDEO_MC_WORKFLOW_ID || workflowId === AD_VIDEO_FILM_WORKFLOW_ID) {
+    return true;
+  }
   return (
     capabilities?.adVideoEnabled === false && workflowId === capabilities.adVideoWorkflowId
   );
@@ -27,6 +30,7 @@ export const ProductBriefSchema = z.object({
   templateId: optionalTrimmed,
   scenePreset: optionalTrimmed,
   sceneNote: optionalTrimmed,
+  sceneTexts: z.array(z.string()).optional(),
 });
 
 export type ProductBrief = z.infer<typeof ProductBriefSchema>;
@@ -132,6 +136,7 @@ export function isAdVideoRun(
   if (!run?.workflowId) return false;
   return (
     run.workflowId === AD_VIDEO_MC_WORKFLOW_ID ||
+    run.workflowId === AD_VIDEO_FILM_WORKFLOW_ID ||
     (adVideoWorkflowId !== undefined && run.workflowId === adVideoWorkflowId)
   );
 }
@@ -142,12 +147,23 @@ export function isMcAdVideoRun(
   return run?.workflowId === AD_VIDEO_MC_WORKFLOW_ID;
 }
 
-/** Returns the completed `render_video` step and its downloadable final MP4 artifact, if ready. */
+export function isFilmAdVideoRun(
+  run: Pick<RunResponse, 'workflowId'> | undefined,
+): boolean {
+  return run?.workflowId === AD_VIDEO_FILM_WORKFLOW_ID;
+}
+
+/** Whether an Ad Video step of this type makes the finished video; a film ends in a join. */
+export function isFinalVideoStep(type: string | undefined): boolean {
+  return type === 'render_video' || type === 'concat_video';
+}
+
+/** Returns the completed final video step and its downloadable MP4 artifact, if ready. */
 export function findFinalVideoArtifact(
   steps: readonly RunStepResponse[],
 ): { step: RunStepResponse; artifact: RunStepOutputResponse } | null {
   const renderStep = steps.find(
-    (step) => step.type === 'render_video' && step.status === 'completed',
+    (step) => isFinalVideoStep(step.type) && step.status === 'completed',
   );
   if (renderStep?.stepOrder === undefined) return null;
   const artifact = (renderStep.outputs ?? []).find(

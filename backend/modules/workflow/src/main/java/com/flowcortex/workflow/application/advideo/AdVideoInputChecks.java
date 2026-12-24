@@ -26,14 +26,17 @@ public class AdVideoInputChecks {
     private final boolean workflowEnabled;
     private final boolean mcEnabled;
     private final boolean mcUploadEnabled;
+    private final boolean filmEnabled;
 
     @Autowired
     AdVideoInputChecks(MediaJobs media, ImageInspection inspection,
             @Value("${flowcortex.ad-video.enabled:false}") boolean enabled,
             @Value("${flowcortex.workflow.enabled:true}") boolean workflowEnabled,
             @Value("${flowcortex.ad-video.mc-enabled:false}") boolean mcEnabled,
-            @Value("${flowcortex.ad-video.mc-upload-enabled:false}") boolean mcUploadEnabled) {
+            @Value("${flowcortex.ad-video.mc-upload-enabled:false}") boolean mcUploadEnabled,
+            @Value("${flowcortex.ad-video.film-enabled:false}") boolean filmEnabled) {
         this.mcUploadEnabled = mcUploadEnabled;
+        this.filmEnabled = filmEnabled;
         this.media = media;
         this.inspection = inspection;
         this.enabled = enabled;
@@ -42,7 +45,7 @@ public class AdVideoInputChecks {
     }
 
     AdVideoInputChecks(MediaJobs media, ImageInspection inspection) {
-        this(media, inspection, true, true, true, true);
+        this(media, inspection, true, true, true, true, true);
     }
 
     public record Issue(String target, String code, @Schema(nullable = true) String relatedTarget) { }
@@ -50,7 +53,8 @@ public class AdVideoInputChecks {
     public record Result(String status, List<Issue> issues) { }
 
     public Result check(UUID owner, AdVideoDraft draft, List<UUID> products, UUID mc, UUID background) {
-        AdVideoService.requireAvailable(enabled, workflowEnabled, media.isEnabled(), mcEnabled, draft.templateId());
+        AdVideoService.requireAvailable(enabled, workflowEnabled, media.isEnabled(), mcEnabled, filmEnabled,
+                draft.templateId());
         AdVideoService.requireMcUploadAllowed(mcUploadEnabled, mc);
         Map<String, UUID> inputs = new LinkedHashMap<>();
         for (int i = 0; i < products.size(); i++) {

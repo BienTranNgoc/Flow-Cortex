@@ -24897,7 +24897,7 @@ components:
           type: boolean
         templateId:
           type: string
-          pattern: showroom-v1|mc-v1
+          pattern: showroom-v1|mc-v1|film-v1
         voiceGender:
           type: string
           pattern: male|female
@@ -24924,6 +24924,14 @@ components:
           pattern: voice_bgm|music_only
         autoApprove:
           type: boolean
+        sceneTexts:
+          type: array
+          items:
+            type: string
+            maxLength: 500
+            minLength: 10
+          maxItems: 3
+          minItems: 3
       required:
       - description
       - productName
@@ -24934,7 +24942,7 @@ components:
       properties:
         aspectRatio:
           type: string
-          pattern: 9:16
+          pattern: 9:16|16:9
       required:
       - aspectRatio
     RedoAdVideoRequest:

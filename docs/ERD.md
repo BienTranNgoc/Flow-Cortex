@@ -233,7 +233,7 @@ erDiagram
     varchar cta
     varchar price "optional confirmed claim"
     varchar promotion "optional confirmed claim"
-    varchar aspect_ratio "9:16 in MVP"
+    varchar aspect_ratio "16:9 for film-v1, else 9:16"
     timestamptz created_at
   }
   review_task {

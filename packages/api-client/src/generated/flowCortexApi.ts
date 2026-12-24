@@ -4799,7 +4799,7 @@ export interface AdminAccountResponse {
 }
 
 export interface VideoConfig {
-  /** @pattern 9:16 */
+  /** @pattern 9:16|16:9 */
   aspectRatio: string;
 }
 
@@ -4836,7 +4836,7 @@ export interface AdVideoRunRequest {
   uploadIds: string[];
   video: VideoConfig;
   acknowledgeCost?: boolean;
-  /** @pattern showroom-v1|mc-v1 */
+  /** @pattern showroom-v1|mc-v1|film-v1 */
   templateId?: string;
   /** @pattern male|female */
   voiceGender?: string;
@@ -4860,6 +4860,13 @@ export interface AdVideoRunRequest {
   /** @pattern voice_bgm|music_only */
   audioMode?: string;
   autoApprove?: boolean;
+  /**
+   * @minItems 3
+   * @maxItems 3
+   * @items.minLength 10
+   * @items.maxLength 500
+   */
+  sceneTexts?: string[];
 }
 
 export interface RedoAdVideoRequest {

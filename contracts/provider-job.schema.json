@@ -128,7 +128,9 @@
         "sourceRevisionId": { "type": "string", "format": "uuid" },
         "durationSeconds": { "type": "integer", "minimum": 4, "maximum": 10 },
         "resolution": { "enum": ["480p", "720p", "768p"] },
-        "firstFrameKey": { "type": "string", "minLength": 1, "maxLength": 64 }
+        "firstFrameKey": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "aspectRatio": { "const": "16:9" },
+        "imageUse": { "const": "reference" }
       }
     },
     "lipsyncPayload": {

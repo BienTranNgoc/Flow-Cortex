@@ -26,7 +26,8 @@ import { FieldsStartForm } from './inputForm/FieldsStartForm';
 import { MediaStartForm } from './MediaStartForm';
 import { Pipeline } from './Pipeline';
 import { AdVideoStartForm } from './ad-video/AdVideoStartForm';
-import { AD_VIDEO_MC_WORKFLOW_ID } from './ad-video/adVideoSchemas';
+import type { AdVideoTemplateId } from './ad-video/adVideoPresets';
+import { AD_VIDEO_FILM_WORKFLOW_ID, AD_VIDEO_MC_WORKFLOW_ID } from './ad-video/adVideoSchemas';
 import { isDubWorkflow } from './dubWorkflow';
 import { stepKey } from './stepDisplay';
 import { startProblem, type IncompleteStep, type IncompleteWorkflow } from './startProblem';
@@ -188,6 +189,12 @@ function incompleteLine(
     : t('workflow.incomplete.line', { order: step.order, reason: step.reason });
 }
 
+/** The Ad Video templates that run as a workflow of their own. */
+const TEMPLATE_BY_WORKFLOW: Partial<Record<string, AdVideoTemplateId>> = {
+  [AD_VIDEO_MC_WORKFLOW_ID]: 'mc-v1',
+  [AD_VIDEO_FILM_WORKFLOW_ID]: 'film-v1',
+};
+
 function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
   const { t } = useTranslation();
   const workflowQuery = useWorkflowQuery(workflowId);
@@ -198,9 +205,10 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
   // (4 steps + plain input) before switching to the 5-field product form. If they fail, the
   // generic form is safe — the server refuses a Ad Video start through the generic route.
   const adVideoWorkflowId = capabilitiesQuery.data?.adVideoWorkflowId;
-  const isMcWorkflow = workflowId === AD_VIDEO_MC_WORKFLOW_ID;
+  const ownTemplate = TEMPLATE_BY_WORKFLOW[workflowId];
   const isAdVideo =
-    (adVideoWorkflowId !== undefined && workflowId === adVideoWorkflowId) || isMcWorkflow;
+    (adVideoWorkflowId !== undefined && workflowId === adVideoWorkflowId) ||
+    ownTemplate !== undefined;
   // A start against a definition that is loading or failed to load would 404.
   const startDisabled = workflowQuery.isLoading || workflowQuery.isError || !workflow;
   let startForm: ReactNode = null;
@@ -213,7 +221,7 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
         }
         disabled={startDisabled}
         onIncomplete={setIncomplete}
-        initialTemplateId={isMcWorkflow ? 'mc-v1' : 'showroom-v1'}
+        initialTemplateId={ownTemplate ?? 'showroom-v1'}
         defaultEstimatedCredits={workflow?.estimatedCredits ?? undefined}
       />
     );

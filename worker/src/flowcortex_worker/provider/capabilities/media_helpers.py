@@ -101,8 +101,15 @@ def _looks_like_image(body: bytes) -> bool:
 
 
 def _normalize_video(
-    body: bytes, context: ExecutionContext, *, duration_seconds: float | int = 5
+    body: bytes,
+    context: ExecutionContext,
+    *,
+    duration_seconds: float | int = 5,
+    aspect_ratio: str = "9:16",
 ) -> bytes:
+    width, height = (
+        (_CLIP_HEIGHT, _CLIP_WIDTH) if aspect_ratio == "16:9" else (_CLIP_WIDTH, _CLIP_HEIGHT)
+    )
     with tempfile.TemporaryDirectory(prefix="flowcortex-video-") as directory:
         source = Path(directory) / "source.mp4"
         output = Path(directory) / _CLIP_FILENAME
@@ -120,8 +127,8 @@ def _normalize_video(
                 "-t",
                 str(duration_seconds),
                 "-vf",
-                f"scale={_CLIP_WIDTH}:{_CLIP_HEIGHT}:force_original_aspect_ratio=decrease,"
-                f"pad={_CLIP_WIDTH}:{_CLIP_HEIGHT}:(ow-iw)/2:(oh-ih)/2:black",
+                f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
+                f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:black",
                 "-an",
                 "-c:v",
                 "libx264",
@@ -200,6 +207,8 @@ def _video_idempotency_key(request: VideoRequest, identity: VideoIdentity) -> st
     ]
     if first_frame_digest:
         parts.append(first_frame_digest)
+    if request.references_only:
+        parts.append("reference")
     return hashlib.sha256("\0".join(parts).encode()).hexdigest()
 
 

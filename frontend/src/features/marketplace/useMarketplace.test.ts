@@ -2,7 +2,10 @@ import { setToken } from '@flow-cortex/api-client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
-import { AD_VIDEO_MC_WORKFLOW_ID } from '../workflow/ad-video/adVideoSchemas';
+import {
+  AD_VIDEO_FILM_WORKFLOW_ID,
+  AD_VIDEO_MC_WORKFLOW_ID,
+} from '../workflow/ad-video/adVideoSchemas';
 import {
   useMarketplaceBrowse,
   useRecommended,
@@ -53,7 +56,13 @@ describe('useMarketplace capability-aware filtering', () => {
   });
 
   it('hides adVideoWorkflowId across browse, recommended, similar and saved lists when adVideoEnabled is false', async () => {
-    const rawItems = [item(AD_VIDEO_ID), item(AD_VIDEO_MC_WORKFLOW_ID), item('w1'), item('w2')];
+    const rawItems = [
+      item(AD_VIDEO_ID),
+      item(AD_VIDEO_MC_WORKFLOW_ID),
+      item(AD_VIDEO_FILM_WORKFLOW_ID),
+      item('w1'),
+      item('w2'),
+    ];
     stubFetchWithUrls({
       'GET /api/v1/capabilities': {
         status: 200,
@@ -65,7 +74,7 @@ describe('useMarketplace capability-aware filtering', () => {
       },
       'GET /api/v1/marketplace/workflows': {
         status: 200,
-        body: { data: rawItems, meta: { page: 0, size: 20, total: 4 } },
+        body: { data: rawItems, meta: { page: 0, size: 20, total: 5 } },
       },
       'GET /api/v1/marketplace/recommended': {
         status: 200,
@@ -77,7 +86,7 @@ describe('useMarketplace capability-aware filtering', () => {
       },
       'GET /api/v1/workflows/bookmarked': {
         status: 200,
-        body: { data: rawItems, meta: { page: 0, size: 20, total: 4 } },
+        body: { data: rawItems, meta: { page: 0, size: 20, total: 5 } },
       },
     });
 
@@ -133,7 +142,7 @@ describe('useMarketplace capability-aware filtering', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data?.map((x) => x.workflow.id)).toEqual(['w1', 'w2', 'w3', 'w4']);
     const recCall = calls.find((c) => c.url.includes('/api/v1/marketplace/recommended'));
-    expect(recCall?.url).toContain('limit=6');
+    expect(recCall?.url).toContain('limit=7');
   });
 
   it('requests extra items and slices back to limit for useSimilar when MC is included', async () => {
@@ -167,6 +176,6 @@ describe('useMarketplace capability-aware filtering', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data?.map((x) => x.workflow.id)).toEqual(['w2', 'w3', 'w4', 'w5']);
     const simCall = calls.find((c) => c.url.includes('/api/v1/marketplace/workflows/w1/similar'));
-    expect(simCall?.url).toContain('limit=6');
+    expect(simCall?.url).toContain('limit=7');
   });
 });

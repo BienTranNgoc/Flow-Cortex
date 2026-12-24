@@ -8,6 +8,7 @@ import { renderRoute, stubApi, type Handler, type RecordedCall } from '../../../
 import { FakeXhr } from '../../../test/fakeXhr';
 import { stubModalDialog } from '../../../test/modalDialog';
 import { WorkflowDetailPage } from '../WorkflowDetailPage';
+import { AD_VIDEO_FILM_WORKFLOW_ID } from './adVideoSchemas';
 
 // These tests look for the start form's own alert and Retry; the reviews below it are tested on their own.
 vi.mock('../reviews/WorkflowReviews', () => ({ WorkflowReviews: () => null }));
@@ -564,6 +565,159 @@ describe('AdVideoStartForm', () => {
 
     expect(screen.getByText(/end to end without pausing/)).toBeInTheDocument();
     expect(screen.queryByText(/opening picture/)).not.toBeInTheDocument();
+  });
+
+  describe('the product film', () => {
+    const FILM_ROUTE = {
+      'GET /api/v1/ad-videos/templates': {
+        status: 200,
+        body: {
+          ...CATALOG,
+          templates: [
+            ...CATALOG.templates,
+            {
+              id: 'film-v1',
+              version: 1,
+              estimatedCredits: 650,
+              maxProductImages: 3,
+              requiredRoles: ['product'],
+              optionalRoles: [],
+              available: true,
+            },
+          ],
+        },
+      },
+    };
+    const SCENES = [
+      'Chai nước hoa đứng trên bàn gỗ',
+      'Nắng sớm lướt qua thân chai',
+      'Một bàn tay cầm chai lên',
+    ];
+
+    async function enterFilm(user: ReturnType<typeof userEvent.setup>) {
+      const card = await screen.findByRole('button', { name: /Product film/ });
+      expect(card).toHaveTextContent(
+        'Landscape 16:9, about 30 seconds, background music, no speech',
+      );
+      await user.click(card);
+      await user.type(await screen.findByLabelText('Product name *'), 'Nước hoa');
+      await user.type(screen.getByLabelText('Description *'), 'Quà tặng cho nàng');
+      await user.upload(screen.getByLabelText(/Product image/), [image('front.png')]);
+    }
+
+    it('shows only the fields of a film, its price, its length and what to expect', async () => {
+      const user = userEvent.setup();
+      renderForm(FILM_ROUTE);
+      await enterFilm(user);
+
+      for (const label of ['Scene 1 *', 'Scene 2 *', 'Scene 3 *']) {
+        expect(screen.getByLabelText(label)).toHaveAttribute('maxlength', '500');
+      }
+      expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Customize' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+      expect(screen.getByText('~650 credits')).toBeInTheDocument();
+      expect(screen.getByText(/Usually takes 15–25 minutes\. You can close/)).toBeInTheDocument();
+      expect(
+        screen.getByText('The film has background music only, no speech.'),
+      ).toBeInTheDocument();
+      expect(screen.getByText(/Small product details .* can come out wrong/)).toBeInTheDocument();
+
+      const preview = screen.getByRole('region', { name: 'Preview' });
+      expect(within(preview).getByText('16:9')).toBeInTheDocument();
+      expect(preview.querySelector('.pv-phone-frame')).toHaveClass('pv-phone-frame--wide');
+      expect(within(preview).getByText('Background music, no speech')).toBeInTheDocument();
+    });
+
+    it('sends nothing for a blank scene and moves the focus to it', async () => {
+      const user = userEvent.setup();
+      const calls = renderForm(FILM_ROUTE);
+      await enterFilm(user);
+      await user.type(screen.getByLabelText('Scene 1 *'), SCENES[0]!);
+      await user.type(screen.getByLabelText('Scene 3 *'), 'Ngắn');
+
+      await user.click(screen.getByRole('button', { name: 'Create video' }));
+
+      const second = screen.getByLabelText('Scene 2 *');
+      expect(second).toHaveFocus();
+      expect(second).toHaveAttribute('aria-invalid', 'true');
+      expect(second).toHaveAccessibleDescription('Scene 2 is required.');
+      expect(screen.getByLabelText('Scene 1 *')).not.toHaveAttribute('aria-invalid');
+      expect(screen.getByLabelText('Scene 3 *')).toHaveAccessibleDescription(
+        'Scene 3 needs at least 10 characters.',
+      );
+      expect(sent(calls)).toEqual([]);
+
+      await user.type(second, 'N');
+      expect(second).not.toHaveAttribute('aria-invalid');
+      expect(screen.getByLabelText('Scene 3 *')).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    it('sends the three scenes in 16:9 and none of the other templates’ options', async () => {
+      const user = userEvent.setup();
+      const calls = renderForm(FILM_ROUTE);
+      await enterFilm(user);
+      await user.type(screen.getByLabelText('Scene 1 *'), ` ${SCENES[0]!} `);
+      await user.type(screen.getByLabelText('Scene 2 *'), SCENES[1]!);
+      await user.type(screen.getByLabelText('Scene 3 *'), SCENES[2]!);
+
+      await user.click(screen.getByRole('button', { name: 'Create video' }));
+      await waitFor(() => expect(FakeXhr.instances).toHaveLength(1));
+      act(() => FakeXhr.instances[0]!.respond(200));
+
+      expect(await screen.findByText('Ad video run r1')).toBeInTheDocument();
+      const start = sent(calls).find((call) => call.path === '/api/v1/ad-videos/runs')!;
+      expect(start.body).toEqual({
+        productName: 'Nước hoa',
+        description: 'Quà tặng cho nàng',
+        uploadIds: ['up-1'],
+        video: { aspectRatio: '16:9' },
+        templateId: 'film-v1',
+        sceneTexts: SCENES,
+      });
+    });
+
+    it('opens the film form with the scenes of a failed film', async () => {
+      stubApi({
+        ...FILM_ROUTE,
+        'GET /api/v1/capabilities': {
+          status: 200,
+          body: { mediaEnabled: true, adVideoEnabled: true, adVideoWorkflowId: AD_VIDEO_ID },
+        },
+        [`GET /api/v1/workflows/${AD_VIDEO_FILM_WORKFLOW_ID}`]: {
+          status: 200,
+          body: { ...AD_VIDEO, id: AD_VIDEO_FILM_WORKFLOW_ID, name: 'Ad Video Film' },
+        },
+      });
+      render(
+        <QueryClientProvider
+          client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+        >
+          <MemoryRouter
+            initialEntries={[
+              {
+                pathname: `/workflows/${AD_VIDEO_FILM_WORKFLOW_ID}`,
+                state: {
+                  productDraft: {
+                    productName: 'Nước hoa',
+                    description: 'Quà tặng cho nàng',
+                    sceneTexts: SCENES,
+                  },
+                },
+              },
+            ]}
+          >
+            <Routes>
+              <Route path="/workflows/:id" element={<WorkflowDetailPage />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+
+      expect(await screen.findByLabelText('Scene 1 *')).toHaveValue(SCENES[0]);
+      expect(screen.getByLabelText('Scene 2 *')).toHaveValue(SCENES[1]);
+      expect(screen.getByLabelText('Scene 3 *')).toHaveValue(SCENES[2]);
+    });
   });
 
   it('disables mc-v1 by default until enabled by catalog', async () => {

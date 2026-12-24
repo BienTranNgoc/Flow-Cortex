@@ -201,6 +201,8 @@
         "generate_speech": "Generating voice-over…",
         "generate_keyframe": "Generating 9:16 keyframe…",
         "generate_video": "Generating 9:16 video clip…",
+        "generate_video_film": "Generating 16:9 video clip…",
+        "concat_video": "Joining the scenes and adding music…",
         "lipsync_video": "Syncing MC lip movement…",
         "render_video": "Assembling clips and audio…",
         "fallback": "Working on this step…"
@@ -651,7 +653,30 @@
       "mc-v1": {
         "name": "MC presents the product",
         "summary": "5s MC holding the product and speaking to camera + 5s product close-up, 480P 9:16"
+      },
+      "film-v1": {
+        "name": "Product film",
+        "summary": "Landscape 16:9, about 30 seconds, background music, no speech"
       }
+    },
+    "film": {
+      "scenesSection": "The three scenes of your film",
+      "scenesHint": "Each scene becomes a 10-second clip, joined in the order you write them.",
+      "scene1": "Scene 1",
+      "scene2": "Scene 2",
+      "scene3": "Scene 3",
+      "scene1Placeholder": "E.g. The perfume bottle stands on a wooden table, the camera moves closer",
+      "scene2Placeholder": "E.g. Morning light moves over the bottle",
+      "scene3Placeholder": "E.g. A hand gently lifts the bottle",
+      "sceneTooShort": "{{field}} needs at least {{min}} characters.",
+      "waitNote": "Usually takes 15–25 minutes. You can close the page and the run keeps going.",
+      "noSpeechNote": "The film has background music only, no speech.",
+      "detailNote": "Small product details such as text or logos can come out wrong.",
+      "aspect": "16:9",
+      "duration": "~30s",
+      "audio": "Background music, no speech",
+      "previewDuration": "Length:",
+      "previewDesc": "Your product description."
     },
     "mcPreset": {
       "mc-nu-tre": "Young woman MC",

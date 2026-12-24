@@ -10,7 +10,7 @@ Hai upload ID khác nhau chứa cùng dữ liệu bị chặn ở bước kiểm
 
 ### PV-INPUT-02
 
-Ảnh WebP được lưu với loại `image/png` vẫn qua bước kiểm tra, được ghi nhận và sao chép vào lượt chạy với loại `image/webp`; tệp văn bản đổi tên thành PNG vẫn bị từ chối. Mỗi lý do từ chối trả đúng mã `expired_image`, `image_too_large` hoặc `invalid_image`. Khi ảnh hết hạn, biểu mẫu tự tải lại một lần và chỉ tạo một lượt chạy; hết hạn lần nữa thì báo lỗi và không tạo lượt chạy. Sửa biểu mẫu trong lúc tải lại sẽ dừng lần gửi đó. [Loại ảnh khi bắt đầu](../../../backend/modules/media/src/test/java/com/flowcortex/media/application/MediaJobsImplTest.java#L936) · [Loại ảnh khi kiểm tra](../../../backend/modules/media/src/test/java/com/flowcortex/media/application/MediaJobsImplTest.java#L969) · [Mã lỗi](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/advideo/AdVideoInputChecksTest.java#L60) · [Tự tải lại](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L192) · [Hết hạn lần nữa](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L208)
+Ảnh WebP được lưu với loại `image/png` vẫn qua bước kiểm tra, được ghi nhận và sao chép vào lượt chạy với loại `image/webp`; tệp văn bản đổi tên thành PNG vẫn bị từ chối. Mỗi lý do từ chối trả đúng mã `expired_image`, `image_too_large` hoặc `invalid_image`. Khi ảnh hết hạn, biểu mẫu tự tải lại một lần và chỉ tạo một lượt chạy; hết hạn lần nữa thì báo lỗi và không tạo lượt chạy. Sửa biểu mẫu trong lúc tải lại sẽ dừng lần gửi đó. [Loại ảnh khi bắt đầu](../../../backend/modules/media/src/test/java/com/flowcortex/media/application/MediaJobsImplTest.java#L936) · [Loại ảnh khi kiểm tra](../../../backend/modules/media/src/test/java/com/flowcortex/media/application/MediaJobsImplTest.java#L969) · [Mã lỗi](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/advideo/AdVideoInputChecksTest.java#L78) · [Tự tải lại](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L192) · [Hết hạn lần nữa](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L208)
 
 ### PV-UT-01
 
@@ -58,7 +58,7 @@ Giả lập thiếu credit ở clip đầu hoặc clip thứ hai. Kỳ vọng cl
 
 ### PV-UT-12
 
-**UC-PV-01 · Unit (worker).** Với H3, mọi ảnh của bước tạo clip đều được gửi: ảnh `firstFrameKey` hoặc ảnh đầu tiên là khung hình đầu, các ảnh còn lại là ảnh tham chiếu theo thứ tự đầu vào. Quá 9 ảnh tham chiếu, độ phân giải `768p` hoặc thời lượng vượt giới hạn của độ phân giải bị từ chối mà không gọi dịch vụ. Clip H3 cũ tạo từ nhiều ảnh không được dùng lại; dấu vân tay của yêu cầu một ảnh và của nhà cung cấp khác giữ nguyên. [Nhiều ảnh](../../../worker/tests/test_h3_adapter.py#L146) · [Khung hình đầu chỉ định](../../../worker/tests/test_h3_adapter.py#L166) · [Quá số ảnh](../../../worker/tests/test_h3_adapter.py#L199) · [Độ phân giải và thời lượng](../../../worker/tests/test_h3_adapter.py#L232) · [Từ job tới dịch vụ](../../../worker/tests/test_h3_adapter.py#L287) · [Không dùng lại clip cũ](../../../worker/tests/test_vendor_jobs.py#L97) · [Dấu vân tay giữ nguyên](../../../worker/tests/test_vendor_jobs.py#L113)
+**UC-PV-01 · Unit (worker).** Với H3, mọi ảnh của bước tạo clip đều được gửi: ảnh `firstFrameKey` hoặc ảnh đầu tiên là khung hình đầu, các ảnh còn lại là ảnh tham chiếu theo thứ tự đầu vào. Quá 9 ảnh tham chiếu, độ phân giải `768p` hoặc thời lượng vượt giới hạn của độ phân giải bị từ chối mà không gọi dịch vụ. Clip H3 cũ tạo từ nhiều ảnh không được dùng lại; dấu vân tay của yêu cầu một ảnh và của nhà cung cấp khác giữ nguyên. [Nhiều ảnh](../../../worker/tests/test_h3_adapter.py#L146) · [Khung hình đầu chỉ định](../../../worker/tests/test_h3_adapter.py#L166) · [Quá số ảnh](../../../worker/tests/test_h3_adapter.py#L199) · [Độ phân giải và thời lượng](../../../worker/tests/test_h3_adapter.py#L232) · [Từ job tới dịch vụ](../../../worker/tests/test_h3_adapter.py#L287) · [Không dùng lại clip cũ](../../../worker/tests/test_vendor_jobs.py#L98) · [Dấu vân tay giữ nguyên](../../../worker/tests/test_vendor_jobs.py#L114)
 
 ### PV-UT-13
 
@@ -71,6 +71,14 @@ Giả lập thiếu credit ở clip đầu hoặc clip thứ hai. Kỳ vọng cl
 ### PV-UT-15
 
 **UC-PV-01 · Unit (worker).** Chỉ dẫn hệ thống gửi cho mô hình viết storyboard Showroom yêu cầu: bối cảnh theo mẫu bối cảnh hoặc ghi chú, rồi ảnh bối cảnh, rồi ảnh sản phẩm đầu tiên, và chỉ dùng phòng trưng bày tối khi không có ảnh nào; mô tả sản phẩm đúng như ảnh; không quay tới mặt sau khi không ảnh nào chụp mặt sau. Mẫu MC vẫn nhận đúng chỉ dẫn riêng của mẫu MC. Ca này kiểm tra chỉ dẫn được gửi, không kiểm tra video tạo ra. [Showroom](../../../worker/tests/test_openai_adapter.py#L1170) · [MC](../../../worker/tests/test_openai_adapter.py#L1193)
+
+### PV-UT-16
+
+**UC-PV-01 · Unit.** Mẫu Phim sản phẩm: bản nháp cần đúng ba cảnh và tỉ lệ 16:9, không nhận tùy chọn của mẫu khác; mỗi cảnh có một prompt giữ nguyên văn cảnh, không chứa giá hoặc khuyến mãi, và mô tả dài bị rút gọn. Khi công tắc tắt hoặc quy trình chưa có, khởi chạy và kiểm tra ảnh bị từ chối, danh mục trả `available: false`. Giá ước tính là ba clip và một lần ghép. Làm lại một cảnh chỉ thêm bước ghép. [Bản nháp](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/api/WorkflowApiTypesTest.java#L32) · [Thông báo lỗi](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/web/RunRequestConstraintMessagesTest.java#L115) · [Prompt](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/advideo/AdVideoFilmPromptsTest.java#L15) · [Công tắc khi khởi chạy](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/advideo/AdVideoServiceTest.java#L711) · [Công tắc khi kiểm tra ảnh](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/advideo/AdVideoInputChecksTest.java#L42) · [Danh mục và giá](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/advideo/AdVideoPresetCatalogTest.java#L49) · [Làm lại cảnh](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/advideo/AdVideoRedoRulesTest.java#L76)
+
+### PV-UT-17
+
+**UC-PV-01 · Unit (worker).** Clip của phim gửi tỉ lệ 16:9 và mọi ảnh làm ảnh tham chiếu; nhà cung cấp không hỗ trợ từ chối trước khi gọi dịch vụ; clip ngang được đưa về 854x480. Dấu vân tay chỉ đổi khi yêu cầu có tùy chọn mới. Bước ghép thay âm thanh bằng nhạc nền, vẽ ghi chú AI và từ chối dùng nhạc nền cùng giọng đọc. [Ảnh tham chiếu](../../../worker/tests/test_h3_adapter.py#L308) · [Nhà cung cấp khác](../../../worker/tests/test_provider_capabilities.py#L643) · [Kích thước](../../../worker/tests/test_provider_capabilities.py#L664) · [Dấu vân tay](../../../worker/tests/test_vendor_jobs.py#L129) · [Nhạc nền](../../../worker/tests/test_concat_video.py#L511) · [Ghi chú AI](../../../worker/tests/test_concat_video.py#L541) · [Phim có cả hai](../../../worker/tests/test_concat_video.py#L746)
 
 ## Component test
 
@@ -107,17 +115,27 @@ Chọn ảnh sản phẩm, chuyển sang mẫu MC và chọn bối cảnh có s�
 **Chưa tự động hóa trong bộ kiểm thử.** Trên trình duyệt, thử ảnh sản phẩm nằm ngang với cả mẫu Showroom và MC. Kiểm tra ảnh sản phẩm hiển thị trọn vẹn. Chọn ảnh MC và bối cảnh từ mẫu có sẵn rồi chuyển sang tải tệp để kiểm tra tên hiển thị cập nhật đúng.
 ### PV-CT-08
 
-Mở lượt Video quảng cáo có video kết xuất. Kỳ vọng thấy tiêu đề **Lượt chạy đã hoàn tất**, nhãn trạng thái, thời gian chạy, trình phát, một nút tải thành phẩm, nút tạo video khác và đánh giá gọn. Mở **Chi tiết lượt chạy** và xác nhận chưa có bước nào được chọn, đầu vào được thu gọn. Chọn bước để đọc kịch bản, xem phân cảnh, nghe giọng đọc hoặc xem clip. Khi chuyển thẳng giữa hai cảnh có tệp cùng tên, trình phát của cảnh cũ đóng và nút xem trước tải đúng clip của cảnh mới. Các mã nội bộ phải được ẩn, kể cả khi chứa trong dữ liệu cũ hoặc xuất hiện cùng nội dung hợp lệ. Dùng phím Enter để mở rồi thu gọn bước. [Màn hình kết quả](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L2465) · [Sơ đồ trên desktop](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L2644)
+Mở lượt Video quảng cáo có video kết xuất. Kỳ vọng thấy tiêu đề **Lượt chạy đã hoàn tất**, nhãn trạng thái, thời gian chạy, trình phát, một nút tải thành phẩm, nút tạo video khác và đánh giá gọn. Mở **Chi tiết lượt chạy** và xác nhận chưa có bước nào được chọn, đầu vào được thu gọn. Chọn bước để đọc kịch bản, xem phân cảnh, nghe giọng đọc hoặc xem clip. Khi chuyển thẳng giữa hai cảnh có tệp cùng tên, trình phát của cảnh cũ đóng và nút xem trước tải đúng clip của cảnh mới. Các mã nội bộ phải được ẩn, kể cả khi chứa trong dữ liệu cũ hoặc xuất hiện cùng nội dung hợp lệ. Dùng phím Enter để mở rồi thu gọn bước. [Màn hình kết quả](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L2618) · [Sơ đồ trên desktop](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L2802)
 
 Kiểm tra khi cờ làm lại cảnh tắt, lượt chỉ có cảnh phải ẩn nút **Làm lại**, còn lượt có bước khớp khẩu hình vẫn cho chọn **Đồng bộ lại khẩu hình**. Khi bật cờ, chọn cảnh và kiểm tra yêu cầu làm lại cùng thao tác xác nhận credit. [Mặc định tắt](../../../frontend/src/features/workflow/ad-video/AdVideoShowcaseCard.test.tsx#L58) · [Khớp khẩu hình](../../../frontend/src/features/workflow/ad-video/AdVideoShowcaseCard.test.tsx#L70) · [Bật làm lại cảnh](../../../frontend/src/features/workflow/ad-video/AdVideoShowcaseCard.test.tsx#L82)
 
 ### PV-CT-09
 
-Chọn duyệt **Tự động**. Với mẫu MC, biểu mẫu nói kịch bản được tự duyệt và lượt chạy vẫn dừng ở ảnh mở đầu; với mẫu Showroom, biểu mẫu nói video chạy liền mạch không dừng. [MC](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L547) · [Showroom](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L558)
+Chọn duyệt **Tự động**. Với mẫu MC, biểu mẫu nói kịch bản được tự duyệt và lượt chạy vẫn dừng ở ảnh mở đầu; với mẫu Showroom, biểu mẫu nói video chạy liền mạch không dừng. [MC](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L548) · [Showroom](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L559)
 
 ### PV-CT-10
 
-Với mẫu MC, khi phản hồi mẫu video không bật hoặc không nêu `mcUploadEnabled`, biểu mẫu chỉ có MC có sẵn và vẫn tải được ảnh bối cảnh; khi bật thì có chỗ tải ảnh MC. [Tắt hoặc thiếu](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L521) · [Bật](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L537)
+Với mẫu MC, khi phản hồi mẫu video không bật hoặc không nêu `mcUploadEnabled`, biểu mẫu chỉ có MC có sẵn và vẫn tải được ảnh bối cảnh; khi bật thì có chỗ tải ảnh MC. [Tắt hoặc thiếu](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L522) · [Bật](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L538)
+
+### PV-CT-11
+
+Với mẫu Phim sản phẩm, biểu mẫu chỉ có tên, mô tả, ảnh và ba ô cảnh, kèm giá, thời gian chờ và các lưu ý; không có MC, bối cảnh, giọng đọc hoặc cách duyệt. Để trống cảnh hai rồi bấm **Tạo video**: không có yêu cầu nào được gửi, focus tới ô cảnh hai và lỗi nằm cạnh ô. Khi hợp lệ, yêu cầu có tỉ lệ 16:9 và ba cảnh, không có tùy chọn của mẫu khác. [Các trường](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L608) · [Cảnh trống](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L632) · [Yêu cầu gửi đi](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L656) · [Chạy lại từ lượt lỗi](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L680) · [Quy tắc độ dài](../../../frontend/src/features/workflow/ad-video/adVideoValidation.test.ts#L34)
+
+### PV-CT-12
+
+Mở lượt Phim sản phẩm lỗi ở clip hai: các bước clip mang số cảnh và clip một vẫn xem trước được. Mở lượt đã hoàn tất: trình phát dùng khung ngang và có nút tải phim đã ghép. [Lượt lỗi](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L2555) · [Lượt hoàn tất](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L2580)
+
+**Chưa tự động hóa.** Kiểm tra trên trình duyệt rằng phim 16:9 không bị cắt và không có viền, ở màn hình rộng và điện thoại.
 
 ## Integration test
 
@@ -147,11 +165,15 @@ Trước khi duyệt không có tác vụ tạo lời đọc. Sau khi duyệt b�
 
 Yêu cầu dừng khi hai clip đang chạy. Kỳ vọng lượt chạy chuyển sang `cancelling`, mỗi clip nhận quyết định `cancel_run` qua RabbitMQ, render không được phát và lượt chạy chỉ chuyển sang `cancelled` sau khi cả hai nhánh kết thúc; clip đã hoàn tất trước khi hủy có hiệu lực được giữ. [Dừng lượt chạy](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/AdVideoParallelRoundTripIT.java#L160)
 
+### PV-IT-07
+
+Khởi chạy Phim sản phẩm: ba clip được gửi lần lượt với prompt của từng cảnh, rồi bước ghép nhận ba clip theo đúng thứ tự. Khi clip hai lỗi, lượt chạy kết thúc với lỗi, không có tác vụ ghép và clip một vẫn được giữ. [Đúng thứ tự](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/AdVideoFilmRoundTripIT.java#L62) · [Clip hai lỗi](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/AdVideoFilmRoundTripIT.java#L103)
+
 ## Kiểm thử giao diện
 
 ### PV-UI-01
 
-Sửa kịch bản và kiểm tra nút **Khôi phục bản đã lưu** xuất hiện cạnh **Lưu bản sửa**. Chọn tiếp tục chỉnh sửa sẽ giữ bản nháp và đưa focus về nút. Khi hoàn tác phần đã gõ, lưu thành công hoặc xác nhận khôi phục, nút biến mất. Với một phiên bản duy nhất, xác nhận khôi phục trả focus về ô soạn thảo và không gửi yêu cầu lưu. Nếu có bản mới từ tab khác, trình sửa tự hiển thị bản đó khi chưa có chỉnh sửa. Nếu đang có bản nháp dựa trên bản cũ, hệ thống giữ nội dung, hiện **Nạp bản mới nhất** và chặn lưu hoặc duyệt. [Đồng bộ bản hiện tại](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1339) · [Bản nháp khi có xung đột](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1356) · [Hiện nút khi có chỉnh sửa](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1380) · [Khôi phục phiên bản](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1425)
+Sửa kịch bản và kiểm tra nút **Khôi phục bản đã lưu** xuất hiện cạnh **Lưu bản sửa**. Chọn tiếp tục chỉnh sửa sẽ giữ bản nháp và đưa focus về nút. Khi hoàn tác phần đã gõ, lưu thành công hoặc xác nhận khôi phục, nút biến mất. Với một phiên bản duy nhất, xác nhận khôi phục trả focus về ô soạn thảo và không gửi yêu cầu lưu. Nếu có bản mới từ tab khác, trình sửa tự hiển thị bản đó khi chưa có chỉnh sửa. Nếu đang có bản nháp dựa trên bản cũ, hệ thống giữ nội dung, hiện **Nạp bản mới nhất** và chặn lưu hoặc duyệt. [Đồng bộ bản hiện tại](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1339) · [Bản nháp khi có xung đột](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1356) · [Hiện nút khi có chỉnh sửa](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1380) · [Khôi phục phiên bản](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1426)
 
 ### PV-UI-02
 

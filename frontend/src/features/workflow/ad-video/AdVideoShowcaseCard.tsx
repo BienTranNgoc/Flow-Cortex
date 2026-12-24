@@ -28,7 +28,7 @@ interface AdVideoShowcaseCardProps {
   feedback?: ReactNode;
 }
 
-/** Hero showcase presenting the single final MP4 ad video with inline 9:16 playback and download. */
+/** Hero showcase presenting the single final MP4 ad video with inline playback and download. */
 export function AdVideoShowcaseCard({
   id,
   runId,
@@ -41,6 +41,8 @@ export function AdVideoShowcaseCard({
 }: Readonly<AdVideoShowcaseCardProps>) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  // Only a film ends in a join, and a film is always 16:9.
+  const isWide = renderStep.type === 'concat_video';
   const stepOrder = renderStep.stepOrder ?? 7;
   const previewMutation = useOutputUrlMutation(runId, stepOrder, artifact.name);
   const downloadMutation = useOutputUrlMutation(runId, stepOrder, artifact.name);
@@ -173,7 +175,7 @@ export function AdVideoShowcaseCard({
     <section
       id={id}
       tabIndex={id ? -1 : undefined}
-      className="pv-showcase"
+      className={isWide ? 'pv-showcase pv-showcase--wide' : 'pv-showcase'}
       aria-label={t('workflow.download.finalShowcaseHeading')}
     >
       <div className="pv-showcase-grid">

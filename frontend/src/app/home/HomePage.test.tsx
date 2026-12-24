@@ -7,7 +7,10 @@ import {
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route } from 'react-router-dom';
-import { AD_VIDEO_MC_WORKFLOW_ID } from '../../features/workflow/ad-video/adVideoSchemas';
+import {
+  AD_VIDEO_FILM_WORKFLOW_ID,
+  AD_VIDEO_MC_WORKFLOW_ID,
+} from '../../features/workflow/ad-video/adVideoSchemas';
 import { renderRoute, stubApi, type FakeReply } from '../../test/fakeApi';
 import { HomePage } from './HomePage';
 
@@ -209,6 +212,7 @@ describe('HomePage — Studio Launchpad', () => {
         body: [
           workflow('ad-video-main', 'Ad Video', DOUYIN_STEPS),
           workflow(AD_VIDEO_MC_WORKFLOW_ID, 'Ad Video MC', DOUYIN_STEPS),
+          workflow(AD_VIDEO_FILM_WORKFLOW_ID, 'Ad Video Film', DOUYIN_STEPS),
           workflow('wf-b', 'Echo Demo', DOUYIN_STEPS),
         ],
       },
@@ -220,6 +224,7 @@ describe('HomePage — Studio Launchpad', () => {
     expect(await screen.findByRole('heading', { name: 'Echo Demo' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Ad Video' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Ad Video MC' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Ad Video Film' })).not.toBeInTheDocument();
   });
 
   it('links CV Checker card to /check-cv and API workflows to /workflows/:id', async () => {
