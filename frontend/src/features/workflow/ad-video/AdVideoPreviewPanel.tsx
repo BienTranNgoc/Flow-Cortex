@@ -128,7 +128,7 @@ export function AdVideoPreviewPanel({
             <dt>{t('workflow.adVideo.previewMetaApproval')}</dt>
             <dd>
               {autoApprove
-                ? t('workflow.adVideo.approvalAuto')
+                ? t(isMc ? 'workflow.adVideo.approvalAutoMc' : 'workflow.adVideo.approvalAuto')
                 : t('workflow.adVideo.approvalManual')}
             </dd>
           </div>

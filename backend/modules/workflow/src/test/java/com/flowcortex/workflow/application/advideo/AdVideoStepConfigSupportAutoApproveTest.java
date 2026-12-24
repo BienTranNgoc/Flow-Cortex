@@ -29,11 +29,17 @@ class AdVideoStepConfigSupportAutoApproveTest {
     @Test
     void anAutoApproveDraftKeepsTheCheckpointsOwnConfigKeys() throws Exception {
         String config = AdVideoStepConfigSupport.enrichStepConfig(HumanSteps.APPROVAL_CHECKPOINT,
-                "{\"kind\":\"keyframe_review\"}", draft(true));
+                "{\"kind\":\"script_review\"}", draft(true));
 
         JsonNode node = JSON.readTree(config);
-        assertThat(node.get("kind").asText()).isEqualTo("keyframe_review");
+        assertThat(node.get("kind").asText()).isEqualTo("script_review");
         assertThat(node.get("autoApprove").booleanValue()).isTrue();
+    }
+
+    @Test
+    void anAutoApproveDraftNeverApprovesTheKeyframeReview() {
+        assertThat(AdVideoStepConfigSupport.enrichStepConfig(HumanSteps.APPROVAL_CHECKPOINT,
+                "{\"kind\":\"keyframe_review\"}", draft(true))).isEqualTo("{\"kind\":\"keyframe_review\"}");
     }
 
     @Test

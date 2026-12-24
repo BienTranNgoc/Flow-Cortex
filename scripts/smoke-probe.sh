@@ -303,8 +303,28 @@ api "$member" "/api/v1/review-tasks/$cp1_id/approve" \
   "$(jq -c '{revisionId: .currentRevisionId, expectedVersion: .version}' <<<"$cp1")" >/dev/null \
   || fail "approve Checkpoint 1 of MC run $mc_run"
 
-# Checkpoint 2 (keyframe review) approves itself, so the run goes from the script to the end in one wait.
-mc_body="$(POLL_SECONDS=$((2 * POLL_SECONDS)) await_run "$mc_run" running waiting_approval)"
+cp2=""
+cp2_deadline=$((SECONDS + POLL_SECONDS))
+while :; do
+  body="$(api "$member" "/api/v1/runs/$mc_run")" || fail "GET MC run $mc_run"
+  status="$(jq -r .status <<<"$body")"
+  if [[ "$status" == completed || "$status" == failed || "$status" == error || "$status" == cancelled ]]; then
+    fail "MC run $mc_run ended with $status before Checkpoint 2: $(jq -c '{status, errorMessage, steps: [.steps[] | {order: .stepOrder, type, status, errorCode}]}' <<<"$body")"
+  fi
+  cp2="$(api "$member" "/api/v1/runs/$mc_run/review-tasks" \
+    | jq -c --arg cp1 "$cp1_id" 'first(.[] | select(.status == "pending" and .id != $cp1)) // empty')"
+  if [[ -n "$cp2" ]]; then
+    break
+  fi
+  ((SECONDS < cp2_deadline)) || fail "MC run $mc_run did not reach Checkpoint 2 after ${POLL_SECONDS}s: $(jq -c '{status, steps: [.steps[] | {order: .stepOrder, status}]}' <<<"$body")"
+  sleep 2
+done
+pass "MC run $mc_run paused at Checkpoint 2 (keyframe review)"
+
+api "$member" "/api/v1/review-tasks/$(jq -r .id <<<"$cp2")/approve" '{}' >/dev/null \
+  || fail "approve Checkpoint 2 of MC run $mc_run"
+
+mc_body="$(await_run "$mc_run" running waiting_approval)"
 [[ "$(jq -r .status <<<"$mc_body")" == completed ]] \
   || fail "MC run $mc_run did not complete: $(jq -c '{status, errorMessage, steps: [.steps[] | {order: .stepOrder, type, status, errorCode}]}' <<<"$mc_body")"
 jq -e '(.steps | length == 10) and all(.steps[]; .status == "completed")' <<<"$mc_body" >/dev/null \

@@ -53,15 +53,29 @@ class AdVideosControllerClipAvailabilityWebTest {
     }
 
     private MockMvc mvc(boolean signedIn) {
+        return mvc(signedIn, false);
+    }
+
+    private MockMvc mvc(boolean signedIn, boolean mcUploadEnabled) {
         when(users.require(any())).thenReturn(owner);
         when(catalog.templates(any())).thenReturn(List.of());
         when(catalog.mcPresets()).thenReturn(List.of());
         when(catalog.backgroundPresets()).thenReturn(List.of());
         return MockMvcBuilders
                 .standaloneSetup(new AdVideosController(mock(AdVideoService.class), catalog, users,
-                        mock(CreditAccounts.class), clips, mock(RunStepCredits.class)))
+                        mock(CreditAccounts.class), clips, mock(RunStepCredits.class), mcUploadEnabled))
                 .setCustomArgumentResolvers(jwtOrNone(signedIn))
                 .build();
+    }
+
+    @Test
+    void theTemplatesResponseSaysWhetherAnMcPhotoCanBeUploaded() throws Exception {
+        when(clips.forOwner(owner)).thenReturn(ClipAvailability.open());
+
+        mvc(true, false).perform(get("/api/v1/ad-videos/templates"))
+                .andExpect(jsonPath("$.mcUploadEnabled").value(false));
+        mvc(true, true).perform(get("/api/v1/ad-videos/templates"))
+                .andExpect(jsonPath("$.mcUploadEnabled").value(true));
     }
 
     @Test
