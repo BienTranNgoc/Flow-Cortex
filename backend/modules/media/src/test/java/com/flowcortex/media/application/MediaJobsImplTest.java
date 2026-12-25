@@ -2029,7 +2029,12 @@ class MediaJobsImplTest {
             assertThat(jobs.openDownloadable("flowcortex-media", "runs/r/steps/1/a.wav")).isSameAs(bytes);
             assertThatThrownBy(() -> jobs.openDownloadable("flowcortex-media", "runs/r/steps/1/b.wav"))
                     .isInstanceOf(MediaStoreUnavailableException.class)
+                    .isNotInstanceOf(com.flowcortex.media.api.MediaObjectMissingException.class)
                     .hasCauseInstanceOf(SdkException.class);
+            when(store.open("flowcortex-media", "runs/r/steps/1/c.wav")).thenThrow(
+                    software.amazon.awssdk.services.s3.model.NoSuchKeyException.builder().message("gone").build());
+            assertThatThrownBy(() -> jobs.openDownloadable("flowcortex-media", "runs/r/steps/1/c.wav"))
+                    .isInstanceOf(com.flowcortex.media.api.MediaObjectMissingException.class);
         });
     }
 

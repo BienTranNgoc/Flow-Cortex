@@ -8,6 +8,7 @@ dependencies {
     implementation(project(":modules:media"))
     implementation(project(":modules:credit"))
     implementation(project(":modules:jobs"))
+    implementation(project(":modules:settings"))
     implementation(project(":shared:web"))
 
     implementation("org.springframework.boot:spring-boot-starter-jdbc")

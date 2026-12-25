@@ -3,6 +3,8 @@ package com.flowcortex.film.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -37,8 +39,22 @@ class FilmServiceTest {
 
     private FilmService service(boolean enabled) {
         FilmProperties properties = new FilmProperties(enabled, "nano-banana-2-lite", "clip", "720p", "voice",
-                List.of());
-        return new FilmService(store, writer, properties, prices, credits, runner, Clock.systemUTC());
+                List.of(), 3, 2, 20);
+        return new FilmService(store, writer, properties, prices, credits, runner,
+                new FilmScripts(store, Limits.of(2, 20), Clock.systemUTC()), Clock.systemUTC());
+    }
+
+    @Test
+    void aStartAboveALimitIsRefusedWith429AndNoFilmIsWritten() {
+        when(writer.available()).thenReturn(true);
+        for (FilmStore.ScriptStart limit : List.of(FilmStore.ScriptStart.AT_ONCE, FilmStore.ScriptStart.PER_DAY)) {
+            when(store.insertCounted(any(), any(), eq(2), eq(20))).thenReturn(limit);
+
+            assertThatThrownBy(() -> service(true).start(OWNER, start("Story"))).isInstanceOfSatisfying(
+                    FilmScriptLimitException.class, refused -> assertThat(refused.code())
+                            .isEqualTo("FILM_SCRIPTS_" + limit.name()));
+        }
+        verifyNoInteractions(runner);
     }
 
     @Test
@@ -51,7 +67,7 @@ class FilmServiceTest {
         assertThatThrownBy(() -> service(true).start(OWNER, start("Story")))
                 .isInstanceOf(InsufficientCreditsException.class);
 
-        verify(store, never()).insert(any());
+        verify(store, never()).insertCounted(any(), any(), anyInt(), anyInt());
         verifyNoInteractions(runner);
     }
 
@@ -87,12 +103,12 @@ class FilmServiceTest {
     @Test
     void aStartStoresWhatWasGivenTheDefaultsAndTheModels() {
         when(writer.available()).thenReturn(true);
-        when(store.insert(any())).thenReturn(true);
+        when(store.insertCounted(any(), any(), anyInt(), anyInt())).thenReturn(FilmStore.ScriptStart.STARTED);
 
         FilmService.Started started = service(true).start(OWNER, start("Story"));
 
         ArgumentCaptor<Film.New> film = ArgumentCaptor.forClass(Film.New.class);
-        verify(store).insert(film.capture());
+        verify(store).insertCounted(film.capture(), any(), eq(2), eq(20));
         assertThat(started).isEqualTo(new FilmService.Started(film.getValue().id(), true));
         assertThat(film.getValue().givenInput()).contains("\"style\":null");
         assertThat(film.getValue().input().note()).isEmpty();
@@ -109,11 +125,11 @@ class FilmServiceTest {
         when(store.findIdByRequestKey(OWNER, "key-1")).thenReturn(Optional.of(first));
 
         assertThat(service(true).start(OWNER, start("Story"))).isEqualTo(new FilmService.Started(first, false));
-        verify(store, never()).insert(any());
+        verify(store, never()).insertCounted(any(), any(), anyInt(), anyInt());
 
         when(store.findIdByRequestKey(OWNER, "key-1")).thenReturn(Optional.empty(), Optional.of(first));
         when(writer.available()).thenReturn(true);
-        when(store.insert(any())).thenReturn(false);
+        when(store.insertCounted(any(), any(), anyInt(), anyInt())).thenReturn(FilmStore.ScriptStart.SKIPPED);
 
         assertThat(service(true).start(OWNER, start("Story"))).isEqualTo(new FilmService.Started(first, false));
     }
@@ -122,7 +138,7 @@ class FilmServiceTest {
     void withoutAWriterNoFilmIsMade() {
         assertUnavailable(() -> service(true).start(OWNER, start("Story")));
 
-        verify(store, never()).insert(any());
+        verify(store, never()).insertCounted(any(), any(), anyInt(), anyInt());
     }
 
     @Test
@@ -135,12 +151,12 @@ class FilmServiceTest {
             assertThatThrownBy(() -> service(true).start(OWNER, bad))
                     .isInstanceOf(UnprocessableEntityException.class);
         }
-        verify(store, never()).insert(any());
+        verify(store, never()).insertCounted(any(), any(), anyInt(), anyInt());
     }
 
     @Test
     void aPictureModelThatTakesTooFewReferencesStopsTheStartup() {
-        assertThatThrownBy(() -> new FilmProperties(true, "imagen-4", "clip", "720p", "voice", List.of()))
+        assertThatThrownBy(() -> new FilmProperties(true, "imagen-4", "clip", "720p", "voice", List.of(), 3, 2, 20))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

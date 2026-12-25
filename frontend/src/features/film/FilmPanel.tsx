@@ -1,7 +1,7 @@
 import type { Film, FilmEntry, FilmScene } from '@flow-cortex/api-client';
 import { useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { failureText, filmLang } from './filmModel';
+import { clipFailed, failureText, filmLang } from './filmModel';
 import { FilmLineRow } from './FilmLineRow';
 import { FilmPicture } from './FilmPicture';
 
@@ -41,7 +41,7 @@ function SceneLines({ film, scene, onExpired }: PanelProps & { readonly scene: F
 function SceneTab({ film, scene, onExpired }: PanelProps & { readonly scene: FilmScene }) {
   const { t } = useTranslation();
   // The reason the film stopped for is already told above the player.
-  const failed = [scene.picture, scene.clip].find(
+  const failed = [scene.picture, ...(clipFailed(scene) ? [scene.clip] : [])].find(
     (item) => item.state === 'FAILED' && item.failureCode !== film.failureCode,
   );
   return (

@@ -25,6 +25,7 @@
     "cancel": "Cancel"
   },
   "groups": {
+    "film": "Film studio",
     "support": "Help Center",
     "media": "Media and video editor",
     "user": "Accounts",
@@ -73,6 +74,18 @@
     "older": "Older"
   },
   "keys": {
+    "film": {
+      "script": {
+        "at_once": {
+          "label": "Scripts a member can have written at once",
+          "help": "A member with this many scripts being written is refused another until one is done. 1 to 20."
+        },
+        "per_day": {
+          "label": "Scripts per member per day",
+          "help": "Counts each film started and each failed script written again. A member who has used them all is refused until the next Vietnam day. 1 to 500."
+        }
+      }
+    },
     "media": {
       "editor": {
         "project_max_versions": {

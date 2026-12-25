@@ -1485,6 +1485,19 @@ erDiagram
 
 `owner_id` và `run_id` không có khóa ngoại sang module khác; các bảng con xóa theo `film`. Người kể chuyện không phải nhân vật: dòng thoại của người kể có `speaker_id` rỗng. `film_take` là một lần làm một mục (nhân vật, bối cảnh, ảnh cảnh, lời thoại, clip, bản dựng); mỗi mục có nhiều nhất một lần đang mở và mỗi số thứ tự chỉ một lần.
 
+### Số kịch bản mỗi ngày (`V2026.12.25.100`)
+
+```mermaid
+erDiagram
+  film_script_usage {
+    uuid owner_id PK
+    date day PK "ngày theo giờ Việt Nam"
+    int count
+  }
+```
+
+`film_script_usage` đếm số kịch bản mỗi người đã yêu cầu trong ngày (bắt đầu phim, hoặc viết lại kịch bản hỏng), cho giới hạn `film.script.per_day`. Giới hạn số kịch bản viết cùng lúc đếm thẳng từ `film.script_state = 'writing'`.
+
 ## Các bảng dự kiến
 
 | Bảng | Mục đích | Hạng mục triển khai |

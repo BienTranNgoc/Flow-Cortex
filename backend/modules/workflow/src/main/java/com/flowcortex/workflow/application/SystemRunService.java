@@ -21,6 +21,7 @@ import com.flowcortex.workflow.api.SystemRunRequest;
 import com.flowcortex.workflow.api.SystemRunState;
 import com.flowcortex.workflow.api.SystemRuns;
 import com.flowcortex.workflow.api.WorkflowEstimateView;
+import com.flowcortex.workflow.domain.RunStatus;
 import com.flowcortex.workflow.domain.RunStep;
 import com.flowcortex.workflow.domain.WorkflowRun;
 import com.flowcortex.workflow.domain.WorkflowStep;
@@ -126,6 +127,19 @@ class SystemRunService implements SystemRuns {
                 ? creditAccounts.chargedForRuns(owned.stream().map(WorkflowRun::getId).toList())
                 : Map.of();
         return owned.stream().map(run -> state(run, charged.getOrDefault(run.getId(), 0L))).toList();
+    }
+
+    @Override
+    @Transactional
+    public void refund(UUID ownerId, UUID runId) {
+        runs.findByIdAndOwnerId(runId, ownerId)
+                .filter(run -> FilmWorkflow.ID.equals(run.getWorkflowId()) && run.getStatus() == RunStatus.COMPLETED)
+                .ifPresent(run -> runSteps.findByRunIdOrderByStepOrderAsc(runId).forEach(step -> {
+                    // No error code always refunds; an attempt without a charge, or already refunded, writes nothing.
+                    for (short attempt = 1; attempt <= step.getAttempt(); attempt++) {
+                        creditAccounts.refundStep(runId, step.getId(), attempt, null);
+                    }
+                }));
     }
 
     private SystemRunState state(WorkflowRun run, long charged) {

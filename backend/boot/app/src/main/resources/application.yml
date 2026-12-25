@@ -737,6 +737,11 @@ flowcortex:
     video-profile: vertical_ad_clip_v2
     video-resolution: 720p
     speech-profile: vi_voice_v1
+    # Clips of all films that may be made at the same time; keep it near what the video workers take in 15 minutes.
+    clips-at-once: ${FLOWCORTEX_FILM_CLIPS_AT_ONCE:3}
+    # Scripts per member, written at once and per day: the starting values of film.script.* in the admin settings.
+    scripts-at-once: 2
+    scripts-per-day: 20
     # The voices a film gives its roles: preset names of the local speech engine and what the writer is told.
     voices:
       - id: ${FLOWCORTEX_FILM_VOICE_FEMALE:Trúc Ly}

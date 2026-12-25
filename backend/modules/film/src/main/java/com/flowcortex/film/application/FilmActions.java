@@ -33,16 +33,18 @@ public class FilmActions {
     private final SystemRuns runs;
     private final CreditAccounts credits;
     private final FilmRunner runner;
+    private final FilmScripts scripts;
     private final Clock clock;
 
     FilmActions(FilmService films, FilmStore store, FilmViews views, SystemRuns runs, CreditAccounts credits,
-            FilmRunner runner, Clock clock) {
+            FilmRunner runner, FilmScripts scripts, Clock clock) {
         this.films = films;
         this.store = store;
         this.views = views;
         this.runs = runs;
         this.credits = credits;
         this.runner = runner;
+        this.scripts = scripts;
         this.clock = clock;
     }
 
@@ -78,8 +80,17 @@ public class FilmActions {
         if (content.scenes().stream().mapToInt(Film.Scene::seconds).sum() > MAX_FILM_SECONDS) {
             throw new ConflictException(new LocalizedMessage("film.tooLong"), "FILM_TOO_LONG");
         }
-        long price = agreed(offer.credits(), agreedCredits);
-        requireBalance(ownerId, price);
+        long price;
+        try {
+            price = agreed(offer.credits(), agreedCredits);
+            requireBalance(ownerId, price);
+        } catch (FilmPriceChangedException | InsufficientCreditsException refused) {
+            // Another press may have started the shoot, and been charged, since the film was read.
+            if (films.get(ownerId, filmId).film().shootStartedAt() != null) {
+                return;
+            }
+            throw refused;
+        }
         runs.requireClipRegion();
         // False when another press marked it first: that press's shoot is this one too.
         store.markShootStarted(ownerId, filmId, price, clock.instant());
@@ -98,7 +109,7 @@ public class FilmActions {
             throw notOffered();
         }
         if (content.film().scriptState() == Film.ScriptState.FAILED) {
-            if (store.rewriteScript(filmId, clock.instant())) {
+            if (scripts.rewrite(ownerId, filmId)) {
                 runner.write(filmId);
             }
             return;
@@ -127,7 +138,7 @@ public class FilmActions {
 
     private static long agreed(Long price, Long agreedCredits) {
         if (price == null || !Objects.equals(price, agreedCredits)) {
-            throw new ConflictException(new LocalizedMessage("film.price.changed"), "FILM_PRICE_CHANGED");
+            throw new FilmPriceChangedException(price);
         }
         return price;
     }
