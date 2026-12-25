@@ -4,13 +4,13 @@ import { Link } from 'react-router-dom';
 import { activeLocale } from '../../lib/i18n';
 import { formatCredits } from '../credits/formatCredits';
 import { useBalance } from '../credits/useBalance';
-import { shootBegan } from './filmModel';
+import { clipFailed, shootBegan } from './filmModel';
 
 function ShootProgress({ film }: Readonly<{ film: Film }>) {
   const { t } = useTranslation();
   const { clipsDone, clipsTotal } = film.progress;
   const running = film.scenes.filter((scene) => scene.clip.state === 'RUNNING').length;
-  const failed = film.scenes.filter((scene) => scene.clip.state === 'FAILED').length;
+  const failed = film.scenes.filter(clipFailed).length;
   return (
     <section className="film-card film-cost">
       <h2>{t('film.progress.shot', { done: clipsDone, total: clipsTotal })}</h2>

@@ -41,6 +41,8 @@ Thành viên viết một câu chuyện, xem bảng phân cảnh, đồng ý gi�
 
 - `POST /api/v1/films`, `GET /api/v1/films/estimate`, `GET /api/v1/films/{id}`, `POST /api/v1/films/{id}/storyboard`, `/shoot`, `/resume`. Hợp đồng: [OpenAPI](../../openapi.yaml). Dữ liệu: [ERD](../../ERD.md).
 - Phim của người khác được trả lời như phim không tồn tại.
+- Giới hạn viết kịch bản cho mỗi thành viên: 2 kịch bản cùng lúc và 20 kịch bản mỗi ngày. Quản trị viên đổi trong cài đặt `film.script.at_once` và `film.script.per_day`.
+- Giới hạn chung số clip quay cùng lúc cho mọi phim: `FLOWCORTEX_FILM_CLIPS_AT_ONCE`, mặc định 3. Phim vượt giới hạn thì chờ rồi tự chạy tiếp.
 - Phần việc chạy qua quy trình hệ thống: lượt chạy của phim không hiện trong lịch sử, khay và số liệu sử dụng. Chỉ video hoàn chỉnh vào Kho.
 
 ## Chưa có

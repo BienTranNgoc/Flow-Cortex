@@ -5,19 +5,28 @@ import com.flowcortex.film.domain.Voice;
 import com.flowcortex.llm.api.image.ImageModelFacts;
 import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * {@code flowcortex.film}: the switch, the models a new film is started with and the voice list. While the switch is
- * on, a picture model that cannot take the sheets of a full cast plus the place stops the startup.
+ * {@code flowcortex.film}: the switch, the models a new film is started with, the voice list and the limits. While
+ * the switch is on, a picture model that cannot take the sheets of a full cast plus the place stops the startup.
+ *
+ * @param clipsAtOnce   clips of all films that may be made at the same time; a film above it waits
+ * @param scriptsAtOnce the configured value of the setting {@code film.script.at_once}
+ * @param scriptsPerDay the configured value of the setting {@code film.script.per_day}
  */
 @ConfigurationProperties("flowcortex.film")
 public record FilmProperties(boolean enabled, String imageModel, String videoProfile, String videoResolution,
-        String speechProfile, List<Voice> voices) {
+        String speechProfile, List<Voice> voices, @DefaultValue("3") int clipsAtOnce,
+        @DefaultValue("2") int scriptsAtOnce, @DefaultValue("20") int scriptsPerDay) {
 
     private static final int REFERENCE_PICTURES = ScriptRules.MAX_CHARACTERS + 1;
 
     public FilmProperties {
         voices = voices == null ? List.of() : Voice.usable(voices);
+        if (clipsAtOnce < 1) {
+            throw new IllegalArgumentException("flowcortex.film.clips-at-once must be at least 1");
+        }
         if (enabled && ImageModelFacts.forModel(imageModel)
                 .filter(facts -> facts.maxReferenceImages() >= REFERENCE_PICTURES).isEmpty()) {
             throw new IllegalArgumentException("flowcortex.film.image-model must take " + REFERENCE_PICTURES

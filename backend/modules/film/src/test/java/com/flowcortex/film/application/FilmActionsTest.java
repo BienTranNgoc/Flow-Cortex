@@ -1,5 +1,6 @@
 package com.flowcortex.film.application;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -38,7 +39,7 @@ class FilmActionsTest {
     private final FilmRunner runner = mock(FilmRunner.class);
     private final FilmActions actions = new FilmActions(films, store,
             new FilmViews(mock(AssetFiles.class), prices, Clock.systemUTC()), runs, credits, runner,
-            Clock.systemUTC());
+            new FilmScripts(store, Limits.of(2, 20), Clock.systemUTC()), Clock.systemUTC());
 
     @BeforeEach
     void prices() {
@@ -115,10 +116,52 @@ class FilmActionsTest {
     }
 
     @Test
+    void aRefusedPriceCarriesThePriceOfNow() {
+        film.storyboard();
+        read();
+
+        assertThatThrownBy(() -> actions.shoot(film.owner, film.id, 499L)).isInstanceOfSatisfying(
+                FilmPriceChangedException.class, refused -> assertThat(refused.credits()).isEqualTo(500L));
+        when(prices.remaining(any(), eq(true), anyBoolean())).thenReturn(null);
+        assertThatThrownBy(() -> actions.shoot(film.owner, film.id, 500L)).isInstanceOfSatisfying(
+                FilmPriceChangedException.class, refused -> assertThat(refused.credits()).isNull());
+    }
+
+    @Test
+    void aPressRefusedForPriceOrBalanceJoinsTheShootStartedMeanwhile() {
+        film.storyboard();
+        Film.Content before = film.content();
+        film.shootAgreed = 500L;
+        Film.Content started = film.content();
+        when(films.get(film.owner, film.id)).thenReturn(before, started, before, started);
+
+        actions.shoot(film.owner, film.id, 499L);
+        when(credits.balance(film.owner)).thenReturn(0L);
+        actions.shoot(film.owner, film.id, 500L);
+
+        verifyNoInteractions(store, runner);
+    }
+
+    @Test
+    void aResumeWithClipsLeftIsRefusedFromABlockedRegion() {
+        film.storyboard();
+        film.shootAgreed = 1000L;
+        film.take(FilmTake.Kind.CLIP, film.first.id(), 1, FilmTake.Status.FAILED, 0L, null);
+        read();
+        doThrow(new ClipRegionBlockedException()).when(runs).requireClipRegion();
+
+        assertThatThrownBy(() -> actions.resume(film.owner, film.id, 500L))
+                .isInstanceOf(ClipRegionBlockedException.class);
+
+        verify(store, never()).retake(any(), anyBoolean(), anyLong(), any(), any());
+    }
+
+    @Test
     void resumeOfAFailedScriptCostsNothingAndOfAFinishedFilmIsNotOffered() {
         film.scriptState = Film.ScriptState.FAILED;
         read();
-        when(store.rewriteScript(eq(film.id), any())).thenReturn(true);
+        when(store.rewriteCounted(eq(film.owner), eq(film.id), any(), eq(2), eq(20), any()))
+                .thenReturn(FilmStore.ScriptStart.STARTED);
         actions.resume(film.owner, film.id, 0L);
         verify(runner).write(film.id);
 

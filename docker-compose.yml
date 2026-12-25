@@ -325,6 +325,7 @@ services:
       # Film studio: off blocks new films; started ones are still finished.
       FLOWCORTEX_FILM_ENABLED: ${FLOWCORTEX_FILM_ENABLED:-false}
       FLOWCORTEX_FILM_IMAGE_MODEL: ${FLOWCORTEX_FILM_IMAGE_MODEL:-nano-banana-2-lite}
+      FLOWCORTEX_FILM_CLIPS_AT_ONCE: ${FLOWCORTEX_FILM_CLIPS_AT_ONCE:-3}
       FLOWCORTEX_FILM_VOICE_FEMALE:
       FLOWCORTEX_FILM_VOICE_MALE:
       # Clip guard (only active when VIDEO_PROVIDER=h3): region block by client IP and a

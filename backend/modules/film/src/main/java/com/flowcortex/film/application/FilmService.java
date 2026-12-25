@@ -37,16 +37,18 @@ public class FilmService {
     private final FilmPrices prices;
     private final CreditAccounts credits;
     private final FilmRunner runner;
+    private final FilmScripts scripts;
     private final Clock clock;
 
     FilmService(FilmStore store, ScriptWriter writer, FilmProperties properties, FilmPrices prices,
-            CreditAccounts credits, FilmRunner runner, Clock clock) {
+            CreditAccounts credits, FilmRunner runner, FilmScripts scripts, Clock clock) {
         this.store = store;
         this.writer = writer;
         this.properties = properties;
         this.prices = prices;
         this.credits = credits;
         this.runner = runner;
+        this.scripts = scripts;
         this.clock = clock;
     }
 
@@ -69,6 +71,7 @@ public class FilmService {
      * @throws LocalizedStatusException     503 while switched off or while the script writer cannot be used
      * @throws UnprocessableEntityException for input outside the limits
      * @throws InsufficientCreditsException when the balance is below the expected storyboard price; no film is made
+     * @throws FilmScriptLimitException     above the member's limits on scripts; no film is made
      */
     public Started start(UUID ownerId, FilmStart start) {
         requireEnabled();
@@ -89,7 +92,7 @@ public class FilmService {
                 new Film.Input(start.story().strip(), Objects.requireNonNullElse(start.note(), "").strip(),
                         start.wishedSecondsMin(), start.wishedSecondsMax()),
                 style.key(), FRAME, models(), ScriptRules.RECIPE_VERSION, start.ceilingCredits(), clock.instant());
-        if (store.insert(film)) {
+        if (scripts.start(film)) {
             runner.write(film.id());
             return new Started(film.id(), true);
         }

@@ -293,7 +293,8 @@ public interface MediaJobs {
      * The bytes of the stored output {@code bucket}/{@code key} as a stream the caller must close. Only objects in
      * the media bucket are ever read.
      * @throws IllegalArgumentException if {@code bucket} is not the media bucket
-     * @throws MediaStoreUnavailableException if the store does not open the object
+     * @throws MediaStoreUnavailableException if the store does not open the object, as a
+     *         {@link MediaObjectMissingException} when it says there is none
      */
     InputStream openDownloadable(String bucket, String key);
 

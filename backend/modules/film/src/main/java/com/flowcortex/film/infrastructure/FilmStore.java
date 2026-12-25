@@ -6,7 +6,9 @@ import com.flowcortex.film.domain.Layout;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -19,6 +21,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -28,6 +31,13 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Repository
 public class FilmStore {
+
+    /**
+     * How long an open clip try holds a place in the limit of all films. The engine closes a silent or unclaimed run
+     * long before this, so an older one belongs to a film no server can read any more and must not hold the place for
+     * ever.
+     */
+    private static final Duration CLIP_COUNTED_FOR = Duration.ofHours(1);
 
     /** Stored settings are read strictly: one that cannot be read is an error, never ignored. */
     private static final JsonMapper JSON = JsonMapper.builder()
@@ -219,8 +229,9 @@ public class FilmStore {
     /** As {@link #agree} and takes the next try of a failed item; false when another press already took it. */
     @Transactional
     public boolean retake(UUID filmId, boolean shoot, long totalCredits, FilmTake failed, Instant now) {
+        // The film row before the take row, as in startTake; the agreement stands when the try is already taken.
         agree(filmId, shoot, totalCredits, now);
-        return startTake(filmId, failed.kind(), failed.itemId(), failed.tryNumber() + 1, now).isPresent();
+        return insertTake(filmId, failed.kind(), failed.itemId(), failed.tryNumber() + 1, now).isPresent();
     }
 
     /** Sends a failed script back to the writer; false when it is not failed (any more). */
@@ -246,11 +257,87 @@ public class FilmStore {
 
     /**
      * Leaves the film to its owner, unless a press touched it after {@code seenUpdatedAt}, the value the caller
-     * decided on.
+     * decided on, or a try of it is still to be read: another caller may have taken one meanwhile.
      */
     public void rest(UUID filmId, Instant seenUpdatedAt) {
-        jdbc.update("UPDATE film SET moving = FALSE WHERE id = :film AND updated_at = :seen",
+        jdbc.update("""
+                UPDATE film SET moving = FALSE WHERE id = :film AND updated_at = :seen AND NOT EXISTS (
+                    SELECT 1 FROM film_take t WHERE t.film_id = :film
+                        AND (t.status IN ('starting', 'running') OR t.run_id IS NOT NULL AND t.finished_at IS NULL))""",
                 params("film", filmId).addValue("seen", Timestamp.from(seenUpdatedAt)));
+    }
+
+    /**
+     * As {@link #startTake} for a clip, but also empty while {@code atOnce} clips of all films are open. The count
+     * and the insert run under one lock, so callers at the same moment cannot pass the limit together. That lock is
+     * taken before any row lock and nothing that holds a row lock asks for it.
+     */
+    @Transactional
+    public Optional<UUID> startClip(UUID filmId, UUID itemId, int tryNumber, int atOnce, Instant now) {
+        jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext(:key))", params("key", "film.clips"));
+        int open = jdbc.queryForObject("""
+                SELECT count(*) FROM film_take WHERE item_kind = 'clip' AND status IN ('starting', 'running')
+                    AND created_at > :since""",
+                params("since", Timestamp.from(now.minus(CLIP_COUNTED_FOR))), Integer.class);
+        return open < atOnce ? startTake(filmId, FilmTake.Kind.CLIP, itemId, tryNumber, now) : Optional.empty();
+    }
+
+    /** What came of a counted start: {@code SKIPPED} when there was nothing left to start. */
+    public enum ScriptStart {
+        STARTED, SKIPPED, AT_ONCE, PER_DAY
+    }
+
+    /**
+     * As {@link #insert}, counted against the owner's scripts of {@code day} and refused while {@code atOnce} of
+     * their scripts are being written. Nothing is counted unless the film is made.
+     */
+    @Transactional
+    public ScriptStart insertCounted(Film.New film, LocalDate day, int atOnce, int perDay) {
+        // The key is looked up after the count: its row lock has made the owner's other starts wait.
+        if (!countScript(film.ownerId(), day, perDay)) {
+            return findIdByRequestKey(film.ownerId(), film.requestKey()).isPresent()
+                    ? ScriptStart.SKIPPED : ScriptStart.PER_DAY;
+        }
+        if (findIdByRequestKey(film.ownerId(), film.requestKey()).isPresent()) {
+            return uncounted(ScriptStart.SKIPPED);
+        }
+        if (beingWritten(film.ownerId(), film.id()) >= atOnce) {
+            return uncounted(ScriptStart.AT_ONCE);
+        }
+        return insert(film) ? ScriptStart.STARTED : uncounted(ScriptStart.SKIPPED);
+    }
+
+    /** As {@link #rewriteScript} for the owner's film, under the same limits as {@link #insertCounted}. */
+    @Transactional
+    public ScriptStart rewriteCounted(UUID ownerId, UUID filmId, LocalDate day, int atOnce, int perDay,
+            Instant now) {
+        if (!countScript(ownerId, day, perDay)) {
+            return find(filmId).filter(film -> film.scriptState() == Film.ScriptState.FAILED).isPresent()
+                    ? ScriptStart.PER_DAY : ScriptStart.SKIPPED;
+        }
+        if (beingWritten(ownerId, filmId) >= atOnce) {
+            return uncounted(ScriptStart.AT_ONCE);
+        }
+        return rewriteScript(filmId, now) ? ScriptStart.STARTED : uncounted(ScriptStart.SKIPPED);
+    }
+
+    private boolean countScript(UUID ownerId, LocalDate day, int perDay) {
+        return jdbc.update("""
+                INSERT INTO film_script_usage (owner_id, day, count) VALUES (:owner, :day, 1)
+                ON CONFLICT (owner_id, day) DO UPDATE SET count = film_script_usage.count + 1
+                WHERE film_script_usage.count < :limit""",
+                params("owner", ownerId).addValue("day", day).addValue("limit", perDay)) == 1;
+    }
+
+    private int beingWritten(UUID ownerId, UUID exceptFilm) {
+        return jdbc.queryForObject(
+                "SELECT count(*) FROM film WHERE owner_id = :owner AND script_state = 'writing' AND id <> :film",
+                params("owner", ownerId).addValue("film", exceptFilm), Integer.class);
+    }
+
+    private static ScriptStart uncounted(ScriptStart why) {
+        TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+        return why;
     }
 
     /**
@@ -266,9 +353,24 @@ public class FilmStore {
 
     /**
      * Takes try number {@code tryNumber} of an item and gives the take's id. Empty when somebody else has that
-     * number or another try of the item is still open.
+     * number or another try of the item is still open, and then nothing changes.
+     * <p>
+     * The film row is written first: a {@link #rest} at the same moment then waits for this try and sees the row
+     * changed, which its own look at the tries, made before the wait, would not show. Film row before take row
+     * everywhere, so no two writers wait for each other.
      */
+    @Transactional
     public Optional<UUID> startTake(UUID filmId, FilmTake.Kind kind, UUID itemId, int tryNumber, Instant now) {
+        jdbc.update("UPDATE film SET moving = TRUE, updated_at = :now WHERE id = :film",
+                params("film", filmId).addValue("now", Timestamp.from(now)));
+        Optional<UUID> taken = insertTake(filmId, kind, itemId, tryNumber, now);
+        if (taken.isEmpty()) {
+            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+        }
+        return taken;
+    }
+
+    private Optional<UUID> insertTake(UUID filmId, FilmTake.Kind kind, UUID itemId, int tryNumber, Instant now) {
         UUID id = UUID.randomUUID();
         int rows = jdbc.update("""
                 INSERT INTO film_take (id, film_id, item_kind, item_id, try_number, status, created_at)

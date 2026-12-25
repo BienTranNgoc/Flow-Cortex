@@ -3,7 +3,7 @@ import type { TFunction } from 'i18next';
 import { activeLocale } from '../../lib/i18n';
 import { stepErrorSentence } from '../workflow/stepErrorMessages';
 
-const POLL_MS = 4000;
+export const POLL_MS = 4000;
 
 const FILM_CODES: ReadonlySet<string> = new Set([
   'script_rejected',
@@ -12,6 +12,7 @@ const FILM_CODES: ReadonlySet<string> = new Set([
   'writer_unavailable',
   'insufficient_credits',
   'picture_unfit',
+  'price_changed',
 ]);
 
 function items(film: Film): FilmItem[] {
@@ -71,9 +72,17 @@ export function speakerName(film: Film, speakerId: string | null | undefined): s
   return film.characters.find((character) => character.id === speakerId)?.name;
 }
 
+/** A clip the credits did not reach is waiting, not failed. */
+export function clipFailed({ clip }: FilmScene): boolean {
+  return clip.state === 'FAILED' && clip.failureCode !== 'insufficient_credits';
+}
+
 export function sceneFailed(scene: FilmScene): boolean {
-  return [scene.picture, scene.clip, ...scene.lines.map((line) => line.sound)].some(
-    (item) => item.state === 'FAILED',
+  return (
+    clipFailed(scene) ||
+    [scene.picture, ...scene.lines.map((line) => line.sound)].some(
+      (item) => item.state === 'FAILED',
+    )
   );
 }
 

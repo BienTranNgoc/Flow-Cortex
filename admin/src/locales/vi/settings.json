@@ -25,6 +25,7 @@
     "cancel": "Huỷ"
   },
   "groups": {
+    "film": "Xưởng phim",
     "support": "Trung tâm trợ giúp",
     "media": "Media và trình dựng video",
     "user": "Tài khoản",
@@ -73,6 +74,18 @@
     "older": "Cũ hơn"
   },
   "keys": {
+    "film": {
+      "script": {
+        "at_once": {
+          "label": "Số kịch bản mỗi người được viết cùng lúc",
+          "help": "Thành viên có đủ số kịch bản đang được viết thì yêu cầu thêm bị từ chối cho đến khi một kịch bản viết xong. Từ 1 đến 20."
+        },
+        "per_day": {
+          "label": "Số kịch bản mỗi người mỗi ngày",
+          "help": "Tính cả lần bắt đầu phim và lần viết lại kịch bản bị hỏng. Thành viên đã dùng hết bị từ chối đến ngày hôm sau (giờ Việt Nam). Từ 1 đến 500."
+        }
+      }
+    },
     "media": {
       "editor": {
         "project_max_versions": {
