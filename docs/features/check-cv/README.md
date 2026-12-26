@@ -1,6 +1,6 @@
 # Check CV
 
-**Đã có đánh giá, xem báo cáo, tìm việc theo yêu cầu, dịch báo cáo và API backend cho bản CV chỉnh sửa được.** [Cấu hình gốc](../../../backend/boot/app/src/main/resources/application.yml#L932) bật `FLOWCORTEX_CV_CHECK_ENABLED` mặc định; Studio chỉnh sửa CV có công tắc riêng (`FLOWCORTEX_CV_STUDIO_ENABLED`, mặc định tắt). Các hướng nghiên cứu trong [đặc tả ban đầu](../../CHECKCV_SPEC.md) và [hướng dẫn kho việc làm](../../CV_CHECK_JOB_FEED_IMPLEMENTATION.md) cần đối chiếu với cấu hình triển khai.
+**Đã có đánh giá, xem báo cáo, tìm việc theo yêu cầu, dịch báo cáo và API backend cho bản CV chỉnh sửa được.** [Cấu hình gốc](../../../backend/boot/app/src/main/resources/application.yml#L932) bật `FLOWCORTEX_CV_CHECK_ENABLED` mặc định; Studio chỉnh sửa CV có công tắc riêng (`FLOWCORTEX_CV_STUDIO_ENABLED`, mặc định tắt).
 
 Xem thêm [thiết kế](design.md), [huấn luyện](ml/training.md) và [đánh giá mô hình](ml/evaluation.md).
 
