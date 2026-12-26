@@ -34,7 +34,7 @@ Khung xem trước 9:16 hiển thị toàn bộ ảnh sản phẩm đầu tiên.
 
 ## Bối cảnh và góc quay của mẫu Showroom
 
-Khi thành viên không chọn bối cảnh, không ghi chú và không gửi ảnh bối cảnh, storyboard Showroom lấy bối cảnh, màu sắc và ánh sáng từ ảnh sản phẩm đầu tiên. Video chỉ quay các mặt sản phẩm có trong ảnh: nếu không ảnh nào chụp mặt sau thì máy quay và sản phẩm không xoay tới mặt sau. Đây là chỉ dẫn gửi cho mô hình, không phải bảo đảm về video tạo ra. [Ca kiểm thử](testing.md#pv-ut-15)
+Khi thành viên không chọn bối cảnh, không ghi chú và không gửi ảnh bối cảnh, storyboard Showroom lấy bối cảnh, màu sắc và ánh sáng từ ảnh sản phẩm đầu tiên. Video chỉ quay các mặt sản phẩm có trong ảnh: nếu không ảnh nào chụp mặt sau thì máy quay và sản phẩm không xoay tới mặt sau, mặt trước luôn hướng về máy quay. Sản phẩm có màn hình giữ một hình trên màn hình, lấy từ ảnh sản phẩm đầu tiên. Đây là chỉ dẫn gửi cho mô hình, không phải bảo đảm về video tạo ra. [Ca kiểm thử](testing.md#pv-ut-15)
 
 ## Ảnh gửi tới dịch vụ H3
 

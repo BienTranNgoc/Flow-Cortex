@@ -1182,12 +1182,14 @@ def test_showroom_storyboard_prompt_follows_the_product_photos(
     assert "Overhead spotlight" not in prompt
 
     assert "Both prompts must name the product type" in prompt
-    assert "the picture on its screen" in prompt
+    assert "the picture on its screen (the one in the FIRST product photo, unchanged" in prompt
     assert "NEVER add a logo, port, picture, or accessory that no photo shows" in prompt
 
     assert "Show ONLY sides visible in the attached photos" in prompt
     assert "If no photo shows the back, neither the camera nor the product turns to it" in prompt
+    assert "both prompts state that the front face always faces the camera" in prompt
     assert "120-degree" not in prompt
+    assert "Continuous smooth rotation" not in prompt
 
 
 def test_mc_storyboard_still_sends_the_mc_system_prompt(
