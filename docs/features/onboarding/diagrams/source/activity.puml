@@ -1,0 +1,57 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+
+|Thành viên|
+start
+:Đăng nhập ứng dụng khi cờ onboarding đang bật;
+|Giao diện thành viên|
+:Đọc trạng thái từ GET /api/v1/onboarding/status;
+if (firstResult = pending?) then (Có)
+  |Backend|
+  :Ghi nhận lần chạy đầu tiên (POST /me/first-result/claim);
+  |Giao diện thành viên|
+  :Đọc lại trạng thái nếu thành công;
+else (Không)
+endif
+if (Đang mở hành trình hoặc yêu cầu xem lại?) then (Không)
+  stop
+else (Có)
+  if (Đã lưu bước hoặc câu hỏi đang làm?) then (Có)
+    :Mở đúng bước hoặc câu hỏi đã lưu;
+  else (Chưa)
+    :Bắt đầu từ Lời chào -> Giới thiệu -> Khảo sát;
+  endif
+  |Thành viên|
+  while (Chưa tới màn hình Hoàn tất?) is (Còn bước)
+    if (Chọn Bỏ qua hoặc nhấn Escape?) then (Bỏ qua)
+      |Backend|
+      :Lưu finished: true;
+      stop
+    elseif (Nhấn Escape?) then (Escape)
+      |Giao diện thành viên|
+      :Đóng hộp thoại cho phiên hiện tại mà không ghi;
+      stop
+    else (Tiếp tục hoặc trả lời câu hỏi)
+      |Backend|
+      :Lưu tiến độ (/progress) hoặc câu trả lời (/quiz);
+      if (Lưu thành công?) then (Có)
+        |Giao diện thành viên|
+        :Chuyển sang bước hoặc câu hỏi kế tiếp;
+      elseif (Xung đột 409?) then (409)
+        |Giao diện thành viên|
+        :Đóng hộp thoại không báo lỗi;
+        stop
+      else (Lỗi 500)
+        |Giao diện thành viên|
+        :Giữ nguyên câu hỏi, giữ đáp án và hiện nút Thử lại;
+      endif
+    endif
+  endwhile (Tới Hoàn tất)
+  :Chọn dùng ngay, quay lại khảo sát đã hoãn hoặc thử quy trình mẫu;
+  |Backend|
+  :Lưu bước done và finished: true (trừ chế độ xem lại);
+  stop
+endif
+@enduml

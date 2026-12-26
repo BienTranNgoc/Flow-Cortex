@@ -1,0 +1,16 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+left to right direction
+actor "Chủ sở hữu quy trình" as Owner
+actor "Thành viên" as Member
+rectangle "Tính toán trên bảng và vẽ biểu đồ" {
+  usecase "UC-WF-TBL-01\nCấu hình bước tính toán trên bảng" as ConfigCompute
+  usecase "UC-WF-TBL-02\nCấu hình bước vẽ biểu đồ từ bảng" as ConfigChart
+  usecase "UC-WF-TBL-03\nChạy xử lý bảng và xem biểu đồ, bảng số liệu" as RunAndView
+}
+Owner -- ConfigCompute
+Owner -- ConfigChart
+Owner -- RunAndView
+Member -- RunAndView
+@enduml

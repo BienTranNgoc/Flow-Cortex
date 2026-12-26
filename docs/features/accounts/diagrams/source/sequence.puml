@@ -1,0 +1,69 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+
+actor "Người dùng" as User
+participant "Giao diện" as UI
+participant "Backend" as API
+database "PostgreSQL" as DB
+
+group Đăng nhập và tải hồ sơ
+  User -> UI : Nhập email và mật khẩu
+  UI -> API : POST /api/v1/auth/login
+  API -> DB : Tra cứu AppUser theo email
+  DB --> API : Bản ghi AppUser
+  alt Thông tin hợp lệ và status = ACTIVE
+    API -> DB : Lưu RefreshToken mới theo familyId
+    API --> UI : 200 TokenResponse (accessToken)
+    UI -> API : GET /api/v1/auth/me
+    API --> UI : 200 MeView
+    UI -> API : GET /api/v1/auth/profile
+    API --> UI : 200 OwnProfileView
+    UI -> API : GET /api/v1/auth/totp
+    API --> UI : 200 Trạng thái 2FA (dùng chung cho thẻ tóm tắt và cài đặt)
+    UI --> User : Hiển thị trang /profile
+  else Sai email hoặc mật khẩu
+    API -> DB : Tăng failedLoginAttempts / đặt lockedUntil nếu chạm ngưỡng
+    API --> UI : 401 Problem Detail
+    UI --> User : Hiển thị thông báo lỗi đăng nhập
+  else Tài khoản bị đình chỉ (SUSPENDED)
+    API --> UI : 403 Problem Detail
+    UI --> User : Thông báo tài khoản bị đình chỉ
+  end
+end
+
+group Cập nhật hồ sơ và quyền riêng tư
+  opt Lưu tên hiển thị, họ và tên
+    User -> UI : Sửa tên và bấm Lưu thay đổi
+    UI -> API : PUT /api/v1/auth/profile
+    API -> DB : Cập nhật name, firstName, lastName
+    API --> UI : 200 MeView đã cập nhật
+    UI --> User : Thông báo đã lưu
+  end
+
+  opt Đổi username
+    User -> UI : Nhập username mới và bấm Lưu username
+    UI -> API : PUT /api/v1/auth/profile/username
+    alt Username chưa bị dùng và hết thời gian khóa
+      API -> DB : Cập nhật username và usernameChangedAt
+      API --> UI : 200 OwnProfileView kèm usernameNextChangeAt
+      UI --> User : Hiển thị username mới và ngày được đổi tiếp
+    else Username đã tồn tại (409)
+      API --> UI : 409 Problem Detail
+      UI --> User : Báo lỗi ngay dưới ô username
+    end
+  end
+
+  opt Đổi lựa chọn quyền riêng tư
+    User -> UI : Chọn quyền riêng tư mới
+    UI -> API : PATCH /api/v1/auth/profile/preferences/privacy
+    alt Thành công
+      API --> UI : 200 Cấu hình mới
+    else Lỗi máy chủ (500)
+      API --> UI : 500 Problem Detail
+      UI --> User : Báo lỗi và khôi phục lựa chọn đã lưu
+    end
+  end
+end
+@enduml

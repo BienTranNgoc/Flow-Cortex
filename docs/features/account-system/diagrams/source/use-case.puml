@@ -1,0 +1,30 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+left to right direction
+
+actor "Khách" as Guest
+actor "Thành viên" as Member
+
+rectangle "Thanh toán, thông báo, tích hợp và tài liệu" {
+  usecase "UC-AS-01\nTra cứu giao dịch và yêu cầu hoàn tiền" as Billing
+  usecase "Kiểm tra điều kiện hoàn tiền" as CheckRefund
+  usecase "Hủy yêu cầu hoàn tiền đang chờ" as CancelRefund
+  usecase "UC-AS-02\nQuản lý hồ sơ xuất hóa đơn" as InvoiceProfile
+  usecase "UC-AS-03\nQuản lý hộp thư và tùy chọn thông báo" as Notif
+  usecase "UC-AS-04\nTra cứu danh mục tích hợp dịch vụ ngoài" as Integrations
+  usecase "UC-AS-05\nĐọc tài liệu hướng dẫn và văn bản pháp lý" as DocsLegal
+}
+
+Guest -- DocsLegal
+
+Member -- Billing
+Member -- InvoiceProfile
+Member -- Notif
+Member -- Integrations
+Member -- DocsLegal
+
+Billing ..> CheckRefund : <<include>>
+CancelRefund ..> Billing : <<extend>>
+@enduml

@@ -2,17 +2,18 @@
 !pragma layout smetana
 skinparam defaultFontName Arial
 left to right direction
-actor "Thành viên hoặc trình dựng" as Member
-actor "Admin" as Admin
-rectangle "Lược đồ tham số của bước" {
-  usecase "Đọc danh sách loại bước\n(tham số, model, tier, giá)" as UC1
-  usecase "Sửa bước\n(kiểm tra tham số và ghim)" as UC2
-  usecase "Bị từ chối khi đổi loại của bước đã lưu" as UC3
-  usecase "Đặt tier cho dòng model" as UC4
+actor "Thành viên" as Member
+actor "Quản trị viên" as Admin
+rectangle "Lược đồ tham số của bước workflow" {
+  usecase "UC-WSP-01\nĐọc danh sách loại bước" as UC1
+  usecase "UC-WSP-02\nSửa tham số và ghim model cho bước" as UC2
+  usecase "Kiểm tra lược đồ, ghim và khóa loại" as Validate
+  usecase "UC-WSP-03\nĐặt tier cho dòng model" as UC3
 }
-Member --> UC1
-Member --> UC2
-UC2 ..> UC3 : <<include>>
-Admin --> UC4
-Admin --> UC2
+Member -- UC1
+Member -- UC2
+Admin -- UC1
+Admin -- UC2
+Admin -- UC3
+UC2 ..> Validate : <<include>>
 @enduml

@@ -1,42 +1,50 @@
 @startuml
 !pragma layout smetana
 skinparam defaultFontName Arial
-|Thành viên|
+|Chủ sở hữu|
 start
-:Bấm "Quy trình mới" trên danh sách quy trình;
-:Nhập tên (mặc định "Untitled workflow") và gửi;
-|Hệ thống|
-if (Tên hợp lệ?) then (Có)
-  :Tạo quy trình và chuyển tới trang soạn;
-else (Không)
-  :Giữ hộp thoại, hiện lý do bên cạnh ô tên;
+:Mở trang soạn /workflows/:id/edit\nhoặc tạo quy trình mới;
+|Giao diện|
+:Gửi GET workflow, GET step-types,\nGET readiness và GET estimate;
+if (owned = true?) then (Không)
+  :Hiển thị thông báo chỉ chủ sở hữu được sửa\nhoặc 404 về danh sách;
+  stop
+else (Có)
+endif
+|Chủ sở hữu|
+while (Còn chỉnh sửa trên Danh sách hoặc Canvas?) is (Có)
+  :Thêm/chèn/nhân bản/xóa bước, kéo đổi thứ tự,\nnối tham chiếu tệp hoặc sửa biểu mẫu tham số/ghim;
+  |Giao diện|
+  if (Dữ liệu hợp lệ theo luật client?) then (Không)
+    :Báo lỗi tại ô/khối liên quan và không gửi;
+  else (Có)
+    :Đưa vào hàng đợi ghi tuần tự\n(tự lưu sau 1500 ms hoặc gửi ngay với Ctrl/Cmd+S);
+    |Backend|
+    :Kiểm tra quyền, khóa loại, lược đồ,\nghim model và thứ tự bước;
+    if (Chấp nhận?) then (Có)
+      :Lưu bản nháp và trả trạng thái mới;
+      |Giao diện|
+      :Cập nhật lịch sử hoàn tác (tối đa 50 mục);
+      :Đọc lại đồ thị, readiness và estimate;
+    else (Từ chối 400 / 409 / 422)
+      |Giao diện|
+      :Dịch lỗi theo ngôn ngữ, giữ nội dung đã nhập\nhoặc hoàn trả thứ tự cũ;
+    endif
+  endif
+  |Chủ sở hữu|
+endwhile (Không)
+:Chọn Xuất bản (hoặc Hủy xuất bản);
+|Giao diện|
+:Gửi hết thay đổi đang chờ trong hàng đợi ghi;
+if (Lưu chờ xong và ready = true?) then (Không)
+  :Chặn xuất bản và chỉ tới khối việc cần sửa;
+  stop
+else (Có)
+  :Gửi PATCH status = published (hoặc draft);
+  |Backend|
+  :Cập nhật trạng thái quy trình;
+  |Giao diện|
+  :Cập nhật trạng thái và ước tính chi phí;
   stop
 endif
-|Thành viên|
-while (Còn bước cần thêm hoặc sửa?) is (Có)
-  :Mở bảng chọn và chọn loại bước;
-  |Hệ thống|
-  if (Loại bước được nhận?) then (Có)
-    :Thêm bước vào cuối danh sách;
-  else (Không)
-    :Hiện lý do phía trên bảng chọn, không thêm hàng;
-  endif
-  |Thành viên|
-  :Sửa tên, tham chiếu đầu vào hoặc cài đặt JSON;
-  if (Cài đặt là một đối tượng JSON hợp lệ?) then (Có)
-    :Lưu, chỉ gửi các khóa đã đổi;
-  else (Không)
-    :Chặn nút Lưu và giữ nguyên văn bản đã nhập;
-  endif
-  :Chuyển bước lên hoặc xuống khi cần;
-  |Hệ thống|
-  if (Thứ tự mới hợp lệ?) then (Có)
-    :Lưu thứ tự mới;
-  else (Không)
-    :Trả danh sách về thứ tự cũ và nêu lý do;
-  endif
-  |Thành viên|
-endwhile (Không)
-:Mở trang chi tiết và chạy quy trình;
-stop
 @enduml

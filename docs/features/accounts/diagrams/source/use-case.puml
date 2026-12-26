@@ -1,0 +1,33 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+left to right direction
+
+actor "Khách" as Guest
+actor "Thành viên" as Member
+actor "Quản trị viên" as Admin
+
+rectangle "Tài khoản và xác thực" {
+  usecase "UC-AUTH-01\nĐăng ký tài khoản" as Register
+  usecase "Xác minh email tài khoản" as VerifyEmail
+  usecase "UC-AUTH-02\nĐăng nhập hệ thống" as Login
+  usecase "Xác thực hai lớp (TOTP)" as VerifyTotp
+  usecase "UC-AUTH-03\nKhôi phục mật khẩu" as ResetPassword
+  usecase "UC-AUTH-04\nQuản lý phiên và hồ sơ cá nhân" as Profile
+  usecase "Quản lý tài khoản và trạng thái đình chỉ" as AdminAccount
+}
+
+Guest -- Register
+Guest -- Login
+Guest -- ResetPassword
+
+Member -- Login
+Member -- Profile
+
+Admin -- Login
+Admin -- AdminAccount
+
+VerifyEmail ..> Register : <<extend>>
+VerifyTotp ..> Login : <<extend>>
+@enduml

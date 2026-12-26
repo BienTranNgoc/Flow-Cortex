@@ -1,0 +1,16 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+left to right direction
+actor "Chủ sở hữu quy trình" as Owner
+actor "Người chạy khác chủ" as Runner
+rectangle "Kho dữ liệu của quy trình" {
+  usecase "UC-WF-DS-01\nQuản lý mục kho dữ liệu" as Manage
+  usecase "UC-WF-DS-02\nĐọc mục kho dữ liệu khi chạy" as Read
+  usecase "UC-WF-DS-03\nGhi mục kho dữ liệu bằng data_store.set" as Write
+}
+Owner -- Manage
+Owner -- Read
+Owner -- Write
+Runner -- Read : chỉ mục đã bật readable_by_runners
+@enduml

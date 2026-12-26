@@ -3,11 +3,11 @@
 skinparam defaultFontName Arial
 left to right direction
 actor "Thành viên" as Member
-rectangle "Chạy hàng loạt" {
-  usecase "UC-BATCH-01\nBắt đầu chạy hàng loạt\n(dán dòng hoặc tải tệp)" as Start
-  usecase "UC-BATCH-02\nXem danh sách các lượt chạy" as List
-  usecase "UC-BATCH-03\nTheo dõi chi tiết\n(đọc lại mỗi 5 giây)" as Detail
-  usecase "UC-BATCH-04\nTạm dừng, tiếp tục, hủy,\nchạy lại dòng thất bại" as Manage
+rectangle "Chạy hàng loạt (batch runs)" {
+  usecase "UC-BATCH-01\nBắt đầu lượt chạy hàng loạt" as Start
+  usecase "UC-BATCH-02\nXem danh sách các lượt chạy hàng loạt" as List
+  usecase "UC-BATCH-03\nTheo dõi chi tiết tiến độ và dòng" as Detail
+  usecase "UC-BATCH-04\nTạm dừng, tiếp tục, hủy và chạy lại dòng thất bại" as Manage
 }
 Member -- Start
 Member -- List

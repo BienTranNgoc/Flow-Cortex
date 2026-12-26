@@ -1,6 +1,36 @@
 # Video theo kịch bản cảnh (composed video)
 
-Từ một kịch bản cảnh mà thành viên đã duyệt, backend báo giá từng bước rồi chạy đúng một lượt trên engine workflow để ra một video dọc. Đây là cổng nội bộ `ComposedVideos` (`quote`, `start`) cho các module backend. Bên gọi duy nhất là thẻ kịch bản của trò chuyện, khi công tắc dưới đây bật: thành viên soạn, xem giá và bấm chạy trên thẻ ([UC-CHAT-08](../member-chat/README.md#uc-chat-08--soạn-kịch-bản-video)). Request key của lượt chạy là `chat-card:<id tin của thẻ>`. Sơ đồ Use Case và Activity của phần chạy chưa được vẽ.
+Từ một kịch bản cảnh mà thành viên đã duyệt, backend báo giá từng bước rồi chạy đúng một lượt trên engine workflow để ra một video dọc (9:16, 720 × 1280). Đây là cổng nội bộ `ComposedVideos` (`quote`, `start`) cho các module backend; bên gọi duy nhất là thẻ kịch bản của trò chuyện khi công tắc bật ([UC-CHAT-08](../member-chat/README.md#uc-chat-08--soạn-kịch-bản-video)), với request key `chat-card:<id tin của thẻ>`.
+
+## UC-COMP-01 — Báo giá kịch bản cảnh
+
+- **Tác nhân** — Thành viên đã đăng nhập (thông qua thẻ kịch bản trong trò chuyện).
+- **Điều kiện trước** — Ba công tắc `FLOWCORTEX_COMPOSED_VIDEO_ENABLED`, chạy workflow và bộ xử lý media đều đang bật; model ảnh cấu hình hỗ trợ tỉ lệ 9:16.
+- **Luồng chính** — Thẻ trò chuyện gửi kịch bản đã duyệt vào `ComposedVideos.quote(ownerId, plan)`. `ComposedVideoPlan.of` kiểm tra giới hạn tiêu đề, giọng đọc và 1–6 cảnh. Bộ biên dịch (`ComposedVideoCompiler`) dịch kịch bản thành danh sách bước (`generate_speech` nếu có giọng, `image.gen` cho cảnh mô tả bằng prompt, `still` cho từng cảnh và `concat_video` ở cuối) rồi định giá từng bước cùng tổng credit trả về `WorkflowEstimateView`.
+- **Luồng thay thế** — Nếu có bước chưa định được giá, `quote` trả về kết quả đánh dấu chưa đầy đủ (`complete = false`) để ngăn bắt đầu ở bước sau. Báo giá không lưu bản ghi, không trừ tín dụng và không đọc ảnh tải lên.
+- **Ngoại lệ** — Kịch bản ngoài giới hạn (0 hoặc > 6 cảnh, lời đọc > 300 ký tự, thiếu lời khi có giọng, cảnh có cả ảnh và prompt hoặc thiếu cả hai, ký tự điều khiển/NUL) bị từ chối `400` nêu rõ tên trường sai trước khi định giá. Một trong ba công tắc tắt trả `503`.
+- **Kết quả** — Thành viên biết trước tổng credit và chi phí từng bước khớp chính xác với lúc chạy.
+- **Kiểm thử liên quan** — [COMP-UT-01](testing.md#comp-ut-01), [COMP-UT-02](testing.md#comp-ut-02), [COMP-UT-03](testing.md#comp-ut-03), [COMP-IT-01](testing.md#comp-it-01).
+
+## UC-COMP-02 — Khởi chạy và ghép video dọc từ kịch bản đã duyệt
+
+- **Tác nhân** — Thành viên đã đăng nhập (thông qua thẻ kịch bản trong trò chuyện).
+- **Điều kiện trước** — Thành viên đã xem báo giá, đồng ý tổng `agreedCredits` và các công tắc liên quan đang bật.
+- **Luồng chính** — Thẻ trò chuyện gọi `ComposedVideos.start(ownerId, plan, agreedCredits, acknowledgeCost, requestKey)`. Backend kiểm tra tính hợp lệ kịch bản, kiểm tra request key chống lặp, đối chiếu lại tổng giá hiện tại với `agreedCredits`, áp dụng kiểm tra sẵn sàng/tín dụng, sao chép ảnh upload của thành viên vào lượt chạy và khởi tạo `WorkflowRun` dưới workflow hệ thống riêng tư `Video theo kịch bản`. Engine điều phối tuần tự/song song các bước `generate_speech` (`provider.jobs`), `image.gen` (`ImageGeneration`), `still` (`media.render.jobs`, phóng to cảnh lẻ / thu nhỏ cảnh chẵn) và `concat_video` (`media.render.jobs`, 9:16, `match_audio`) để xuất `video.mp4`.
+- **Luồng thay thế** — Gửi lại hoặc gửi đồng thời cùng chủ và cùng `requestKey` trả lại đúng lượt chạy đầu tiên mà không tạo trùng hay trừ phí thêm. Khi `audio = NONE`, lượt chạy bỏ qua bước `generate_speech` và cảnh không lời mặc định dài 5 giây.
+- **Ngoại lệ** — Tổng giá thay đổi so với `agreedCredits` hoặc bước thiếu giá bị từ chối với xung đột `COMPOSED_VIDEO_PRICE_CHANGED`; ảnh thuộc người khác hoặc đã hết hạn trả `UploadRejectedException`; thiếu credit trả `InsufficientCreditsException`; công tắc tắt trả `503`. Mọi trường hợp bị từ chối đều không tạo lượt chạy và không trừ credit. Khi bước vẽ ảnh hoặc render lỗi do hệ thống, bước đó được hoàn phí và các bước sau không bị trừ.
+- **Kết quả** — Một tệp `video.mp4` 720 × 1280 được xuất ra, ghi vào lịch sử chạy của chủ với tiêu đề kịch bản và trừ đúng tổng credit đã báo giá.
+- **Kiểm thử liên quan** — [COMP-UT-03](testing.md#comp-ut-03), [COMP-UT-04](testing.md#comp-ut-04), [COMP-UT-05](testing.md#comp-ut-05), [COMP-IT-01](testing.md#comp-it-01), [COMP-IT-02](testing.md#comp-it-02), [COMP-IT-04](testing.md#comp-it-04), [COMP-IT-05](testing.md#comp-it-05), [COMP-WK-01](testing.md#comp-wk-01), [COMP-WK-02](testing.md#comp-wk-02).
+
+## UC-COMP-03 — Thử lại bước hoặc chạy lại lượt composed video
+
+- **Tác nhân** — Thành viên là chủ lượt chạy.
+- **Điều kiện trước** — Lượt chạy composed video đã có bước lỗi hoặc đã kết thúc và thành viên muốn thử lại bước hoặc chạy lại từ một bước.
+- **Luồng chính** — Thành viên gọi thử lại bước (`POST /api/v1/runs/{runId}/steps/{stepId}/retry`) hoặc thử lại cả lượt từ một bước (`POST /api/v1/runs/{runId}/retry` với `fromStepOrder`). Với bước chuyển động (`still`) của cảnh dùng ảnh tải lên, backend luôn nạp lại đúng tệp ảnh của cảnh đó (`runs/{runId}/inputs/image_k`). Khi thử lại cả lượt từ bước ghép, các đầu ra trước đó được sao chép/tái sử dụng sang lượt mới.
+- **Luồng thay thế** — Nếu quản trị viên tắt `FLOWCORTEX_COMPOSED_VIDEO_ENABLED` sau khi lượt đã bắt đầu, lượt đang chạy và thao tác thử lại của lượt đó vẫn tiếp tục hoàn tất bình thường.
+- **Ngoại lệ** — Thành viên không phải chủ lượt chạy nhận `404`. Workflow hệ thống `Video theo kịch bản` luôn trả `404` khi truy cập/chạy/sao chép/đặt lịch trực tiếp và `409` khi quản trị viên cố sửa/xóa.
+- **Kết quả** — Bước lỗi hoặc lượt chạy được phục hồi chính xác mà không làm lệch ảnh giữa các cảnh.
+- **Kiểm thử liên quan** — [COMP-UT-06](testing.md#comp-ut-06), [COMP-IT-03](testing.md#comp-it-03).
 
 ## Công tắc và cấu hình
 
@@ -43,4 +73,35 @@ Thử lại một bước hoặc thử lại cả lượt chạy (chủ lượt 
 
 Màn hình riêng ngoài thẻ trò chuyện, clip video AI, phụ đề, nhạc nền, làm lại riêng một cảnh, lưu video thành workflow. Ảnh chuyển theo thời lượng ước lượng, không khớp từng lời đọc. Ảnh tải lên không đúng 9:16 có viền đen.
 
-[Kiểm thử](testing.md)
+## Sơ đồ use case
+
+![Use case video theo kịch bản cảnh](diagrams/images/use-case.svg)
+
+[Nguồn PlantUML](diagrams/source/use-case.puml)
+
+## Sơ đồ hoạt động
+
+![Hoạt động báo giá và chạy video theo kịch bản cảnh](diagrams/images/activity.svg)
+
+[Nguồn PlantUML](diagrams/source/activity.puml)
+
+## Sơ đồ tuần tự
+
+![Tuần tự báo giá, điều phối và ghép video theo cảnh](diagrams/images/sequence.svg)
+
+[Nguồn PlantUML](diagrams/source/sequence.puml)
+
+## Sơ đồ lớp miền
+
+![Các lớp miền của video theo kịch bản cảnh](diagrams/images/domain-class.svg)
+
+Sơ đồ mô tả hợp đồng cổng `ComposedVideos`, kịch bản đã kiểm tra hợp lệ `ComposedVideoPlan` (`Audio`, `Scene`), báo giá từng bước `WorkflowEstimateView` và lượt chạy sinh ra `RunView`. [Nguồn PlantUML](diagrams/source/domain-class.puml)
+
+## Kiểm thử
+
+Danh mục chi tiết từng ca kiểm thử Unit, Integration, Worker và Thủ công nằm tại [testing.md](testing.md):
+
+- **Unit test (backend):** [COMP-UT-01](testing.md#comp-ut-01) đến [COMP-UT-06](testing.md#comp-ut-06) (tiêu biểu: [Từ chối kịch bản không có cảnh hoặc có bảy cảnh](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/api/ComposedVideoPlanTest.java#L31)).
+- **Integration test (backend):** [COMP-IT-01](testing.md#comp-it-01) đến [COMP-IT-05](testing.md#comp-it-05).
+- **Worker test (ffmpeg thật):** [COMP-WK-01](testing.md#comp-wk-01), [COMP-WK-02](testing.md#comp-wk-02).
+- **Nghiệm thu thủ công:** [COMP-AC-01](testing.md#comp-ac-01).

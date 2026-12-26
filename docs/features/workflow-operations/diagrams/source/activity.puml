@@ -1,0 +1,36 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+|Quản trị viên|
+start
+:Mở /dashboard hoặc các trang danh sách vận hành;
+|Giao diện|
+if (Có quyền workflow.run.view?) then (Có)
+  |Quản trị viên|
+  :Chọn khoảng 7, 14 hoặc 30 ngày;
+  |Backend|
+  :Nhóm lượt chạy theo ngày (Asia/Ho_Chi_Minh)\nvà điền số 0 cho ngày không có lượt chạy;
+  :Tính tổng và từng trạng thái từ một truy vấn\n(cancelling, cancelled vào nhóm Trạng thái khác);
+  |Giao diện|
+  :Vẽ biểu đồ ngày, biểu đồ trạng thái và thẻ Tổng lượt chạy;
+else (Không)
+endif
+if (Có quyền workflow.workflow.view?) then (Có)
+  |Backend|
+  :Xếp hạng quy trình chưa xóa theo runsLast7Days\ntrước khi lấy tối đa 5 mục;
+  |Giao diện|
+  if (Tải bảng xếp hạng thành công?) then (Có)
+    :Hiển thị bảng và thanh theo số lượt chạy 7 ngày;
+  else (Lỗi)
+    :Hiển thị lỗi tải bảng xếp hạng;
+  endif
+else (Không)
+endif
+|Giao diện|
+if (Đủ số đếm yêu cầu hỗ trợ mở và báo cáo chờ duyệt theo quyền?) then (Có)
+  :Cộng và hiển thị mục Cần xử lý ngay;
+else (Thiếu số đếm)
+  :Hiển thị dấu gạch ngang;
+endif
+stop
+@enduml

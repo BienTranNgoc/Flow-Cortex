@@ -1,0 +1,53 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+actor "Thành viên" as Member
+participant "BatchStartDialog / BatchDetailPage" as UI
+participant "BatchRunsController" as Ctrl
+participant "BatchRunService" as Svc
+database "PostgreSQL" as DB
+
+== UC-BATCH-01: Bắt đầu lượt chạy hàng loạt ==
+Member -> UI : Dán dòng hoặc tải tệp và bấm Start batch
+UI -> UI : Kiểm tra batchInputRules (≤ 500 dòng, ≤ 10000 ký tự/dòng, ≤ 2M ký tự, concurrency 1..10)
+UI -> Ctrl : POST /api/v1/workflows/{id}/batches
+Ctrl -> Svc : createBatch(callerId, workflowId, request)
+Svc -> DB : Kiểm tra quyền, loại đầu vào, giới hạn 5 lô chưa xong và tín dụng
+alt Bị từ chối (400 / 402 / 404 / 409 / 422 / 503)
+  Svc --> Ctrl : ProblemDetail theo lỗi tương ứng
+  Ctrl --> UI : Trả lỗi
+  UI --> Member : Hiện thông báo theo errorMap (Run anyway nếu 402 số dư > 0)
+else Hợp lệ
+  Svc -> DB : Lưu BatchRun (running) và danh sách BatchRunRow (pending)
+  DB --> Svc : BatchRun mới
+  Svc --> Ctrl : 201 Created
+  Ctrl --> UI : batchId
+  UI --> Member : Điều hướng /runs/batches/{batchId}
+end
+
+== UC-BATCH-03: Theo dõi tiến độ bằng polling 5 giây ==
+loop Mỗi 5000 ms khi trạng thái là running hoặc paused và tab đang mở
+  UI -> Ctrl : GET /api/v1/batches/{batchId} và GET /rows?page=&size=50
+  Ctrl -> DB : Đọc BatchRun, bộ đếm trạng thái và trang BatchRunRow
+  DB --> Ctrl : Dữ liệu mới nhất
+  Ctrl --> UI : 200 OK
+  UI --> Member : Cập nhật progressbar và thông báo aria-live khi đổi số dòng xong
+end
+
+== UC-BATCH-04: Chạy lại các dòng thất bại ==
+Member -> UI : Bấm "Retry failed rows"
+UI -> Ctrl : POST /api/v1/batches/{batchId}/retry
+Ctrl -> Svc : retryFailedRows(callerId, batchId, acknowledgeRepeat)
+alt Đã chạy lại hoặc chưa xong (409) / Không có dòng lỗi (422)
+  Svc --> Ctrl : 409 / 422
+  Ctrl --> UI : Từ chối
+else Bước gửi kết quả cần xác nhận lặp
+  Svc --> Ctrl : 422 DELIVERY_REPEAT_UNCONFIRMED
+  Ctrl --> UI : Hỏi xác nhận "Send them again"
+  Member -> UI : Xác nhận gửi lại
+  UI -> Ctrl : POST /api/v1/batches/{batchId}/retry {acknowledgeRepeat: true}
+end
+Svc -> DB : Tạo BatchRun con (parentBatchId) + các BatchRunRow.retryOf(...)
+Svc --> Ctrl : 201 Created (lô mới)
+Ctrl --> UI : Điều hướng tới lô mới
+@enduml

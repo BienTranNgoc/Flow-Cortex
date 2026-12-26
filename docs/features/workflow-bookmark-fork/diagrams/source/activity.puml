@@ -3,37 +3,43 @@
 skinparam defaultFontName Arial
 |Thành viên|
 start
-:Mở danh sách hoặc trang workflow;
+:Mở danh sách hoặc trang chi tiết workflow;
 if (Thao tác?) then (Lưu / bỏ lưu)
   :Nhấn nút lưu;
   |Giao diện|
-  :Đổi trạng thái ngay (optimistic);
-  :Gửi PUT bookmark;
-  |Hệ thống|
+  :Đổi aria-pressed ngay (optimistic)\nvà chặn nhấn đúp khi đang chờ;
+  :Gửi PUT /workflows/{id}/bookmark;
+  |Backend|
   if (Workflow còn hiển thị?) then (Có)
-    :Ghi trạng thái và trả lại giá trị hiện tại;
+    :Ghi hoặc xóa workflow_bookmark (idempotent);
     |Giao diện|
     :Làm mới danh sách workflow;
-  else (Không, 404)
+  else (404 hoặc lỗi 5xx)
     |Giao diện|
-    :Hoàn tác, báo không còn khả dụng;
-    :Bỏ workflow khỏi danh sách đệm;
+    :Hoàn tác trạng thái nút;
+    if (Lỗi là 404?) then (Có)
+      :Bỏ workflow khỏi danh sách đệm\nvà báo không còn khả dụng;
+    else (5xx / mạng)
+      :Thông báo không lưu được;
+    endif
   endif
 else (Sao chép)
   |Thành viên|
-  :Nhấn nút sao chép;
+  :Nhấn nút Sao chép;
   |Giao diện|
-  :Khóa nút và gửi POST fork;
-  |Hệ thống|
-  if (Được phép sao chép?) then (Có)
-    :Tạo bản nháp mới của thành viên;
+  :Đặt aria-busy khóa nút và gửi POST /workflows/{id}/fork;
+  |Backend|
+  if (Hợp lệ và được phép sao chép?) then (Có)
+    :Tạo bản nháp mới gắn forkedFromId\nvà tăng fork_count;
     |Giao diện|
-    :Chuyển sang trang bản nháp mới;
-  else (Không)
+    :Điều hướng tới /workflows/{id mới};
+  else (Từ chối 403 / 404 / 409 / 422 / 5xx)
     |Giao diện|
-    :Hiện thông báo theo mã lỗi\n(403, 404, 409, 422);
-    if (Lỗi làm đổi điều kiện hiển thị?) then (Có)
-      :Tải lại workflow hoặc ẩn nút;
+    :Hiển thị thông báo theo bảng lỗi;
+    if (403, 404, 409 hoặc CANNOT_FORK_OWN?) then (Có)
+      :Tải lại workflow hoặc ẩn nút Sao chép;
+    else (5xx / mạng)
+      :Giữ nút để thành viên thử lại;
     endif
   endif
 endif

@@ -1,0 +1,32 @@
+@startuml
+!pragma layout smetana
+skinparam shadowing false
+rectangle "Định nghĩa workflow" {
+  rectangle "DRAFT" as D
+  rectangle "PUBLISHED" as P
+  D --> P : Xuất bản
+}
+rectangle "Lượt chạy" {
+  rectangle "RUNNING" as R
+  rectangle "WAITING_APPROVAL" as A
+  rectangle "CANCELLING" as C
+  rectangle "CANCELLED" as X
+  rectangle "ERROR" as E
+  rectangle "COMPLETED" as F
+  R --> A : Cần duyệt
+  A --> R : Tiếp tục
+  R --> C : Yêu cầu hủy
+  C --> X : Kết thúc hủy
+  R --> E : Lỗi kết thúc
+  R --> F : Hoàn tất
+}
+rectangle "Kết quả job media" {
+  rectangle "Đã gửi" as J
+  rectangle "completed" as Y
+  rectangle "error" as N
+  J --> Y : Có kết quả
+  J --> N : Báo lỗi
+}
+P ..> R : Khởi chạy
+R ..> J : Bước cần worker
+@enduml

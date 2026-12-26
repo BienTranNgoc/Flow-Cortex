@@ -1,0 +1,38 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+|Thành viên|
+start
+if (Chọn khu vực làm việc?) then (Tải tệp vào Kho)
+  :Chọn hoặc kéo thả tệp tại /assets;
+  |Giao diện|
+  if (Định dạng và dung lượng tệp hợp lệ?) then (Không)
+    :Báo lý do từ chối trước khi gửi;
+    stop
+  endif
+  :Xin URL PUT đã ký (POST /api/v1/assets/uploads)\nvà tải tệp trực tiếp lên kho đối tượng;
+  :Gọi POST /api/v1/assets (uploadId, fileName);
+  |Backend|
+  if (Nội dung khớp đuôi, không mật khẩu Office\nvà trong hạn mức 5 GB của space?) then (Không)
+    :Từ chối 400/409 asset.uploadQuotaExceeded,\nkhông để lại dòng hỏng;
+    stop
+  endif
+  :Ghi space_asset (source=library)\nvà phát sự kiện nền giữ tệp (LibraryFileKept);
+  |Thành viên|
+  :Xem tệp trong Kho và thanh dung lượng mới;
+  stop
+elseif (Quản lý Thực thể) then (Thực thể)
+  |Thành viên|
+  :Lọc theo loại/thẻ/danh mục tại /entities\nvà tạo, sửa hoặc chuyển thùng rác;
+  stop
+else (Trò chuyện AI)
+  |Thành viên|
+  :Mở hội thoại mới hoặc qua URL /chat/:id;
+  |Backend|
+  :Kiểm tra chủ sở hữu và trả tiêu đề, ghim, thư mục;
+  |Thành viên|
+  :Trao đổi với Nodi và xác nhận quy trình gợi ý nếu có;
+  stop
+endif
+@enduml

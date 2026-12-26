@@ -1,114 +1,173 @@
 # Trò chuyện: sửa tin, hàng đợi, nháp, đánh giá, chỉ dẫn, ghi nhớ, lượt chạy và kịch bản video
 
-Trong một cuộc trò chuyện (`/chat/:conversationId`), thành viên sửa tin đã gửi để hỏi lại từ đó, viết tiếp trong lúc trợ lý đang trả lời, giữ nháp đang soạn, chấm điểm câu trả lời, theo dõi lượt chạy và chạy lại bước lỗi. Ở `/chat/profile` họ xem mọi thứ Nodi biết về mình và viết chỉ dẫn riêng; ở `/chat/memory` họ quản lý những điều Nodi nhớ. Các thao tác này không có cờ riêng: chúng theo công tắc trò chuyện sẵn có (`flowcortex.chat.enabled` và công tắc trong trang quản trị). Đánh giá vẫn dùng được khi việc gửi tin đang tạm tắt.
-
-![Use case](diagrams/images/use-case.svg)
-
-[Nguồn PlantUML](diagrams/source/use-case.puml)
+Trong một cuộc trò chuyện (`/chat/:conversationId`), thành viên sửa tin đã gửi để hỏi lại từ đó, viết tiếp trong lúc trợ lý đang trả lời, giữ nháp đang soạn, chấm điểm câu trả lời, theo dõi lượt chạy, chạy lại bước lỗi và soạn kịch bản video. Ở `/chat/profile` họ xem mọi thứ Nodi biết về mình và viết chỉ dẫn riêng; ở `/chat/memory` họ quản lý những điều Nodi nhớ. Các thao tác này không có cờ riêng (ngoại trừ công tắc ghi nhớ, công tắc video theo kịch bản và công tắc nhật ký quản trị): chúng theo công tắc trò chuyện sẵn có (`flowcortex.chat.enabled` và công tắc trong trang quản trị). Đánh giá vẫn dùng được khi việc gửi tin đang tạm tắt.
 
 ## UC-CHAT-01 — Đánh giá câu trả lời
 
-- **Tác nhân** — Chủ cuộc trò chuyện. Cuộc trò chuyện của người khác trả `404`.
-- **Luồng chính** — Nút "Câu trả lời tốt" hoặc "Câu trả lời chưa tốt" dưới một câu trả lời đã xong hoặc đã dừng lưu ngay (`PUT .../messages/{messageId}/feedback`). Sau đó thành viên có thể thêm lý do, tối đa 500 ký tự.
-- **Đổi và bỏ** — Bấm nút còn lại đổi đánh giá và bỏ lý do cũ. Bấm lại nút đang chọn xóa đánh giá (`DELETE`, gọi lặp lại vẫn trả `204`). Mỗi thành viên có đúng một đánh giá cho mỗi tin.
-- **Từ chối** — `409` `chat-message-not-rateable` khi tin không phải câu trả lời dạng văn bản, chưa xong, bị lỗi hoặc đã bị thay thế.
-- **Phạm vi** — Quản trị viên chỉ thấy đánh giá khi đọc một cuộc trò chuyện theo [UC-CHAT-07](#uc-chat-07--quản-trị-viên-đọc-cuộc-trò-chuyện-có-kiểm-soát); chưa có báo cáo tổng hợp đánh giá.
+- **Tác nhân** — Thành viên là chủ cuộc trò chuyện.
+- **Điều kiện trước** — Thành viên đã đăng nhập, là chủ cuộc trò chuyện và câu trả lời dạng văn bản của trợ lý đã hoàn tất (`done`) hoặc đã dừng (`stopped`). Đánh giá vẫn hoạt động ngay cả khi gửi tin nhắn tạm tắt.
+- **Luồng chính** — Thành viên bấm "Câu trả lời tốt" (`up`) hoặc "Câu trả lời chưa tốt" (`down`) dưới câu trả lời. Giao diện lưu ngay qua `PUT .../messages/{messageId}/feedback`, sau đó cho phép bổ sung lý do (tối đa 500 ký tự, tự cắt khoảng trắng đầu/cuối).
+- **Luồng thay thế** — Bấm nút đánh giá còn lại sẽ đổi `verdict` và xóa lý do cũ. Bấm lại nút đang chọn sẽ gỡ đánh giá (`DELETE`, gọi lặp lại vẫn trả `204`). Mỗi thành viên có đúng một đánh giá cho mỗi tin nhắn.
+- **Ngoại lệ** — Cuộc trò chuyện của người khác trả `404`. Tin không phải câu trả lời dạng văn bản, chưa xong, bị lỗi hoặc đã bị thay thế trả `409` (`chat-message-not-rateable`). Lý do dài quá 500 ký tự hoặc `verdict` không hợp lệ bị từ chối `400` đúng trường. Quản trị viên chỉ thấy đánh giá khi mở hội thoại theo [UC-CHAT-07](#uc-chat-07--quản-trị-viên-đọc-cuộc-trò-chuyện-có-kiểm-soát); chưa có báo cáo tổng hợp đánh giá.
+- **Kết quả** — Đánh giá và lý do (nếu có) được lưu bền vững trong `chat_message_feedback`.
+- **Kiểm thử liên quan** — [CHAT-UT-01](testing.md#chat-ut-01), [CHAT-IT-01](testing.md#chat-it-01), [CHAT-CT-01](testing.md#chat-ct-01).
 
 ## UC-CHAT-02 — Sửa tin đã gửi
 
-- **Luồng chính** — "Sửa" trên tin của mình mở ô soạn tại chỗ. Gửi lại (`POST .../messages/{messageId}/edit`, cần `Idempotency-Key`) lưu một tin mới, đánh dấu tin cũ và mọi tin phía sau là đã thay thế (`superseded_at`), rồi bắt đầu câu trả lời mới. Lượt sửa tính vào hạn mức như một lần gửi. Ảnh đính kèm của tin cũ được gửi lại nguyên vẹn.
-- **Tin đã thay thế** — Vẫn nằm trong cơ sở dữ liệu nhưng không xuất hiện trong luồng tin, dòng xem trước, tìm kiếm, ngữ cảnh gửi cho mô hình và phần Nodi học để ghi nhớ. Điều Nodi đã học trước lúc sửa không bị thu hồi. Lượt chạy đã bắt đầu từ một thẻ bị ẩn vẫn tiếp tục và xem được ở `/runs`.
-- **Thẻ chạy đã thay thế** — Không xác nhận, sửa hay bắt đầu được nữa (`404`), kể cả khi lượt sửa tin và lượt xác nhận diễn ra cùng lúc. Nếu lượt sửa đến sau khi việc xác nhận đã được chấp nhận, lượt chạy vẫn bắt đầu và chỉ hiện ở `/runs`.
-- **Tiêu đề** — Sửa tin đầu tiên thì tiêu đề tự đặt đổi theo nội dung mới. Tiêu đề do thành viên tự đặt được giữ nguyên.
-- **Từ chối** — `409` `chat-turn-in-progress` khi đang có câu trả lời chạy; `409` `chat-message-not-editable` khi tin là của trợ lý hoặc đã bị thay thế; `429` khi hết hạn mức. Mọi từ chối giữ nguyên luồng tin.
+- **Tác nhân** — Thành viên là chủ cuộc trò chuyện.
+- **Điều kiện trước** — Công tắc trò chuyện đang bật, không có câu trả lời nào đang phát (`streaming`), tin mục tiêu là tin của chính thành viên và chưa bị thay thế.
+- **Luồng chính** — Thành viên bấm **Sửa** trên tin của mình để mở ô soạn tại chỗ rồi gửi lại qua `POST .../messages/{messageId}/edit` kèm `Idempotency-Key`. Máy chủ lưu tin mới (giữ nguyên ảnh đính kèm của tin cũ), đánh dấu tin cũ và toàn bộ tin phía sau là đã thay thế (`superseded_at`), tính vào hạn mức như một lần gửi và bắt đầu lượt trả lời mới.
+- **Luồng thay thế** — Nếu sửa tin đầu tiên của cuộc trò chuyện, tiêu đề tự đặt sẽ đổi theo nội dung mới, còn tiêu đề thành viên tự đặt được giữ nguyên. Gửi lặp với cùng `Idempotency-Key` không tạo lượt trùng. Lượt chạy đã khởi chạy từ một thẻ bị ẩn trước lúc sửa vẫn chạy tiếp và xem được tại `/runs`.
+- **Ngoại lệ** — Đang có câu trả lời chạy trả `409` (`chat-turn-in-progress`); tin của trợ lý hoặc đã bị thay thế trả `409` (`chat-message-not-editable`); hết hạn mức trả `429`. Mọi từ chối giữ nguyên luồng tin. Hai lượt sửa đồng thời chỉ có một lượt thắng. Tin đã thay thế ẩn khỏi luồng tin, dòng xem trước, tìm kiếm, ngữ cảnh gửi mô hình và phần học ghi nhớ (không thu hồi điều đã học trước đó). Thẻ chạy đã thay thế không đọc, sửa hay xác nhận được (`404`), kể cả khi chạy đua.
+- **Kết quả** — Cuộc trò chuyện phân nhánh sạch từ tin đã sửa và sinh câu trả lời mới dựa trên ngữ cảnh mới.
+- **Kiểm thử liên quan** — [CHAT-UT-02](testing.md#chat-ut-02), [CHAT-UT-03](testing.md#chat-ut-03), [CHAT-IT-02](testing.md#chat-it-02) đến [CHAT-IT-05](testing.md#chat-it-05), [CHAT-CT-01](testing.md#chat-ct-01).
 
-## UC-CHAT-03 — Hàng đợi tin và nháp
+## UC-CHAT-03 — Quản lý hàng đợi tin và bản nháp
 
-- **Xếp hàng** — Khi trợ lý đang trả lời, nút gửi đổi thành "Xếp hàng". Hàng đợi giữ tối đa 5 tin, mỗi tin bỏ được cho tới khi bắt đầu gửi.
-- **Gửi lần lượt** — Câu trả lời xong hoặc bị dừng thì tin đầu tiên được gửi; tin kế tiếp chờ câu trả lời của tin đó.
-- **Giữ lại** — Câu trả lời lỗi, hoặc máy chủ từ chối một tin trong hàng, thì hàng đợi dừng và hiện lý do. "Gửi tiếp" gửi tin đầu tiên; thử lại câu trả lời lỗi thành công cũng cho hàng đợi chạy tiếp.
-- **Nháp** — Ô soạn giữ nháp riêng cho từng cuộc trò chuyện và cho cuộc trò chuyện mới, và xóa nháp khi gửi. Ảnh đang đính kèm không nằm trong nháp.
-- **Nơi lưu** — `sessionStorage` của thẻ trình duyệt, theo từng tài khoản: còn sau khi tải lại trang, mất khi đóng thẻ, và bị xóa khi đăng xuất hoặc đổi tài khoản. Hàng đợi chỉ gửi khi cuộc trò chuyện đang mở. Mỗi tin mang sẵn `Idempotency-Key`, nên tải lại giữa lúc gửi không tạo lượt trùng. Hàng đợi và nháp gắn với tài khoản đã tạo ra chúng: đăng xuất hoặc đổi tài khoản giữa lúc gửi thì phần còn lại không được gửi và không được lưu cho tài khoản mới.
+- **Tác nhân** — Thành viên đang mở cuộc trò chuyện.
+- **Điều kiện trước** — Thành viên đăng nhập và mở cuộc trò chuyện (hoặc màn tạo hội thoại mới).
+- **Luồng chính** —
+  - Khi trợ lý đang trả lời, nút gửi đổi thành **Xếp hàng**. Thành viên xếp tối đa 5 tin vào hàng đợi (mỗi tin gắn sẵn một `Idempotency-Key` để chống gửi trùng khi tải lại trang) và có thể bỏ từng tin cho tới lúc tin đó bắt đầu gửi.
+  - Khi câu trả lời hiện tại kết thúc (`done` hoặc `stopped`), trình duyệt tự gửi tin đầu hàng đợi và tiếp tục lần lượt khi cuộc trò chuyện đang mở.
+  - Ô soạn giữ nháp văn bản riêng cho từng cuộc trò chuyện và cho cuộc trò chuyện mới trong `sessionStorage` theo tài khoản, xóa nháp sau khi gửi (ảnh đính kèm không lưu vào nháp).
+- **Luồng thay thế** — Nếu câu trả lời bị lỗi hoặc máy chủ từ chối một tin trong hàng, hàng đợi tạm giữ lại và hiển thị lý do; thành viên có thể bấm **Gửi tiếp** hoặc thử lại câu trả lời lỗi thành công để hàng đợi tiếp tục chạy.
+- **Ngoại lệ** — Dữ liệu `sessionStorage` hỏng được đọc an toàn như trạng thái rỗng. Khi đăng xuất hoặc đổi tài khoản (kể cả giữa lúc đang gửi), toàn bộ nháp và hàng đợi của tài khoản cũ bị xóa sạch, không gửi tiếp và không lưu sang tài khoản mới.
+- **Kết quả** — Thành viên viết tiếp liền mạch mà không mất nội dung đang soạn hay tạo lượt gửi trùng lặp.
+- **Kiểm thử liên quan** — [CHAT-CT-02](testing.md#chat-ct-02), [CHAT-CT-03](testing.md#chat-ct-03), [CHAT-CT-04](testing.md#chat-ct-04), [CHAT-MT-01](testing.md#chat-mt-01).
 
-![Hoạt động](diagrams/images/activity.svg)
+## UC-CHAT-04 — Xem hồ sơ Nodi biết về mình
 
-[Nguồn PlantUML](diagrams/source/activity.puml)
-
-## UC-CHAT-04 — Nodi biết gì về bạn
-
-- **Trang** — `/chat/profile` liệt kê mọi thông tin về thành viên mà Nodi dùng khi trả lời: chỉ dẫn riêng, câu trả lời lúc bắt đầu, giai đoạn sử dụng và những điều được nhớ. Mỗi phần có chỗ sửa; giai đoạn được suy ra từ phần bắt đầu và các lần chạy nên trang chỉ dẫn tới `/runs`.
-- **Chỉ dẫn riêng** — Tối đa 1500 ký tự (`PUT /api/v1/chat/profile/instructions`), có hiệu lực từ câu trả lời tiếp theo. Lưu ô trống là xóa. Chữ gõ thêm trong lúc đang lưu được giữ lại để lưu lần sau.
-- **Điều đang dùng** — Mỗi câu trả lời chỉ dùng những điều thay đổi gần đây nhất (`flowcortex.chat.memory.facts-per-turn`, mặc định 50; API trả về ở `factsPerTurn`). Khi có nhiều hơn, trang tách riêng phần đang dùng và phần vẫn nhớ nhưng chưa dùng.
-- **Đổi tài khoản** — Khi một tài khoản khác được dùng trên cùng thẻ trình duyệt, trang này và `/chat/memory` bắt đầu lại từ đầu; chữ đang gõ và hộp xác nhận của người trước không còn.
-- **An toàn** — Chỉ dẫn vào prompt dưới dạng dữ liệu của thành viên, nằm giữa hai dấu phân cách, không phải quy tắc hệ thống. Dấu phân cách do thành viên tự gõ bị loại bỏ. Nội dung không được ghi vào log.
-- **Công tắc ghi nhớ** — Không ảnh hưởng tới chỉ dẫn và câu trả lời lúc bắt đầu, chỉ ảnh hưởng tới những điều được nhớ.
+- **Tác nhân** — Thành viên đã đăng nhập.
+- **Điều kiện trước** — Thành viên mở trang `/chat/profile`.
+- **Luồng chính** — Trang liệt kê đầy đủ dữ liệu Nodi dùng khi trả lời: chỉ dẫn riêng, câu trả lời lúc bắt đầu, giai đoạn sử dụng (suy ra từ bước bắt đầu và các lượt chạy, kèm liên kết tới `/runs`) và danh sách điều đã nhớ (tách rõ phần đang được nạp vào mỗi lượt theo `flowcortex.chat.memory.facts-per-turn`, mặc định 50, và phần vẫn nhớ nhưng chưa dùng). Thành viên có thể sửa chỉ dẫn riêng (tối đa 1.500 ký tự qua `PUT /api/v1/chat/profile/instructions`, có hiệu lực từ câu trả lời tiếp theo) hoặc sửa câu trả lời lúc bắt đầu.
+- **Luồng thay thế** — Lưu ô chỉ dẫn trống sẽ xóa chỉ dẫn riêng. Chữ gõ thêm trong lúc yêu cầu lưu đang chạy được giữ lại để lưu lần sau. Công tắc ghi nhớ không ảnh hưởng tới chỉ dẫn riêng và câu trả lời lúc bắt đầu.
+- **Ngoại lệ** — Chỉ dẫn vượt quá 1.500 ký tự bị từ chối. Dấu phân cách do thành viên tự gõ bị loại bỏ để chỉ dẫn luôn vào prompt như dữ liệu thành viên chứ không thành chỉ thị hệ thống; nội dung chỉ dẫn không được ghi log. Đổi tài khoản trên cùng tab trình duyệt sẽ xóa sạch chữ đang gõ và hộp xác nhận của tài khoản trước. Khách chưa đăng nhập bị từ chối.
+- **Kết quả** — Thành viên kiểm soát minh bạch toàn bộ hồ sơ cá nhân hóa mà trợ lý sử dụng.
+- **Kiểm thử liên quan** — [CHAT-UT-04](testing.md#chat-ut-04), [CHAT-IT-06](testing.md#chat-it-06), [CHAT-CT-05](testing.md#chat-ct-05), [CHAT-MT-01](testing.md#chat-mt-01).
 
 ## UC-CHAT-05 — Quản lý những điều Nodi nhớ
 
-Phần học chạy khi `flowcortex.chat.memory.enabled` bật (mặc định tắt). Trang `/chat/memory` xem và sửa được cả khi công tắc này tắt.
+- **Tác nhân** — Thành viên đã đăng nhập.
+- **Điều kiện trước** — Thành viên mở `/chat/memory` (xem và sửa được kể cả khi công tắc học tự động `flowcortex.chat.memory.enabled` đang tắt).
+- **Luồng chính** —
+  1. Thành viên xem các điều được nhớ nhóm theo 6 chủ đề (`brand`, `audience`, `style`, `content`, `work`, `other`).
+  2. Thành viên sửa tên (tối đa 80 ký tự), nội dung (tối đa 300 ký tự) hoặc chủ đề; mỗi lần nội dung thay đổi, bản cũ được lưu vào `chat_memory_fact_version` (giữ tối đa 20 bản gần nhất).
+  3. Thành viên có thể xem lịch sử, khôi phục một bản trước (vẫn lưu bản vừa bị thay), xóa hẳn một điều cùng mọi bản trước của nó, tải về toàn bộ dữ liệu dạng JSON (`GET /api/v1/chat/memory/export`), hoặc bật/tắt công tắc ghi nhớ của riêng mình.
+- **Luồng thay thế** — Khi học lại, Nodi chỉ điền chủ đề cho mục đang ở nhóm "Khác", không tự chuyển nhóm đã gán. Khi thành viên tắt công tắc ghi nhớ, Nodi ngừng cả học lẫn dùng (kể cả qua `MemberMemory` ở tính năng khác) nhưng vẫn giữ các mục đã có; lượt học đang chạy bị hủy kết quả và hội thoại trong thời gian tắt không bị học bù khi bật lại. Tin nhắn cũ hơn thời điểm thành viên sửa hoặc khôi phục không bao giờ ghi đè hay xóa điều đó; lượt học gặp cả tin cũ và tin mới sẽ dừng tại mốc sửa và học phần sau ở lượt kế tiếp.
+- **Ngoại lệ** — Email và số điện thoại trong nội dung bị từ chối; tên quá 80 ký tự, nội dung quá 300 ký tự hoặc chủ đề sai bị từ chối đúng trường. Truy cập mục hoặc phiên bản của thành viên khác trả `404`.
+- **Kết quả** — Bộ nhớ cá nhân của trợ lý được thành viên kiểm soát hoàn toàn kèm lịch sử phiên bản và quyền xuất/xóa dữ liệu.
+- **Kiểm thử liên quan** — [CHAT-UT-05](testing.md#chat-ut-05), [CHAT-UT-06](testing.md#chat-ut-06), [CHAT-UT-07](testing.md#chat-ut-07), [CHAT-IT-07](testing.md#chat-it-07), [CHAT-IT-08](testing.md#chat-it-08), [CHAT-CT-06](testing.md#chat-ct-06), [CHAT-MT-01](testing.md#chat-mt-01).
 
-- **Chủ đề** — Thương hiệu, khán giả, phong cách, nội dung, cách làm việc và khác. Mô hình xếp chủ đề khi học. Khi học lại, Nodi chỉ điền chủ đề cho điều đang ở nhóm "Khác", không chuyển nhóm đã có.
-- **Sửa** — Tên tối đa 80 ký tự, nội dung tối đa 300 ký tự. Email và số điện thoại bị từ chối, giống như khi Nodi tự học. Tin nhắn cũ hơn lần sửa hoặc khôi phục gần nhất không bao giờ ghi đè hay xóa điều đó, dù lượt học chạy muộn hơn; tin nhắn mới hơn vẫn có thể cập nhật. Lượt học gặp cả hai loại tin thì dừng ở thời điểm sửa và học phần sau trong lượt kế tiếp.
-- **Bản trước** — Mỗi lần nội dung thay đổi, bản cũ được giữ lại, tối đa 20 bản gần nhất. Khôi phục một bản cũng giữ lại bản vừa bị thay.
-- **Xóa** — Xóa một điều là xóa luôn mọi bản trước của nó. Các tin nhắn đã gửi trước lúc xóa không được học lại.
-- **Tải về** — `GET /api/v1/chat/memory/export` trả tệp JSON gồm mọi điều được nhớ và các bản trước.
-- **Công tắc của thành viên** — Khi tắt, Nodi ngừng học và ngừng dùng những điều đã nhớ, kể cả ở các tính năng khác đọc qua `MemberMemory`. Những điều đã có được giữ nguyên. Lượt học đang chạy bị bỏ kết quả, và những gì nói trong lúc tắt không được học lại khi bật.
-- **Quyền** — Điều hoặc bản trước của người khác trả `404`, giống như không tồn tại.
+## UC-CHAT-06 — Theo dõi lượt chạy và chạy lại bước lỗi
+
+- **Tác nhân** — Thành viên là chủ cuộc trò chuyện và lượt chạy.
+- **Điều kiện trước** — Trong luồng tin có thẻ lượt chạy được tạo từ trợ lý.
+- **Luồng chính** —
+  1. Thẻ lượt chạy hiển thị trạng thái từng bước, cập nhật thời gian thực qua sự kiện `run.updated`, kèm liên kết tới trang lượt chạy `/runs/{id}`. Với lượt đã kết thúc, thẻ chỉ hiện trạng thái tổng hợp từ một lần đọc lịch sử chung của cuộc trò chuyện và chỉ tải chi tiết bước khi bấm **Xem các bước**.
+  2. Khi có bước lỗi khắc phục được, thành viên bấm **Chạy lại bước này** để xem giá ước tính và xác nhận. Hệ thống đọc lại giá khi xác nhận rồi gọi `POST /api/v1/runs/{id}/steps/{stepId}/retry` và theo dõi tiếp trực tiếp.
+- **Luồng thay thế** — Nếu giá đổi giữa lúc chờ xác nhận, thẻ hiển thị giá mới và yêu cầu bấm xác nhận lại. Nếu thiếu credit nhưng số dư vẫn dương, thẻ cho phép chọn **Vẫn chạy** theo quy tắc xác nhận vượt số dư. Nếu không đọc được lịch sử chung, thẻ tự tải danh sách bước ngay.
+- **Ngoại lệ** — Không hiển thị nút chạy lại đối với lỗi không khắc phục được bằng chạy lại, bước chờ duyệt, lượt đã hủy và lượt Ad Video. Sửa tin phía trước làm thẻ lượt chạy phía sau biến mất khỏi luồng tin cùng mọi thao tác (nhưng lượt chạy vẫn xem được tại `/runs`).
+- **Kết quả** — Thành viên giám sát và phục hồi bước lỗi ngay trong ngữ cảnh cuộc trò chuyện.
+- **Kiểm thử liên quan** — [CHAT-CT-07](testing.md#chat-ct-07), [CHAT-CT-08](testing.md#chat-ct-08).
+
+## UC-CHAT-07 — Quản trị viên đọc cuộc trò chuyện có kiểm soát
+
+- **Tác nhân** — Quản trị viên có quyền `chat.conversation.view` (cần thêm `user.account.view_pii` nếu xem email đầy đủ; quyền chưa gán sẵn cho vai trò nào ngoại trừ quản trị tối cao).
+- **Điều kiện trước** — Cờ `FLOWCORTEX_CHAT_ADMIN_LOG_ENABLED=true` (mặc định tắt).
+- **Luồng chính** —
+  1. Quản trị viên mở **Trò chuyện > Nhật ký hội thoại** (`/chat/conversations`), tìm theo đúng email, ID thành viên hoặc ID hội thoại (gửi trong thân `POST` để không lọt vào access log; không tìm theo nội dung và không hiện tiêu đề trong danh sách kết quả).
+  2. Để mở đọc một hội thoại, quản trị viên nhập lý do từ 10 đến 500 ký tự. Backend ghi bản ghi audit `chat_conversation.read` (người đọc, chủ hội thoại, mã hội thoại, lý do) và mở bản ghi `chat_log_read` trước khi tải bất kỳ tin nhắn nào.
+  3. Nội dung trả 50 tin mỗi trang ở chế độ chỉ đọc (không có nút xuất), gắn nhãn riêng cho tin đã thay thế và đánh giá của thành viên; các trang kế tiếp dùng mã lần đọc đã ghi trong vòng 1 giờ mà không tạo dòng audit thứ hai.
+- **Luồng thay thế** — Quản trị viên thiếu `user.account.view_pii` vẫn tìm được bằng đúng email nhưng kết quả và màn hình chi tiết chỉ hiện email đã che.
+- **Ngoại lệ** — Khi cờ tắt, API trả `503` (`chat-log-disabled`) và không đọc hay ghi gì. Ghi audit thất bại trả `503` và không trả bất kỳ tin nhắn nào. Lý do ngắn hơn 10 hoặc dài hơn 500 ký tự bị chặn. Truyền email/lý do trên URL không được chấp nhận. Trang sau quá 1 giờ, sai người đọc hoặc sai hội thoại trả `404` (`chat-log-read-ended`) buộc nhập lại lý do. Chủ hội thoại, nhân viên thiếu quyền và khách đều bị từ chối.
+- **Kết quả** — Mọi lần quản trị viên xem nội dung hội thoại của thành viên đều có lý do hợp lệ, dấu vết kiểm toán bắt buộc và giới hạn thời gian đọc.
+- **Kiểm thử liên quan** — [CHAT-UT-08](testing.md#chat-ut-08), [CHAT-IT-09](testing.md#chat-it-09), [CHAT-CT-09](testing.md#chat-ct-09).
+
+## UC-CHAT-08 — Soạn kịch bản video
+
+- **Tác nhân** — Thành viên đã đăng nhập.
+- **Điều kiện trước** — `FLOWCORTEX_COMPOSED_VIDEO_ENABLED=true` (mặc định tắt), cùng công tắc workflow và media ([video theo kịch bản cảnh](../composed-video/README.md)).
+- **Luồng chính** —
+  1. Thành viên yêu cầu làm video trong cuộc trò chuyện; trợ lý gọi mô hình kịch bản (`FLOWCORTEX_CHAT_SCRIPT_MODELS`, mỗi lần gọi tối đa `FLOWCORTEX_CHAT_SCRIPT_CALL_TIMEOUT` mặc định 40 giây, tổng tối đa 120 giây gồm 1 lần sửa lỗi giới hạn) để tạo **thẻ kịch bản** (1–6 cảnh, tiêu đề 1–120 ký tự, lời tối đa 300 ký tự/cảnh, tối đa 10 ảnh, liệt kê các điều tự giả định và ghi chú giới hạn như nhạc nền/phụ đề/clip AI/khung ngang). Luồng tin hiển thị "Đang soạn kịch bản…" kể cả sau khi tải lại trang.
+  2. Thành viên sửa trực tiếp trên thẻ (tên, giọng đọc, lời, nguồn hình, mô tả ảnh, ảnh, thứ tự, thêm/xóa/khôi phục cảnh); thẻ tự lưu sau 800 ms qua `PUT .../cards/{messageId}/script` (chấp nhận cả bản chưa hoàn chỉnh). Thành viên cũng có thể nhờ trợ lý viết bản mới từ chỗ đã sửa, hoặc bấm "Để sau" / "Mở lại" (`PUT .../cards/{messageId}/parked`).
+  3. Thành viên bấm xem giá (`POST .../cards/{messageId}/price` với `revision`) để nhận tổng và giá từng bước của đúng bản đã lưu (chưa tạo lượt chạy và chưa trừ credit).
+  4. Thành viên bấm **Chạy** (`POST .../cards/{messageId}/confirm` với `revision` và `agreedCredits`). Thẻ chuyển sang `starting` để khóa sửa/gác lại, gọi `ComposedVideos.start` với `requestKey = chat-card:<messageId>` và gắn tin lượt chạy vào hội thoại; sau khi chạy, thẻ đóng băng đúng kịch bản đã chạy.
+- **Luồng thay thế** — Trợ lý chỉ hỏi lại một câu nếu hoàn toàn chưa rõ video nói về gì. Mỗi hội thoại có tối đa một thẻ kịch bản mở; thẻ cũ tự gập (và tự mở lại nguyên bản đã sửa nếu sửa tin nhắn đã nhờ đổi). Bấm chạy nhiều lần hoặc bấm lại sau khi lần bắt đầu đứt giữa chừng trả cùng một lượt chạy và không trừ credit hai lần.
+- **Ngoại lệ** — Khi công tắc tắt, trợ lý không có công cụ soạn kịch bản. Lưu/xem giá trên phiên bản cũ hoặc thẻ không còn mở trả `409` (`chat-card-changed`). Xem giá bản chưa hợp lệ trả `400` (`chat-card-invalid`); bước chưa có giá bị từ chối ở `card` không đưa tổng. Giá thay đổi khi chạy trả `409` (`chat-card-estimate-changed`) kèm giá mới; ảnh hết hạn/của người khác trả `409` (`chat-card-images-expired`) và giữ thẻ mở để đổi ảnh. Lỗi soạn kịch bản hoàn hạn mức tin và cho **Thử lại**; bấm **Dừng** không để lại thẻ nào.
+- **Kết quả** — Thành viên soạn, tinh chỉnh, biết rõ giá trước và khởi chạy đúng một lượt video dọc khớp 100% kịch bản đã duyệt trên thẻ.
+- **Kiểm thử liên quan** — [CHAT-UT-11](testing.md#chat-ut-11) đến [CHAT-UT-16](testing.md#chat-ut-16), [CHAT-IT-11](testing.md#chat-it-11), [CHAT-CT-13](testing.md#chat-ct-13) đến [CHAT-CT-16](testing.md#chat-ct-16), [CHAT-MT-02](testing.md#chat-mt-02).
+
+## UC-CHAT-09 — Chạy quy trình từ thẻ do trợ lý đề xuất
+
+- **Tác nhân** — Thành viên.
+- **Điều kiện trước** — Trợ lý đã đề xuất thẻ chạy trong cuộc trò chuyện của thành viên.
+- **Luồng chính** — Thành viên kiểm tra thông tin và ảnh trên thẻ, chọn **Chạy**. Hệ thống kiểm tra đầu vào rồi tạo lượt chạy hợp lệ.
+- **Luồng thay thế** — Nếu tin hiện tại không có ảnh, hệ thống tìm ảnh trước đó theo quy tắc bên dưới.
+- **Ngoại lệ** — Khi ảnh không đạt yêu cầu nội dung, thành viên có thể sửa và thử lại. Thẻ đã hết hạn không khởi chạy được.
+- **Kết quả** — Lượt chạy được tạo hoặc thẻ hiển thị nguyên nhân từ chối.
+- **Ca kiểm thử liên quan** — [Kiểm tra ảnh](testing.md#chat-ut-09), [lỗi trên thẻ](testing.md#chat-ct-10), [tích hợp](testing.md#chat-it-10).
+
+### Quy tắc chọn ảnh và kiểm tra thẻ
+
+- **Ảnh được dùng** — Ảnh của tin đang được trả lời; tin đó không có ảnh thì lấy ảnh của tin mới nhất có ảnh mà thành viên đã gửi trong 20 tin gần nhất mô hình nhìn thấy. Tin đã thay thế và cuộc trò chuyện khác không được dùng. Ảnh có đuôi tệp khác định dạng thật được xin tải lên với đúng đuôi theo nội dung.
+- **Số ảnh** — Ad Video nhận 1 đến 3 ảnh, quy trình ảnh khác nhận 1 đến 10. Nút **Chạy** chỉ bật khi đủ ảnh. Ảnh bị từ chối vì nội dung trả `chat-card-invalid` kèm lý do ở `attachments` và giữ nguyên trạng thái thẻ; chỉ ảnh không còn hoặc của người khác mới báo hết hạn.
+- **Ad Video MC** — Chưa bắt đầu được từ trò chuyện; trợ lý hướng dẫn sang trang quy trình. Thẻ MC đã lưu từ trước bị từ chối `409` (`chat-card-expired`) trước khi tính giá hay tạo lượt chạy.
+
+## Sơ đồ use case
+
+![Use case trò chuyện thành viên](diagrams/images/use-case.svg)
+
+[Nguồn PlantUML](diagrams/source/use-case.puml)
+
+## Sơ đồ hoạt động
+
+### Sửa tin, hàng đợi và đánh giá
+
+![Hoạt động sửa tin, hàng đợi và đánh giá](diagrams/images/activity.svg)
+
+[Nguồn PlantUML](diagrams/source/activity.puml)
+
+### Quản lý những điều Nodi nhớ
 
 ![Hoạt động ghi nhớ](diagrams/images/memory-activity.svg)
 
 [Nguồn PlantUML](diagrams/source/memory-activity.puml)
 
-## UC-CHAT-06 — Theo dõi lượt chạy và chạy lại bước lỗi
-
-- **Theo dõi** — Thẻ lượt chạy hiện trạng thái từng bước và cập nhật theo sự kiện `run.updated`. Bước lỗi hiện lý do và gợi ý xử lý. Liên kết tới trang lượt chạy luôn có.
-- **Lượt đã kết thúc** — Thẻ chỉ hiện trạng thái, lấy từ một lần đọc lịch sử chạy cho cả cuộc trò chuyện. Các bước chỉ tải khi bấm "Xem các bước". Lượt không có trong kết quả đó, hoặc khi không đọc được lịch sử, thì tải các bước ngay.
-- **Chạy lại bước** — "Chạy lại bước này" hiện giá ước tính và chờ xác nhận. Khi xác nhận, giá được đọc lại: nếu đã đổi thì thẻ hiện giá mới và chờ bấm lần nữa. Sau đó thẻ gọi `POST /api/v1/runs/{id}/steps/{stepId}/retry`. Thiếu Credit thì hiện từ chối, kèm "Vẫn chạy" nếu số dư còn dương.
-- **Khi không có nút** — Lỗi mà chạy lại không khắc phục được, bước chờ người duyệt, lượt đã hủy, và lượt Ad Video (theo cùng quy tắc với trang lượt chạy).
-- **Thẻ đã thay thế** — Sửa tin làm thẻ lượt chạy phía sau biến mất khỏi luồng tin cùng mọi thao tác của nó; lượt chạy vẫn xem được ở `/runs`.
+### Theo dõi lượt chạy và chạy lại bước lỗi
 
 ![Hoạt động lượt chạy](diagrams/images/run-activity.svg)
 
-[Nguồn PlantUML](diagrams/source/run-activity.puml) · [Kiểm thử](testing.md)
+[Nguồn PlantUML](diagrams/source/run-activity.puml)
 
-## Thẻ chạy do trợ lý đề xuất
-
-- **Ảnh được dùng** — Ảnh của tin đang được trả lời; tin đó không có ảnh thì lấy ảnh của tin mới nhất có ảnh mà thành viên đã gửi, trong 20 tin gần nhất mô hình nhìn thấy. Thành viên trả lời thêm bằng chữ không phải đính kèm lại. Tin đã thay thế và cuộc trò chuyện khác không được dùng.
-- **Số ảnh** — Ad Video nhận 1 đến 3 ảnh, quy trình ảnh khác nhận 1 đến 10. Nút "Chạy" chỉ bật khi đủ ảnh.
-- **Ad Video MC** — Chưa bắt đầu được từ trò chuyện. Trợ lý nói rõ và chỉ thành viên tới trang của quy trình. Thẻ MC đã lưu từ trước bị từ chối với `409` `chat-card-expired`, không tạo lượt chạy và không trừ Credit; "Hỏi lại" đưa thành viên về câu trả lời đó.
-
-## UC-CHAT-08 — Soạn kịch bản video
-
-Thành viên nhờ làm một video; trợ lý viết kịch bản từ lời và ảnh của họ rồi đưa ra một **thẻ kịch bản** để đọc, sửa, xem giá và chạy. Soạn kịch bản và xem giá không tạo lượt chạy và không trừ Credit; chỉ nút chạy trên thẻ mới bắt đầu lượt chạy, trợ lý không tự chạy.
-
-- **Điều kiện** — Chỉ có khi `FLOWCORTEX_COMPOSED_VIDEO_ENABLED` bật (mặc định tắt), cùng công tắc workflow và media ([video theo kịch bản cảnh](../composed-video/README.md)). Khi tắt, trợ lý không có công cụ này và trò chuyện hoạt động như cũ.
-- **Hỏi lại** — Chỉ khi chưa biết video nói về gì, và chỉ một câu. Thiếu tên, giá hay chi tiết thì vẫn soạn.
-- **Giới hạn** — 1 đến 6 cảnh, tên 1 đến 120 ký tự, lời đọc tối đa 300 ký tự mỗi cảnh, thẻ chứa tối đa 10 ảnh. Kịch bản của mô hình sai giới hạn được gọi lại một lần; vẫn sai thì báo lỗi. Cả hai lần gọi nằm trong 120 giây.
-- **Điều tự giả định** — Thẻ liệt kê những gì trợ lý tự giả định, và với video kinh doanh thêm mọi con số trong lời đọc không có trong tin của thành viên. Đây là cảnh báo, không cần đánh dấu. Mục biến mất khi lời đọc không còn chữ đó, trở lại khi chữ trở lại (ví dụ hoàn tác xoá cảnh), và theo sang bản mới nếu bản mới còn giữ chữ đó. Mã nguồn không phát hiện được thông tin bịa không phải con số, nên thẻ luôn nhắc kiểm tra giá, địa chỉ, giờ mở cửa và ưu đãi.
-- **Chưa làm được** — Nhạc nền, phụ đề, clip AI và khung ngang được ghi rõ trên thẻ khi thành viên yêu cầu; xin quá 6 cảnh cũng vậy.
-- **Sửa trên thẻ** — Tên, giọng đọc, lời, nguồn hình, mô tả ảnh, ảnh, thứ tự, thêm, xoá và khôi phục cảnh vừa xoá. Thẻ tự lưu 800 ms sau lần sửa cuối (`PUT .../cards/{messageId}/script`) và nhận cả bản chưa xong. Bản lưu dựa trên phiên bản cũ, hoặc thẻ không còn mở, bị từ chối với `409` `chat-card-changed`; không có gì bị ghi đè.
-- **Đổi bằng lời** — Trợ lý viết bản mới từ thẻ hiện tại, gồm cả chỗ thành viên đã sửa. Mỗi cuộc trò chuyện có nhiều nhất một thẻ kịch bản đang mở; thẻ cũ gập thành một dòng. Sửa chính tin đã nhờ đổi thì bản mới bị thay cùng tin đó và thẻ trước mở lại, còn nguyên chỗ đã sửa.
-- **Gác lại** — "Để sau" và "Mở lại" (`PUT .../cards/{messageId}/parked`). Mở lại một thẻ sẽ gập thẻ đang mở. Trợ lý không nhắc lại thẻ đã gác trừ khi thành viên nói tới video.
-- **Xem giá** — `POST .../cards/{messageId}/price` trả tổng và giá từng bước của đúng bản đã lưu (`revision`). Kịch bản chưa chạy được bị từ chối với `400` `chat-card-invalid`, nêu `title`, `scenes` hoặc `card`. Khi có bước chưa định được giá, cả xem giá lẫn chạy đều bị từ chối ở `card` và không đưa ra tổng nào. Thẻ không còn mở hoặc phiên bản cũ nhận `409` `chat-card-changed`.
-- **Chạy** — `POST .../cards/{messageId}/confirm` cần `revision` và `agreedCredits` (tổng thành viên đã đồng ý), và chạy từ thẻ đã lưu. Bấm nhiều lần, kể cả cùng lúc, chỉ có một lượt chạy và một tin lượt chạy. Giá đã đổi thì trả `409` `chat-card-estimate-changed` kèm giá mới. Ảnh không còn hoặc của người khác thì trả `409` `chat-card-images-expired`; thẻ vẫn mở để đổi ảnh. Thiếu Credit xử lý như thẻ chạy khác. Cả ba trường hợp không tạo lượt chạy và không trừ Credit. Trong lúc bắt đầu, thẻ được giữ (`starting`): không sửa, gác lại hay thay được, nên kịch bản trên thẻ luôn đúng với video. Nếu lần bắt đầu đứt giữa chừng, thẻ vẫn được giữ và bấm Chạy lần nữa sẽ nhận đúng lượt chạy đó, không trừ Credit hai lần.
-- **Sau khi chạy** — Thẻ giữ đúng kịch bản đã chạy, không sửa, gác lại hay bị bản mới gập được nữa. Video không lời bỏ mọi lời đọc còn ghi trên thẻ; mỗi cảnh chỉ dùng nguồn hình đang chọn.
-- **Chờ, lỗi, dừng** — Luồng tin ghi "Đang soạn kịch bản…", kể cả sau khi tải lại trang. Lỗi thì ghi rõ chưa trừ Credit, hoàn hạn mức tin và có "Thử lại". "Dừng" không để lại thẻ nào.
-- **Mô hình** — `FLOWCORTEX_CHAT_SCRIPT_MODELS` (danh sách, mô hình sau dự phòng cho mô hình trước) và `FLOWCORTEX_CHAT_SCRIPT_CALL_TIMEOUT` (mặc định 40 giây).
-- **Đủ 10 ảnh** — Thẻ nói rõ và cho bỏ ảnh đang chọn để đính kèm ảnh khác. Ảnh mới gửi trong trò chuyện thay những ảnh cũ mà không cảnh nào dùng.
-- **Ảnh xem trước** — Chỉ ảnh vừa đính trên thẻ trong lần mở trang này hiện hình; ảnh khác hiện biểu tượng và tên tệp.
+### Soạn kịch bản video
 
 ![Hoạt động soạn kịch bản video](diagrams/images/script-activity.svg)
 
-[Nguồn PlantUML](diagrams/source/script-activity.puml) · [Kiểm thử](testing.md)
+[Nguồn PlantUML](diagrams/source/script-activity.puml)
 
-## UC-CHAT-07 — Quản trị viên đọc cuộc trò chuyện có kiểm soát
+### Đọc cuộc trò chuyện có kiểm soát
 
-- **Điều kiện** — Cờ `FLOWCORTEX_CHAT_ADMIN_LOG_ENABLED` bật (mặc định tắt; khi tắt API trả `503` `chat-log-disabled`) và người gọi có quyền `chat.conversation.view`. Quyền này không được gán sẵn cho vai trò nào; vai trò quản trị tối cao có mọi quyền nên vẫn đọc được khi cờ bật.
-- **Tìm** — Trang **Trò chuyện > Nhật ký hội thoại** (`/chat/conversations`) nhận đúng email, ID thành viên hoặc ID hội thoại. Không tìm theo nội dung; kết quả không hiện tiêu đề. Người đọc thiếu quyền `user.account.view_pii` vẫn tìm được bằng đúng email nhưng chỉ thấy email đã che, cả trong kết quả lẫn khi mở hội thoại. Từ khóa tìm và lý do đọc đi trong thân `POST`, không nằm trên địa chỉ, nên không vào log truy cập của máy chủ web.
-- **Đọc** — Nhập lý do từ 10 đến 500 ký tự. Dòng audit `chat_conversation.read` (ai đọc, của ai, cuộc nào, lý do) được ghi trước; ghi lỗi thì trả `503` và không trả nội dung. Mỗi lần mở là một dòng audit.
-- **Từng trang** — Nội dung trả 50 tin mỗi trang. Trang sau cần mã của lần đọc đã ghi, đúng người đọc và đúng cuộc trò chuyện, trong vòng một giờ; thiếu một trong các điều đó trả `404` `chat-log-read-ended` và phải nhập lý do lại.
-- **Hiển thị** — Tin đã thay thế và đánh giá có nhãn riêng. Chỉ đọc, không có nút xuất.
-
-![Đọc có kiểm soát](diagrams/images/admin-log-activity.svg)
+![Hoạt động đọc có kiểm soát](diagrams/images/admin-log-activity.svg)
 
 [Nguồn PlantUML](diagrams/source/admin-log-activity.puml)
+
+## Sơ đồ tuần tự
+
+![Tuần tự sửa tin, thẻ kịch bản video và đọc nhật ký có kiểm soát](diagrams/images/sequence.svg)
+
+[Nguồn PlantUML](diagrams/source/sequence.puml)
+
+## Sơ đồ lớp miền
+
+![Các lớp miền của trò chuyện thành viên](diagrams/images/domain-class.svg)
+
+Sơ đồ mô tả tin nhắn lưu trữ (`ConversationStore.StoredMessage`), đánh giá (`ConversationStore.Feedback`), phiên đọc kiểm soát (`ConversationLog.OpenRead`), điều ghi nhớ (`MemoryFactStore.Fact`), thẻ kịch bản video (`ScriptCard` và các cảnh `ScriptCard.Scene`). [Nguồn PlantUML](diagrams/source/domain-class.puml) · [ERD](../../ERD.md#tin-nhắn-trò-chuyện-và-đánh-giá-v20261109001-v20261223300--v20261223301-v20261223400)
+
+## Kiểm thử
+
+Danh mục chi tiết từng ca kiểm thử Unit, Integration, Component và Thủ công nằm tại [testing.md](testing.md):
+
+- **Unit test (backend):** [CHAT-UT-01](testing.md#chat-ut-01) đến [CHAT-UT-16](testing.md#chat-ut-16) (tiêu biểu: [Lưu lý do đánh giá đã cắt khoảng trắng và xóa khi gỡ đánh giá](../../../backend/modules/chat/src/test/java/com/flowcortex/chat/web/MessageControllerTest.java#L74)).
+- **Integration test (backend):** [CHAT-IT-01](testing.md#chat-it-01) đến [CHAT-IT-11](testing.md#chat-it-11).
+- **Component test (frontend & admin):** [CHAT-CT-01](testing.md#chat-ct-01) đến [CHAT-CT-16](testing.md#chat-ct-16).
+- **Nghiệm thu thủ công:** [CHAT-MT-01](testing.md#chat-mt-01), [CHAT-MT-02](testing.md#chat-mt-02).

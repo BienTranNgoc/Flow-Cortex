@@ -1,0 +1,58 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+hide empty members
+
+enum WorkflowStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum WorkflowVisibility {
+  PRIVATE
+  UNLISTED
+  PUBLIC
+}
+
+enum WorkflowModerationStatus {
+  VISIBLE
+  HIDDEN
+  SUSPENDED
+}
+
+class Workflow {
+  id : UUID
+  ownerId : UUID
+  name : String
+  status : WorkflowStatus
+  visibility : WorkflowVisibility
+  moderationStatus : WorkflowModerationStatus
+  publishedVersionId : UUID
+  inputForm : String
+  allowFork : boolean
+  generateInsight : boolean
+  deletedAt : Instant
+  +rename(name)
+  +changeStatus(status)
+  +makeUnlisted(key, generatedAt, expiresAt)
+  +makeListedOrPrivate(visibility)
+  +pointTo(versionId)
+  +markDeleted()
+}
+
+class WorkflowStep {
+  id : UUID
+  workflowId : UUID
+  stepOrder : short
+  name : String
+  type : String
+  config : String
+  inputRef : String
+  +edit(name, config, inputRef)
+}
+
+Workflow "1" *-- "0..*" WorkflowStep : danh sách bước theo stepOrder
+Workflow "0..*" --> "1" WorkflowStatus : trạng thái
+Workflow "0..*" --> "1" WorkflowVisibility : chế độ hiển thị
+Workflow "0..*" --> "1" WorkflowModerationStatus : trạng thái kiểm duyệt
+@enduml

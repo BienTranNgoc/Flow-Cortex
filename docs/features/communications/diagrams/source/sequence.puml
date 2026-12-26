@@ -1,0 +1,44 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+
+actor "Thành viên" as Member
+participant "Giao diện thành viên" as UI
+participant "Backend" as API
+
+group Đọc thông báo từ chuông hoặc hộp thư
+  UI -> API : GET /api/v1/notifications/unread-count
+  API --> UI : {unreadCount}
+  UI ->> API : Mở luồng sự kiện (SSE) nhận cập nhật thời gian thực
+  Member -> UI : Mở chuông hoặc trang /notifications
+  UI -> API : GET /api/v1/notifications?page=0&size=20
+  alt Tải thành công
+    API --> UI : Danh sách thông báo, hasMore, unreadCount
+    UI --> Member : Hiển thị danh sách
+    Member -> UI : Bấm một thông báo chưa đọc
+    UI -> API : POST /api/v1/notifications/{id}/read
+    API --> UI : 204 No Content
+    opt Thông báo có trường link hợp lệ trong ứng dụng
+      UI --> Member : Đóng bảng chuông và điều hướng tới link
+    end
+  else Tải thất bại (500)
+    API --> UI : Lỗi 500
+    UI --> Member : Hiện cảnh báo và nút Thử lại
+  end
+end
+
+group Cập nhật tùy chọn nhận tin theo thứ tự
+  UI -> API : GET /api/v1/notifications/preferences
+  API --> UI : {inApp, careEmail, marketingEmail, [newFollower, postReply, postLike]}
+  Member -> UI : Chuyển công tắc (nhiều lần liên tiếp hoặc đổi tab)
+  UI -> API : PATCH /api/v1/notifications/preferences (gửi tuần tự theo hàng đợi)
+  alt Ghi thành công (200)
+    API --> UI : Cấu hình mới đã lưu
+    UI --> Member : Giữ trạng thái đồng bộ trên cả hộp thư và trang cài đặt
+  else Ghi thất bại (500)
+    API --> UI : Lỗi 500
+    UI --> Member : Báo lỗi và khôi phục giá trị đã lưu gần nhất
+  end
+end
+@enduml

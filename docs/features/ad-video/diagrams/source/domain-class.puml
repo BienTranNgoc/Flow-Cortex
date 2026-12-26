@@ -1,0 +1,132 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+hide empty members
+
+enum RunStatus {
+  RUNNING
+  WAITING_APPROVAL
+  COMPLETED
+  ERROR
+  CANCELLING
+  CANCELLED
+}
+
+enum RunStepStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  ERROR
+  SKIPPED
+}
+
+enum ReviewTaskStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+class AdVideoInput {
+  runId: UUID
+  productName: String
+  description: String
+  cta: String
+  price: String
+  promotion: String
+  aspectRatio: String
+  templateId: String
+  templateVersion: int
+  voiceGender: String
+  mcPresetId: String
+  backgroundPresetId: String
+  sceneNote: String
+  createdAt: Instant
+  --
+  copyForRun(newRunId, overrideSceneNote, now): AdVideoInput
+}
+
+class WorkflowRun {
+  id: UUID
+  workflowId: UUID
+  ownerId: UUID
+  status: RunStatus
+  input: String
+  errorMessage: String
+  requestKey: String
+  startedAt: Instant
+  finishedAt: Instant
+  feedbackVerdict: String
+  --
+  markWaitingApproval(): boolean
+  resume(): void
+  reopenWaitingApproval(): boolean
+  giveFeedback(verdict, issue, detail, at): void
+  markCompleted(now): void
+  markError(errorMessage, now): boolean
+}
+
+class RunStep {
+  id: UUID
+  runId: UUID
+  stepOrder: short
+  type: String
+  status: RunStepStatus
+  attempt: short
+  config: String
+  inputRef: String
+  output: String
+  outputs: String
+  errorCode: String
+  reusedFromStepId: UUID
+  --
+  markRunning(now, queueDeadline): void
+  recordPickup(at, leaseUntil, runDeadline, deliveryCount): void
+  extendLease(now, leaseUntil, percent, deliveryCount, runDeadlineIfUnset): void
+  markCompleted(resolvedInput, output, now, outputs): void
+  markError(resolvedInput, errorCode, errorMessage, now): void
+  resetForRegeneration(updatedConfig, updatedInput): void
+  resetToPendingForReopen(updatedConfig): void
+}
+
+class ReviewTask {
+  id: UUID
+  runId: UUID
+  runStepId: UUID
+  reviewType: String
+  status: ReviewTaskStatus
+  originalPayload: String
+  reviewedPayload: String
+  currentRevisionId: UUID
+  approvedRevisionId: UUID
+  version: Long
+  expiresAt: Instant
+  --
+  attachRevision(revisionId, expectedVersion): void
+  approveRevision(reviewerId, revisionId, expectedVersion, decisionKey, now): void
+  approve(reviewerId, updatedPayload, decisionKey, now): void
+  reject(reviewerId, decisionKey, now): void
+  reopen(newExpiresAt): void
+}
+
+class ScriptRevision {
+  id: UUID
+  runId: UUID
+  reviewTaskId: UUID
+  revisionNumber: int
+  content: String
+  createdBy: UUID
+  createdAt: Instant
+}
+
+WorkflowRun "1" *-- "0..1" AdVideoInput : đầu vào
+WorkflowRun "1" *-- "1..*" RunStep : các bước
+WorkflowRun "1" *-- "0..*" ReviewTask : tác vụ duyệt
+ReviewTask "0..1" --> "1" RunStep : dừng tại bước
+ReviewTask "1" *-- "0..*" ScriptRevision : lịch sử sửa
+RunStep "0..*" --> "0..1" RunStep : tái sử dụng từ
+
+WorkflowRun --> RunStatus
+RunStep --> RunStepStatus
+ReviewTask --> ReviewTaskStatus
+@enduml

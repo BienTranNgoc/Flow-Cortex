@@ -1,0 +1,54 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+
+actor "Thành viên" as Member
+participant "Giao diện thành viên" as UI
+participant "Backend" as API
+participant "WorkflowTrashProvider" as Provider
+database "PostgreSQL" as DB
+
+group Xóa quy trình vào Thùng rác
+  Member -> UI : Bấm Xóa quy trình
+  UI -> API : DELETE /api/v1/workflows/{id}
+  API -> DB : Đặt deleted_at, tạm dừng workflow_schedule, ghi trash_entry
+  opt Có lịch chạy của thành viên khác bị tạm dừng
+    API ->> API : Phát sự kiện NotificationRequested cho chủ lịch khác
+  end
+  API --> UI : 204 No Content
+end
+
+group Xem, khôi phục hoặc xóa vĩnh viễn trong Thùng rác
+  Member -> UI : Mở /trash (khi FLOWCORTEX_TRASH_ENABLED=true)
+  UI -> API : GET /api/v1/trash?type=workflow
+  API -> DB : Đọc trash_entry của chủ sở hữu (ẩn tên nhân viên nếu staff xóa)
+  DB --> API : Danh sách mục, counts và remainingDays
+  API --> UI : 200 Danh sách mục trong Thùng rác
+
+  alt Khôi phục mục
+    Member -> UI : Bấm Khôi phục
+    UI -> API : POST /api/v1/trash/restore ({items: [{type, id}]})
+    API -> Provider : restore(TrashItemRef)
+    Provider -> DB : Xóa deleted_at, đặt visibility = private, bỏ shareKey, giữ lịch paused
+    alt Thành công
+      Provider --> API : RestoreOutcome (thành công)
+      API --> UI : 200 Kết quả khôi phục
+    else Không còn (404) hoặc đang bận (409)
+      API --> UI : 404 / 409 Problem Detail
+    end
+  else Xóa vĩnh viễn
+    Member -> UI : Bấm Xóa vĩnh viễn và xác nhận
+    UI -> API : POST /api/v1/trash/purge ({items: [{type, id}]})
+    API -> Provider : purge(TrashItemRef)
+    Provider -> DB : Khóa mục và kiểm tra còn workflow_run đang mở không
+    alt Còn lượt chạy chưa kết thúc
+      Provider --> API : PurgeOutcome.Blocked("workflow.trash.running")
+      API --> UI : 409 Problem Detail (giữ mục trong Thùng rác)
+    else Không còn lượt chạy đang mở
+      Provider -> DB : Xóa bước, phiên bản, lịch, đánh giá; đặt purged_at nếu từng chạy hoặc xóa hẳn
+      API --> UI : 200 Đã xóa vĩnh viễn
+    end
+  end
+end
+@enduml

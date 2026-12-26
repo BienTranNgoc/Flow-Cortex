@@ -1,0 +1,38 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+|Người chạy|
+start
+if (Thao tác của bước?) then (Đọc {data:KHÓA} hoặc load_template)
+  |Backend|
+  :Tra cứu mục theo (workflow_id, key);
+  if (Mục tồn tại?) then (Không)
+    :Trả lỗi data_store_key_not_found (nêu tên khóa);
+    stop
+  else (Có)
+    if (Người chạy là chủ quy trình\nhoặc readable_by_runners = true?) then (Có)
+      :Trả nguyên vẹn chuỗi văn bản hoặc JSON gọn;
+      stop
+    else (Không)
+      :Trả cùng lỗi data_store_key_not_found\n(không lộ khóa riêng tư);
+      stop
+    endif
+  endif
+else (Ghi qua bước data_store.set)
+  |Backend|
+  if (Người chạy là chủ quy trình?) then (Không)
+    :Trả lỗi data_store_set_not_owner;
+    stop
+  else (Có)
+    :Xác định giá trị từ config.text hoặc đầu vào bước;
+    if (Có giá trị và đúng giới hạn khóa/kích thước 512 KB?) then (Không)
+      :Trả lỗi data_store_set_invalid (nêu lý do);
+      stop
+    else (Có)
+      :Khóa dòng quy trình và ghi cả giá trị\n(giữ nguyên công tắc readable_by_runners);
+      :Trả đầu ra {key, dataType, sizeBytes};
+      stop
+    endif
+  endif
+endif
+@enduml

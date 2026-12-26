@@ -6,6 +6,39 @@ Thành viên xem bốn gói tháng, mua một gói trả phí hoặc nâng lên 
 
 Phần máy chủ nằm trong `backend/modules/billing/` (gói `catalog`, `plan`, `vietqr`) và `backend/modules/credit/`. Phần giao diện nằm trong `frontend/src/features/billing/`.
 
+## UC-PLAN-01 — Xem bảng giá gói tháng và khuyến mãi
+
+- **Tác nhân** — Khách truy cập hoặc Thành viên.
+- **Điều kiện trước** — Hệ thống đã chạy migration bảng giá (`pricing_tier`, `pricing_tier_version`, `price_campaign`, `pricing_sale_price`).
+- **Luồng chính** — Người dùng mở `/billing/plans` (hoặc `/pricing` chuyển hướng về đây). Giao diện gọi `GET /api/v1/billing/plans` (tuyến công khai, luôn trả giá mới nhất kể cả khi công tắc thanh toán tắt) để hiển thị 4 gói (Miễn phí, Cơ bản, Nâng cao nổi bật, Chuyên nghiệp) với giá niêm yết gồm VAT, credit hằng tháng, bản chữ tiếng Việt/Anh và giá khuyến mãi `cycles[].sale` nếu đang có chiến dịch chạy. Thành viên đã đăng nhập cũng đọc trạng thái gói đang chạy qua `GET /api/v1/billing/plan`. Khi `credits: true` và `simulatedTopups: true`, nút «Nâng cấp» trên header/ngăn điều hướng và dải khuyến mãi (có thể đóng lưu ở `localStorage`) hiển thị mức giảm lớn nhất.
+- **Luồng thay thế** — Khi đang có gói trả phí, trang hiển thị thẻ «Gói hiện tại» (tên gói, ngày hết kỳ, số ngày còn lại, credit của gói còn lại và credit mua/tặng còn lại) và ẩn thẻ Miễn phí. Khi thanh toán chưa mở (`credits` hoặc `simulatedTopups` tắt), trang vẫn hiện giá đầy đủ nhưng nút gói trả phí ghi «Sắp mở bán» và không bấm được.
+- **Ngoại lệ** — Nếu không đọc được gói hiện tại, các lối vào xử lý như chưa có gói, còn trang gói hiện nút thử lại và chặn mua. Nếu không đọc được danh sách gói, trang báo lỗi kèm nút thử lại.
+- **Kết quả** — Người dùng so sánh đầy đủ 4 gói, giá niêm yết, giá khuyến mãi và trạng thái gói hiện tại của mình.
+- **Kiểm thử liên quan** — [PLAN-IT-01](testing.md#plan-it-01), [PLAN-IT-02](testing.md#plan-it-02), [PLAN-IT-03](testing.md#plan-it-03), [PLAN-UT-01](testing.md#plan-ut-01), [PLAN-CT-01](testing.md#plan-ct-01) đến [PLAN-CT-06](testing.md#plan-ct-06).
+
+## UC-PLAN-02 — Mua gói tháng hoặc nâng cấp gói
+
+- **Tác nhân** — Thành viên đã đăng nhập.
+- **Điều kiện trước** — `GET /api/v1/features` trả đồng thời `credits: true` và `simulatedTopups: true`.
+- **Luồng chính** —
+  1. Nếu đang ở gói Miễn phí (hoặc kỳ cũ đã hết), thành viên bấm nút gói trả phí để gọi `POST /api/v1/billing/plan-orders` (`{planId, replaceOrderId?}`) mở đơn chuyển khoản VietQR mô phỏng và chuyển tới `/billing/topups/{orderId}`.
+  2. Nếu đang có gói trả phí và chọn gói cao hơn, giao diện mở trang xác nhận `/billing/plans/upgrade/{planId}`; đơn chỉ được tạo khi thành viên bấm nút thanh toán.
+  3. Máy chủ lấy giá niêm yết hoặc giá khuyến mãi đang chạy cùng lượng credit từ catalogue tại thời điểm mở đơn và cố định cho đơn đó (không đổi nếu khuyến mãi kết thúc trước khi đơn hết hạn).
+- **Luồng thay thế** — Vì đơn mở dùng chung giữa mua gói và nạp credit, nếu thành viên đã có một đơn đang chờ thanh toán, giao diện mở hộp thoại chọn tiếp tục đơn cũ hoặc hủy đơn cũ để tạo đơn mới (`replaceOrderId`). Khi thành viên chọn gói thấp hơn gói đang chạy, giao diện chỉ mở hộp thoại giải thích, không tạo đơn.
+- **Ngoại lệ** — Gói Miễn phí, gói không tồn tại hoặc ngừng bán trả `404` (`plan_not_found`); gói đang chạy trả `409` (`plan_already_active`); gói thấp hơn trả `409` (`plan_change_not_allowed`) kèm `planId` và `endsAt`. Thành viên khác không xem được đơn gói hoặc gói của người mua.
+- **Kết quả** — Một đơn `plan_purchase` ở trạng thái `pending` được tạo với mức giá và credit đã khóa theo catalogue.
+- **Kiểm thử liên quan** — [PLAN-IT-04](testing.md#plan-it-04), [PLAN-CT-07](testing.md#plan-ct-07).
+
+## UC-PLAN-03 — Kích hoạt kỳ gói và cấp bù credit khi thanh toán hoàn tất
+
+- **Tác nhân** — Thành viên (xem kết quả), Cổng thanh toán mô phỏng (gửi xác nhận thanh toán) và Bộ đối soát định kỳ (`credit.plan-credit-reconcile`).
+- **Điều kiện trước** — Đơn `plan_purchase` đã được thanh toán thành công qua luồng VietQR mô phỏng.
+- **Luồng chính** — Khi đơn chuyển sang `succeeded`, hệ thống kích hoạt kỳ gói mới kéo dài đúng 1 tháng lịch theo giờ Việt Nam (`Asia/Ho_Chi_Minh`, tháng ngắn lấy ngày cuối tháng). Nếu là nâng cấp, kỳ cũ kết thúc sớm ngay (`ended_early_at`), và sự kiện sau commit kích hoạt `PlanCredits.grant` cộng credit gói mới vào ví (`PLAN`), chuyển tiếp phần `plan_balance` chưa dùng tối đa bằng credit của gói mới và ghi `EXPIRY` cho phần vượt trần hoặc phần kỳ cũ hết hạn. Màn hình `/billing/topups/{orderId}` chỉ báo «đã kích hoạt» sau khi kỳ đang chạy và credit đã vào ví.
+- **Luồng thay thế** — Nếu sự kiện cấp credit bị lỡ sau khi hết số lần thử lại, job `credit.plan-credit-reconcile` chạy mỗi 5 phút lấy tối đa 200 kỳ đã bắt đầu quá 2 phút mà `credited_at IS NULL` (cũ nhất trước) để cấp bù đúng một lần. Đơn hết hạn nhưng nhận tiền muộn vẫn kích hoạt gói nếu lúc đó chưa có gói nào đang chạy.
+- **Ngoại lệ** — Nếu tiền đến khi thành viên đã có gói cùng bậc hoặc cao hơn đang chạy (hoặc hai giao dịch đến đồng thời), hệ thống ghi nhận khoản đã trả và đưa vào [danh sách cần kiểm tra](../credit-topup/README.md#khoản-cần-kiểm-tra) với lý do `plan_not_applicable`, không thay đổi gói hay credit. Đơn gói không hoàn tiền được. Kỳ cấp bù tiếp tục lỗi giữ nguyên trạng thái chờ và ghi log `plan_reconcile_failed`.
+- **Kết quả** — Thành viên có đúng một kỳ gói đang chạy và số dư `plan_balance` được cấp nguyên tử, chống lặp.
+- **Kiểm thử liên quan** — [PLAN-IT-05](testing.md#plan-it-05), [PLAN-UT-02](testing.md#plan-ut-02), [PLAN-CT-08](testing.md#plan-ct-08).
+
 ## Khi nào hiện ra
 
 Trang gói luôn hiện giá; địa chỉ `/pricing` dẫn về trang này. Mua gói, nút «Nâng cấp», dải khuyến mãi và liên kết ở lời từ chối chỉ có khi [màn hình nạp credit](../credit-topup/README.md#bật-tính-năng) dùng được, tức `GET /api/v1/features` trả cả `credits: true` và `simulatedTopups: true`. Không có công tắc riêng. Ở nơi khác (kể cả production) trang gói báo chưa mở thanh toán, nút của các gói trả phí ghi «Sắp mở bán» và không bấm được.
@@ -58,4 +91,37 @@ Chưa có màn hình quản trị; chiến dịch mới được thêm bằng mi
 
 Không đọc được gói hiện tại thì các lối vào xử lý như thành viên chưa có gói, còn trang gói và trang nạp có nút thử lại và không cho mua. Gói nổi bật chỉ nói rẻ hơn mỗi credit so với gói Cơ bản khi điều đó đúng ở giá đang hiện.
 
-Ca kiểm thử: [testing.md](testing.md). Dữ liệu: [giá khuyến mãi](../../ERD.md#giá-khuyến-mãi-của-gói-tháng-v20261223060), [kỳ gói](../../ERD.md#mua-và-nâng-cấp-gói-tháng-v20261223730).
+Dữ liệu: [giá khuyến mãi](../../ERD.md#giá-khuyến-mãi-của-gói-tháng-v20261223060), [kỳ gói](../../ERD.md#mua-và-nâng-cấp-gói-tháng-v20261223960).
+
+## Sơ đồ use case
+
+![Use case bảng giá và mua gói tháng](diagrams/images/use-case.svg)
+
+[Nguồn PlantUML](diagrams/source/use-case.puml)
+
+## Sơ đồ hoạt động
+
+![Hoạt động chọn, mua và kích hoạt gói tháng](diagrams/images/activity.svg)
+
+[Nguồn PlantUML](diagrams/source/activity.puml)
+
+## Sơ đồ tuần tự
+
+![Tuần tự mua, nâng cấp gói và cấp credit](diagrams/images/sequence.svg)
+
+[Nguồn PlantUML](diagrams/source/sequence.puml)
+
+## Sơ đồ lớp miền
+
+![Các lớp miền của bảng giá và kỳ gói tháng](diagrams/images/domain-class.svg)
+
+Sơ đồ mô tả quan hệ giữa gói (`CatalogueReader.PlanRow`), chu kỳ giá (`CatalogueReader.CycleRow`), giá khuyến mãi (`CatalogueReader.SaleRow`), sự kiện chuyển trạng thái thanh toán (`PaymentStatusChangedEvent`), kỳ gói đã kích hoạt (`StartedPlans.StartedPlan`) và bản ghi cấp credit gói (`PlanCreditRepository.Grant`). [Nguồn PlantUML](diagrams/source/domain-class.puml) · [ERD](../../ERD.md#mua-và-nâng-cấp-gói-tháng-v20261223960)
+
+## Kiểm thử
+
+Danh mục chi tiết từng ca kiểm thử Unit, Component, Integration và Thủ công nằm tại [testing.md](testing.md):
+
+- **Unit test (backend):** [PLAN-UT-01](testing.md#plan-ut-01), [PLAN-UT-02](testing.md#plan-ut-02).
+- **Component test (frontend):** [PLAN-CT-01](testing.md#plan-ct-01) đến [PLAN-CT-08](testing.md#plan-ct-08).
+- **Integration test (backend):** [PLAN-IT-01](testing.md#plan-it-01) đến [PLAN-IT-05](testing.md#plan-it-05).
+- **Nghiệm thu thủ công:** [PLAN-MT-01](testing.md#plan-mt-01).

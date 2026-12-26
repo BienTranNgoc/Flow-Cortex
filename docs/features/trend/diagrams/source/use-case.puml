@@ -1,0 +1,25 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+left to right direction
+
+actor "Nhân viên nội dung\n(chỉ xem)" as Viewer
+actor "Quản trị viên nội dung" as Manager
+
+Manager -up-|> Viewer
+
+rectangle "Danh mục và thẻ xu hướng" {
+  usecase "UC-TREND-01\nXem danh mục và thẻ xu hướng" as ViewTaxonomy
+  usecase "UC-TREND-02\nTạo, ẩn hoặc xóa danh mục xu hướng" as ManageCategory
+  usecase "UC-TREND-03\nTạo, xóa và sắp xếp thứ tự thẻ xu hướng" as ManageTag
+  usecase "Sắp xếp lại thứ tự hiển thị danh mục" as ReorderCategory
+}
+
+Viewer -- ViewTaxonomy
+Manager -- ManageCategory
+Manager -- ManageTag
+Manager -- ReorderCategory
+
+ReorderCategory ..> ManageCategory : <<extend>>
+@enduml

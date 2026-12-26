@@ -1,0 +1,50 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+actor "Thành viên" as Member
+participant "SegmentReview (UI)" as UI
+participant "Workflow Engine" as Engine
+participant "TranslateStepExecutor" as Trans
+participant "ReviewTaskService\n& ReviewedSegments" as Rev
+participant "TtsStepExecutor" as Tts
+participant "LlmSlots (LLM / TTS)" as LLM
+participant "MediaJobs (Storage)" as Media
+
+== UC-VT-01: Dịch lời thoại ==
+Engine -> Trans : Thực thi bước translate (segments)
+Trans -> LLM : Yêu cầu dịch tiếng Trung sang tiếng Việt (DubSlots.TRANSLATE)
+LLM --> Trans : Danh sách {index, vi}
+opt Sai số dòng hoặc vượt giới hạn ký tự
+  Trans -> LLM : Yêu cầu dịch lại lần hai nêu rõ dòng lỗi
+  LLM --> Trans : Danh sách lần hai (hoặc lỗi)
+end
+alt Vẫn không hợp lệ hoặc từ chối quota
+  Trans --> Engine : translation_invalid / provider_quota_exceeded
+else Hợp lệ
+  Trans --> Engine : Đoạn thoại đã dịch
+  Engine -> Rev : Mở tác vụ APPROVAL_CHECKPOINT
+end
+
+== UC-VT-02: Duyệt và chỉnh sửa ==
+Member -> UI : Xem video gốc, chỉnh sửa phần vi và bấm Duyệt
+UI -> Rev : Gửi quyết định duyệt (reviewedPayload)
+Rev -> Rev : PickOptions.detect() & ReviewedSegments.approved()
+alt Vi phạm (pickedOption, đổi trường cố định, quá 2x giới hạn)
+  Rev --> UI : 422 Unprocessable Entity (giữ trạng thái pending)
+  UI --> Member : Hiển thị lỗi tại dòng tương ứng
+else Hợp lệ
+  Rev --> Engine : Danh sách đoạn thoại có cờ edited từ máy chủ
+end
+
+== UC-VT-03: Tổng hợp giọng nói ==
+Engine -> Tts : Thực thi bước tts (segments đã duyệt)
+opt Có câu chưa sửa quá dài
+  Tts -> LLM : Rút gọn các câu edited = false
+  LLM --> Tts : Câu đã rút gọn
+end
+Tts -> LLM : Tổng hợp giọng nói các câu không rỗng (DubSlots.SPEECH)
+LLM --> Tts : Dữ liệu âm thanh
+Tts -> Media : Lưu voice.wav và voice-manifest.json
+Media --> Tts : Tham chiếu tệp đã lưu
+Tts --> Engine : Hoàn tất bước tts
+@enduml

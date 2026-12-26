@@ -14,7 +14,7 @@ endif
 :Nhập mật khẩu, xác nhận;
 |Hệ thống|
 if (Mật khẩu đúng?) then (Không)
-  :Từ chối, không gửi điều chỉnh;
+  :Từ chối 422, không gửi điều chỉnh;
   stop
 endif
 :Cấp bằng chứng dùng một lần;
@@ -22,22 +22,26 @@ if (Có quyền và thành viên\nthuộc phạm vi?) then (Không)
   :Trả 403 hoặc 404;
   stop
 endif
+if (Tài khoản đã xác nhận email?) then (Không)
+  :Trả 422 CREDIT_ADJUSTMENT_UNCONFIRMED;
+  stop
+endif
 if (Khóa lặp lại đã dùng?) then (Cùng nội dung)
   :Trả lại kết quả lần đầu;
   stop
 elseif (Khóa dùng cho nội dung khác?) then (Có)
-  :Trả 409;
+  :Trả 409 IDEMPOTENCY_KEY_REUSED;
   stop
 else (Chưa)
 endif
-:Dùng bằng chứng;
+:Tiêu thụ bằng chứng;
 :Mở giao dịch: ghi credit_adjustment,\nđổi số dư, ghi sổ cái;
 if (Số dư mới nhỏ hơn 0?) then (Có)
-  :Hủy toàn bộ giao dịch, trả 422;
+  :Hủy toàn bộ giao dịch,\ntrả 422 CREDIT_ADJUSTMENT_BELOW_ZERO;
   stop
 endif
 :Hoàn tất giao dịch,\nghi nhật ký quản trị;
 |Quản trị viên|
-:Thấy số dư mới và bút toán trong sổ;
+:Xem số dư mới và bút toán trong sổ;
 stop
 @enduml

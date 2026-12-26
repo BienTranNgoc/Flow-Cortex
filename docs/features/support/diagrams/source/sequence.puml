@@ -1,0 +1,53 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+
+actor "Nhân viên hỗ trợ" as Staff
+participant "Giao diện quản trị" as UI
+participant "Backend" as API
+database "PostgreSQL" as DB
+
+Staff -> UI : Mở /support/articles/{articleId}
+UI -> API : GET /api/v1/auth/me
+API --> UI : Quyền hiện có của nhân viên
+
+alt Chỉ có content.help_article.view
+  UI -> API : GET /api/v1/admin/support/kb/articles/{id}
+  API -> DB : Đọc bản ghi support_article
+  DB --> API : Dữ liệu bài hướng dẫn
+  API --> UI : 200 AdminSupportKbArticle
+  note over UI : Không gọi /kb/groups; hiển thị chỉ đọc
+else Có content.help_article.manage hoặc content.help_topic.view
+  par Tải bài hướng dẫn và danh sách chủ đề
+    UI -> API : GET /api/v1/admin/support/kb/articles/{id}
+    API --> UI : 200 AdminSupportKbArticle
+  else
+    UI -> API : GET /api/v1/admin/support/kb/groups
+    alt Có quyền xem chủ đề
+      API --> UI : 200 Danh sách TopicGroup
+    else Thiếu quyền (403)
+      API --> UI : 403 Forbidden (giữ bài ở chế độ chỉ đọc, ẩn trường chủ đề)
+    end
+  end
+end
+
+opt Có quyền content.help_article.manage và thực hiện lưu/công bố
+  alt Tạo hoặc cập nhật bài
+    Staff -> UI : Nhập tiêu đề, slug, chủ đề, vị trí Bắt đầu, nội dung
+    UI -> API : POST /api/v1/admin/support/kb/articles hoặc PUT .../articles/{id}
+    alt Thành công (200)
+      API -> DB : Lưu support_article và search_text chuẩn hóa
+      API --> UI : 200 AdminSupportKbArticle
+    else Trùng slug hoặc đủ 3 bài Bắt đầu (409)
+      API --> UI : 409 Problem Detail (slug-taken | featured-full)
+      UI --> Staff : Đánh dấu lỗi tại trường tương ứng
+    end
+  else Công bố bài nháp
+    Staff -> UI : Bấm Công bố (Publish)
+    UI -> API : POST /api/v1/admin/support/kb/articles/{id}/publish
+    API -> DB : Chuyển status = published, ghi published_at
+    API --> UI : 200 AdminSupportKbArticle (status = published)
+  end
+end
+@enduml

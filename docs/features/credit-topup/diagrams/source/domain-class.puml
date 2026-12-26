@@ -1,0 +1,64 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+hide empty members
+
+class "CatalogueReader.TopupRow" as TopupRow {
+  id : UUID
+  name : String
+  priceVnd : long
+  credits : long
+  sortOrder : int
+}
+
+class BankNotice {
+  transactionId : String
+  content : String
+  amountVnd : long
+  paidAt : Instant
+  parse(raw) : Optional
+  candidateCodes() : Set
+  match(ordersByCode) : Optional
+}
+
+class PaymentStatusChangedEvent {
+  transactionId : UUID
+  userId : UUID
+  kind : String
+  itemRef : String
+  amountVnd : long
+  credits : Long
+  fromStatus : String
+  toStatus : String
+  evidenceRef : String
+  changedAt : Instant
+}
+
+enum ReviewReason {
+  PAID_AFTER_CLOSE
+  PARTIAL_REFUND
+  REFUND_BEFORE_PAYMENT
+  PLAN_NOT_APPLICABLE
+  of(decision, held, stated) : Optional
+  eventKey(stated, evidenceRef) : String
+}
+
+class CreditLedgerEntry {
+  id : UUID
+  userId : UUID
+  kind : String
+  amount : long
+  createdAt : Instant
+}
+
+class CreditWallet {
+  userId : UUID
+  balance : long
+}
+
+TopupRow "1" ..> "0..*" PaymentStatusChangedEvent : tạo đơn nạp
+BankNotice "0..*" ..> "0..1" PaymentStatusChangedEvent : kích hoạt tất toán
+PaymentStatusChangedEvent "1" ..> "0..1" CreditLedgerEntry : ghi bút toán topup
+PaymentStatusChangedEvent "1" ..> "0..*" ReviewReason : gắn lý do rà soát nếu ngoại lệ
+CreditWallet "1" -- "0..*" CreditLedgerEntry : cộng số dư ví
+@enduml

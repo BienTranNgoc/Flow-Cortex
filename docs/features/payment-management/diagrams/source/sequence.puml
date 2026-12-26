@@ -1,0 +1,53 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+actor "Quản trị viên" as Admin
+participant "Giao diện Admin" as UI
+participant "Billing Admin API" as API
+database "PostgreSQL" as DB
+
+== UC-PAY-01: Rà soát thanh toán ==
+Admin -> UI : Mở /payment-reviews
+UI -> API : GET /api/v1/admin/payment-reviews?page=0&size=25
+alt Thiếu quyền payment.review.view
+  API --> UI : 403 Forbidden
+  UI --> Admin : Báo không có quyền truy cập
+else Lỗi máy chủ
+  API --> UI : 500 Internal Server Error
+  UI --> Admin : Hiện thông báo lỗi và nút Thử lại
+else Hợp lệ
+  API -> DB : Đọc các khoản chờ rà soát (mới nhất trước)
+  DB --> API : Trang PaymentReview (lý do, số tiền, orderRef)
+  API --> UI : 200 OK
+  UI --> Admin : Hiển thị bảng rà soát và liên kết ví (nếu có quyền)
+end
+
+== UC-PAY-02: Cập nhật cấu hình thanh toán ==
+Admin -> UI : Mở /payment-settings
+UI -> API : GET /api/v1/admin/payment-settings
+API -> DB : Đọc khóa cấu hình hiện hành
+DB --> API : Danh sách PaymentSettingView
+API --> UI : 200 OK
+Admin -> UI : Sửa khóa cấu hình và bấm Lưu
+opt Khóa đánh dấu dangerous = true
+  UI --> Admin : Mở ReasonDialog yêu cầu lý do
+  Admin -> UI : Nhập lý do và xác nhận
+end
+UI -> API : PUT /api/v1/admin/payment-settings/{key}
+alt Thiếu quyền hoặc giá trị sai
+  API --> UI : 403 Forbidden / 400 Bad Request / 404 Not Found
+  UI --> Admin : Hoàn tác giá trị nháp và báo lỗi
+else Hợp lệ
+  API -> DB : Lưu giá trị mới và ghi bản ghi lịch sử
+  DB --> API : PaymentSettingView đã cập nhật
+  API --> UI : 200 OK
+  UI --> Admin : Hiển thị giá trị mới
+end
+opt Xem lịch sử thay đổi
+  Admin -> UI : Mở tab Lịch sử
+  UI -> API : GET /api/v1/admin/payment-settings/history
+  API -> DB : Truy vấn thay đổi cấu hình theo khóa và trang
+  DB --> API : PageViewPaymentSettingChangeView
+  API --> UI : 200 OK
+end
+@enduml

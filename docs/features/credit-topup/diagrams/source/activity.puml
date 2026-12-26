@@ -6,15 +6,19 @@ start
 :Chọn một gói nạp;
 |Máy chủ|
 if (Khu vực bị chặn (chế độ enforce)?) then (Có)
-  :403, không mở đơn;
+  :Trả HTTP 403, không mở đơn;
   stop
 endif
 if (Mô phỏng đang bật?) then (Tắt)
-  :503 feature.turnedOff;
+  :Trả HTTP 503 feature.turnedOff;
+  stop
+endif
+if (Đang có gói trả phí hoạt động?) then (Không)
+  :Trả HTTP 409 topup_requires_active_plan;
   stop
 endif
 if (Gói đang bán?) then (Không)
-  :404 topup_package_not_found;
+  :Trả HTTP 404 topup_package_not_found;
   stop
 endif
 :Đơn pending đã quá hạn thì ghi expired;
@@ -25,22 +29,22 @@ else (Có)
     :Trả lại đơn đang mở;
   else (Khác gói)
     if (replaceOrderId đúng đơn đang mở?) then (Không)
-      :409 open_order_exists;
+      :Trả HTTP 409 open_order_exists;
       |Thành viên|
       :Chọn tiếp tục đơn cũ hoặc tạo đơn mới;
       stop
     else (Có)
       |Máy chủ|
-      :Trong một giao dịch: đơn cũ expired,\nmở đơn mới;
+      :Đánh dấu đơn cũ expired và trong cùng giao dịch,\nmở đơn mới;
     endif
   endif
 endif
 |Thành viên|
-:Xem mã VietQR (màn hình hỏi lại đơn mỗi 3 giây);
+:Xem mã VietQR (màn hình hỏi lại đơn định kỳ);
 :Chọn một kiểu thông báo mô phỏng và gửi;
 |Máy chủ|
 if (resend_last mà đơn chưa có thông báo?) then (Có)
-  :409 no_notice_to_resend;
+  :Trả HTTP 409 no_notice_to_resend;
   stop
 endif
 :Nhận thông báo và tìm mã chuyển khoản\ntrong nội dung;
@@ -49,20 +53,20 @@ if (Khớp đúng một đơn?) then (Không)
   stop
 endif
 if (Mã giao dịch ngân hàng đã nhận trước đó?) then (Có)
-  :outcome already_processed;
+  :Trả kết quả already_processed;
   stop
 endif
 :Lưu dòng accepted vào hộp thư đến,\nsổ thanh toán áp dụng ngay;
 if (Số tiền đúng bằng số tiền của đơn?) then (Không)
-  :outcome amount_mismatch,\nđơn vẫn trả được;
+  :Trả kết quả amount_mismatch,\nđơn vẫn trả được;
   stop
 endif
 if (Đơn đã thanh toán?) then (Có)
-  :outcome already_paid, không cộng thêm;
+  :Trả kết quả already_paid, không cộng thêm;
   stop
 endif
 :Đơn succeeded (kể cả đơn đã hết hạn\nhoặc đã bị thay: đánh dấu trả muộn);
-:Sau khi commit, sự kiện cộng credit\nvào ví đúng một lần;
+:Cộng credit sau khi commit\nvào ví đúng một lần;
 |Thành viên|
 :Màn hình báo hoàn tất khi credit đã vào ví;
 stop

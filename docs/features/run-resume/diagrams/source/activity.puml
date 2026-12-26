@@ -1,0 +1,62 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+|Chủ lượt chạy|
+start
+if (Chọn phạm vi phục hồi?) then (Thao tác trên một bước)
+  :Chọn Thử lại, Đặt lại hoặc Thực thi\ntrên bước lỗi / bước pending kế tiếp;
+  |Giao diện|
+  :Khóa các nút hành động (aria-busy);
+  |Backend|
+  :Kiểm tra chủ sở hữu và tính hợp lệ trạng thái bước/lượt;
+  if (Trạng thái hợp lệ?) then (Không)
+    :Trả 404/409 kèm mã code máy đọc được;
+    |Giao diện|
+    :Hiển thị thông báo theo bảng lỗi (S5-1..S5-19)\nvà đồng bộ lại lượt chạy nếu cần;
+    stop
+  endif
+  if (Thao tác là Đặt lại?) then (Có)
+    |Backend|
+    :Đưa bước về pending (giữ lượt ở error,\nkhông kiểm tra tín dụng);
+  else (Thử lại hoặc Thực thi)
+    if (Cờ tín dụng bật?) then (Có)
+      :Gọi RunStartGuards.checkDefs cho bước;
+      if (Đủ số dư?) then (Không)
+        if (Số dư > 0?) then (Có)
+          :Trả 402 kèm số thiếu;
+          |Chủ lượt chạy|
+          if (Bấm "Run anyway"?) then (Có)
+            :Gửi lại kèm acknowledgeCost = true;
+            |Backend|
+          else (Không)
+            stop
+          endif
+        else (Số dư <= 0)
+          |Backend|
+          :Trả 402 INSUFFICIENT_CREDITS\n(kể cả khi gửi acknowledgeCost);
+          |Giao diện|
+          :Hiện liên kết nạp tín dụng tới /profile;
+          stop
+        endif
+      endif
+    endif
+    :Xếp bước lại hàng đợi (attempt + 1 nếu Thử lại)\nvà mở lại lượt sang running;
+  endif
+  |Giao diện|
+  :Cập nhật bộ nhớ đệm ['runs', id] và làm mới số dư;
+  stop
+else (Thử lại cả lượt chạy)
+  |Chủ lượt chạy|
+  :Chọn bước bắt đầu trong "From step" và bấm Retry run;
+  |Backend|
+  if (Lượt đã kết thúc, không phải Ad Video\nvà fromStepOrder hợp lệ?) then (Không)
+    :Trả 409 workflow.run.notFinished\nhoặc 422 WORKFLOW_RETRY_FROM_INVALID;
+    stop
+  endif
+  :Tạo lượt chạy mới tái sử dụng các bước trước đã hoàn tất;
+  |Chủ lượt chạy|
+  :Chuyển tới /workflows/{id}/runs/{newId};
+  stop
+endif
+@enduml

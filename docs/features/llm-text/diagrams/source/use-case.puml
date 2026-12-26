@@ -1,0 +1,21 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+left to right direction
+actor "Thành viên" as Member
+actor "Quản trị viên" as Admin
+actor "Nhà cung cấp LLM" as Provider
+rectangle "Bước sinh văn bản llm.text" {
+  usecase "UC-LLMTEXT-01\nCấu hình bước llm.text và ghim model/tier" as Config
+  usecase "UC-LLMTEXT-02\nKiểm tra định tuyến và ước lượng tín dụng" as Guard
+  usecase "UC-LLMTEXT-03\nThực thi sinh văn bản/JSON và trừ phí token" as Execute
+  usecase "Quản trị danh mục model và giá TextPrices" as CatalogAdmin
+}
+Member -- Config
+Member -- Guard
+Member -- Execute
+Execute ..> Guard : <<include>>
+Execute -- Provider
+Admin -- CatalogAdmin
+@enduml

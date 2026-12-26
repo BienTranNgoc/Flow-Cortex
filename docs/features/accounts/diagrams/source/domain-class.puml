@@ -1,0 +1,67 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+hide empty members
+
+class AppUser {
+  id : UUID
+  ownerId : UUID
+  email : String
+  name : String
+  firstName : String
+  lastName : String
+  username : String
+  usernameChangedAt : Instant
+  emailConfirmedAt : Instant
+  failedLoginAttempts : short
+  lockedUntil : Instant
+  hasPassword : boolean
+  googleSubject : String
+  +selfRegistered()
+  +googleSignedUp()
+  +changeNames()
+  +changeUsername()
+  +changeRole()
+  +changeStatus()
+  +recordFailedLogin()
+  +resetFailedLoginAttempts()
+  +linkGoogle()
+}
+
+class Role {
+  code : String
+  +of()
+  +code()
+  +isSuperAdmin()
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+class RefreshToken {
+  id : UUID
+  userId : UUID
+  tokenHash : String
+  familyId : UUID
+  issuedAt : Instant
+  expiresAt : Instant
+  rememberMe : boolean
+  mfaVerifiedAt : Instant
+  usedAt : Instant
+  revokedAt : Instant
+  replacedById : UUID
+  +isExpired()
+  +isUsable()
+  +markUsed()
+  +revoke()
+}
+
+AppUser "1" --> "1" Role : giữ vai trò
+AppUser "1" --> "1" UserStatus : trạng thái vòng đời
+AppUser "1" --> "0..*" AppUser : quản trị (ownerId)
+AppUser "1" -- "0..*" RefreshToken : các phiên làm mới
+RefreshToken "0..1" --> "0..1" RefreshToken : xoay vòng (replacedById)
+@enduml

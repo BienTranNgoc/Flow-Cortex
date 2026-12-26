@@ -1,45 +1,54 @@
 @startuml
 !pragma layout smetana
 skinparam defaultFontName Arial
+|Thành viên / Quản trị viên|
 start
-:Nhận PATCH sửa bước;
-:Khóa workflow, tải bước đã lưu;
+:Gửi PATCH sửa bước;
+|Backend|
+:Khóa workflow và tải bước đã lưu;
 if (Bước tồn tại?) then (Không)
-  :404;
+  :Trả 404 Not Found;
   stop
-endif
-if (Người gọi được sửa bước này?) then (Không)
-  :Từ chối, không lộ loại của bước;
-  stop
-endif
-if (type gửi lên khác loại đã lưu\nhoặc đổi child.type của iterate?) then (Có)
-  :422 CAPABILITY_LOCKED\n(errors.type hoặc errors.config);
-  stop
-endif
-if (config không phải đối tượng?) then (Có)
-  :422 errors.config;
-  stop
-endif
-:Quy tắc riêng của loại bước;
-if (Vi phạm?) then (Có)
-  :400 steps[i].config;
-  stop
-endif
-:ParamContract theo lược đồ khai báo;
-if (Vi phạm? UNKNOWN_KEY, REQUIRED, WRONG_TYPE,\nNOT_IN_LIST, OUT_OF_RANGE, TOO_LONG, TOO_MANY) then (Có)
-  :400 steps[i].config;
-  stop
-endif
-if (Ghim model hoặc tier có đổi so với bản đã lưu?) then (Không)
-  :Không đọc dòng model;
 else (Có)
-  :Đọc các dòng model chạy được;
-  if (MODEL_NOT_RUNNABLE, NO_RUNNABLE_MODELS,\nTIER_NOT_OFFERED, BOTH_PINS, NOT_TEXT?) then (Có)
-    :400 steps[i].config;
-    stop
-  endif
 endif
-:Kiểm tra tham chiếu và lưu bước;
-:200;
+if (Người gọi có quyền sửa bước này?) then (Không)
+  :Trả 403 Forbidden (không lộ loại bước);
+  stop
+else (Có)
+endif
+if (type khác loại đã lưu hoặc đổi child.type của iterate?) then (Có)
+  :Trả 422 CAPABILITY_LOCKED (errors.type hoặc errors.config);
+  stop
+else (Không)
+endif
+if (config hợp lệ là đối tượng JSON?) then (Không)
+  :Trả 422 errors.config;
+  stop
+else (Có)
+endif
+:Chạy quy tắc riêng của loại bước;
+if (Vi phạm quy tắc riêng?) then (Có)
+  :Trả 400 steps[i].config;
+  stop
+else (Không)
+endif
+:Kiểm tra ParamContract theo StepParamSchema;
+if (Vi phạm lược đồ?\nUNKNOWN_KEY, REQUIRED, WRONG_TYPE,\nNOT_IN_LIST, OUT_OF_RANGE, TOO_LONG, TOO_MANY) then (Có)
+  :Trả 400 steps[i].config;
+  stop
+else (Không)
+endif
+if (Ghim model hoặc tier có đổi so với bản đã lưu?) then (Có)
+  :Đọc các dòng model đang chạy được;
+  if (Vi phạm StepPins?\nMODEL_NOT_RUNNABLE, NO_RUNNABLE_MODELS,\nTIER_NOT_OFFERED, BOTH_PINS, NOT_TEXT) then (Có)
+    :Trả 400 steps[i].config;
+    stop
+  else (Không)
+  endif
+else (Không)
+  :Bỏ qua truy vấn danh sách model;
+endif
+:Kiểm tra tham chiếu cổng tệp và lưu bước;
+:Trả 200 OK;
 stop
 @enduml

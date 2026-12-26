@@ -1,18 +1,25 @@
 @startuml
 !pragma layout smetana
 skinparam defaultFontName Arial
+skinparam shadowing false
 left to right direction
+
 actor "Thành viên" as Member
+actor "Quản trị viên" as Admin
 actor "Bộ quét hằng ngày" as Sweep
-rectangle "Thùng rác" {
+
+rectangle "Thùng rác của thành viên" {
   usecase "UC-TR-01\nXóa quy trình vào Thùng rác" as Delete
-  usecase "UC-TR-02\nXem Thùng rác" as View
-  usecase "UC-TR-03\nKhôi phục" as Restore
-  usecase "UC-TR-04\nXóa vĩnh viễn" as Purge
+  usecase "UC-TR-02\nXem và lọc danh sách Thùng rác" as View
+  usecase "UC-TR-03\nKhôi phục mục từ Thùng rác" as Restore
+  usecase "UC-TR-04\nXóa vĩnh viễn mục trong Thùng rác" as Purge
+  usecase "Xóa quy trình quản trị ngoài Thùng rác chủ sở hữu" as AdminDelete
 }
+
 Member -- Delete
 Member -- View
 Member -- Restore
 Member -- Purge
+Admin -- AdminDelete
 Sweep -- Purge
 @enduml

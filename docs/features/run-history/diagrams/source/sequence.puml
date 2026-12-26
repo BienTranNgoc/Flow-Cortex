@@ -1,0 +1,50 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+actor "Thành viên" as Member
+participant "RunHistoryPage\n& ApprovalPanel" as UI
+participant "RunHistoryController\n& ReviewTaskController" as API
+participant "Asset Run Results API" as Assets
+database "PostgreSQL" as DB
+
+== UC-RUNHIST-01: Tải lịch sử, số liệu và polling tệp ==
+Member -> UI : Mở /runs
+par Tải song song
+  UI -> API : GET /api/v1/runs
+  API -> DB : Đọc lượt chạy chưa xóa mềm của chủ
+  DB --> API : Trang lượt chạy
+  API --> UI : 200 OK
+else
+  UI -> API : GET /api/v1/runs/usage-summary
+  API -> DB : Tổng hợp runs, completed (gồm cả lượt xóa mềm)
+  DB --> API : UsageView
+  API --> UI : 200 OK
+else
+  UI -> Assets : GET /api/v1/assets/run-results?runId=...
+  alt Lỗi 503
+    Assets --> UI : 503 (giữ nguyên các dòng lịch sử)
+  else Thành công
+    Assets --> UI : Số tệp, ảnh thu nhỏ và trạng thái registration
+  end
+end
+loop Mỗi 5 giây cho riêng các lượt registration = pending
+  UI -> Assets : GET /api/v1/assets/run-results?runId=<pending>
+  Assets --> UI : Cập nhật số tệp khi chuyển sang done
+end
+loop Làm mới số đếm Cần duyệt (15s nếu > 0, 60s nếu = 0)
+  UI -> API : GET /api/v1/runs?status=waiting_approval
+  API --> UI : Tổng số lượt chờ duyệt
+end
+
+== UC-RUNHIST-03: Quyết định tại bước chờ duyệt ==
+Member -> UI : Giữ nguyên hoặc sửa nội dung rồi bấm Duyệt / Từ chối
+UI -> API : POST /api/v1/review-tasks/{taskId}/approve (hoặc /reject)
+alt Thiếu quyền / Lượt đang dừng / Đã có quyết định khác / Nội dung lỗi
+  API --> UI : 403 / 422 (RUN_STOPPING hoặc lỗi trường) / 409
+  UI --> Member : Hiển thị lỗi tương ứng
+else Hợp lệ
+  API -> DB : Cập nhật ReviewTask và kích hoạt bước tiếp theo
+  API --> UI : 200 OK
+  UI --> Member : Cập nhật trạng thái lượt chạy
+end
+@enduml

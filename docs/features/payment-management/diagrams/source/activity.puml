@@ -1,0 +1,54 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+|Quản trị viên|
+start
+if (Chọn màn hình nào?) then (Rà soát thanh toán)
+  :Mở /payment-reviews;
+  |Hệ thống|
+  :Kiểm tra quyền payment.review.view\nvà đọc danh sách khoản chờ;
+  if (Đọc thành công?) then (Có)
+    if (Có khoản đang chờ?) then (Có)
+      |Quản trị viên|
+      :Đối chiếu lý do và chênh lệch số tiền;
+      if (Có quyền user.account.view\nvà cần kiểm tra ví?) then (Có)
+        :Mở liên kết sang ví /credits/{userId}\n(không tự đổi số dư);
+      endif
+    else (Không)
+      |Hệ thống|
+      :Hiển thị danh sách trống;
+    endif
+  else (Lỗi 403 hoặc 500)
+    :Báo lỗi (cho phép thử lại nếu lỗi 500);
+  endif
+  stop
+else (Cấu hình thanh toán / VAT)
+  |Quản trị viên|
+  :Mở /payment-settings và chọn tab;
+  if (Chọn sửa khóa cấu hình?) then (Có)
+    :Nhập giá trị mới và bấm Lưu;
+    |Giao diện|
+    if (Đúng kiểu, lựa chọn và biên giá trị?) then (Không)
+      :Hiển thị lỗi tại chỗ, không gửi API;
+      stop
+    endif
+    if (Khóa đánh dấu dangerous?) then (Có)
+      :Mở hộp thoại yêu cầu nhập lý do;
+      |Quản trị viên|
+      if (Xác nhận lý do?) then (Không)
+        :Hủy và hoàn tác giá trị nháp;
+        stop
+      endif
+    endif
+    |Hệ thống|
+    :Kiểm tra quyền payment.setting.update,\nlưu giá trị và ghi lịch sử;
+  else (Công bố thuế suất VAT)
+    |Quản trị viên|
+    :Nhập phần trăm VAT và ghi chú nguồn;
+    |Hệ thống|
+    :Kiểm tra quyền, chuyển đổi basis points\nvà lưu mốc hiệu lực mới;
+  endif
+  stop
+endif
+@enduml

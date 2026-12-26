@@ -1,0 +1,72 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+actor "Chủ sở hữu / Thành viên" as User
+participant "VersionsPanel" as UI
+participant "WorkflowVersionController" as Ctrl
+participant "WorkflowVersionServiceImpl" as Svc
+participant "WorkflowWriteAccess" as Access
+participant "VersionWriter" as Writer
+database "PostgreSQL" as DB
+
+== UC-WF-VER-01: Xem danh sách phiên bản ==
+User -> UI : Mở bảng Versions
+UI -> Ctrl : GET /api/v1/workflows/{id}/versions?limit=50
+Ctrl -> Svc : list(callerId, workflowId, beforeVersion, limit)
+Svc -> DB : Truy vấn Workflow hiển thị và trang WorkflowVersion
+DB --> Svc : Danh sách phiên bản (owner: tất cả; non-owner: đã phát hành)
+Svc --> Ctrl : WorkflowVersionPageView (items, nextBeforeVersion)
+Ctrl --> UI : 200 OK
+UI --> User : Hiển thị danh sách và nút Load more nếu còn
+
+== UC-WF-VER-02 & UC-WF-VER-07: Lưu hoặc khôi phục phiên bản ==
+User -> UI : Lưu bản mới / Xác nhận Roll back
+UI -> Ctrl : POST /versions hoặc POST /versions/{n}/rollback
+Ctrl -> Svc : save(...) hoặc rollback(...)
+Svc -> Access : lockForWrite(member, workflowId)
+alt Không có quyền (403) hoặc workflow dựng sẵn (409)
+  Access --> Ctrl : 403 / 409 ProblemDetail
+  Ctrl --> UI : 403 / 409
+  UI --> User : Tải lại workflow hoặc gỡ bảng
+else Hợp lệ quyền ghi
+  opt Thao tác Roll back
+    Svc -> Access : validateDefinition(restoredSteps)
+    Svc -> DB : Ghi đè bước và biểu mẫu bản nháp
+  end
+  Svc -> Writer : append(workflow, steps, source, changelog)
+  Writer -> DB : So sánh trùng lặp và lưu WorkflowVersion nếu khác
+  DB --> Writer : WorkflowVersion + deduplicated
+  Writer --> Svc : VersionSavedView
+  Svc --> Ctrl : 201 Created hoặc 200 OK (deduplicated)
+  Ctrl --> UI : Phản hồi phiên bản
+  UI --> User : Cập nhật danh sách hoặc báo không đổi
+end
+
+== UC-WF-VER-03: So sánh hai phiên bản ==
+User -> UI : Chọn source, target và bấm Show differences
+UI -> Ctrl : GET /api/v1/workflows/{id}/diff?source=...&target=...
+Ctrl -> Svc : diff(callerId, workflowId, source, target)
+alt Non-owner yêu cầu draft
+  Svc --> Ctrl : 403 draftOwnerOnly
+  Ctrl --> UI : 403 Forbidden
+else Hợp lệ
+  Svc -> DB : Đọc snapshot hai phía
+  Svc --> Ctrl : VersionDiffView (skeleton=true với non-owner)
+  Ctrl --> UI : 200 OK
+  UI --> User : Hiển thị danh sách thay đổi
+end
+
+== UC-WF-VER-04: Ghim và bỏ ghim phiên bản ==
+User -> UI : Bấm Pin (version, reason)
+UI -> Ctrl : POST /api/v1/workflows/{id}/pin
+Ctrl -> Svc : pin(callerId, workflowId, version, reason)
+alt Chủ sở hữu hoặc phiên bản chưa phát hành
+  Svc --> Ctrl : 422 errors.version
+  Ctrl --> UI : 422 Unprocessable Entity
+else Hợp lệ
+  Svc -> DB : upsert workflow_version_pin
+  Svc --> Ctrl : VersionPinView
+  Ctrl --> UI : 200 OK
+  UI --> User : Hiển thị biểu ngữ "You run version N"
+end
+@enduml

@@ -1,0 +1,116 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+
+|Thành viên|
+start
+:Chọn mẫu video, nhập thông tin sản phẩm và tải ảnh;
+:Yêu cầu kiểm tra ảnh đầu vào;
+
+|Hệ thống|
+:Xác minh quyền truy cập, định dạng thật, dung lượng và ảnh trùng;
+if (Mọi lỗi là expired_image và chưa tự tải lại?) then (Có)
+  :Tự tải lại các ảnh hết hạn và kiểm tra lại một lần;
+endif
+if (Ảnh đầu vào hợp lệ?) then (Không)
+  :Báo danh sách lỗi tệp cần sửa;
+  stop
+else (Có)
+  if (Quản trị viên đã bật image.inspect?) then (Có)
+    :Gọi AI kiểm tra nội dung ảnh;
+    if (Có cảnh báo hoặc AI gián đoạn?) then (Có)
+      |Thành viên|
+      :Xem dialog Nodi;
+      if (Xác nhận tiếp tục?) then (Không)
+        :Quay lại sửa ảnh hoặc thử lại;
+        stop
+      else (Có)
+      endif
+      |Hệ thống|
+    endif
+  endif
+endif
+
+:Kiểm tra khóa lặp lại, khả dụng, khu vực, giới hạn ngày và tín dụng;
+if (Đủ điều kiện khởi chạy?) then (Không)
+  :Trả mã lỗi tương ứng và không tạo lượt chạy;
+  stop
+else (Có)
+  :Sao chép ảnh, lưu lượt chạy và sinh kịch bản;
+endif
+
+if (Bật duyệt tự động kịch bản?) then (Có)
+  :Lưu bản sửa số 1 và tự duyệt kịch bản;
+else (Không)
+  :Chuyển lượt chạy sang waiting_approval chờ duyệt kịch bản;
+  |Thành viên|
+  :Xem kịch bản hiện tại;
+  while (Cần chỉnh sửa kịch bản?) is (Có)
+    :Gửi nội dung chỉnh sửa cùng phiên bản tác vụ;
+    |Hệ thống|
+    if (Phiên bản tác vụ còn khớp?) then (Có)
+      :Lưu bản sửa mới và cập nhật bản hiện tại;
+      |Thành viên|
+      :Xem bản sửa mới nhất;
+    else (Không)
+      :Trả lỗi 409 xung đột phiên bản;
+      |Thành viên|
+      :Nạp bản mới nhất trước khi tiếp tục;
+    endif
+  endwhile (Không)
+  :Gửi yêu cầu duyệt bản sửa hiện tại;
+  |Hệ thống|
+  if (Bản sửa và phiên bản còn khớp?) then (Không)
+    :Trả lỗi 409 và giữ trạng thái chờ duyệt;
+    stop
+  else (Có)
+    :Đánh dấu kịch bản đã duyệt và tiếp tục lượt chạy;
+  endif
+endif
+
+:Sinh storyboard và tạo lời đọc từ bản kịch bản đã duyệt;
+
+if (Dùng mẫu MC?) then (Có)
+  :Ghép ảnh mở đầu và dừng ở waiting_approval;
+  |Thành viên|
+  while (Cần tạo lại ảnh mở đầu?) is (Có)
+    :Gửi yêu cầu tạo lại ảnh mở đầu;
+    |Hệ thống|
+    :Sinh lại ảnh mở đầu và mở lại điểm duyệt;
+    |Thành viên|
+    :Xem ảnh mở đầu mới;
+  endwhile (Không)
+  :Gửi yêu cầu duyệt ảnh mở đầu;
+  |Hệ thống|
+  :Đánh dấu ảnh mở đầu đã duyệt;
+endif
+
+fork
+  :Tạo clip 1 và kiểm tra tín hiệu điều khiển;
+  if (Clip 1 lỗi hoặc nhận lệnh hủy?) then (Có)
+    :Ghi lỗi gốc hoặc run_cancelled và báo hủy clip 2;
+    stop
+  endif
+fork again
+  :Tạo clip 2 và kiểm tra tín hiệu điều khiển;
+  if (Clip 2 lỗi hoặc nhận lệnh hủy?) then (Có)
+    :Ghi lỗi gốc hoặc run_cancelled và báo hủy clip 1;
+    stop
+  endif
+end fork
+
+if (Dùng mẫu MC?) then (Có)
+  :Khớp khẩu hình cho clip 1;
+endif
+
+:Kết xuất video theo thứ tự clip 1 rồi clip 2;
+if (Kết xuất thành công?) then (Có)
+  |Thành viên|
+  :Xem video kết quả, tải xuống hoặc làm lại cảnh;
+  stop
+else (Không)
+  |Hệ thống|
+  :Ghi lỗi kết xuất cho lượt chạy;
+  stop
+endif
+@enduml

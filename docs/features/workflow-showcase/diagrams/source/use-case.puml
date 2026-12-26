@@ -2,10 +2,10 @@
 !pragma layout smetana
 skinparam defaultFontName Arial
 left to right direction
-actor "Chủ sở hữu" as Owner
-actor "Người xem được quy trình" as Reader
-rectangle "Ảnh bìa và kết quả mẫu" {
-  usecase "UC-WF-SC-01\nChọn ảnh bìa" as Cover
+actor "Chủ sở hữu quy trình" as Owner
+actor "Thành viên xem được quy trình" as Reader
+rectangle "Ảnh bìa và kết quả mẫu của quy trình" {
+  usecase "UC-WF-SC-01\nChọn hoặc gỡ ảnh bìa" as Cover
   usecase "UC-WF-SC-02\nGhim kết quả mẫu" as Sample
   usecase "UC-WF-SC-03\nXem ảnh bìa và kết quả mẫu" as See
 }

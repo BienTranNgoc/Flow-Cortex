@@ -1,0 +1,14 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+left to right direction
+actor "Quản trị viên" as Admin
+rectangle "Bảng điều khiển vận hành" {
+  usecase "UC-WF-OPS-01\nXem thống kê lượt chạy và mục cần xử lý" as Dashboard
+  usecase "UC-WF-OPS-02\nXem bảng xếp hạng quy trình 7 ngày" as TopWorkflows
+  usecase "UC-WF-OPS-03\nLọc và theo dõi quy trình, lượt chạy, báo cáo, tác vụ media" as Tables
+}
+Admin -- Dashboard
+Admin -- TopWorkflows
+Admin -- Tables
+@enduml

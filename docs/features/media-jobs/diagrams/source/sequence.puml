@@ -1,0 +1,33 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+actor "Quản trị viên" as Admin
+participant "MediaJobsPage" as UI
+participant "AdminRunsController" as API
+database "PostgreSQL (run_step)" as DB
+
+Admin -> UI : Mở /media-jobs (tùy chọn lọc status)
+UI -> API : GET /api/v1/admin/media/jobs?page=0&size=20&status=...
+alt Bảng điều khiển quản trị tắt
+  API --> UI : 503 Service Unavailable
+  UI --> Admin : Hiển thị thông báo quản trị đang tắt
+else Lỗi truy vấn
+  API --> UI : 500 Internal Server Error
+  UI --> Admin : Hiện cảnh báo lỗi và nút Thử lại
+else Thành công
+  API -> DB : Truy vấn các bước media theo status và phân trang
+  DB --> API : Trang MediaJobResponse (mốc hạn, attempt, deliveryCount, error)
+  API --> UI : 200 OK
+  UI -> UI : Suy diễn nhãn trễ hạn theo luật reaper
+  UI --> Admin : Hiển thị bảng tác vụ
+end
+
+opt Làm mới sau khi reaper quét
+  Admin -> UI : Bấm Làm mới
+  UI -> API : GET /api/v1/admin/media/jobs
+  API -> DB : Đọc trạng thái run_step mới nhất
+  DB --> API : Tác vụ đã chuyển sang error (queue_timeout / lease_expired)
+  API --> UI : 200 OK
+  UI --> Admin : Gỡ dấu cảnh báo chờ và hiển thị mã lỗi cuối
+end
+@enduml

@@ -1,0 +1,39 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+
+|Thành viên|
+start
+:Mở trang Khám phá (/explore) hoặc chi tiết một quy trình;
+|Giao diện thành viên|
+:Đọc năng lực hệ thống (GET /api/v1/capabilities);
+if (Yêu cầu danh sách gợi ý hoặc tương tự?) then (Gợi ý / Tương tự)
+  :Gửi tham số limit dự phòng (limit + 2) lên máy chủ;
+  |Backend|
+  :Kiểm tra xác thực và giới hạn limit (1..20);
+  :Trả danh sách quy trình công khai, visible, chưa xóa;
+  |Giao diện thành viên|
+  :Ẩn quy trình mẫu MC và ẩn adVideoWorkflowId nếu adVideoEnabled = false;
+  :Cắt danh sách về đúng số thẻ hiển thị theo limit;
+else (Duyệt và tìm kiếm danh mục)
+  |Thành viên|
+  :Nhập từ khóa, chọn loại bước và thứ tự sắp xếp\n(trending, popular, newest, topRated, name);
+  |Backend|
+  if (Tham số truy vấn hợp lệ?) then (Có)
+    :Truy vấn danh mục công khai (loại bỏ quy trình bị kiểm duyệt)\nvà trả trang kết quả kèm meta;
+    |Giao diện thành viên|
+    if (adVideoEnabled = false?) then (Có)
+      :Ẩn adVideoWorkflowId đồng nhất trên danh sách khám phá và đã lưu;
+    else (Không)
+      :Giữ các quy trình hợp lệ;
+    endif
+  else (Tham số sai)
+    :Trả lỗi 400 nêu tên tham số theo ngôn ngữ người gọi;
+    stop
+  endif
+endif
+|Thành viên|
+:Chọn quy trình để mở trang chi tiết (lưu hoặc sao chép);
+stop
+@enduml

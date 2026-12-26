@@ -7,7 +7,7 @@ rectangle "Lưu và sao chép workflow" {
   usecase "UC-WF-BF-01\nLưu hoặc bỏ lưu workflow" as Bookmark
   usecase "UC-WF-BF-02\nLọc danh sách Đã lưu" as Filter
   usecase "UC-WF-BF-03\nSao chép workflow thành bản nháp" as Fork
-  usecase "Mở workflow gốc từ liên kết \"Forked from\"" as OpenSource
+  usecase "Mở workflow gốc từ liên kết Forked from" as OpenSource
 }
 Member -- Bookmark
 Member -- Filter

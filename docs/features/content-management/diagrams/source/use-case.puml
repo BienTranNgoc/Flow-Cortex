@@ -1,0 +1,28 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+left to right direction
+
+actor "Khách" as Guest
+actor "Nhân viên nội dung\n(chỉ xem)" as Viewer
+actor "Biên tập viên nội dung" as Editor
+
+Editor -up-|> Viewer
+
+rectangle "Bản nháp và xuất bản nội dung" {
+  usecase "UC-CNT-01\nXem danh sách và trạng thái tài liệu" as ListDocs
+  usecase "UC-CNT-02\nSoạn và lưu bản nháp tài liệu" as EditDraft
+  usecase "UC-CNT-03\nXuất bản tài liệu và xem lịch sử phiên bản" as PublishDoc
+  usecase "UC-CNT-04\nDuyệt và tải tệp lên thư viện media" as ManageMedia
+  usecase "Đọc tài liệu công khai đã xuất bản" as ReadPublic
+}
+
+Guest -- ReadPublic
+Viewer -- ListDocs
+Viewer -- ManageMedia
+Editor -- EditDraft
+Editor -- PublishDoc
+
+PublishDoc ..> EditDraft : <<extend>>
+@enduml

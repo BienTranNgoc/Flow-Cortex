@@ -1,0 +1,44 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+
+actor "Quản trị viên" as Admin
+participant "Giao diện quản trị" as UI
+participant "Backend" as API
+database "PostgreSQL" as DB
+
+Admin -> UI : Mở /features
+par Tải cấu hình hiệu lực và cấu hình runtime
+  UI -> API : GET /api/v1/admin/features
+  API --> UI : Danh sách AdminFeature (name, settingKey, value)
+else
+  UI -> API : GET /api/v1/admin/settings
+  API -> DB : Đọc các khóa đã lưu trong app_setting
+  DB --> API : Giá trị lưu trữ và nguồn hiệu lực
+  API --> UI : Danh sách AdminSetting (source: DEFAULT | STORED | VETOED)
+end
+
+alt Tải /admin/features lỗi (500)
+  UI --> Admin : Báo lỗi tải và hiện nút Thử lại
+else Tải /admin/settings lỗi (500)
+  UI --> Admin : Báo cảnh báo và hiển thị giá trị hiệu lực ở chế độ chỉ đọc
+else Cả hai thành công
+  UI --> Admin : Hiển thị công tắc runtime, công tắc chỉ môi trường và mục VETOED
+  opt Có quyền platform.setting.update và công tắc runtime không bị VETOED
+    Admin -> UI : Chuyển công tắc theo khóa {key}
+    UI -> API : PUT /api/v1/admin/settings/{key} ({value})
+    API -> DB : Ghi app_setting và chèn dòng lịch sử app_setting_change
+    DB --> API : Xác nhận giao dịch
+    API --> UI : 200 AdminSetting mới (source = STORED)
+    UI --> Admin : Cập nhật công tắc và hiển thị "Set by an admin"
+  end
+
+  opt Tra cứu lịch sử thay đổi một khóa
+    Admin -> UI : Mở lịch sử khóa {key}
+    UI -> API : GET /api/v1/admin/settings/{key}/history
+    API -> DB : Đọc app_setting_change mới nhất trước
+    API --> UI : Danh sách thay đổi
+  end
+end
+@enduml

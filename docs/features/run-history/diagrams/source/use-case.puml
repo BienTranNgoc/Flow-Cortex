@@ -1,0 +1,19 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+left to right direction
+actor "Thành viên" as Member
+rectangle "Lịch sử chạy và mục chờ duyệt" {
+  usecase "UC-RUNHIST-01\nXem, lọc lịch sử và tóm tắt kết quả" as List
+  usecase "Lọc tab Cần duyệt và theo dõi số đếm" as FilterPending
+  usecase "UC-RUNHIST-02\nĐổi tên, gắn sao và xóa mềm lượt chạy" as Manage
+  usecase "Xuất lịch sử chạy ra CSV" as ExportCsv
+  usecase "UC-RUNHIST-03\nDuyệt hoặc từ chối tác vụ chờ duyệt" as Decide
+}
+Member -- List
+FilterPending ..> List : <<extend>>
+Member -- Manage
+Member -- ExportCsv
+Member -- Decide
+@enduml

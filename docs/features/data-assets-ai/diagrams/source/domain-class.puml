@@ -1,0 +1,54 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+hide empty members
+
+class AssetUploads {
+  create(userId, spaceId, uploadId, fileName) : Created
+}
+
+class NewSpaceAsset {
+  id : UUID
+  spaceId : UUID
+  ownerId : UUID
+  mediaAssetId : UUID
+  source : String
+  kind : String
+  title : String
+  bucket : String
+  objectKey : String
+  mimeType : String
+  bytes : long
+  runId : UUID
+}
+
+class StoredDriveFile {
+  bucket : String
+  objectKey : String
+  fileName : String
+  mimeType : String
+  bytes : long
+  kind : String
+}
+
+class LibraryFileKept {
+  assetId : UUID
+}
+
+interface SpaceAssetStore {
+  insertUploadWithinQuota(asset, maxBytes) : InsertOutcome
+  findLibraryUpload(spaceId, userId, uploadId) : Optional
+  lockLibraryFile(assetId) : Optional<StoredDriveFile>
+}
+
+interface MediaJobs {
+  keepLibraryFile(userId, spaceId, uploadId, fileName) : StoredDriveFile
+  confirmDriveFile(file) : void
+}
+
+AssetUploads --> MediaJobs : kiểm tra và giữ tệp
+AssetUploads --> SpaceAssetStore : chèn trong hạn mức space
+AssetUploads ..> NewSpaceAsset : khởi tạo bản ghi Kho
+AssetUploads ..> LibraryFileKept : phát sự kiện sau commit
+NewSpaceAsset "1" -- "1" StoredDriveFile : trỏ tới tệp lưu trữ
+@enduml

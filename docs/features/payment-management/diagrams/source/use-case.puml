@@ -1,0 +1,21 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+left to right direction
+actor "Quản trị viên" as Admin
+rectangle "Rà soát và cấu hình thanh toán" {
+  usecase "UC-PAY-01\nXem danh sách khoản cần rà soát" as Review
+  usecase "Mở ví credit của thành viên" as OpenWallet
+  usecase "UC-PAY-02\nXem và cập nhật cấu hình thanh toán" as Setting
+  usecase "Nhập lý do thay đổi khóa nguy hiểm" as Reason
+  usecase "Xem lịch sử thay đổi cấu hình" as History
+  usecase "UC-PAY-03\nXem và công bố thuế suất VAT" as Vat
+}
+Admin -- Review
+Admin -- Setting
+Admin -- History
+Admin -- Vat
+OpenWallet ..> Review : <<extend>>
+Reason ..> Setting : <<extend>>
+@enduml

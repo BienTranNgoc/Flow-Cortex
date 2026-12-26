@@ -1,0 +1,51 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+actor "Chủ sở hữu" as Owner
+actor "Người xem" as Viewer
+participant "Giao diện" as UI
+participant "WorkflowShowcases" as Svc
+participant "SampleInputGuard / PrivateEntryGuard" as Guard
+participant "CoverImages / MediaJobs" as Media
+database "PostgreSQL" as DB
+
+== UC-WF-SC-01: Chọn ảnh bìa ==
+Owner -> UI : Chọn ảnh trong Kho
+UI -> Svc : PUT /api/v1/workflows/{id}/cover {assetId}
+Svc -> Media : Xác minh ảnh thuộc Kho của chủ sở hữu và chưa vào Thùng rác
+alt Ảnh không hợp lệ hoặc đã xóa
+  Svc --> UI : 404 Not Found
+else Hợp lệ
+  Svc -> DB : Lưu cover_asset_id trên workflow
+  Svc --> UI : 200 OK (coverAssetId, coverUrl)
+end
+
+== UC-WF-SC-02: Xem trước và ghim kết quả mẫu ==
+Owner -> UI : Nhấn Dùng làm kết quả mẫu
+UI -> Svc : Yêu cầu xem trước kết quả mẫu (runId)
+Svc -> DB : Tải lượt chạy và bước cuối
+Svc -> Guard : Kiểm tra tệp tải lên, lặp lại đầu vào và mục kho dữ liệu riêng tư
+alt Vi phạm quy tắc an toàn
+  Guard --> Svc : Từ chối 422
+  Svc --> UI : 422 ProblemDetail
+else Hợp lệ
+  Svc --> UI : SamplePreview (nội dung + contentHash)
+  UI --> Owner : Hiển thị bản xem trước
+  Owner -> UI : Xác nhận ghim
+  UI -> Svc : PUT /api/v1/workflows/{id}/sample {runId, contentHash}
+  alt Kết quả đã đổi so với contentHash
+    Svc --> UI : 409 Conflict (kèm bản xem trước mới)
+  else Khớp mã băm
+    Svc -> DB : Lưu sample_run_id và sample_content_hash
+    Svc --> UI : 200 OK
+  end
+end
+
+== UC-WF-SC-03: Đọc ảnh bìa và kết quả mẫu ==
+Viewer -> UI : Mở thẻ hoặc trang chi tiết quy trình
+UI -> Svc : GET /api/v1/workflows/{id}/showcase
+Svc -> DB : Đọc ShowcaseRow và kiểm tra lượt chạy / mã băm / mục kho dữ liệu
+Svc -> Media : Ký sẵn liên kết ảnh bìa và tệp mẫu nếu còn hợp lệ
+Svc --> UI : Showcase (ẩn coverAssetId và sampleRunId với người không sở hữu)
+UI --> Viewer : Hiển thị ảnh bìa (hoặc ảnh mẫu / hình minh họa) và kết quả mẫu
+@enduml

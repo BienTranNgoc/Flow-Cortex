@@ -1,0 +1,37 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+|Backend|
+start
+:Đọc dữ liệu bảng đầu vào (tối đa 2.000.000 ký tự,\n5.000 hàng, 100 cột) qua TableData.parse;
+if (Đầu vào là bảng hợp lệ và trong giới hạn?) then (Không)
+  :Trả lỗi bước (không phải bảng hoặc table_too_large);
+  stop
+else (Có)
+endif
+if (Loại bước là table.compute?) then (Có)
+  :Lọc các hàng thỏa mọi điều kiện filters;
+  :Tính cột công thức (thập phân chính xác 34 chữ số,\nchặn > 900 chữ số; chữ sai kiểu -> table_not_a_number);
+  :Nhóm theo groupBy và tính sum, average, count, min, max;
+  :Sắp xếp (số trước chữ, chữ tiếng Việt, ô trống cuối)\nvà cắt theo limit;
+  if (Vượt quá 20 giây hoặc 1.500.000 ký tự?) then (Có)
+    :Trả lỗi table_too_large;
+    stop
+  else (Không)
+    :Trả mảng hàng JSON cho bước tiếp theo hoặc xuất tệp;
+  endif
+else (table.chart)
+  :Kiểm tra cột nhãn và 1..4 cột số (pie tối đa 1 cột);
+  if (Vượt giới hạn 150.000 ký tự hoặc sai cột?) then (Có)
+    :Trả lỗi bước;
+    stop
+  else (Không)
+    :Trả {"chart":{...},"rows":[...]};
+    |Giao diện|
+    :Vẽ biểu đồ cột (≤ 60 hàng), đường (≤ 500 hàng, ngắt ô trống)\nhoặc tròn (5 phần lớn nhất + phần còn lại; có số âm vẽ cột);
+    |Thành viên|
+    :Xem biểu đồ hoặc bấm "Xem số liệu dạng bảng" (≤ 500 hàng đầu);
+  endif
+endif
+stop
+@enduml

@@ -1,0 +1,57 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+hide empty members
+
+class LlmTextConfig {
+  prompt : String
+  systemInstruction : String
+  outputFormat : String
+  responseSchemaJson : String
+  temperature : double
+  maxOutputTokens : int
+  model : String
+  tier : String
+  parse(configJson) : Result
+  readPins(configJson) : Pins
+  resolveRequest(properties) : ModelResolveRequest
+}
+
+class ModelResolveRequest {
+  capability : String
+  modelPin : String
+  tierPin : String
+  defaultModelKey : String
+  fallbackToStandardTier : boolean
+}
+
+interface ModelCatalog {
+  resolve(request) : ModelResolution
+  capabilityState(capability) : CapabilityState
+}
+
+class LlmTextStepExecutor {
+  TYPE : String
+  type() : String
+  mode() : Mode
+  pool() : Pool
+  routesModel() : boolean
+  chargesOnCompletion() : boolean
+  execute(context) : String
+}
+
+interface LlmClient {
+  generateText(request) : LlmTextResult
+  generateJson(request) : LlmJsonResult
+}
+
+class TextCall {
+  lines(model, inputTokens, outputTokens) : List<RateLine>
+}
+
+LlmTextConfig ..> ModelResolveRequest : tạo yêu cầu giải model
+LlmTextStepExecutor --> LlmTextConfig : phân tích cấu hình
+LlmTextStepExecutor --> ModelCatalog : định tuyến model
+LlmTextStepExecutor --> LlmClient : sinh văn bản hoặc JSON
+LlmTextStepExecutor ..> TextCall : tính dòng giá token thực tế
+@enduml

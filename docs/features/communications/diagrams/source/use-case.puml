@@ -1,0 +1,23 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+left to right direction
+
+actor "Thành viên" as Member
+
+rectangle "Thông báo và tùy chọn nhận tin" {
+  usecase "UC-COM-01\nXem danh sách và đọc thông báo" as ReadNotif
+  usecase "Đánh dấu thông báo đã đọc" as MarkRead
+  usecase "Mở liên kết đích trong ứng dụng" as OpenLink
+  usecase "UC-COM-02\nCập nhật tùy chọn nhận tin" as UpdatePref
+  usecase "Bật hoặc tắt tùy chọn thông báo cộng đồng" as CommunityPref
+}
+
+Member -- ReadNotif
+Member -- UpdatePref
+
+ReadNotif ..> MarkRead : <<include>>
+OpenLink ..> ReadNotif : <<extend>>
+CommunityPref ..> UpdatePref : <<extend>>
+@enduml

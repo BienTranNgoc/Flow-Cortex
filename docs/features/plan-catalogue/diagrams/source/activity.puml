@@ -1,0 +1,49 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+|Thành viên|
+start
+:Mở trang bảng giá /billing/plans;
+|Hệ thống|
+:Đọc 4 gói và chiến dịch khuyến mãi đang chạy;
+if (Thanh toán mô phỏng đang bật?) then (Không)
+  :Hiển thị giá và trạng thái "Sắp mở bán";
+  stop
+endif
+|Thành viên|
+:Chọn gói trả phí;
+if (Đang có gói trả phí?) then (Có)
+  if (Gói chọn cao hơn gói hiện tại?) then (Không)
+    :Xem hộp thoại giải thích không hạ gói;
+    stop
+  endif
+  :Mở trang xác nhận /billing/plans/upgrade/{planId};
+  :Bấm nút thanh toán;
+endif
+|Hệ thống|
+:Kiểm tra hợp lệ (404/409) và kiểm tra đơn mở;
+if (Đã có đơn khác đang mở?) then (Có)
+  |Thành viên|
+  if (Tiếp tục đơn cũ?) then (Có)
+    :Mở lại trang đơn cũ;
+    stop
+  else (Thay thế đơn cũ)
+    :Gửi yêu cầu mở đơn kèm replaceOrderId;
+  endif
+  |Hệ thống|
+endif
+:Tạo đơn plan_purchase khóa giá và credit hiện hành;
+|Cổng thanh toán mô phỏng|
+:Xác nhận thanh toán thành công;
+|Hệ thống|
+if (Thành viên chưa có gói cùng bậc\nhoặc cao hơn đang chạy?) then (Có)
+  :Mở kỳ gói 1 tháng giờ Việt Nam\n(kết thúc sớm kỳ cũ nếu nâng cấp);
+  :Cấp credit gói mới (PLAN),\nchuyển tiếp phần dư trong trần và ghi EXPIRY nếu dư;
+  |Thành viên|
+  :Xem gói đã kích hoạt và số dư mới;
+else (Không)
+  :Ghi khoản vào payment_review\n(plan_not_applicable), giữ nguyên gói và ví;
+endif
+stop
+@enduml

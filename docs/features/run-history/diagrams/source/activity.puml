@@ -1,0 +1,38 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+|Thành viên|
+start
+:Mở /runs và chọn bộ lọc hoặc tab Cần duyệt;
+|Giao diện|
+:Gọi danh sách lượt chạy, usage-summary\nvà tóm tắt tệp đầu ra;
+if (Số lượt waiting_approval > 0?) then (Có)
+  :Lên lịch làm mới số đếm mỗi 15 giây;
+else (Không)
+  :Lên lịch làm mới số đếm mỗi 60 giây;
+endif
+if (Có lượt đang đăng ký tệp pending?) then (Có)
+  :Hiển thị "Đang lưu tệp..." và hỏi lại mỗi 5 giây\nriêng cho các lượt pending;
+endif
+|Thành viên|
+if (Chọn hành động tiếp theo?) then (Quản lý lượt / Xuất CSV)
+  :Đổi tên, gắn sao, xóa mềm lượt đã kết thúc\nhoặc xuất CSV (tối đa 1000 dòng, UTF-8 BOM);
+  stop
+else (Mở lượt chờ duyệt)
+  :Mở tác vụ theo taskId và xem nội dung;
+  :Sửa (tùy chọn) và gửi Duyệt hoặc Từ chối;
+  |Giao diện|
+  if (Nội dung sửa chỉ gồm khoảng trắng?) then (Có)
+    :Chặn tại chỗ, không gửi API;
+    stop
+  endif
+  |Backend|
+  if (Hợp lệ, đủ quyền và tác vụ còn chờ?) then (Không)
+    :Trả 422 (lỗi trường / RUN_STOPPING),\n403 (thiếu quyền) hoặc 409 (đã có quyết định);
+    stop
+  endif
+  :Hoàn tất tác vụ duyệt và tiếp tục hoặc dừng lượt chạy;
+  stop
+endif
+@enduml

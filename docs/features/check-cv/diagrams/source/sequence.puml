@@ -1,0 +1,60 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+actor "Thành viên" as Member
+participant "Giao diện (/check-cv)" as UI
+participant "CvCheckController\n& CvDocumentController" as API
+participant "CvCheckMetering" as Meter
+participant "CvCheckService\n& JobRecommendation" as Service
+participant "CvDocumentService" as Studio
+database "PostgreSQL" as DB
+
+== UC-CV-01: Đánh giá CV và gợi ý việc làm ==
+Member -> UI : Nộp CV (PDF/văn bản) và JD (tùy chọn)
+UI -> API : POST /api/v1/cv-check
+API -> Meter : Kiểm tra công tắc, hạn mức và trừ phí
+alt Công tắc tắt
+  Meter --> API : 503 cv-check-disabled
+  API --> UI : 503 Service Unavailable
+else Hợp lệ
+  API -> Service : Đánh giá CV (và đối chiếu JD)
+  alt Lỗi nhà cung cấp hoặc từ chối nội dung
+    Service --> API : Lỗi xử lý
+    API -> Meter : Hoàn điểm (và hoàn hạn mức nếu lỗi nhà cung cấp)
+    API --> UI : Mã lỗi tương ứng
+  else Thành công
+    Service -> DB : Ghi lịch sử lượt chạy
+    API --> UI : 200 OK (báo cáo + header X-Run-Id)
+    UI --> Member : Hiển thị báo cáo đánh giá
+  end
+end
+opt Thành viên chủ động tìm việc
+  Member -> UI : Bấm Tìm việc phù hợp
+  UI -> API : POST /api/v1/cv-check/jobs
+  API -> Service : Truy hồi việc làm phù hợp (hybrid RAG)
+  alt Không có tin phù hợp
+    API -> Meter : Hoàn điểm gợi ý
+  end
+  API --> UI : Danh sách việc làm gợi ý
+end
+
+== UC-CV-02: Mở và lưu bản CV chỉnh sửa được ==
+Member -> API : POST /api/v1/cv-check/documents (runId + CV)
+API -> Studio : Mở hoặc đọc bản CV (không trừ credit/hạn mức)
+Studio -> DB : Kiểm tra cv_document theo (owner_id, run_id)
+alt Đã có bản lưu
+  DB --> Studio : DocumentRow hiện có
+  Studio --> API : 200 OK (tính lại vị trí đề xuất UTF-16)
+else Mở lần đầu
+  Studio -> DB : Tách mục/dòng và lưu cv_document + phiên bản OPENED
+  Studio --> API : 201 Created
+end
+Member -> API : PUT /api/v1/cv-check/documents/{id} (revision, content)
+API -> Studio : Kiểm tra giới hạn & khóa lạc quan revision
+alt Revision cũ
+  Studio --> API : 409 cv-document-changed (kèm bản hiện tại)
+else Khớp revision
+  Studio -> DB : Cập nhật cv_document (và lưu cv_document_version nếu cần)
+  Studio --> API : 200 OK (revision mới)
+end
+@enduml

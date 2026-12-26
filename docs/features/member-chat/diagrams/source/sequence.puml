@@ -1,0 +1,56 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+actor "Thành viên" as Member
+actor "Quản trị viên" as Admin
+participant "Giao diện Chat / Admin" as UI
+participant "Chat API\n(Message / Card / Log)" as API
+participant "ComposedVideos" as Composed
+participant "AdminReadAudit" as Audit
+database "PostgreSQL" as DB
+
+== UC-CHAT-02: Sửa tin đã gửi ==
+Member -> UI : Sửa tin nhắn và gửi lại (kèm Idempotency-Key)
+UI -> API : POST .../messages/{messageId}/edit
+API -> DB : Kiểm tra không streaming, khóa và đánh dấu superseded_at cho tin cũ & tin sau
+alt Đang streaming hoặc tin đã thay thế
+  API --> UI : 409 chat-turn-in-progress / chat-message-not-editable
+else Hợp lệ
+  API -> DB : Lưu tin mới (giữ ảnh cũ) và tạo lượt trả lời mới
+  API --> UI : 200 OK (tin mới + assistantMessageId)
+end
+
+== UC-CHAT-08: Lưu, xem giá và chạy thẻ kịch bản ==
+Member -> UI : Sửa cảnh trên thẻ kịch bản
+UI -> API : PUT .../cards/{messageId}/script (tự lưu sau 800 ms, revision)
+API -> DB : Kiểm tra trạng thái pending và khớp revision
+alt Revision cũ hoặc thẻ không còn mở
+  API --> UI : 409 chat-card-changed
+else Hợp lệ
+  API --> UI : 200 OK (revision mới)
+end
+Member -> UI : Bấm Xem giá rồi bấm Chạy
+UI -> API : POST .../cards/{messageId}/price (revision)
+API -> Composed : quote(ownerId, plan)
+Composed --> API : WorkflowEstimateView
+API --> UI : Tổng credit và chi phí từng bước
+UI -> API : POST .../cards/{messageId}/confirm (revision, agreedCredits)
+API -> DB : Chuyển thẻ sang starting
+API -> Composed : start(ownerId, plan, agreedCredits, requestKey)
+Composed --> API : RunView
+API -> DB : Đóng băng thẻ (started) và ghi tin lượt chạy
+API --> UI : 200 OK (runId)
+
+== UC-CHAT-07: Quản trị viên đọc hội thoại có kiểm soát ==
+Admin -> UI : Nhập lý do (10-500 ký tự) và mở hội thoại
+UI -> API : POST /api/v1/admin/chat/conversations/{id}/log
+API -> Audit : recordOrRefuse(adminId, chat_conversation.read, reason)
+alt Ghi audit thất bại
+  Audit --> API : Lỗi ghi audit
+  API --> UI : 503 Service Unavailable (không tải tin)
+else Ghi audit thành công
+  API -> DB : Tạo phiên chat_log_read (hiệu lực 1 giờ) và đọc 50 tin đầu
+  DB --> API : Danh sách tin (kèm nhãn đã thay thế & đánh giá)
+  API --> UI : 200 OK (readId + trang tin)
+end
+@enduml

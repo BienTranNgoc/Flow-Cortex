@@ -1,0 +1,36 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+|Thành viên|
+start
+:Chọn tệp PDF, DOCX hoặc XLSX (tối đa 20 MB)\nvà khởi chạy quy trình;
+|Backend|
+if (Đúng loại, dung lượng và magic bytes hợp lệ?) then (Không)
+  :Từ chối tải lên, không tạo lượt chạy;
+  stop
+else (Có)
+endif
+:Chạy bước document.read\n(giới hạn 20 giây, 50.000 ký tự, 200 trang PDF, 30 MB XLSX);
+if (Tệp mã hóa, định dạng cũ, hỏng hoặc bản quét không chữ?) then (Có)
+  :Đánh dấu bước lỗi (document_encrypted / document_old_format /\ndocument_unreadable / document_no_text);
+  stop
+else (Không)
+endif
+:Trả {fileType, text, truncated} (và sheet, rows cho XLSX);
+:Chạy các bước xử lý tiếp theo\n(fixed.text, text.validate bằng RE2, save_template nếu có);
+if (text.validate không đạt hoặc save_template không phải chủ?) then (Có)
+  :Báo lỗi chi tiết từng điều kiện hoặc save_template_not_owner;
+  stop
+else (Không)
+endif
+:Chạy bước xuất (xlsx.export / docx.export / pdf.export / csv.export)\nvới vô hiệu hóa công thức và giới hạn kích thước;
+if (Đầu vào rỗng, sai kiểu bảng hoặc vượt giới hạn xuất?) then (Có)
+  :Đánh dấu bước xuất lỗi (ví dụ export_too_large);
+  stop
+else (Không)
+endif
+:Lưu tệp xuất vào kho MediaJobs và trả {file, mime, bytes};
+|Thành viên|
+:Bấm tải tệp kết quả ở trang lượt chạy;
+stop
+@enduml

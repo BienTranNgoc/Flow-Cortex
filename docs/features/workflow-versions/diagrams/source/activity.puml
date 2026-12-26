@@ -5,51 +5,60 @@ skinparam defaultFontName Arial
 start
 :Mở bảng Versions;
 |Giao diện|
-:Gửi GET versions (limit 50);
-if (Người xem sở hữu workflow?) then (Có, chủ sở hữu)
+:Gửi GET /versions?limit=50;
+if (Người xem là chủ sở hữu workflow?) then (Có)
   |Thành viên|
   :Chọn Save, Hotfix, Rename,\nSet as published hoặc Roll back;
   |Giao diện|
-  if (Roll back?) then (Có)
-    :Mở hộp thoại xác nhận\n(bản nháp sẽ bị ghi đè);
-    if (Xác nhận?) then (Hủy hoặc Escape)
-      :Không gửi yêu cầu,\ntrả tiêu điểm về nút Roll back;
+  if (Thao tác là Roll back?) then (Có)
+    :Mở hộp thoại xác nhận ghi đè bản nháp;
+    if (Người dùng xác nhận?) then (Hủy hoặc Escape)
+      :Trả tiêu điểm về nút Roll back mà không gửi yêu cầu;
       |Thành viên|
       stop
+    else (Xác nhận)
     endif
+  else (Không)
   endif
-  :Chặn nếu ghi chú quá 200 ký tự;
-  :Gửi yêu cầu ghi;
-  |Hệ thống|
-  if (Được chấp nhận?) then (Có)
-    if (Bản nháp không đổi?) then (Có, deduplicated)
+  if (Ghi chú vượt quá 200 ký tự?) then (Có)
+    :Báo lỗi bộ đếm và khóa nút gửi;
+    |Thành viên|
+    stop
+  else (Không)
+  endif
+  :Gửi yêu cầu ghi tới backend;
+  |Backend|
+  if (Hợp lệ và được chấp nhận?) then (Có)
+    if (Bản nháp trùng bản gần nhất?) then (Có, deduplicated)
       |Giao diện|
-      :Hiện thông báo không có gì thay đổi;
+      :Hiển thị thông báo không có gì thay đổi;
     else (Không)
       |Giao diện|
-      :Đánh dấu workflow và danh sách là cũ,\nlàm mới danh sách;
+      :Đánh dấu workflow và danh sách là cũ, tải lại;
     endif
-  else (Từ chối)
+  else (Từ chối 400 / 403 / 404 / 409 / 422)
     |Giao diện|
-    :Hiện thông báo theo trạng thái\nvà trường lỗi (403, 404, 409, 422, 400);
-    :Tải lại workflow, tải lại danh sách\nhoặc gỡ bảng theo từng dòng lỗi;
+    :Hiển thị thông báo theo errorMap;
+    :Tải lại workflow, tải lại danh sách hoặc gỡ bảng;
   endif
-else (Không, thành viên khác)
+else (Không)
   |Thành viên|
-  :Chọn Pin trên một phiên bản đã phát hành,\nnhập lý do tùy chọn;
+  :Chọn Pin trên phiên bản đã phát hành và nhập lý do;
   |Giao diện|
-  :Gửi POST pin (version, reason);
-  |Hệ thống|
-  if (Được chấp nhận?) then (Có)
+  :Gửi POST /pin (version, reason);
+  |Backend|
+  if (Phiên bản đã phát hành và không phải chủ sở hữu?) then (Có)
     |Giao diện|
-    :Làm mới workflow và ghim;\nhiện biểu ngữ "You run version N";
+    :Làm mới trạng thái ghim, hiện biểu ngữ "You run version N";
     |Thành viên|
-    :Nhấn Unpin (tùy chọn);
-    |Giao diện|
-    :Gửi DELETE pin (204), biểu ngữ biến mất;
+    if (Nhấn Unpin?) then (Có)
+      |Giao diện|
+      :Gửi DELETE /pin (204) và ẩn biểu ngữ;
+    else (Không)
+    endif
   else (422)
     |Giao diện|
-    :Hiện thông báo; ẩn nút Pin\nnếu người gọi đã là chủ sở hữu;
+    :Hiển thị lỗi; ẩn nút Pin nếu người gọi là chủ sở hữu;
   endif
 endif
 |Thành viên|

@@ -1,0 +1,63 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+hide empty members
+
+enum WorkflowVersionSource {
+  MANUAL
+  PUBLISH
+  ROLLBACK
+  HOTFIX
+  +renameable()
+}
+
+class Workflow {
+  id : UUID
+  ownerId : UUID
+  name : String
+  publishedVersionId : UUID
+  inputForm : String
+  +rename(name)
+  +setInputForm(inputForm)
+}
+
+class WorkflowStep {
+  id : UUID
+  workflowId : UUID
+  stepOrder : int
+  name : String
+  type : String
+  config : String
+}
+
+class WorkflowVersion {
+  id : UUID
+  workflowId : UUID
+  version : int
+  changelog : String
+  source : WorkflowVersionSource
+  restoredFromVersion : Integer
+  snapshot : String
+  publishedBy : UUID
+  publishedAt : Instant
+  releasedAt : Instant
+  +rename(changelog)
+  +release(at)
+  +isReleased()
+}
+
+class WorkflowVersionPin {
+  userId : UUID
+  workflowId : UUID
+  pinnedVersion : int
+  reason : String
+  pinnedAt : Instant
+}
+
+Workflow "1" *-- "0..*" WorkflowStep : bước bản nháp
+Workflow "1" *-- "0..*" WorkflowVersion : lịch sử phiên bản
+Workflow "0..*" --> "0..1" WorkflowVersion : bản đang phát hành
+Workflow "1" -- "0..*" WorkflowVersionPin : ghim của thành viên
+WorkflowVersion "0..*" --> "1" WorkflowVersionSource : nguồn tạo
+WorkflowVersionPin "0..*" --> "1" WorkflowVersion : ghim phiên bản đã phát hành
+@enduml

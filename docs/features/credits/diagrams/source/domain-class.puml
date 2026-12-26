@@ -1,0 +1,57 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+hide empty members
+
+class CreditWallet {
+  userId : UUID
+  balance : long
+  planBalance : long
+}
+
+class CreditLedgerEntry {
+  id : UUID
+  userId : UUID
+  runId : UUID
+  runStepId : UUID
+  attempt : short
+  kind : String
+  amount : long
+  createdAt : Instant
+}
+
+class CreditAdjustment {
+  id : UUID
+  userId : UUID
+  actorId : UUID
+  amount : long
+  reason : String
+  idempotencyKey : UUID
+  createdAt : Instant
+  sameRequest(other) : boolean
+}
+
+class CreditReservation {
+  id : UUID
+  userId : UUID
+  sourceKind : String
+  sourceId : UUID
+  scopeId : UUID
+  reservedAmount : long
+  settledAmount : Long
+  status : ReservationStatus
+  createdAt : Instant
+  updatedAt : Instant
+}
+
+class "PlanCreditRepository.Grant" as PlanCreditGrant {
+  credits : long
+  carried : long
+}
+
+CreditWallet "1" -- "0..*" CreditLedgerEntry : ghi sổ cái
+CreditWallet "1" -- "0..*" CreditAdjustment : điều chỉnh bởi quản trị
+CreditWallet "1" -- "0..*" CreditReservation : tạm giữ trước
+CreditWallet "1" -- "0..*" PlanCreditGrant : cấp credit gói
+CreditAdjustment "1" -- "1" CreditLedgerEntry : dùng chung id
+@enduml

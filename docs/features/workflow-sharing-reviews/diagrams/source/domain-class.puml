@@ -1,0 +1,61 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+hide empty members
+
+class Workflow {
+  id : UUID
+  ownerId : UUID
+  visibility : WorkflowVisibility
+  unlistedKey : String
+  unlistedKeyGeneratedAt : Instant
+  unlistedKeyExpiresAt : Instant
+  +makeUnlisted(key, generatedAt, expiresAt)
+  +keepKey(expiresAt)
+  +rotateKey(key, at)
+  +makeListedOrPrivate(visibility)
+}
+
+class WorkflowReview {
+  id : UUID
+  workflowId : UUID
+  userId : UUID
+  rating : int
+  body : String
+  helpfulCount : int
+  createdAt : Instant
+  updatedAt : Instant
+  +create(id, workflowId, userId, rating, body, now)
+  +replace(rating, body, now)
+}
+
+class WorkflowReviewImage {
+  id : UUID
+  reviewId : UUID
+  position : int
+  bucket : String
+  objectKey : String
+  contentType : String
+  sizeBytes : long
+  createdAt : Instant
+  +moveTo(position)
+}
+
+class WorkflowReport {
+  id : UUID
+  workflowId : UUID
+  reporterId : UUID
+  reason : String
+  details : String
+  status : String
+  resolution : String
+  reviewerId : UUID
+  reviewedAt : Instant
+  internalNote : String
+  +review(status, resolution, reviewerId, reviewedAt, internalNote)
+}
+
+Workflow "1" -- "0..*" WorkflowReview : đánh giá (tối đa 1 mỗi thành viên)
+WorkflowReview "1" *-- "0..5" WorkflowReviewImage : ảnh đính kèm theo thứ tự
+Workflow "1" -- "0..*" WorkflowReport : báo cáo vi phạm
+@enduml

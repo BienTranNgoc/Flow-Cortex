@@ -1,0 +1,54 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+|Thành viên|
+start
+:Duyệt kịch bản cảnh trên thẻ trò chuyện\nvà yêu cầu báo giá;
+|Backend|
+if (Công tắc composed-video, workflow\nvà media đều đang bật?) then (Không)
+  :Trả 503;
+  stop
+endif
+if (Kịch bản hợp lệ 1..6 cảnh\nvà đúng giới hạn?) then (Không)
+  :Trả 400 nêu trường sai;
+  stop
+endif
+:Biên dịch kịch bản thành danh sách bước\nvà tính báo giá từng bước;
+|Thành viên|
+:Xem báo giá và xác nhận chạy;
+|Backend|
+if (requestKey đã tồn tại cho chủ?) then (Có)
+  :Trả lại lượt chạy đầu tiên;
+  stop
+endif
+if (Tổng giá khớp agreedCredits\nvà đủ điều kiện tín dụng/ảnh?) then (Không)
+  :Từ chối (409 COMPOSED_VIDEO_PRICE_CHANGED\nhoặc lỗi ảnh/tín dụng), không trừ gì;
+  stop
+endif
+:Sao chép ảnh upload và tạo WorkflowRun\ndưới workflow hệ thống riêng tư;
+fork
+  if (Có giọng đọc?) then (Có)
+    |Worker|
+    :Chạy generate_speech (nhận > 10s);
+  endif
+fork again
+  |Backend|
+  :Với mỗi cảnh: gọi image.gen nếu dùng prompt;
+  |Worker|
+  :Tạo clip chuyển động still\n(zoom_in cảnh lẻ, zoom_out cảnh chẵn);
+end fork
+|Worker|
+:Ghép các clip và lời đọc (concat_video 9:16);
+if (Có bước lỗi do hệ thống?) then (Có)
+  |Backend|
+  :Hoàn phí bước lỗi và dừng các bước sau;
+  |Thành viên|
+  :Xem lỗi và có thể thử lại bước/lượt chạy;
+  stop
+else (Thành công)
+  |Thành viên|
+  :Xem và tải video.mp4 trong lịch sử chạy;
+  stop
+endif
+@enduml

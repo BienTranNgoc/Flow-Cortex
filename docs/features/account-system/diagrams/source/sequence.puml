@@ -1,0 +1,58 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+
+actor "Thành viên" as Member
+participant "Giao diện thành viên" as UI
+participant "Backend" as API
+
+group Hoàn tiền trên chi tiết giao dịch
+  Member -> UI : Mở chi tiết giao dịch
+  UI -> API : GET /api/v1/billing/transactions/{id}/refund-eligibility
+  API --> UI : Trạng thái quyền hoàn tiền, hạn và yêu cầu hiện có
+  opt API trả verdict = permitted
+    Member -> UI : Nhập lý do (>= 10 ký tự) và gửi yêu cầu
+    UI -> API : POST /api/v1/billing/transactions/{id}/refund-request
+    alt Tạo thành công (200)
+      API --> UI : Yêu cầu hoàn tiền (mã HT-..., status = pending)
+      UI -> API : GET /api/v1/billing/transactions/{id}/refund-eligibility
+      API --> UI : Trạng thái processing và cancellable
+      UI --> Member : Đóng hộp thoại và hiển thị yêu cầu đang xử lý
+    else Hết điều kiện (409)
+      API --> UI : Problem Detail 409 (refund_not_eligible)
+      UI --> Member : Đóng hộp thoại và hiển thị lý do từ chối
+    else Lỗi máy chủ (500)
+      API --> UI : Problem Detail 500
+      UI --> Member : Giữ hộp thoại mở cùng nội dung lý do để thử lại
+    end
+  end
+
+  opt Đang có yêu cầu và cancellable = true
+    Member -> UI : Bấm Hủy yêu cầu hoàn tiền
+    UI -> API : POST /api/v1/billing/transactions/{id}/refund-request/cancel
+    alt Hủy thành công (200)
+      API --> UI : Cập nhật trạng thái đã hủy
+      UI --> Member : Hiển thị kết quả hủy
+    else Đã chuyển sang xử lý (409)
+      API --> UI : Problem Detail 409 (refund_request_not_cancellable)
+      UI --> Member : Thông báo không thể hủy nữa
+    end
+  end
+end
+
+group Hồ sơ xuất hóa đơn
+  Member -> UI : Mở /billing/profiles và bấm thêm hồ sơ
+  UI -> API : GET /api/v1/billing/profiles
+  API --> UI : Danh sách BillingProfileResponse (tối đa 20)
+  Member -> UI : Điền thông tin doanh nghiệp/cá nhân và bấm Lưu
+  UI -> API : POST /api/v1/billing/profiles
+  alt Lưu thành công
+    API --> UI : BillingProfileResponse mới
+    UI --> Member : Đóng hộp thoại và cập nhật danh sách
+  else Dữ liệu không hợp lệ hoặc vượt giới hạn (422)
+    API --> UI : Problem Detail 422 (errors / billing_profile_limit_reached)
+    UI --> Member : Giữ hộp thoại mở và hiển thị lỗi
+  end
+end
+@enduml

@@ -1,0 +1,73 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+
+actor "Thành viên" as Member
+participant "Giao diện thành viên" as UI
+participant "Backend" as API
+participant "Dịch vụ ngoài" as Provider
+
+group Tải danh mục và danh sách kết nối
+  Member -> UI : Mở /integrations
+  par Đọc danh mục và kết nối hiện có
+    UI -> API : GET /api/v1/connectors/directory
+    API --> UI : Danh mục dịch vụ (available / coming_soon)
+  else
+    UI -> API : GET /api/v1/connectors
+    alt Thành công
+      API --> UI : Danh sách kết nối hiện có
+    else Lỗi 500
+      API --> UI : Lỗi 500
+      UI --> Member : Báo lỗi và khi bấm Thử lại chỉ gọi lại /api/v1/connectors
+    end
+  end
+end
+
+group Kết nối theo loại xác thực
+  alt Google OAuth2
+    Member -> UI : Chọn kết nối Google
+    UI -> API : POST /api/v1/connectors/google/authorize
+    API --> UI : 200, authorizationUrl
+    UI -> Provider : Mở đường dẫn ủy quyền trong trình duyệt
+    Provider --> UI : Chuyển hướng về callback kèm mã ủy quyền
+    UI -> API : Gửi mã qua callback
+    API --> UI : Chuyển hướng /integrations?connector=google&result=connected
+    UI --> Member : Thông báo đã kết nối và xóa query khỏi thanh địa chỉ
+  else Telegram Bot Token
+    Member -> UI : Nhập botToken và bấm Kết nối bot
+    UI -> API : POST /api/v1/connectors/telegram/connect ({botToken})
+    API -> Provider : Kiểm tra bot token
+    alt Token hợp lệ (200)
+      API --> UI : Kết nối Telegram mới
+    else Token bị từ chối (400)
+      API --> UI : 400 Problem Detail
+      UI --> Member : Hiện lỗi và để trống ô Bot token
+    end
+  else Slack Webhook
+    Member -> UI : Nhập webhookUrl, tên tùy chọn và bấm Kết nối Slack
+    UI -> API : POST /api/v1/connectors/slack/connect ({webhookUrl, label})
+    alt Webhook hợp lệ (200)
+      API --> UI : {provider: "slack", label, usageEnabled} (không trả lại URL)
+      UI --> Member : Chỉ hiện tên hiển thị và nút Ngắt kết nối
+    else Webhook không hợp lệ (400)
+      API --> UI : 400 Problem Detail
+      UI --> Member : Hiện lỗi và để trống ô Webhook
+    end
+  end
+end
+
+group Quản lý công tắc sử dụng và cấu hình
+  Member -> UI : Bật hoặc tắt "Use {provider} in runs"
+  UI -> API : PATCH /api/v1/connectors/{provider} ({usageEnabled})
+  alt Thành công (200)
+    API --> UI : Kết nối đã cập nhật
+  else Dịch vụ bị tắt (503)
+    API --> UI : 503 Problem Detail
+    UI --> Member : Báo lỗi và khôi phục công tắc về trạng thái cũ
+  else Kết nối đã bị xóa nơi khác (404)
+    API --> UI : 404 Problem Detail
+    UI --> Member : Đóng hộp thoại và làm mới danh sách
+  end
+end
+@enduml

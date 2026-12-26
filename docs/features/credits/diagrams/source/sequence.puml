@@ -1,0 +1,57 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+actor "Thành viên" as Member
+actor "Quản trị viên" as Admin
+participant "Giao diện" as UI
+participant "Credit API" as API
+database "PostgreSQL" as DB
+
+== UC-CREDIT-01: Thành viên xem sổ credit ==
+Member -> UI : Mở /billing/credits và chọn bộ lọc
+UI -> API : GET /api/v1/credits/ledger
+alt Cờ FLOWCORTEX_CREDITS_ENABLED tắt
+  API --> UI : 503 Service Unavailable
+  UI --> Member : Báo tính năng đang tắt
+else Tham số truy vấn không hợp lệ
+  API --> UI : 400 Bad Request
+  UI --> Member : Hiển thị lỗi bộ lọc
+else Hợp lệ
+  API -> DB : Truy vấn credit_ledger theo user_id và cursor
+  DB --> API : Danh sách bút toán và nextCursor
+  API --> UI : 200 OK (ẩn người thực hiện và lý do điều chỉnh)
+  UI --> Member : Hiển thị bảng bút toán
+end
+
+== UC-CREDIT-03: Quản trị viên cộng hoặc trừ credit ==
+Admin -> UI : Nhập số credit, lý do và bấm Tiếp tục
+UI --> Admin : Hiện số dư mới và yêu cầu mật khẩu
+Admin -> UI : Nhập mật khẩu xác nhận
+UI -> API : POST /api/v1/me/step-up (CREDIT_ADJUSTMENT)
+alt Mật khẩu sai
+  API --> UI : 422 Unprocessable Content
+  UI --> Admin : Báo sai mật khẩu, không gửi điều chỉnh
+else Mật khẩu đúng
+  API --> UI : 200 OK (stepUpProof dùng một lần)
+  UI -> API : POST /api/v1/admin/users/{userId}/credits/adjustments
+  API -> DB : Kiểm tra quyền, phạm vi, email và khóa idempotencyKey
+  alt Trùng khóa lặp lại cùng nội dung
+    DB --> API : Bản ghi CreditAdjustment cũ
+    API --> UI : 200 OK (kết quả lần đầu)
+  else Trùng khóa khác nội dung
+    API --> UI : 409 IDEMPOTENCY_KEY_REUSED
+  else Yêu cầu mới
+    API -> DB : Tiêu thụ stepUpProof và mở giao dịch
+    API -> DB : Ghi credit_adjustment, khóa credit_wallet (FOR UPDATE) và ghi credit_ledger
+    alt Số dư mới < 0
+      DB --> API : Rollback giao dịch
+      API --> UI : 422 CREDIT_ADJUSTMENT_BELOW_ZERO
+    else Thành công
+      DB --> API : Commit số dư mới
+      API ->> DB : Ghi admin_audit_event (user.adjust_credit)
+      API --> UI : 200 OK (id, amount, balance)
+      UI --> Admin : Hiển thị số dư mới và cập nhật sổ
+    end
+  end
+end
+@enduml

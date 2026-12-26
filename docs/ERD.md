@@ -2,6 +2,14 @@
 
 Đối chiếu schema với [các migration Flyway](../backend/boot/app/src/main/resources/db/migration) theo ADR-0004. Hibernate dùng `ddl-auto: validate`. Cập nhật sơ đồ trong cùng PR khi migration thay đổi schema được mô tả. Chú thích cột bổ sung ý nghĩa và ràng buộc cần thiết.
 
+## Sơ đồ ERD tổng quan toàn hệ thống
+
+Sơ đồ dưới đây trình bày **33 bảng xương sống** đại diện cho mọi miền nghiệp vụ của Flow-Cortex, phân biệt trực quan **khóa ngoại vật lý trong cùng module (nét liền)** với **quan hệ logic xuyên module không khóa ngoại theo ADR-0003 (nét đứt)**. Chi tiết đầy đủ toàn bộ **177 bảng đang hoạt động** được chia theo các sơ đồ Mermaid phân hệ bên dưới, cùng danh mục **3 bảng ngừng sử dụng chờ xóa** ở cuối tài liệu (tổng **180/180 bảng** từ 212 migration Flyway).
+
+![ERD tổng quan toàn hệ thống](diagrams/images/erd-overview.svg)
+
+[Nguồn PlantUML](diagrams/source/erd-overview.puml)
+
 ## Sơ đồ tổng quan (`V2026.09.22.001` – `V2026.12.03.452`)
 
 Sơ đồ nhóm các bảng tài khoản, workflow và dữ liệu hỗ trợ được trình bày chung. Các phần hồ sơ, MCP OAuth, cấu hình runtime, batch runs, space entities và trend taxonomy có sơ đồ riêng bên dưới. Phạm vi của mỗi sơ đồ được xác định bởi các bảng được liệt kê.
@@ -369,25 +377,6 @@ erDiagram
     text status
     integer completion_attempts
     timestamptz last_resubmission_date
-  }
-  drive_item {
-    uuid id PK "retired table (ADR-0046): nothing reads or writes it, kept so an older version can still run"
-    uuid space_id "personal space of the owner, no FK; INDEX (space_id, created_at DESC, id DESC)"
-    uuid owner_id "no FK"
-    varchar name "1-160 chars, sent by the client"
-    varchar content_type "text | image | video | audio"
-    varchar semantic_role "role vocabulary checked by the application"
-    text text_value "text items only"
-    varchar source "text | upload | run_output — CHECK ck_drive_item_payload ties source to the columns that must be set or empty"
-    varchar bucket "media items"
-    varchar object_key "upload: drive/{spaceId}/{itemId}; run_output: the run's own output key"
-    varchar file_name
-    varchar mime_type
-    bigint size_bytes
-    uuid run_id "run_output only, no FK"
-    smallint step_order "run_output only"
-    timestamptz created_at
-    timestamptz updated_at
   }
   memory_result {
     uuid id PK
@@ -1445,6 +1434,889 @@ erDiagram
 ```
 
 Mọi khóa ngoại tới `app_user` là `ON DELETE CASCADE`, trừ `community_report.closed_by`. Mỗi dòng `community_report` có đúng một trong `post_id` và `reply_id`. View `community_member` là nơi duy nhất quyết định ai có trang hồ sơ (trang bật, có tên người dùng, tài khoản hoạt động, đã xác nhận email, không chờ xóa) kèm ba lựa chọn riêng tư từ `account_preference`. `V2026.12.23.501` thêm `notification.group_size` (`int`, mặc định 1) và `notification_preference.new_follower` (`boolean`, mặc định true). `V2026.12.23.502` thêm hàm `app_user_public_name(name, username, email)`, quy tắc duy nhất cho tên mà người khác đọc được (tên lấy từ email được thay bằng tên người dùng, `NULL` khi chưa có); tạo lại `community_member` theo hàm này, và thêm view `community_account` (mọi thành viên từng có trang, chỉ dùng để bỏ theo dõi và để tác giả thấy bài của chính mình). `community_post.workflow_id` không có khóa ngoại để quy trình đã xóa vẫn hiện là không còn khả dụng. `V2026.12.23.504` thêm `notification_preference.post_reply` và `post_like` (`boolean`, mặc định true).
+
+## Xác thực email, số điện thoại, kiểm toán đăng nhập và xóa tài khoản (`V2026.10.14.001` – `V2026.11.26.504`)
+
+```mermaid
+erDiagram
+  app_user ||--o{ auth_event : "user_id (no FK)"
+  app_user ||--o{ email_confirmation_token : "user_id, ON DELETE CASCADE"
+  app_user ||--o| user_phone : "user_id, ON DELETE CASCADE"
+  app_user ||--o{ phone_challenge : "user_id, ON DELETE CASCADE"
+  app_user ||--o{ phone_send_attempt : "user_id, ON DELETE CASCADE"
+  app_user ||--o{ account_deletion_request : "user_id (no FK)"
+
+  auth_event {
+    uuid id PK
+    uuid user_id "NULL khi không xác định được tài khoản"
+    varchar type "sự kiện đăng nhập, khóa tài khoản, đổi mật khẩu"
+    varchar ip
+    varchar user_agent
+    timestamptz occurred_at
+    jsonb metadata "DEFAULT {}"
+  }
+  email_confirmation_token {
+    uuid id PK
+    uuid user_id FK "ON DELETE CASCADE"
+    varchar token_hash UK
+    varchar purpose "EMAIL_CONFIRM | PASSWORD_LINK | PASSWORD_SETUP | PASSWORD_RESET"
+    timestamptz expires_at
+    timestamptz used_at "NULL = chưa dùng"
+    timestamptz created_at
+  }
+  user_phone {
+    uuid user_id PK,FK "ON DELETE CASCADE"
+    varchar phone_e164
+    timestamptz verified_at
+  }
+  phone_challenge {
+    uuid id PK
+    uuid user_id FK "ON DELETE CASCADE"
+    varchar phone_e164
+    varchar code_hash
+    integer attempts "DEFAULT 0"
+    varchar purpose "verify | change"
+    varchar prior_phone_e164 "khi đổi số điện thoại"
+    timestamptz undo_until
+    timestamptz reverted_at
+    timestamptz expires_at
+    timestamptz consumed_at
+    timestamptz invalidated_at
+    timestamptz created_at
+  }
+  phone_send_attempt {
+    uuid id PK
+    uuid user_id FK "ON DELETE CASCADE"
+    char phone_hash "SHA-256"
+    varchar ip
+    varchar outcome
+    timestamptz created_at
+  }
+  sms_outbox {
+    uuid id PK
+    varchar phone_e164
+    text body
+    timestamptz created_at
+  }
+  sms_provider_credential {
+    varchar account PK
+    text refresh_token_enc
+    text access_token_enc
+    timestamptz access_expires_at
+    varchar state "active | reseed_required"
+    char seed_fingerprint "64 hex"
+    timestamptz last_renewed_at
+    timestamptz updated_at
+  }
+  account_deletion_request {
+    uuid id PK
+    uuid user_id "no FK"
+    text state "pending | cancelled"
+    timestamptz requested_at
+    timestamptz scheduled_at "CHECK > requested_at"
+    timestamptz cancelled_at "NOT NULL khi state = cancelled"
+    timestamptz created_at
+  }
+  deletion_block_condition {
+    varchar key PK
+    boolean enabled
+    smallint sort_order "0..999"
+    text message_vi
+    text message_en
+    uuid updated_by "no FK"
+    timestamptz updated_at
+  }
+```
+
+## Phân quyền RBAC và kiểm toán quản trị (`V2026.11.10.161`, `V2026.11.11.175`, `V2026.11.12.090`)
+
+```mermaid
+erDiagram
+  role ||--o{ role_permission : "role_code, ON DELETE CASCADE"
+  permission ||--o{ role_permission : "permission_key"
+  app_user ||--o{ admin_audit_event : "actor_user_id (no FK)"
+
+  role {
+    varchar code PK "format ^[A-Z][A-Z0-9_]{0,19}$"
+    varchar name
+    varchar description
+    boolean staff
+    boolean super_admin
+    boolean system
+    int sort_order
+    integer permissions_version "DEFAULT 0"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  permission {
+    varchar key PK
+    varchar module
+    varchar feature
+    varchar action
+    boolean super_admin_only
+    int sort_order
+  }
+  role_permission {
+    varchar role_code PK,FK "ON DELETE CASCADE"
+    varchar permission_key PK,FK
+  }
+  admin_audit_event {
+    uuid id PK
+    uuid actor_user_id "no FK"
+    varchar actor_email
+    varchar actor_name
+    varchar action
+    varchar resource_type
+    varchar resource_id
+    varchar resource_label
+    jsonb change_summary
+    varchar status "success | failed"
+    varchar error_code
+    varchar ip
+    varchar user_agent
+    varchar origin_source "http | system | unknown"
+    timestamptz occurred_at
+  }
+```
+
+## Không gian làm việc (`V2026.11.08.002`)
+
+```mermaid
+erDiagram
+  app_user ||--o{ space : "owner_id (no FK)"
+  space ||--o{ space_member : "space_id, ON DELETE CASCADE"
+  app_user ||--o{ space_member : "user_id (no FK)"
+
+  space {
+    uuid id PK
+    uuid owner_id "no FK"
+    boolean is_default
+    timestamptz created_at
+  }
+  space_member {
+    uuid space_id PK,FK "ON DELETE CASCADE"
+    uuid user_id PK "no FK"
+    varchar role "manager | editor | viewer"
+    timestamptz created_at
+  }
+```
+
+## Phiên bản, chia sẻ, lịch chạy và dữ liệu mở rộng lượt chạy (`V2026.11.10.160` – `V2026.12.23.402`)
+
+```mermaid
+erDiagram
+  workflow ||--o{ workflow_version : "workflow_id"
+  workflow_version ||--o{ workflow_version_pin : "workflow_id, pinned_version"
+  workflow ||--o{ workflow_link_grant : "workflow_id, ON DELETE CASCADE"
+  workflow ||--o{ workflow_access_log : "workflow_id, ON DELETE CASCADE"
+  workflow ||--o{ workflow_visibility_audit : "workflow_id, ON DELETE CASCADE"
+  workflow ||--o{ workflow_schedule : "workflow_id"
+  workflow ||--o{ workflow_schedule_fire : "workflow_id"
+  workflow_schedule ||--o{ workflow_schedule_fire : "schedule_id, ON DELETE SET NULL"
+  run_step ||--o{ run_step_audio_peaks : "run_step_id, ON DELETE CASCADE"
+  run_step ||--o{ run_step_output_version : "run_step_id, ON DELETE CASCADE"
+
+  workflow_version {
+    uuid id PK
+    uuid workflow_id FK "UNIQUE (workflow_id, version)"
+    integer version "CHECK > 0"
+    varchar changelog
+    varchar source "manual | publish | rollback | hotfix"
+    integer restored_from_version "NOT NULL khi source = rollback"
+    jsonb snapshot
+    uuid published_by "no FK"
+    timestamptz published_at
+    timestamptz released_at
+  }
+  workflow_version_pin {
+    uuid user_id PK "no FK"
+    uuid workflow_id PK,FK
+    integer pinned_version FK
+    varchar reason
+    timestamptz pinned_at
+  }
+  workflow_link_grant {
+    uuid workflow_id PK,FK "ON DELETE CASCADE"
+    uuid user_id PK "no FK"
+    timestamptz created_at
+  }
+  workflow_access_log {
+    uuid id PK
+    uuid workflow_id FK "ON DELETE CASCADE; UNIQUE (workflow_id, accessor_key, window_start)"
+    uuid accessed_by "NULL với khách"
+    varchar network
+    varchar user_agent
+    varchar accessor_key
+    timestamptz window_start
+    timestamptz created_at
+  }
+  workflow_visibility_audit {
+    uuid id PK
+    uuid workflow_id FK "ON DELETE CASCADE"
+    uuid changed_by "no FK"
+    varchar from_visibility
+    varchar to_visibility
+    varchar triggered_by "owner | admin | key_regenerated"
+    varchar network
+    varchar user_agent
+    timestamptz created_at
+  }
+  workflow_import_review {
+    uuid token PK
+    uuid user_id "no FK"
+    jsonb artifact "NULL sau khi đã import"
+    jsonb review "NULL sau khi đã import"
+    boolean outbound
+    integer artifact_bytes "CHECK > 0"
+    timestamptz created_at
+    timestamptz expires_at
+    uuid workflow_id "no FK; đặt cùng imported_at"
+    timestamptz imported_at
+  }
+  workflow_schedule {
+    uuid id PK
+    uuid owner_id "no FK; UNIQUE (owner_id, workflow_id)"
+    uuid workflow_id FK
+    varchar frequency "daily | weekly | monthly"
+    smallint day_of_week "1..7 khi weekly"
+    smallint day_of_month "1..28 khi monthly"
+    time local_time "bội số 15 phút"
+    varchar time_zone
+    varchar status "active | paused"
+    varchar pause_reason "workflowUnavailable | workflowIncomplete | textInputOnly | connectorNotOwned | deliveryNotReady | ruleInvalid"
+    timestamptz paused_at
+    timestamptz next_run_at
+    text input
+    boolean form_input "DEFAULT false"
+    boolean acknowledge_cost
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  workflow_schedule_fire {
+    uuid id PK
+    uuid owner_id "no FK"
+    uuid workflow_id FK
+    uuid schedule_id FK "ON DELETE SET NULL"
+    varchar trigger "manual | scheduled"
+    timestamptz scheduled_at
+    varchar status "starting | started | failed"
+    text request_key
+    varchar error_code
+    varchar error_key
+    jsonb error_args
+    timestamptz created_at
+  }
+  run_step_audio_peaks {
+    uuid run_step_id PK,FK "ON DELETE CASCADE"
+    smallint attempt PK
+    varchar output_name PK
+    jsonb peaks
+    timestamptz computed_at
+  }
+  run_step_output_version {
+    uuid id PK
+    uuid run_step_id FK "ON DELETE CASCADE; UNIQUE (run_step_id, version)"
+    integer version "CHECK > 0"
+    text content
+    timestamptz created_at
+  }
+```
+
+## Hộ chiếu video, quy tắc lồng tiếng và tác vụ nhà cung cấp (`V2026.11.10.110`, `V2026.12.23.950` – `V2026.12.23.951`)
+
+```mermaid
+erDiagram
+  workflow_run ||--o| video_passport : "run_id, ON DELETE CASCADE"
+  workflow_run ||--o| dub_rule_suggestion : "run_id, ON DELETE CASCADE"
+  app_user ||--o{ dub_rule : "owner_id (no FK)"
+  app_user ||--o{ vendor_task : "owner_id (no FK)"
+
+  video_passport {
+    uuid id PK
+    uuid run_id FK,UK "ON DELETE CASCADE"
+    varchar code UK "22 ký tự"
+    jsonb snapshot
+    varchar sha256
+    bigint bytes
+    boolean show_lines
+    boolean enabled
+    timestamptz created_at
+  }
+  dub_rule {
+    uuid id PK
+    uuid owner_id "no FK; UNIQUE (owner_id, zh, vi)"
+    varchar zh "tối đa 12 ký tự"
+    varchar vi "tối đa 40 ký tự"
+    boolean declined
+    timestamptz created_at
+  }
+  dub_rule_suggestion {
+    uuid run_id PK,FK "ON DELETE CASCADE"
+    boolean failed
+    jsonb pairs
+    timestamptz created_at
+  }
+  vendor_task {
+    uuid id PK
+    uuid owner_id "no FK"
+    varchar capability
+    char request_key "64 hex"
+    char fingerprint "64 hex"
+    varchar vendor "UNIQUE (vendor, vendor_job_id)"
+    varchar model
+    varchar vendor_job_id
+    jsonb handle "DEFAULT {}"
+    varchar status "running | succeeded | failed | expired | gone"
+    timestamptz vendor_created_at
+    uuid requested_by_step_id "no FK"
+    uuid held_by_step_id "no FK"
+    uuid consumed_by_step_id "no FK"
+    timestamptz consumed_at
+    timestamptz created_at
+    timestamptz updated_at
+  }
+```
+
+## Ví credit, bảng giá, hồ sơ hóa đơn, hoàn tiền và đối soát thanh toán (`V2026.10.18.003` – `V2026.12.23.960`)
+
+```mermaid
+erDiagram
+  app_user ||--o| credit_wallet : "user_id (no FK)"
+  app_user ||--o{ billing_profile : "user_id, ON DELETE CASCADE"
+  payment_transaction ||--o{ payment_transaction_event : "transaction_id"
+  payment_transaction ||--o{ payment_drift_record : "transaction_id"
+  payment_transaction ||--o| payment_reconciliation_schedule : "transaction_id"
+  payment_transaction ||--o{ refund_request : "transaction_id"
+
+  credit_wallet {
+    uuid user_id PK "no FK"
+    bigint balance "CHECK >= 0"
+    bigint plan_balance "DEFAULT 0; CHECK >= 0 AND <= balance"
+  }
+  pricing_tier {
+    text id PK "format ^[a-z][a-z0-9_]{0,19}$"
+    text name
+    text name_en
+    text tagline_vi
+    text tagline_en
+    jsonb marketing_features "vi/en"
+    boolean popular "DEFAULT false"
+    boolean is_active "DEFAULT true"
+    integer sort_order "DEFAULT 0"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  topup_package {
+    uuid id PK
+    text name
+    text name_en
+    text description
+    text description_en
+    text eyebrow
+    text eyebrow_en
+    bigint price_vnd "CHECK > 0"
+    bigint credits "CHECK > 0"
+    text group_key
+    boolean active "DEFAULT true"
+    integer sort_order "DEFAULT 0"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  capability_pricing {
+    text capability PK
+    text estimator_kind "rate_card | free | mc"
+    text rate_card_ref "bắt buộc khi rate_card"
+    text pricing_unit "per_request | per_image | per_1k_chars | per_second_video | ..."
+    text provider_key
+    text_array quantity_params "DEFAULT {}"
+  }
+  rate_card {
+    uuid id PK
+    text rate_card_ref
+    text pricing_unit
+    text provider_key
+    text model_key "bắt buộc khi rate_card_ref = text"
+    jsonb dimensions
+    numeric credits_per_unit "NUMERIC(14,6), CHECK >= 0"
+    numeric markup_pct "NUMERIC(6,2), DEFAULT 0"
+    timestamptz effective_from
+    timestamptz effective_to "CHECK > effective_from"
+    timestamptz created_at
+  }
+  vat_rate {
+    uuid id PK
+    text jurisdiction "VN; UNIQUE (jurisdiction, category, valid_from)"
+    text category "it_services"
+    integer rate_bps "0..10000"
+    date valid_from
+    date valid_to "CHECK > valid_from"
+    text source_note
+    timestamptz created_at
+  }
+  billing_profile {
+    uuid id PK
+    uuid user_id FK "ON DELETE CASCADE"
+    text type "personal | business | household"
+    text legal_name
+    text tax_code "NULL khi personal"
+    text personal_id_number "12 số, chỉ khi personal"
+    text address
+    text email
+    boolean is_default "DEFAULT false"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  payment_transaction_event {
+    uuid id PK
+    uuid transaction_id FK
+    text from_status "NULL khi reason = opened"
+    text to_status "pending | succeeded | failed | expired | partially_refunded | refunded | disputed"
+    text reason
+    text provider_result_code
+    text evidence_ref
+    timestamptz provider_timestamp
+    timestamptz occurred_at
+  }
+  payment_drift_record {
+    uuid id PK
+    uuid transaction_id FK "UNIQUE (transaction_id, evidence_ref)"
+    text drift_class "missed_confirmation | false_positive | amount_mismatch | never_arrived"
+    text pass "ageing | daily"
+    text provider
+    text our_status
+    text provider_status
+    text provider_result_code
+    bigint our_amount_vnd
+    bigint provider_amount_vnd
+    text evidence_ref
+    text resolution "corrected | superseded | refused"
+    boolean needs_person
+    timestamptz detected_at
+  }
+  payment_reconciliation_schedule {
+    uuid id PK
+    uuid transaction_id FK,UK
+    timestamptz initiated_at
+    integer attempts "DEFAULT 0"
+    timestamptz last_swept_at
+    timestamptz next_sweep_at "NULL khi đã đóng"
+    timestamptz resolved_at
+    timestamptz escalated_at
+    text last_outcome "resolved | settled_elsewhere | still_processing | unchanged | superseded | discrepancy | query_failed | circuit_open | provider_unavailable | escalated"
+    text escalation_reason "ceiling | discrepancy"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  refund_request {
+    uuid id PK
+    varchar code UK "tự sinh"
+    uuid user_id "no FK"
+    uuid transaction_id FK
+    text reason
+    text status "pending | auto_approved | approved | rejected | cancelled"
+    timestamptz decided_at "NULL khi pending"
+    uuid decided_by "no FK"
+    text decision_note
+    timestamptz created_at
+    timestamptz updated_at
+  }
+```
+
+## Mở rộng trò chuyện AI và danh mục mô hình LLM (`V2026.11.09.001` – `V2026.12.21.100`)
+
+```mermaid
+erDiagram
+  app_user ||--o{ chat_folder : "owner_id (no FK)"
+  capability_catalog ||--o{ model_catalog : "capability, ON DELETE RESTRICT"
+
+  chat_folder {
+    uuid id PK
+    uuid owner_id "no FK"
+    varchar name
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  chat_idempotency {
+    uuid owner_id PK "no FK"
+    text key PK
+    text request_hash
+    uuid conversation_id
+    uuid message_id
+    timestamptz created_at
+  }
+  chat_quota_usage {
+    varchar subject PK
+    date day PK
+    int count
+  }
+  chat_settings {
+    smallint id PK "CHECK id = 1"
+    boolean enabled
+    uuid updated_by "no FK"
+    timestamptz updated_at
+  }
+  capability_catalog {
+    text capability PK
+    text category "ingest | analyze | generate | transform | present | review | deliver | control"
+    text ui_group "input | generate | edit | replace | analyze | deliver | control"
+    text ui_icon
+    boolean enabled "DEFAULT true"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  model_catalog {
+    text capability PK,FK "ON DELETE RESTRICT"
+    text model_key PK
+    text provider_key
+    text vendor_label
+    text maker_label
+    text mode "text | image | video | audio | transform | deliver | ingest | control"
+    text tier "cheap | standard | premium | vn_native"
+    boolean enabled "DEFAULT true"
+    boolean not_implemented "DEFAULT false"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  llm_model {
+    varchar model_key PK
+    varchar provider_key
+    varchar display_name
+    integer max_output_tokens "1..8192, DEFAULT 4096"
+    boolean supports_vision "DEFAULT false"
+    boolean supports_audio "DEFAULT false"
+    boolean active "DEFAULT true"
+    smallint display_order "DEFAULT 0"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  llm_model_cooldown {
+    text model_key PK
+    text vendor "gemini | ark | ollama | tts"
+    timestamptz window_started_at
+    int failures "CHECK >= 1"
+    timestamptz cooling_until
+    text reason
+    timestamptz updated_at
+  }
+  llm_ark_file_cleanup {
+    text file_id PK
+    timestamptz expire_at
+    timestamptz created_at
+  }
+```
+
+## Hạn mức Check CV (`V2026.12.03.472`)
+
+```mermaid
+erDiagram
+  cv_check_quota_usage {
+    varchar subject_key PK
+    date day PK
+    int count "CHECK >= 0"
+  }
+```
+
+## Hỗ trợ khách hàng và trợ lý AI hỗ trợ (`V2026.11.08.001` – `V2026.11.15.231`)
+
+```mermaid
+erDiagram
+  support_topic_group ||--o{ support_article : "group_id, ON DELETE RESTRICT"
+  support_ai_conversation ||--o{ support_ai_message : "conversation_id, ON DELETE CASCADE"
+  support_ai_conversation ||--o{ support_request : "ai_conversation_id, ON DELETE SET NULL"
+  support_request ||--o{ support_message : "request_id, ON DELETE CASCADE"
+  support_message ||--o{ support_attachment : "message_id, ON DELETE CASCADE"
+  support_request ||--o{ support_mail_outbox : "request_id, ON DELETE CASCADE"
+  support_message ||--o{ support_mail_outbox : "message_id, ON DELETE CASCADE"
+  support_request ||--o{ support_sla_alert : "request_id, ON DELETE CASCADE"
+
+  support_topic_group {
+    uuid id PK
+    text name UK
+    integer position
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  support_article {
+    uuid id PK
+    uuid group_id FK "ON DELETE RESTRICT"
+    text slug UK
+    text title
+    text body
+    text search_text
+    text status "draft | published | archived"
+    timestamptz published_at
+    smallint featured_position "1..3; NULL khi archived"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  support_ai_conversation {
+    uuid id PK
+    uuid owner_user_id "độc quyền với guest_session_hash"
+    text guest_session_hash
+    timestamptz last_message_at
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  support_ai_message {
+    uuid id PK
+    uuid conversation_id FK "ON DELETE CASCADE"
+    text role "user | assistant"
+    text text
+    text outcome "answered | no_answer | blocked | handoff | sign_in"
+    text_array cited_slugs "DEFAULT {}"
+    timestamptz created_at
+  }
+  support_request {
+    uuid id PK
+    bigint number UK "IDENTITY"
+    uuid requester_id "no FK"
+    text type "account | credit | workflow | technical | other"
+    text subject
+    text status "new | in_progress | waiting_member | resolved | closed"
+    uuid ai_conversation_id FK "ON DELETE SET NULL"
+    boolean ai_conversation_linked "DEFAULT false"
+    text locale "DEFAULT vi"
+    boolean member_unread
+    uuid assignee_id "đặt cùng assigned_at"
+    timestamptz assigned_at
+    timestamptz reply_mail_due_at "đặt cùng reply_mail_message_id"
+    uuid reply_mail_message_id
+    timestamptz last_activity_at
+    timestamptz resolved_at
+    timestamptz resolved_seen_at
+    text closed_reason "cancelled | confirmed | auto | admin"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  support_message {
+    uuid id PK
+    uuid request_id FK "ON DELETE CASCADE"
+    text author_kind "member | admin"
+    uuid author_id "no FK"
+    text body
+    timestamptz created_at
+  }
+  support_attachment {
+    uuid id PK
+    uuid message_id FK "ON DELETE CASCADE; UNIQUE (message_id, position)"
+    text bucket
+    text object_key
+    text content_type
+    bigint size_bytes "1..5242880"
+    smallint position "1..3"
+    timestamptz created_at
+  }
+  support_mail_outbox {
+    uuid id PK
+    uuid request_id FK "ON DELETE CASCADE"
+    uuid message_id FK "ON DELETE CASCADE"
+    uuid recipient_user_id "no FK"
+    smallint attempts "0..6"
+    timestamptz next_attempt_at
+    timestamptz sent_at
+    text last_error
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  support_sla_alert {
+    uuid request_id FK "ON DELETE CASCADE; UNIQUE (request_id, level, cycle_at, assignee_id)"
+    text level "due_soon | overdue"
+    timestamptz cycle_at
+    uuid assignee_id
+    timestamptz created_at
+  }
+  support_idempotency {
+    uuid requester_id PK "no FK"
+    text idem_key PK
+    text kind
+    uuid target_id
+    uuid result_id
+    timestamptz created_at
+  }
+  support_quota_usage {
+    text subject_key PK
+    date day PK
+    integer count "CHECK >= 0"
+  }
+  support_settings {
+    smallint id PK "CHECK id = 1"
+    boolean assistant_enabled
+    uuid updated_by "no FK"
+    timestamptz updated_at
+  }
+```
+
+## Quản trị nội dung CMS và làm quen hệ thống (`V2026.11.10.111` – `V2026.11.12.101`)
+
+```mermaid
+erDiagram
+  app_user ||--o| user_onboarding : "user_id (no FK)"
+  app_user ||--o| first_result_report : "user_id (no FK)"
+
+  content_document {
+    uuid id PK
+    varchar slug "UNIQUE (slug, status)"
+    varchar status "draft | published"
+    int version "CHECK >= 1"
+    jsonb sections
+    jsonb seo_meta
+    timestamptz published_at "NOT NULL khi published"
+    uuid updated_by "no FK"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  content_document_revision {
+    uuid id PK
+    varchar slug
+    varchar kind "draft | publication"
+    int version
+    jsonb sections
+    jsonb seo_meta
+    uuid author_id "no FK"
+    timestamptz created_at
+  }
+  content_media {
+    uuid id PK
+    varchar kind "image | video"
+    varchar content_type
+    bigint size_bytes "CHECK > 0"
+    varchar bucket
+    varchar object_key UK
+    varchar file_name
+    uuid uploaded_by "no FK"
+    timestamptz created_at
+  }
+  user_onboarding {
+    uuid user_id PK "no FK"
+    jsonb purposes
+    varchar source "facebook | tiktok | linkedin | google | referral | other"
+    varchar ai_level "beginner | tried | automation | builder"
+    jsonb industries
+    jsonb content_types
+    varchar usage_type "personal | team"
+    timestamptz completed_at
+    jsonb progress "DEFAULT {}"
+    jsonb builder_state "DEFAULT {}"
+    timestamptz builder_completed_at
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  onboarding_sample {
+    smallint id PK "CHECK id = 1"
+    uuid workflow_id "đặt đồng bộ với sample_input và source_locale"
+    text sample_input
+    varchar source_locale "vi | en"
+    uuid updated_by "no FK"
+    timestamptz updated_at
+  }
+  onboarding_sample_translation {
+    char source_hash PK "64 hex"
+    varchar locale PK "vi | en"
+    text input
+    uuid updated_by "no FK"
+    timestamptz updated_at
+  }
+  first_result_report {
+    uuid user_id PK "no FK"
+    uuid run_id "no FK"
+    uuid workflow_id "no FK"
+    varchar source "claim | backfill"
+    timestamptz result_at
+    timestamptz reported_at
+  }
+```
+
+## Thông báo, hủy đăng ký email, kết nối dịch vụ ngoài và hạ tầng vận hành (`V2026.11.09.110` – `V2026.12.23.504`)
+
+```mermaid
+erDiagram
+  app_user ||--o{ notification : "user_id (no FK)"
+  app_user ||--o| notification_preference : "user_id (no FK)"
+  app_user ||--o| mail_unsubscribe_link : "user_id (no FK)"
+  app_user ||--o{ mail_unsubscribe_history : "user_id (no FK)"
+  app_user ||--o{ connector_auth : "user_id (no FK)"
+
+  notification {
+    uuid id PK
+    uuid user_id "no FK"
+    varchar type
+    varchar title_code
+    varchar body_code
+    jsonb args "DEFAULT []"
+    varchar link
+    int group_size "DEFAULT 1"
+    timestamptz read_at
+    timestamptz created_at
+  }
+  notification_preference {
+    uuid user_id PK "no FK"
+    boolean in_app "DEFAULT true"
+    boolean new_follower "DEFAULT true"
+    boolean post_reply "DEFAULT true"
+    boolean post_like "DEFAULT true"
+    timestamptz updated_at
+  }
+  mail_unsubscribe_link {
+    uuid id PK
+    uuid user_id UK "no FK"
+    timestamptz care_unsubscribed_at
+    timestamptz marketing_unsubscribed_at
+    timestamptz created_at
+  }
+  mail_unsubscribe_history {
+    uuid id PK
+    uuid user_id "no FK"
+    varchar list "care | marketing"
+    varchar source "footer_link | one_click | preferences"
+    varchar action "unsubscribe | resubscribe"
+    varchar mail_key
+    timestamptz created_at
+  }
+  connector_auth {
+    uuid id PK
+    uuid user_id "no FK; UNIQUE (user_id, provider)"
+    varchar provider
+    text access_token
+    text refresh_token
+    timestamptz expires_at
+    text_array scopes "DEFAULT {}"
+    jsonb metadata "DEFAULT {}"
+    boolean is_active "DEFAULT true"
+    boolean usage_enabled "DEFAULT true"
+    timestamptz revoked_at
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  scheduled_job {
+    text name PK
+    bigint interval_ms "CHECK > 0"
+    timestamptz next_run_at
+    uuid lease_token
+    text lease_owner
+    timestamptz lease_until
+    timestamptz last_started_at
+    timestamptz last_finished_at
+    text last_outcome "succeeded | failed"
+    text last_error
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  rate_limit_bucket {
+    varchar id PK
+    bytea state
+    bigint expires_at
+  }
+```
+
+## Các bảng ngừng sử dụng (chờ xóa)
+
+Các bảng dưới đây vẫn còn tồn tại trong lịch sử migration Flyway để giữ khả năng tương thích ngược trong lúc chuyển tiếp, nhưng **không còn mã nguồn nào đọc hoặc ghi** và không vẽ trong các sơ đồ đang hoạt động:
+
+| Bảng | Migration tạo | Trạng thái |
+|---|---|---|
+| `drive_item` | `V2026.11.11.182` (ADR-0046) | Đã thay bằng `space_asset` và `memory_result`; giữ lại để bản cũ chạy an toàn trước khi migration xóa |
+| `payment_checkout_order` | `V2026.12.23.610` | Không còn mã đọc/ghi sau khi chuyển sang luồng VietQR và đối soát hiện hành; chờ migration xóa |
+| `credit_purchase_reversal` | `V2026.12.23.611` | Không còn mã đọc/ghi; chờ migration xóa cùng `payment_checkout_order` |
 
 ## Các bảng dự kiến
 

@@ -1,0 +1,46 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+hide empty members
+
+class Workflow {
+  id : UUID
+  ownerId : UUID
+  inputForm : String
+  +setInputForm(inputForm)
+}
+
+class InputField {
+  key : String
+  label : String
+  help : String
+  type : String
+  required : boolean
+  defaultValue : String
+  maxLength : Integer
+  min : BigDecimal
+  max : BigDecimal
+  options : List<String>
+  +takesFile()
+}
+
+class WorkflowStep {
+  id : UUID
+  workflowId : UUID
+  stepOrder : short
+  type : String
+  inputRef : String
+}
+
+class WorkflowRun {
+  id : UUID
+  workflowId : UUID
+  ownerId : UUID
+  inputText : String
+}
+
+Workflow "1" *-- "0..30" InputField : khai báo trong input_form
+Workflow "1" *-- "0..*" WorkflowStep : bước
+WorkflowStep "0..*" ..> "0..1" InputField : đọc qua {input:khóa}
+Workflow "1" -- "0..*" WorkflowRun : lượt chạy
+@enduml

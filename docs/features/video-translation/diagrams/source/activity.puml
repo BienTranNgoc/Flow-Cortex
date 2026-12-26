@@ -1,0 +1,40 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+|Hệ thống|
+start
+:Đọc danh sách đoạn thoại (DubSegments.read);
+if (Danh sách hợp lệ?) then (Không)
+  :Thất bại với contract_violation;
+  stop
+endif
+:Dịch từng đoạn thoại sang tiếng Việt\ntheo giới hạn ký tự và DubRules;
+if (Đúng số dòng và giới hạn?) then (Không)
+  :Yêu cầu mô hình sửa lại một lần;
+  if (Hợp lệ ở lần hai?) then (Không)
+    :Thất bại với translation_invalid\n(hoặc giữ mã lỗi nhà cung cấp);
+    stop
+  endif
+endif
+:Tạm dừng ở bước duyệt câu thoại;
+|Thành viên|
+repeat
+  :Xem video gốc, lọc và chỉnh sửa phần tiếng Việt;
+  :Gửi yêu cầu duyệt;
+  |Hệ thống|
+  :Kiểm tra không có pickedOption,\nchỉ đổi vi và độ dài <= 2x giới hạn;
+  if (Hợp lệ?) then (Không)
+    :Trả 422 (segments / segments[i] / segments[i].vi),\ngiữ trạng thái chờ duyệt;
+  endif
+repeat while (Hợp lệ?) is (Không)
+:Gắn cờ edited do máy chủ tính\nvà chuyển sang bước tts;
+if (Có câu chưa sửa vượt thời lượng?) then (Có)
+  :Rút gọn lời các câu chưa sửa\n(giữ nguyên mọi câu edited = true);
+endif
+:Tổng hợp giọng đọc theo thứ tự đoạn\n(bỏ qua câu rỗng);
+:Lưu voice.wav và voice-manifest.json;
+|Thành viên|
+:Nhận âm thanh và manifest kết quả;
+stop
+@enduml

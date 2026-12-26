@@ -25,13 +25,13 @@ endif
 if (Có kịch bản dùng được?) then (Không)
   :Báo lỗi, hoàn hạn mức tin;
   |Thành viên|
-  :Có thể bấm "Thử lại";
+  :Chọn "Thử lại" nếu muốn tiếp tục;
   stop
 else (Có)
 endif
 |Máy chủ|
 if (Thẻ gốc bị sửa ở nơi khác\ntrong lúc soạn?) then (Có)
-  :Không lưu bản mới;
+  :Giữ nguyên bản hiện tại;
   |Trợ lý|
   :Nhờ thành viên nói lại thay đổi;
   stop

@@ -1,0 +1,51 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+|Chủ sở hữu quy trình|
+start
+:Bấm chạy quy trình (hoặc chạy lại từ bước / chạy lại lô);
+|Backend|
+if (Người chạy là chủ mọi quy trình trong chuỗi gọi?) then (Không)
+  :Từ chối 422 CONNECTOR_STEP_NOT_OWNER\nhoặc lỗi workflow_call_child_connector_not_owner;
+  stop
+else (Có)
+endif
+if (Chạy lại bước gốc đã gửi hoặc có thể đã gửi\nvà chưa có acknowledgeRepeat?) then (Có)
+  :Trả 422 DELIVERY_REPEAT_UNCONFIRMED;
+  |Chủ sở hữu quy trình|
+  :Xác nhận gửi lại (acknowledgeRepeat = true);
+  |Backend|
+else (Không)
+endif
+if (Cờ kênh bật và người chạy đã có nơi nhận riêng?) then (Không)
+  :Từ chối 503 hoặc 422 DELIVERY_NOT_READY (chưa chạy bước nào);
+  stop
+else (Có)
+endif
+:Tới bước telegram.deliver / email.deliver / slack.deliver;
+:Kiểm tra sổ gửi DeliveryLedger dưới khóa theo thành viên;
+if (Permit là ALREADY_SENT?) then (Có)
+  :Hoàn tất không gửi lại;
+  stop
+elseif (Permit là UNCLEAR?) then (Có)
+  :Báo lỗi delivery_unclear và không gửi;
+  stop
+elseif (Permit là LIMIT_REACHED?) then (Có)
+  :Báo lỗi delivery_daily_limit (email hết hạn mức 24h);
+  stop
+else (SEND / SEND_AGAIN / SEND_REPEAT)
+  :Ghi dòng sending rồi gửi tin đúng một lần\n(đã thoát ký tự đánh dấu và cắt đúng độ dài);
+  |Dịch vụ ngoài (Telegram / Email / Slack)|
+  if (Kết quả gửi?) then (Chấp nhận)
+    |Backend|
+    :Cập nhật sổ gửi = sent và hoàn tất bước\n(gắn repeat/mayRepeat nếu có);
+  elseif (Từ chối rõ ràng 4xx) then (Từ chối)
+    |Backend|
+    :Cập nhật sổ gửi = failed (chắc chắn chưa gửi);
+  else (Mất kết nối / 5xx / lỗi bộ gửi thư)
+    |Backend|
+    :Cập nhật sổ gửi = unclear và báo lỗi delivery_unclear;
+  endif
+endif
+stop
+@enduml

@@ -1,0 +1,61 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+
+|Thành viên|
+start
+:Mở khu vực Thanh toán (/billing/transactions hoặc /billing/profiles);
+
+if (Chọn Hồ sơ xuất hóa đơn?) then (Hồ sơ hóa đơn)
+  |Giao diện thành viên|
+  :Tải danh sách hồ sơ xuất hóa đơn;
+  |Thành viên|
+  :Chọn thêm hoặc sửa hồ sơ;
+  if (Đã đạt giới hạn 20 hồ sơ?) then (Có)
+    |Giao diện thành viên|
+    :Vô hiệu hóa nút thêm và hiển thị thông báo giới hạn;
+    stop
+  else (Chưa)
+    |Thành viên|
+    :Chọn loại doanh nghiệp hoặc cá nhân và nhập thông tin;
+    |Giao diện thành viên|
+    if (Trường bắt buộc hợp lệ?) then (Có)
+      |Backend|
+      :Kiểm tra và lưu hồ sơ xuất hóa đơn;
+      if (Hợp lệ?) then (Có)
+        |Giao diện thành viên|
+        :Đóng hộp thoại và cập nhật danh sách;
+      else (Lỗi 422)
+        |Giao diện thành viên|
+        :Giữ hộp thoại mở và báo lỗi tại trường tương ứng;
+      endif
+    else (Thiếu mã số thuế/trường bắt buộc)
+      :Đánh dấu trường lỗi và không gửi yêu cầu;
+    endif
+  endif
+else (Lịch sử giao dịch và hoàn tiền)
+  |Thành viên|
+  :Mở chi tiết giao dịch đã quyết toán;
+  |Backend|
+  :Trả chi tiết giao dịch và kiểm tra điều kiện hoàn tiền;
+  |Giao diện thành viên|
+  if (API cho phép yêu cầu hoàn tiền?) then (Có)
+    |Thành viên|
+    :Mở hộp thoại và nhập lý do tối thiểu 10 ký tự;
+    :Gửi yêu cầu hoàn tiền;
+    |Backend|
+    if (Còn trong hạn hoàn tiền?) then (Có)
+      :Tạo yêu cầu hoàn tiền ở trạng thái chờ xử lý;
+      |Giao diện thành viên|
+      :Đóng hộp thoại, hiện mã yêu cầu và nút hủy nếu cho phép;
+    else (Hết hạn 409 hoặc lỗi 500)
+      |Giao diện thành viên|
+      :Đóng hộp thoại và báo từ chối (409)\nhoặc giữ lý do để thử lại (500);
+    endif
+  else (Không)
+    :Hiển thị thông tin giao dịch và trạng thái hoàn tiền tương ứng;
+  endif
+endif
+stop
+@enduml

@@ -1,0 +1,20 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+left to right direction
+actor "Thành viên" as Member
+actor "Nhà cung cấp LLM/TTS" as Provider
+rectangle "Dịch video tiếng Trung" {
+  usecase "UC-VT-01\nChuyển lời thoại sang tiếng Việt" as Translate
+  usecase "UC-VT-02\nDuyệt và chỉnh sửa các câu thoại" as Review
+  usecase "Tua video gốc theo đoạn thoại" as Scrub
+  usecase "UC-VT-03\nTổng hợp giọng đọc tiếng Việt" as Tts
+}
+Member -- Translate
+Member -- Review
+Member -- Tts
+Scrub ..> Review : <<extend>>
+Translate -- Provider
+Tts -- Provider
+@enduml

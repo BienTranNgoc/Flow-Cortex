@@ -1,0 +1,35 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+
+|Quản trị viên|
+start
+:Mở trang Công tắc tính năng (/features);
+|Giao diện quản trị|
+fork
+  :Đọc danh sách công tắc hiệu lực (/api/v1/admin/features);
+fork again
+  :Đọc danh mục cấu hình runtime (/api/v1/admin/settings);
+end fork
+if (Tải danh sách công tắc hiệu lực thành công?) then (Không)
+  :Báo lỗi tải và hiển thị nút Thử lại;
+  stop
+else (Có)
+  if (Tải cấu hình runtime thất bại?) then (Có)
+    :Hiển thị cảnh báo làm mới thất bại\nvà hạ các công tắc runtime về chỉ đọc;
+  else (Không)
+  endif
+  if (Cờ có settingKey, không bị VETOED\nvà có quyền platform.setting.update?) then (Có)
+    |Quản trị viên|
+    :Bật, tắt hoặc đặt lại giá trị công tắc;
+    |Backend|
+    :Kiểm tra quyền, ghi app_setting và thêm dòng app_setting_change;
+    |Giao diện quản trị|
+    :Cập nhật trạng thái công tắc và nguồn STORED;
+  else (Chỉ môi trường, bị VETOED hoặc chỉ có quyền xem)
+    :Hiển thị trạng thái hiệu lực ở chế độ chỉ đọc\ncùng ghi chú lý do nếu có;
+  endif
+endif
+stop
+@enduml
