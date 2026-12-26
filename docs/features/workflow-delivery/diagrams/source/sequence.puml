@@ -1,0 +1,56 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+actor "Chủ sở hữu" as Owner
+participant "RunStartGuards" as Guards
+participant "DeliveryStepExecutor" as Exec
+participant "DeliveryLedger" as Ledger
+participant "DeliveryChannel" as Channel
+participant "Dịch vụ ngoài" as Ext
+database "PostgreSQL" as DB
+
+== Kiểm tra trước khi chạy ==
+Owner -> Guards : Khởi chạy / chạy lại workflow có bước gửi
+Guards -> Guards : ConnectorStepOwnerGuard (chỉ chủ quy trình)
+alt Không phải chủ quy trình
+  Guards --> Owner : 422 CONNECTOR_STEP_NOT_OWNER
+else Là chủ quy trình
+  Guards -> Guards : Kiểm tra origin_step_id với sổ gửi
+  alt Đã gửi hoặc không rõ mà chưa có acknowledgeRepeat
+    Guards --> Owner : 422 DELIVERY_REPEAT_UNCONFIRMED
+  else Hợp lệ
+    Guards -> Channel : DeliveryReadinessGuard (cờ bật & có nơi nhận)
+    alt Kênh tắt hoặc chưa kết nối
+      Guards --> Owner : 503 hoặc 422 DELIVERY_NOT_READY
+    else Sẵn sàng
+      Guards --> Owner : Cho phép tạo lượt chạy
+    end
+  end
+end
+
+== Thực thi bước gửi ==
+Exec -> Ledger : begin(runStepId, ownerId, channel, dailyLimit)
+Ledger -> DB : pg_advisory_xact_lock + kiểm tra hạn mức 24h & origin_step_id
+alt Permit là ALREADY_SENT / UNCLEAR / LIMIT_REACHED
+  Ledger --> Exec : Permit từ chối gửi lại hoặc vượt hạn mức
+  Exec --> Owner : Hoàn tất bỏ qua hoặc StepFailedException
+else Permit là SEND / SEND_AGAIN / SEND_REPEAT
+  Ledger -> DB : Commit dòng workflow_delivery (status = sending)
+  Ledger --> Exec : Permit cho phép gửi
+  Exec -> Channel : Gửi nội dung đã thoát ký tự / rút gọn (và tệp ≤ 20 MB với Telegram)
+  Channel -> Ext : Gửi HTTP / SMTP đúng một lần
+  alt Thành công
+    Ext --> Channel : 200 OK
+    Exec -> Ledger : finish(id, Outcome.SENT)
+    Ledger -> DB : status = sent
+  else Từ chối rõ ràng
+    Ext --> Channel : 4xx
+    Exec -> Ledger : finish(id, Outcome.FAILED)
+    Ledger -> DB : status = failed
+  else Mất kết nối / 5xx / lỗi không rõ
+    Ext --> Channel : Timeout / 5xx
+    Exec -> Ledger : finish(id, Outcome.UNCLEAR)
+    Ledger -> DB : status = unclear
+  end
+end
+@enduml

@@ -1,0 +1,36 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+left to right direction
+
+actor "Thành viên" as Member
+actor "Quản trị viên" as Admin
+
+rectangle "Tạo video quảng cáo" {
+  usecase "UC-AV-01\nTạo video quảng cáo\ntừ thông tin sản phẩm" as CreateVideo
+  usecase "UC-AV-02\nKiểm tra ảnh đầu vào" as CheckImages
+  usecase "Xem lại cảnh báo ảnh" as ReviewWarning
+  usecase "UC-AV-03\nDuyệt kịch bản lượt chạy" as ApproveScript
+  usecase "Sửa kịch bản" as EditScript
+  usecase "UC-AV-04\nDuyệt ảnh mở đầu mẫu MC" as ApproveKeyframe
+  usecase "Tạo lại ảnh mở đầu" as RegenKeyframe
+  usecase "UC-AV-05\nDừng lượt chạy tạo video" as StopRun
+  usecase "UC-AV-06\nXem video kết quả" as ViewResult
+  usecase "Làm lại cảnh video" as RedoScene
+  usecase "UC-AV-07\nCấu hình kiểm tra ảnh AI" as ConfigAiInspect
+}
+
+Member -- CreateVideo
+Member -- ApproveScript
+Member -- ApproveKeyframe
+Member -- StopRun
+Member -- ViewResult
+Admin -- ConfigAiInspect
+
+CreateVideo ..> CheckImages : <<include>>
+ReviewWarning ..> CheckImages : <<extend>>
+EditScript ..> ApproveScript : <<extend>>
+RegenKeyframe ..> ApproveKeyframe : <<extend>>
+StopRun ..> CreateVideo : <<extend>>
+RedoScene ..> ViewResult : <<extend>>
+@enduml

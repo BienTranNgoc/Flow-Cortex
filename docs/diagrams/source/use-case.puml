@@ -1,0 +1,56 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam usecase {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+}
+skinparam actor {
+  BackgroundColor #F1F5F9
+  BorderColor #334155
+}
+left to right direction
+
+actor "Khách" as Guest
+actor "Thành viên" as Member
+actor "Quản trị viên" as Admin
+
+rectangle "Hệ thống Flow-Cortex" {
+  usecase "Đăng ký, đăng nhập\nvà quản lý phiên" as UC_Auth
+  usecase "Xem nội dung công khai\n(chia sẻ, hồ sơ, hướng dẫn, giao diện mùa)" as UC_Public
+  usecase "Soạn, phiên bản hóa,\nchia sẻ và khám phá quy trình" as UC_WorkflowDesign
+  usecase "Thực thi quy trình, chạy hàng loạt,\nđặt lịch, phê duyệt và gửi kết quả" as UC_WorkflowRun
+  usecase "Tạo và dịch video AI" as UC_Video
+  usecase "Đánh giá và chỉnh sửa CV" as UC_CV
+  usecase "Quản lý không gian, tài sản,\nthực thể và thùng rác" as UC_SpaceAsset
+  usecase "Trò chuyện AI và\ntác tử đồng hành" as UC_ChatAgent
+  usecase "Quản lý gói, nạp\nvà theo dõi credit" as UC_Billing
+  usecase "Tương tác cộng đồng, thông báo,\nhồ sơ cá nhân và MCP/PAT" as UC_SocialProfile
+  usecase "Gửi, tiếp nhận và xử lý\nyêu cầu hỗ trợ" as UC_Support
+  usecase "Quản lý người dùng,\nvai trò, quyền và kiểm toán" as UC_Rbac
+  usecase "Vận hành lượt chạy, tác vụ media,\nkiểm duyệt, cấu hình và danh mục AI" as UC_Ops
+  usecase "Quản lý thanh toán, điều chỉnh credit,\nđối soát, nội dung và xu hướng" as UC_FinanceCms
+}
+
+Guest -- UC_Auth
+Guest -- UC_Public
+
+Member -- UC_Auth
+Member -- UC_WorkflowDesign
+Member -- UC_WorkflowRun
+Member -- UC_Video
+Member -- UC_CV
+Member -- UC_SpaceAsset
+Member -- UC_ChatAgent
+Member -- UC_Billing
+Member -- UC_SocialProfile
+Member -- UC_Support
+
+UC_Auth -- Admin
+UC_Support -- Admin
+UC_Rbac -- Admin
+UC_Ops -- Admin
+UC_FinanceCms -- Admin
+@enduml

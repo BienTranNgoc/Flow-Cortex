@@ -1,0 +1,30 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+left to right direction
+
+actor "Nhân viên vận hành" as Viewer
+actor "Quản trị viên" as Admin
+
+rectangle "Vai trò và nhật ký quản trị" {
+  usecase "Xem danh sách và chi tiết vai trò" as ViewRole
+  usecase "UC-AM-01\nTạo, sửa và xóa vai trò" as ManageRole
+  usecase "Kiểm tra công tắc chỉnh sửa RBAC" as CheckSwitch
+  usecase "UC-AM-02\nChuyển công tắc chỉnh sửa RBAC" as ToggleSwitch
+  usecase "UC-AM-03\nTra cứu nhật ký quản trị" as ViewAudit
+  usecase "Xuất nhật ký quản trị dạng CSV" as ExportAudit
+}
+
+Viewer -- ViewRole
+Viewer -- ViewAudit
+
+Admin -- ViewRole
+Admin -- ManageRole
+Admin -- ToggleSwitch
+Admin -- ViewAudit
+Admin -- ExportAudit
+
+ManageRole ..> CheckSwitch : <<include>>
+ExportAudit ..> ViewAudit : <<extend>>
+@enduml

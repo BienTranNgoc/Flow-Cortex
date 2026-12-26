@@ -1,0 +1,56 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+actor "Quản trị viên" as Admin
+actor "Thành viên" as Member
+participant "Giao diện Admin" as AdminUI
+participant "Chat API & TurnRunner" as Chat
+participant "ChatGateway" as Gateway
+participant "Nhà cung cấp LLM" as LLM
+participant "TurnUsageLedger" as Ledger
+database "PostgreSQL" as DB
+
+== UC-CHATMODEL-01: Cấu hình chuỗi mô hình ==
+Admin -> AdminUI : Chọn và xếp thứ tự tối đa 5 mô hình
+AdminUI -> Chat : PUT /api/v1/admin/ai/chat-chain
+Chat -> DB : Lưu llm_slot_chain ('chat') và ghi audit chat_chain.update
+DB --> Chat : Danh sách mới
+Chat --> AdminUI : 200 OK
+
+== UC-CHATMODEL-02: Định tuyến có dự phòng và ghi sổ ==
+Member -> Chat : Gửi tin nhắn
+Chat -> Gateway : Mở LlmChatTurn theo chuỗi (lọc cooldown/tắt)
+Gateway -> LLM : Gọi mô hình 1
+alt Lỗi kết nối trước chữ đầu tiên
+  LLM --> Gateway : Lỗi timeout/upstream
+  Gateway -> LLM : Thử lại sau 1s (nếu chưa bị hủy)
+  LLM --> Gateway : Vẫn lỗi
+  Gateway -> LLM : Chuyển sang mô hình 2
+end
+loop Khi mô hình yêu cầu gọi công cụ
+  LLM --> Gateway : ToolCall (kèm token vòng)
+  Chat -> Chat : Thực thi công cụ
+  Gateway -> LLM : Gửi kết quả công cụ trên cùng mô hình
+end
+LLM --> Gateway : Câu trả lời hoàn tất + token
+Gateway --> Chat : LlmChatOutcome.Finished (và cờ abandonedUsage nếu có)
+Chat -> Ledger : record(job, outcome, errorCode, usage)
+Ledger -> DB : UPSERT chat_turn_usage (không trừ credit ví)
+Chat --> Member : Câu trả lời hoàn tất
+
+== UC-CHATMODEL-03: Xuất báo cáo mức dùng ==
+Admin -> AdminUI : Xuất CSV theo thành viên
+AdminUI -> Chat : GET /api/v1/admin/chat/usage/export?by=member
+alt Có quyền user.account.view_pii
+  Chat -> DB : Ghi audit chat_usage.export trước khi đọc email
+  alt Không ghi được audit
+    Chat --> AdminUI : 503 Service Unavailable
+  else Ghi audit thành công
+    Chat -> DB : Đọc tổng hợp chat_turn_usage + email đầy đủ
+    Chat --> AdminUI : 200 text/csv
+  end
+else Thiếu quyền user.account.view_pii
+  Chat -> DB : Đọc tổng hợp chat_turn_usage và che email
+  Chat --> AdminUI : 200 text/csv (email đã che)
+end
+@enduml

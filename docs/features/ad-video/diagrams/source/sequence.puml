@@ -1,0 +1,141 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+
+actor "Thành viên" as Member
+participant "Giao diện" as UI
+participant "Backend" as API
+queue "RabbitMQ" as MQ
+participant "Worker" as Worker
+
+note over UI, Worker
+  Mũi tên liền (->): gọi đồng bộ HTTP hoặc RPC điều khiển.
+  Mũi tên mở (->>): thông điệp bất đồng bộ qua RabbitMQ.
+  Mũi tên nét đứt (-->): dữ liệu hoặc kết quả phản hồi.
+end note
+
+Member -> UI : Mở biểu mẫu Tạo video quảng cáo
+UI -> API : GET /api/v1/ad-videos/templates
+API --> UI : Danh sách mẫu, mcUploadEnabled, clipAvailability
+
+Member -> UI : Nhập thông tin sản phẩm và bấm Tạo video
+UI -> API : POST /api/v1/uploads
+API --> UI : Mã upload và URL tải ảnh
+UI -> API : POST /api/v1/ad-videos/input-checks
+API -> API : Kiểm tra tệp, trùng dữ liệu và gọi AI nếu bật
+API --> UI : Kết quả kiểm tra (clear, warning, unavailable, skipped hoặc blocked)
+
+opt Mọi lỗi đều là expired_image (tối đa 1 lần)
+  UI -> API : POST /api/v1/uploads (tải lại ảnh hết hạn)
+  API --> UI : Mã upload mới
+  UI -> API : POST /api/v1/ad-videos/input-checks
+  API --> UI : Kết quả kiểm tra lại
+end
+
+alt Tệp không hợp lệ (blocked)
+  UI --> Member : Hiển thị lỗi tệp và dừng khởi chạy
+else Có cảnh báo AI hoặc AI gián đoạn
+  UI --> Member : Mở dialog Nodi
+  Member -> UI : Chọn Vẫn tiếp tục
+end
+
+UI -> API : POST /api/v1/ad-videos/runs (Idempotency-Key, autoApprove)
+API --> UI : 200 RunResponse (hoặc 400 / 403 / 429 / 503)
+API ->> MQ : Gửi tác vụ generate_script (provider.jobs)
+MQ ->> Worker : Chuyển tác vụ sinh kịch bản
+Worker ->> MQ : Trả kết quả kịch bản
+MQ ->> API : Chuyển kết quả kịch bản
+
+alt Bật duyệt tự động kịch bản (autoApprove = true)
+  API -> API : Lưu ScriptRevision số 1 và tự duyệt ReviewTask
+else Duyệt kịch bản thủ công
+  UI -> API : GET /api/v1/runs/{runId}/review-tasks
+  API --> UI : Danh sách ReviewTask đang pending
+  loop Cần chỉnh sửa kịch bản
+    Member -> UI : Sửa nội dung và bấm Lưu bản sửa
+    UI -> API : POST /api/v1/review-tasks/{taskId}/revisions
+    API --> UI : ScriptRevisionResponse mới (hoặc 409)
+  end
+  Member -> UI : Bấm Duyệt kịch bản
+  UI -> API : POST /api/v1/review-tasks/{taskId}/approve (revisionId, expectedVersion)
+  API --> UI : ReviewTaskResponse đã duyệt (hoặc 409)
+end
+
+API ->> MQ : Gửi generate_storyboard và generate_speech
+MQ ->> Worker : Chuyển lần lượt hai tác vụ
+Worker ->> MQ : Trả storyboard và lời đọc
+MQ ->> API : Chuyển kết quả
+
+opt Mẫu MC (mc-v1)
+  API ->> MQ : Gửi tác vụ generate_keyframe
+  MQ ->> Worker : Chuyển tác vụ ghép ảnh mở đầu
+  Worker ->> MQ : Trả ảnh mở đầu
+  MQ ->> API : Chuyển kết quả và dừng waiting_approval
+  Member -> UI : Duyệt ảnh mở đầu (hoặc gọi POST /keyframes/regenerate)
+  UI -> API : POST /api/v1/review-tasks/{taskId}/approve
+  API --> UI : ReviewTaskResponse đã duyệt
+end
+
+par Tác vụ clip 1
+  API ->> MQ : Gửi generate_video clip 1 (provider.video.jobs)
+  MQ ->> Worker : Chuyển tác vụ clip 1
+  Worker -> MQ : Hỏi điều khiển ban đầu (provider.control RPC)
+  MQ -> API : Chuyển yêu cầu điều khiển clip 1
+  API --> MQ : Quyết định CONTINUE
+  MQ --> Worker : Trả quyết định CONTINUE
+else Tác vụ clip 2
+  API ->> MQ : Gửi generate_video clip 2 (provider.video.jobs)
+  MQ ->> Worker : Chuyển tác vụ clip 2
+  Worker -> MQ : Hỏi điều khiển ban đầu (provider.control RPC)
+  MQ -> API : Chuyển yêu cầu điều khiển clip 2
+  API --> MQ : Quyết định CONTINUE
+  MQ --> Worker : Trả quyết định CONTINUE
+end
+
+alt Hai clip thành công (clip 2 trả trước)
+  Worker ->> MQ : Kết quả clip 2
+  MQ ->> API : Chuyển kết quả clip 2 (chờ clip 1)
+  Worker ->> MQ : Kết quả clip 1
+  MQ ->> API : Chuyển kết quả clip 1
+  opt Mẫu MC (mc-v1)
+    API ->> MQ : Gửi lipsync_video cho clip 1
+    MQ ->> Worker : Chuyển tác vụ khớp khẩu hình
+    Worker ->> MQ : Trả clip 1 đã khớp khẩu hình
+    MQ ->> API : Chuyển kết quả
+  end
+  API ->> MQ : Gửi render_video với clip 1 trước clip 2 (media.render.jobs)
+  MQ ->> Worker : Chuyển tác vụ kết xuất
+  Worker ->> MQ : Trả video kết xuất
+  MQ ->> API : Chuyển kết quả và hoàn tất lượt chạy
+  UI -> API : GET /api/v1/runs/{runId}
+  API --> UI : RunResponse (completed)
+  UI --> Member : Hiển thị video kết quả
+else Một clip thất bại
+  Worker ->> MQ : Báo lỗi clip 2
+  MQ ->> API : Chuyển lỗi clip 2
+  API -> API : Ghi lỗi gốc và đánh dấu run error
+  Worker -> MQ : Hỏi điều khiển clip 1 (provider.control RPC)
+  MQ -> API : Chuyển yêu cầu điều khiển clip 1
+  API --> MQ : Quyết định CANCEL_SIBLING_FAILED
+  MQ --> Worker : Trả quyết định hủy nhánh
+  Worker ->> MQ : Báo lỗi sibling_failed cho clip 1
+  MQ ->> API : Hoàn tín dụng clip 1, không gửi render_video
+  UI -> API : GET /api/v1/runs/{runId}
+  API --> UI : RunResponse (error kèm lỗi gốc)
+  UI --> Member : Hiển thị lỗi
+else Thành viên dừng lượt chạy
+  Member -> UI : Bấm Dừng lượt chạy
+  UI -> API : POST /api/v1/runs/{runId}/cancel
+  API -> API : Chuyển cancelling và đánh dấu bước chờ là skipped
+  API --> UI : RunResponse (cancelling)
+  Worker -> MQ : Hỏi điều khiển clip đang chạy (provider.control RPC)
+  MQ -> API : Chuyển yêu cầu điều khiển
+  API --> MQ : Quyết định CANCEL_RUN
+  MQ --> Worker : Trả quyết định dừng lượt chạy
+  Worker ->> MQ : Hủy ở nhà cung cấp và trả run_cancelled
+  MQ ->> API : Chuyển lượt chạy sang cancelled khi các clip kết thúc
+  UI -> API : GET /api/v1/runs/{runId}
+  API --> UI : RunResponse (cancelled)
+  UI --> Member : Hiển thị trạng thái đã hủy
+end
+@enduml

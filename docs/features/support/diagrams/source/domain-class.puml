@@ -1,0 +1,37 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+hide empty members
+
+class TopicGroup {
+  id : UUID
+  name : String
+  position : int
+  createdAt : Instant
+  updatedAt : Instant
+  +rename()
+  +moveTo()
+}
+
+class Article {
+  id : UUID
+  groupId : UUID
+  slug : String
+  title : String
+  body : String
+  searchText : String
+  status : String
+  publishedAt : Instant
+  featuredPosition : Short
+  createdAt : Instant
+  updatedAt : Instant
+  +edit()
+  +publish()
+  +archive()
+  +isPublished()
+  +isArchived()
+}
+
+TopicGroup "1" -- "0..*" Article : phân loại bài (groupId)
+@enduml

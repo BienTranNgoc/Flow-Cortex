@@ -1,0 +1,36 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+actor "Chủ sở hữu / Thành viên" as User
+participant "Giao diện" as UI
+participant "Workflow API" as API
+participant "Expression" as Expr
+participant "TableStepExecutor" as Exec
+participant "ComputeBudget" as Budget
+
+== UC-WF-TBL-01 & UC-WF-TBL-02: Lưu cấu hình bước bảng ==
+User -> UI : Cấu hình table.compute hoặc table.chart và lưu bước
+UI -> API : PATCH /api/v1/workflows/{id}/steps/{stepId}
+API -> Expr : Phân tích cú pháp công thức (≤ 500 ký tự, ≤ 50 lớp ngoặc)
+alt Công thức sai hoặc vi phạm lược đồ đóng
+  Expr --> API : Vị trí ký tự lỗi / 400 steps[i].config
+  API --> UI : 400 ProblemDetail
+else Hợp lệ
+  API --> UI : 200 OK
+end
+
+== UC-WF-TBL-03: Chạy bước bảng và hiển thị biểu đồ ==
+User -> UI : Chạy quy trình và mở trang lượt chạy
+API -> Exec : execute(StepContext)
+Exec -> Budget : Khởi tạo ngân sách 20 giây và giới hạn ký tự
+Exec -> Exec : TableData.parse → Lọc → Cột tính toán → Nhóm → Sắp xếp → Limit / Chart
+alt Quá giờ / quá kích thước / ô chữ trong phép tính
+  Exec --> API : StepFailedException (table_too_large / table_not_a_number)
+else Thành công
+  Exec --> API : Mảng hàng JSON hoặc {"chart":{...},"rows":[...]}
+end
+UI -> API : GET /api/v1/runs/{runId}
+API --> UI : Đầu ra bước bảng / biểu đồ
+UI -> UI : chartModel dựng trục, phần hình tròn và bảng số liệu
+UI --> User : Hiển thị biểu đồ và nút "Xem số liệu dạng bảng"
+@enduml

@@ -1,42 +1,243 @@
 # Kiểm thử lịch chạy workflow
 
-Danh mục ca tiêu biểu cho [UC-WF-SCH-01](README.md#uc-wf-sch-01--đặt-lịch-cho-workflow) đến [UC-WF-SCH-04](README.md#uc-wf-sch-04--xem-mọi-lịch-của-mình). Ghi kết quả theo [hướng dẫn kiểm thử](../../TESTING.md).
+Danh mục ca tiêu biểu cho [UC-WF-SCH-01](README.md#uc-wf-sch-01--đặt-lịch-cho-workflow) đến [UC-WF-SCH-06](README.md#uc-wf-sch-06--tạm-dừng-lịch-bị-từ-chối-và-thông-báo). Ghi kết quả thực tế theo [hướng dẫn kiểm thử](../../TESTING.md).
 
-## Integration
+## Integration test
 
-- **WF-SCH-IT-01 · UC-WF-SCH-04.** Danh sách chỉ gồm lịch của người gọi, `active` theo lần chạy tới sớm nhất rồi `paused`, kèm tên workflow; bộ lọc `status` đếm đúng tổng; trang mang tổng của mọi dòng. [listsOnlyTheCallersRowsActiveBySoonestFireThenPausedWithTheWorkflowName](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesListIT.java#L50) · [theStatusFilterListsOnlyThatStatusAndCountsOnlyIt](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesListIT.java#L80) · [pagesCarryTheTotalOfAllListedRows](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesListIT.java#L171)
-- **WF-SCH-IT-02 · UC-WF-SCH-04.** `status` sai, `size` quá 100 và `page` âm trả 400 nêu tham số, theo ngôn ngữ người gọi; không có token trả 401. [aBadStatusIs400NamingStatusInTheCallersLanguage](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesListIT.java#L100) · [aSizeOver100AndANegativePageAre400NamingTheParameter](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesListIT.java#L116) · [withoutATokenTheAnswerIs401](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesListIT.java#L196)
-- **WF-SCH-IT-03 · UC-WF-SCH-04.** Workflow chuyển riêng tư hoặc bị xóa biến khỏi danh sách và tổng; người chưa có lịch nhận trang rỗng. [aWorkflowMadePrivateDisappearsFromTheListAndTheTotalThenReturns](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesListIT.java#L132) · [aDeletedWorkflowDisappearsFromTheListAndTheTotal](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesListIT.java#L153) · [aMemberWithNoScheduleGetsAnEmptyPage](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesListIT.java#L187)
-- **WF-SCH-IT-04 · UC-WF-SCH-04.** Truy vấn `findPageVisible` sắp xếp đúng, đếm tổng và không bao giờ trả lịch của người khác. [pageVisibleOrdersActiveBySoonestFireThenPausedAndCountsTheTotal](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/WorkflowScheduleRepositoryIT.java#L461) · [pageVisibleNeverReturnsAnotherMembersScheduleEvenOnAWorkflowTheCallerOwns](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/WorkflowScheduleRepositoryIT.java#L487)
-- **WF-SCH-IT-05 · cờ `schedules`.** Cờ tắt thì mọi tuyến hợp lệ trả 503, kể cả danh sách của người chưa có lịch; cờ bật thì `/features` trả `schedules: true` ở cuối thân. [switchOffAnswers503OnEveryWellFormedRouteAndStoresNothing](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesSwitchOffIT.java#L33) · [aMemberWithNoScheduleGets503OnTheListNeverAnEmptyPage](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesSwitchOffIT.java#L60) · [theSchedulesSwitchReadsTrueAndComesLast](../../../backend/boot/app/src/test/java/com/flowcortex/app/features/FeaturesEndpointIT.java#L168)
-- **WF-SCH-IT-06 · UC-WF-SCH-01, UC-WF-SCH-02.** Các tuyến đã có: đặt rồi thay lịch, lỗi theo trường, workflow bắt đầu bằng tệp bị 422, tạm dừng và tiếp tục idempotent, xóa giữ lịch sử, chạy ngay không đổi lịch, lịch sử mới nhất trước. [putCreatesThenReplacesOneSchedule](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesEndpointsIT.java#L62) · [offGridTimeMissingDayUnknownZoneAndUnknownFrequencyAre400KeyedByFieldWithNothingStored](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesEndpointsIT.java#L122) · [mediaFirstWorkflowIs422TextInputOnly](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesEndpointsIT.java#L161) · [pauseAndResumeAreIdempotentAndRecomputeNextRun](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesEndpointsIT.java#L259) · [deleteIs204KeepsHistoryAndWorksAfterWorkflowDeleted](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesEndpointsIT.java#L326) · [runNowStartsTheScheduleInputAndKeepsStatusAndNextRun](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesEndpointsIT.java#L357) · [historyIsNewestFirstAndOwnOnly](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesEndpointsIT.java#L400)
-- **WF-SCH-IT-07 · UC-WF-SCH-02.** Chạy ngay với số dư 0 trả 402 và ghi một lần kích hoạt thất bại. [runNowWithZeroBalanceIs402AndRecordsAFailedFire](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesCreditsIT.java#L35)
-- **WF-SCH-IT-08 · UC-WF-SCH-05.** Tick: lịch trễ chạy một lượt dưới chủ lịch rồi chuyển sang khung kế tiếp, chỉ lịch `active` đến hạn được xử lý, hai lượt cùng lúc chỉ ra một lượt chạy, khung đã có dòng kích hoạt không chạy lại, chủ lịch bị tạm khóa hoặc đang xóa tài khoản không có lượt chạy, công việc được đăng ký với chu kỳ 1 phút và thuê 5 phút. [anOverdueScheduleStartsOneRunAsItsOwnerAndMovesPastTheMissedSlots](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/ScheduleTickIT.java) · [onlyActiveOverdueRowsAreHandled](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/ScheduleTickIT.java) · [twoPassesAtOnceStartOneRun](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/ScheduleTickIT.java) · [aSlotThatAlreadyHasAFireIsNotFiredAgain](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/ScheduleTickIT.java) · [aSuspendedOwnerGetsNoRunNoFireAndTheCursorMoves](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/ScheduleTickIT.java) · [anOwnerInDeletionGraceGetsNoRunAndKeepsTheScheduleActive](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/ScheduleTickIT.java) · [tickJobIsRegisteredWithOneMinuteAndFiveMinuteLease](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/ScheduleTickIT.java)
-- **WF-SCH-IT-09 · UC-WF-SCH-06.** Từ chối: workflow chuyển riêng tư và workflow thiếu bước tạm dừng lịch với lý do tương ứng, ghi dòng kích hoạt `failed` và rung đúng một chuông; lý do xóa khi thành viên đặt lại; dòng kích hoạt kẹt bị đánh dấu `startInterrupted` kèm một chuông hoặc được chuyển `started` nếu đã có lượt chạy. [aWorkflowMadePrivateFailsTheFirePausesTheScheduleAndRingsOneBell](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/ScheduleTickIT.java) · [anIncompleteWorkflowPausesWorkflowIncomplete](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/ScheduleTickIT.java) · [aPauseReasonIsClearedByTheMembersOwnWrites](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/ScheduleTickIT.java) · [aStartingFireOlderThanTenMinutesWithoutARunFailsAsStartInterruptedWithOneBell](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/ScheduleTickIT.java) · [aStartingFireWithARunIsHealedToStartedWithoutABell](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/ScheduleTickIT.java)
-- **WF-SCH-IT-10 · UC-WF-SCH-05, UC-WF-SCH-06.** Lược đồ và truy vấn của tick: ràng buộc `pause_reason`, chỉ mục khung giờ duy nhất, `findDue`, `claim`, `pauseRefused`, `failStale`, `healStarted`. [ScheduleTickSchemaIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/ScheduleTickSchemaIT.java) · [WorkflowScheduleTickRepositoryIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/WorkflowScheduleTickRepositoryIT.java)
-- **WF-SCH-IT-11 · UC-WF-SCH-05.** Cổng `BackgroundWorkGate`: tài khoản hoạt động được phép; bị tạm khóa, có yêu cầu xóa (chờ hoặc hết hạn) hoặc không có dòng thì không. [BackgroundWorkGateIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/user/BackgroundWorkGateIT.java)
-- **WF-SCH-IT-12 · UC-WF-SCH-05, UC-WF-SCH-06.** Tick kèm tín dụng: số dư 0 ghi dòng kích hoạt thất bại `INSUFFICIENT_CREDITS`, giữ lịch `active` và gửi một thông báo; số dư dương tạo một lượt chạy `scheduled:<id>:*`, ghi dòng kích hoạt `started`, trừ tín dụng thật trong `credit_wallet`/`credit_ledger`, trả `chargedCredits` khớp ở `GET /api/v1/runs/{id}` và giữ idempotent khi chạy lại cùng khung giờ. [zeroBalanceFailsTheFireKeepsTheScheduleAndRingsOneBell](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/ScheduleTickCreditsIT.java#L55) · [positiveBalanceStartsOneRunDeductsCreditsAndStaysIdempotentOnRepeatSlotTick](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/ScheduleTickCreditsIT.java#L82)
-- **WF-SCH-IT-13 · UC-WF-SCH-01, UC-WF-SCH-02, UC-WF-SCH-05.** Cổng giới hạn clip H3 trên lịch chạy: tick chạm giới hạn ngày không tạo lượt chạy, ghi dòng kích hoạt `failed` (`CLIP_DAILY_LIMIT`), giữ lịch `active` với `pause_reason` rỗng và gửi một thông báo `schedule_failed`; các thao tác tạo lịch, tiếp tục và chạy ngay từ khu vực bị chặn trả `403` `CLIP_REGION_BLOCKED`. [scheduledTickAtDailyClipLimitFailsFireKeepsScheduleActiveAndEmitsOneNotification](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/ScheduleClipGuardIT.java#L56) · [interactiveScheduleCreateResumeAndRunNowFromBlockedRegionReturn403ClipRegionBlocked](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/ScheduleClipGuardIT.java#L83)
+### WF-SCH-IT-01
 
-## Component
+- **UC** — UC-WF-SCH-04
+- **Mục tiêu** — `GET /api/v1/schedules` chỉ trả lịch của người gọi, sắp `active` theo lần chạy tới sớm nhất rồi `paused` kèm tên workflow; lọc `status` đếm đúng tổng; phân trang mang tổng mọi dòng.
+- **Điều kiện & Dữ liệu** — Nhiều lịch `active`/`paused` của nhiều thành viên trong `SchedulesListIT`.
+- **Bước** — Gọi `GET /api/v1/schedules` có và không có bộ lọc `status` và phân trang.
+- **Kết quả mong đợi** — Thứ tự và tổng số dòng chính xác cho từng thành viên.
+- **Bằng chứng** — [listsOnlyTheCallersRowsActiveBySoonestFireThenPausedWithTheWorkflowName](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesListIT.java#L50) · [theStatusFilterListsOnlyThatStatusAndCountsOnlyIt](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesListIT.java#L80) · [pagesCarryTheTotalOfAllListedRows](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesListIT.java#L171)
 
-Các tệp dưới `frontend/src/features/schedules/`.
+### WF-SCH-IT-02
 
-- **WF-SCH-CT-01 · UC-WF-SCH-01 đến UC-WF-SCH-03.** Bảng điều khiển: ma trận vị trí (`text` có, `link`, `image`, `upload`, Ad Video và cờ tắt không), biểu mẫu trống khi 404, thân `weekly` có `dayOfWeek` và không có `dayOfMonth`, chặn nội dung 10001 ký tự, tạm dừng rồi tiếp tục, nút đang chờ có `aria-busy`, chạy ngay mở trang lần chạy, hộp thoại xóa trả tiêu điểm và xóa vẫn giữ lịch sử. [SchedulePanel.test.tsx](../../../frontend/src/features/schedules/SchedulePanel.test.tsx)
-- **WF-SCH-CT-02 · UC-WF-SCH-01, UC-WF-SCH-02.** Hậu quả của từ chối trên bảng: lỗi trường dưới ô giờ, "Turn on cost acknowledgement" khi số dư dương, liên kết nạp credit khi số dư 0, workflow bắt đầu bằng tệp ẩn biểu mẫu, bước lỗi đầu tiên, 404 của tạm dừng tải lại lịch, đọc lịch lỗi có "Retry", 503 gỡ bảng và đọc lại cờ. [SchedulePanelRefusals.test.tsx](../../../frontend/src/features/schedules/SchedulePanelRefusals.test.tsx)
-- **WF-SCH-CT-03 · UC-WF-SCH-03.** Lịch sử: khung chờ, lỗi 500 có "Retry" chỉ gửi lại yêu cầu lịch sử và bản tóm tắt còn nguyên, khối rỗng, lần thất bại không có liên kết. [ScheduleFires.test.tsx](../../../frontend/src/features/schedules/ScheduleFires.test.tsx)
-- **WF-SCH-CT-04 · UC-WF-SCH-01 đến UC-WF-SCH-04.** Bảng lỗi S3-1 đến S3-13 bằng tiếng Anh và tiếng Việt. [errorMap.test.ts](../../../frontend/src/features/schedules/errorMap.test.ts)
-- **WF-SCH-CT-05 · UC-WF-SCH-01.** Quy tắc biểu mẫu: thân yêu cầu, lưới 15 phút, ngày 1 đến 28, giới hạn 10000 ký tự, múi giờ mặc định. [schedulePanelRules.test.ts](../../../frontend/src/features/schedules/schedulePanelRules.test.ts)
-- **WF-SCH-CT-06 · UC-WF-SCH-03.** Hook: không gửi yêu cầu khi cờ tắt hoặc chưa đọc xong, 404 là "không có lịch", đọc lại lịch sử ở 15000 ms và không ở 14999 ms. [useSchedules.test.ts](../../../frontend/src/features/schedules/useSchedules.test.ts)
-- **WF-SCH-CT-07 · UC-WF-SCH-04.** Cổng cờ: tắt chuyển về `/runs`, chưa đọc xong không hiện gì, bật hiện trang. [SchedulesFeatureGate.test.tsx](../../../frontend/src/features/schedules/SchedulesFeatureGate.test.tsx)
-- **WF-SCH-CT-08 · UC-WF-SCH-04.** Trang danh sách: đang tải, lỗi có "Retry", rỗng, bộ lọc gửi `status=paused`, tạm dừng theo dòng. [Kiểm thử danh sách](../../../frontend/src/features/schedules/SchedulesPage.test.tsx) · [Kiểm thử tab Lịch chạy theo cờ](../../../frontend/src/features/schedules/RunHistorySchedulesLink.test.tsx#L28)
-- **WF-SCH-CT-09 · UC-WF-SCH-01 đến UC-WF-SCH-04.** Vùng lịch sử `aria-live="polite"`, các ô chọn tìm được bằng nhãn, kích thước mục tiêu chạm, vùng cuộn và hàng nút tự xuống dòng trong CSS. [schedulesA11y.test.tsx](../../../frontend/src/features/schedules/schedulesA11y.test.tsx)
-- **WF-SCH-CT-11 · UC-WF-SCH-06.** Dòng lý do tạm dừng: bảng điều khiển hiện câu của hệ thống tạm dừng, không hiện với tạm dừng của thành viên, lý do lạ rơi về câu chung; dòng ở "Your schedules" hiện bằng tiếng Anh và tiếng Việt. [SchedulePanel.test.tsx](../../../frontend/src/features/schedules/SchedulePanel.test.tsx) · [SchedulesPage.test.tsx](../../../frontend/src/features/schedules/SchedulesPage.test.tsx)
-- **WF-SCH-CT-12 · UC-WF-SCH-01 đến UC-WF-SCH-04.** Luồng liên trang giữa `SchedulePanel` và `/runs/schedules` (`SchedulesPage`): trạng thái tải và rỗng trên danh sách, tạo lịch kèm `acknowledgeCost`, đồng bộ trạng thái `active`/`paused` và `nextRunLocal` hai chiều giữa hai màn hình, `aria-busy` khi đang gửi, giữ tiêu điểm khi đóng hộp thoại xóa, chạy ngay mở trang lượt chạy và khôi phục bằng "Retry" khi API lỗi. [ScheduleFlow.test.tsx](../../../frontend/src/features/schedules/ScheduleFlow.test.tsx)
-- **WF-SCH-CT-10 · cờ `schedules`.** Mặc định tắt trong `useFeatures`; hàng `schedules` chỉ đọc ở trang admin. [useFeatures.test.ts](../../../frontend/src/app/useFeatures.test.ts) · [FeatureSwitchesPage.test.tsx](../../../admin/src/features/featureSwitches/FeatureSwitchesPage.test.tsx)
+- **UC** — UC-WF-SCH-04
+- **Mục tiêu** — `status` sai, `size` vượt 100 và `page` âm trả `400` nêu đúng tham số theo ngôn ngữ người gọi; thiếu token trả `401`.
+- **Điều kiện & Dữ liệu** — Tham số truy vấn không hợp lệ và yêu cầu không JWT.
+- **Bước** — Gửi `GET /api/v1/schedules` với từng tham số lỗi và không có token.
+- **Kết quả mong đợi** — `400` với khóa trường tương ứng và `401` khi ẩn danh.
+- **Bằng chứng** — [aBadStatusIs400NamingStatusInTheCallersLanguage](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesListIT.java#L100) · [aSizeOver100AndANegativePageAre400NamingTheParameter](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesListIT.java#L116) · [withoutATokenTheAnswerIs401](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesListIT.java#L196)
 
-## Thủ công
+### WF-SCH-IT-03
 
-- **WF-SCH-MT-01.** Kiểm tra bảng lịch và trang `/runs/schedules` ở độ rộng 375 và 1920 px: không cuộn ngang trang, các nút cao tối thiểu 44 px, danh sách lịch sử cuộn trong vùng của nó. Ghi ảnh chụp vào PR; chưa thực hiện vì bảng chưa gắn vào trang workflow (chờ tính năng slots).
+- **UC** — UC-WF-SCH-04
+- **Mục tiêu** — Workflow chuyển riêng tư hoặc bị xóa biến mất khỏi danh sách và tổng (quay lại khi hiển thị lại); người chưa có lịch nhận trang rỗng.
+- **Điều kiện & Dữ liệu** — Lịch gắn với workflow thay đổi visibility và trạng thái xóa.
+- **Bước** — Đổi visibility/xóa workflow rồi đọc danh sách lịch.
+- **Kết quả mong đợi** — Ẩn lịch tương ứng khỏi danh sách và tổng mà không mất bản ghi khi mở lại.
+- **Bằng chứng** — [aWorkflowMadePrivateDisappearsFromTheListAndTheTotalThenReturns](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesListIT.java#L132) · [aDeletedWorkflowDisappearsFromTheListAndTheTotal](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesListIT.java#L153) · [aMemberWithNoScheduleGetsAnEmptyPage](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesListIT.java#L187)
 
-Xem [cách chạy và ghi kết quả](../../TESTING.md).
+### WF-SCH-IT-04
+
+- **UC** — UC-WF-SCH-04
+- **Mục tiêu** — Truy vấn `findPageVisible` sắp đúng thứ tự, đếm tổng chính xác và không bao giờ trả lịch của thành viên khác.
+- **Điều kiện & Dữ liệu** — `WorkflowScheduleRepositoryIT` trên PostgreSQL.
+- **Bước** — Chạy truy vấn phân trang cho nhiều chủ lịch trên cùng workflow.
+- **Kết quả mong đợi** — Cách ly tuyệt đối lịch giữa các thành viên.
+- **Bằng chứng** — [pageVisibleOrdersActiveBySoonestFireThenPausedAndCountsTheTotal](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/WorkflowScheduleRepositoryIT.java#L461) · [pageVisibleNeverReturnsAnotherMembersScheduleEvenOnAWorkflowTheCallerOwns](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/WorkflowScheduleRepositoryIT.java#L487)
+
+### WF-SCH-IT-05
+
+- **UC** — UC-WF-SCH-01 đến UC-WF-SCH-04 (cờ `schedules`)
+- **Mục tiêu** — Khi cờ `schedules` tắt, mọi tuyến hợp lệ trả `503` kể cả danh sách người chưa có lịch; khi bật, `/api/v1/features` trả `schedules: true` ở cuối thân.
+- **Điều kiện & Dữ liệu** — `SchedulesSwitchOffIT` và `FeaturesEndpointIT`.
+- **Bước** — Gọi các tuyến lịch khi cờ tắt và đọc `/api/v1/features` khi cờ bật.
+- **Kết quả mong đợi** — `503 feature.turnedOff` không lộ dữ liệu khi tắt; trả `schedules: true` khi bật.
+- **Bằng chứng** — [switchOffAnswers503OnEveryWellFormedRouteAndStoresNothing](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesSwitchOffIT.java#L33) · [aMemberWithNoScheduleGets503OnTheListNeverAnEmptyPage](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesSwitchOffIT.java#L60) · [theSchedulesSwitchReadsTrueAndComesLast](../../../backend/boot/app/src/test/java/com/flowcortex/app/features/FeaturesEndpointIT.java#L168)
+
+### WF-SCH-IT-06
+
+- **UC** — UC-WF-SCH-01, UC-WF-SCH-02, UC-WF-SCH-03
+- **Mục tiêu** — Đặt/thay lịch, từ chối lỗi theo trường `400`, chặn workflow nhận tệp `422 textInputOnly`, tạm dừng/tiếp tục idempotent, xóa `204` giữ lịch sử, chạy ngay giữ nguyên lịch và lịch sử mới nhất trước.
+- **Điều kiện & Dữ liệu** — `SchedulesEndpointsIT`.
+- **Bước** — Thực hiện đầy đủ vòng đời CRUD, pause/resume, run-now, delete và đọc lịch sử.
+- **Kết quả mong đợi** — Mọi tuyến tuân thủ hợp đồng và không để sót dữ liệu sai.
+- **Bằng chứng** — [putCreatesThenReplacesOneSchedule](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesEndpointsIT.java#L62) · [offGridTimeMissingDayUnknownZoneAndUnknownFrequencyAre400KeyedByFieldWithNothingStored](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesEndpointsIT.java#L122) · [mediaFirstWorkflowIs422TextInputOnly](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesEndpointsIT.java#L161) · [pauseAndResumeAreIdempotentAndRecomputeNextRun](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesEndpointsIT.java#L259) · [deleteIs204KeepsHistoryAndWorksAfterWorkflowDeleted](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesEndpointsIT.java#L326) · [runNowStartsTheScheduleInputAndKeepsStatusAndNextRun](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesEndpointsIT.java#L357) · [historyIsNewestFirstAndOwnOnly](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesEndpointsIT.java#L400)
+
+### WF-SCH-IT-07
+
+- **UC** — UC-WF-SCH-02
+- **Mục tiêu** — Chạy ngay khi số dư 0 trả `402` và ghi một dòng kích hoạt thất bại.
+- **Điều kiện & Dữ liệu** — `SchedulesCreditsIT` với số dư credit 0.
+- **Bước** — Gọi `POST /schedule/run-now`.
+- **Kết quả mong đợi** — `402 Payment Required` và có dòng `ScheduleFire` trạng thái `failed`.
+- **Bằng chứng** — [runNowWithZeroBalanceIs402AndRecordsAFailedFire](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SchedulesCreditsIT.java#L35)
+
+### WF-SCH-IT-08
+
+- **UC** — UC-WF-SCH-05
+- **Mục tiêu** — `ScheduleTickJob` xử lý lịch trễ một lần rồi nhảy qua các khung đã lỡ, chống chạy trùng khi hai lượt cùng quét, bỏ qua chủ lịch bị khóa hoặc đang xóa tài khoản, và đăng ký chu kỳ 1 phút / thuê 5 phút.
+- **Điều kiện & Dữ liệu** — `ScheduleTickIT`.
+- **Bước** — Chạy các kịch bản tick đơn, song song và chủ lịch không đủ điều kiện chạy nền.
+- **Kết quả mong đợi** — Mỗi khung giờ tạo tối đa một lượt chạy; con trỏ tiến đúng quy định.
+- **Bằng chứng** — [ScheduleTickIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/ScheduleTickIT.java)
+
+### WF-SCH-IT-09
+
+- **UC** — UC-WF-SCH-06
+- **Mục tiêu** — Từ chối vĩnh viễn (workflow chuyển riêng tư, chưa hoàn chỉnh) tự tạm dừng lịch với `pause_reason`, ghi `failed` và gửi một thông báo; người dùng ghi lại sẽ xóa lý do; dòng `starting` quá 10 phút được hồi phục thành `started` hoặc `failed` (`startInterrupted`).
+- **Điều kiện & Dữ liệu** — `ScheduleTickIT`.
+- **Bước** — Chạy tick gặp từ chối và hồi phục các dòng kích hoạt bị kẹt.
+- **Kết quả mong đợi** — Cập nhật đúng `pause_reason`, trạng thái `ScheduleFire` và số lượng thông báo.
+- **Bằng chứng** — [ScheduleTickIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/ScheduleTickIT.java)
+
+### WF-SCH-IT-10
+
+- **UC** — UC-WF-SCH-05, UC-WF-SCH-06
+- **Mục tiêu** — Xác minh lược đồ DB (ràng buộc `pause_reason`, chỉ mục duy nhất `(schedule_id, scheduled_at)`) và các truy vấn `findDue`, `claim`, `pauseRefused`, `failStale`, `healStarted`.
+- **Điều kiện & Dữ liệu** — `ScheduleTickSchemaIT` và `WorkflowScheduleTickRepositoryIT`.
+- **Bước** — Kiểm tra ràng buộc DB và chạy từng phương thức repository.
+- **Kết quả mong đợi** — CSDL chặn trùng khung giờ và các câu lệnh nguyên tử chạy đúng.
+- **Bằng chứng** — [ScheduleTickSchemaIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/ScheduleTickSchemaIT.java) · [WorkflowScheduleTickRepositoryIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/WorkflowScheduleTickRepositoryIT.java#L47)
+
+### WF-SCH-IT-11
+
+- **UC** — UC-WF-SCH-05
+- **Mục tiêu** — Cổng `BackgroundWorkGate` cho phép tài khoản hoạt động và chặn tài khoản bị khóa, đang xóa hoặc không tồn tại.
+- **Điều kiện & Dữ liệu** — `BackgroundWorkGateIT`.
+- **Bước** — Gọi `BackgroundWorkGate` với các trạng thái người dùng khác nhau.
+- **Kết quả mong đợi** — Phân biệt chính xác tài khoản được phép chạy nền.
+- **Bằng chứng** — [BackgroundWorkGateIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/user/BackgroundWorkGateIT.java)
+
+### WF-SCH-IT-12
+
+- **UC** — UC-WF-SCH-05, UC-WF-SCH-06
+- **Mục tiêu** — Tick kèm tín dụng: số dư 0 ghi `failed` (`INSUFFICIENT_CREDITS`), giữ `active` và gửi 1 chuông; số dư dương tạo lượt chạy, trừ credit thật, khớp `chargedCredits` và idempotent khi chạy lại khung giờ.
+- **Điều kiện & Dữ liệu** — `ScheduleTickCreditsIT`.
+- **Bước** — Chạy tick ở số dư 0 và số dư dương, sau đó chạy lại cùng khung giờ.
+- **Kết quả mong đợi** — Trừ credit chính xác một lần duy nhất mỗi khung giờ.
+- **Bằng chứng** — [zeroBalanceFailsTheFireKeepsTheScheduleAndRingsOneBell](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/ScheduleTickCreditsIT.java#L55) · [positiveBalanceStartsOneRunDeductsCreditsAndStaysIdempotentOnRepeatSlotTick](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/ScheduleTickCreditsIT.java#L82)
+
+### WF-SCH-IT-13
+
+- **UC** — UC-WF-SCH-01, UC-WF-SCH-02, UC-WF-SCH-05
+- **Mục tiêu** — Giới hạn clip H3 trên lịch chạy: chạm giới hạn ngày ghi `failed` (`CLIP_DAILY_LIMIT`), giữ lịch `active` và gửi 1 thông báo; tạo/tiếp tục/chạy ngay từ khu vực bị chặn trả `403 CLIP_REGION_BLOCKED`.
+- **Điều kiện & Dữ liệu** — `ScheduleClipGuardIT`.
+- **Bước** — Kích hoạt tick vượt giới hạn ngày và gọi API từ IP thuộc khu vực bị chặn.
+- **Kết quả mong đợi** — Không tạo lượt chạy khi chạm giới hạn và chặn tương tác từ khu vực cấm.
+- **Bằng chứng** — [scheduledTickAtDailyClipLimitFailsFireKeepsScheduleActiveAndEmitsOneNotification](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/ScheduleClipGuardIT.java#L56) · [interactiveScheduleCreateResumeAndRunNowFromBlockedRegionReturn403ClipRegionBlocked](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/ScheduleClipGuardIT.java#L83)
+
+## Component test
+
+### WF-SCH-CT-01
+
+- **UC** — UC-WF-SCH-01, UC-WF-SCH-02, UC-WF-SCH-03
+- **Mục tiêu** — `SchedulePanel` hiện đúng theo loại workflow/cờ, biểu mẫu trống khi 404, lọc trường theo tần suất, chặn 10001 ký tự, `aria-busy`, điều hướng Run now và hộp thoại xóa giữ lịch sử.
+- **Điều kiện & Dữ liệu** — `SchedulePanel.test.tsx`.
+- **Bước** — Thao tác lưu, tạm dừng, tiếp tục, chạy ngay và xóa lịch.
+- **Kết quả mong đợi** — Đúng payload, tiêu điểm và trạng thái giao diện.
+- **Bằng chứng** — [SchedulePanel.test.tsx](../../../frontend/src/features/schedules/SchedulePanel.test.tsx)
+
+### WF-SCH-CT-02
+
+- **UC** — UC-WF-SCH-01, UC-WF-SCH-02
+- **Mục tiêu** — Phản ứng trên `SchedulePanel` khi máy chủ từ chối: lỗi trường 400, nút bật xác nhận chi phí (402 số dư > 0), liên kết nạp credit (số dư 0), ẩn biểu mẫu `textInputOnly`, bước lỗi đầu tiên, 404 tải lại, 503 gỡ bảng và đọc lại cờ.
+- **Điều kiện & Dữ liệu** — `SchedulePanelRefusals.test.tsx`.
+- **Bước** — Mô phỏng từng phản hồi lỗi trên bảng điều khiển.
+- **Kết quả mong đợi** — Thực hiện đúng hành động hồi phục của từng dòng lỗi.
+- **Bằng chứng** — [SchedulePanelRefusals.test.tsx](../../../frontend/src/features/schedules/SchedulePanelRefusals.test.tsx)
+
+### WF-SCH-CT-03
+
+- **UC** — UC-WF-SCH-03
+- **Mục tiêu** — Danh sách lịch sử kích hoạt có khung chờ riêng, nút "Retry" chỉ tải lại lịch sử khi 500, trạng thái rỗng và dòng thất bại không có liên kết lượt chạy.
+- **Điều kiện & Dữ liệu** — `ScheduleFires.test.tsx`.
+- **Bước** — Render các trạng thái loading, lỗi 500, rỗng và có dữ liệu.
+- **Kết quả mong đợi** — Lỗi lịch sử không che bản tóm tắt lịch.
+- **Bằng chứng** — [ScheduleFires.test.tsx](../../../frontend/src/features/schedules/ScheduleFires.test.tsx)
+
+### WF-SCH-CT-04
+
+- **UC** — UC-WF-SCH-01 đến UC-WF-SCH-04
+- **Mục tiêu** — Kiểm tra bảng ánh xạ lỗi S3-1 đến S3-13 bằng cả tiếng Anh và tiếng Việt.
+- **Điều kiện & Dữ liệu** — `errorMap.test.ts`.
+- **Bước** — Chạy ánh xạ lỗi cho từng mã phản hồi.
+- **Kết quả mong đợi** — Đủ bản dịch hai ngôn ngữ và đúng hành động xử lý.
+- **Bằng chứng** — [errorMap.test.ts](../../../frontend/src/features/schedules/errorMap.test.ts)
+
+### WF-SCH-CT-05
+
+- **UC** — UC-WF-SCH-01
+- **Mục tiêu** — Quy tắc biểu mẫu: thân yêu cầu theo tần suất, lưới 15 phút, ngày 1–28, trần 10000 ký tự và múi giờ mặc định `Asia/Ho_Chi_Minh`.
+- **Điều kiện & Dữ liệu** — `schedulePanelRules.test.ts`.
+- **Bước** — Kiểm tra tạo payload và xác thực biểu mẫu.
+- **Kết quả mong đợi** — Bỏ trường không áp dụng và chặn giá trị ngoài giới hạn.
+- **Bằng chứng** — [schedulePanelRules.test.ts](../../../frontend/src/features/schedules/schedulePanelRules.test.ts)
+
+### WF-SCH-CT-06
+
+- **UC** — UC-WF-SCH-03
+- **Mục tiêu** — Hook `useSchedules` không gửi yêu cầu khi cờ tắt/chưa đọc xong, coi 404 là chưa có lịch và tự đọc lại lịch sử đúng mốc 15000 ms (không ở 14999 ms).
+- **Điều kiện & Dữ liệu** — `useSchedules.test.ts` với đồng hồ giả.
+- **Bước** — Chạy hook theo trạng thái cờ và bước nhảy thời gian.
+- **Kết quả mong đợi** — Đúng nhịp làm mới 15 giây và tuân thủ cổng cờ.
+- **Bằng chứng** — [useSchedules.test.ts](../../../frontend/src/features/schedules/useSchedules.test.ts)
+
+### WF-SCH-CT-07
+
+- **UC** — UC-WF-SCH-04
+- **Mục tiêu** — `SchedulesFeatureGate` chuyển về `/runs` khi cờ tắt, không hiển thị gì khi đang tải cờ và mở trang khi cờ bật.
+- **Điều kiện & Dữ liệu** — `SchedulesFeatureGate.test.tsx`.
+- **Bước** — Render cổng cờ ở ba trạng thái.
+- **Kết quả mong đợi** — Chặn truy cập trực tiếp `/runs/schedules` khi cờ tắt.
+- **Bằng chứng** — [SchedulesFeatureGate.test.tsx](../../../frontend/src/features/schedules/SchedulesFeatureGate.test.tsx)
+
+### WF-SCH-CT-08
+
+- **UC** — UC-WF-SCH-04
+- **Mục tiêu** — Trang `/runs/schedules` xử lý đang tải, lỗi có "Retry", rỗng, lọc `status=paused`, tạm dừng theo dòng và chỉ hiện tab Lịch chạy khi cờ bật.
+- **Điều kiện & Dữ liệu** — `SchedulesPage.test.tsx` và `RunHistorySchedulesLink.test.tsx`.
+- **Bước** — Render trang danh sách và thanh điều hướng ở hai trạng thái cờ.
+- **Kết quả mong đợi** — Đúng bộ lọc, thao tác và hiển thị tab theo cờ.
+- **Bằng chứng** — [SchedulesPage.test.tsx](../../../frontend/src/features/schedules/SchedulesPage.test.tsx) · [RunHistorySchedulesLink.test.tsx](../../../frontend/src/features/schedules/RunHistorySchedulesLink.test.tsx#L28)
+
+### WF-SCH-CT-09
+
+- **UC** — UC-WF-SCH-01 đến UC-WF-SCH-04
+- **Mục tiêu** — Kiểm tra trợ năng: vùng lịch sử `aria-live="polite"`, nhãn cho mọi ô chọn, kích thước mục tiêu chạm và bố cục CSS.
+- **Điều kiện & Dữ liệu** — `schedulesA11y.test.tsx`.
+- **Bước** — Kiểm tra thuộc tính truy cập và bố cục.
+- **Kết quả mong đợi** — Đạt đầy đủ tiêu chuẩn trợ năng.
+- **Bằng chứng** — [schedulesA11y.test.tsx](../../../frontend/src/features/schedules/schedulesA11y.test.tsx)
+
+### WF-SCH-CT-10
+
+- **UC** — UC-WF-SCH-01, cờ `schedules`
+- **Mục tiêu** — Cờ `schedules` mặc định tắt trong `useFeatures` và hiện hàng chỉ đọc trên trang admin Feature Switches.
+- **Điều kiện & Dữ liệu** — `useFeatures.test.ts` và `FeatureSwitchesPage.test.tsx`.
+- **Bước** — Kiểm tra giá trị mặc định frontend và hàng hiển thị admin.
+- **Kết quả mong đợi** — Khớp thiết kế cổng cờ và chỉ đọc ở admin.
+- **Bằng chứng** — [useFeatures.test.ts](../../../frontend/src/app/useFeatures.test.ts) · [FeatureSwitchesPage.test.tsx](../../../admin/src/features/featureSwitches/FeatureSwitchesPage.test.tsx)
+
+### WF-SCH-CT-11
+
+- **UC** — UC-WF-SCH-06
+- **Mục tiêu** — Hiển thị dòng lý do tạm dừng của hệ thống (không hiện với tạm dừng thủ công, rơi về câu chung với lý do lạ) ở cả `SchedulePanel` và `SchedulesPage` bằng tiếng Anh và tiếng Việt.
+- **Điều kiện & Dữ liệu** — `SchedulePanel.test.tsx` và `SchedulesPage.test.tsx`.
+- **Bước** — Render lịch có và không có `pauseReason`.
+- **Kết quả mong đợi** — Hiện đúng thông điệp bản địa hóa.
+- **Bằng chứng** — [SchedulePanel.test.tsx](../../../frontend/src/features/schedules/SchedulePanel.test.tsx) · [SchedulesPage.test.tsx](../../../frontend/src/features/schedules/SchedulesPage.test.tsx)
+
+### WF-SCH-CT-12
+
+- **UC** — UC-WF-SCH-01 đến UC-WF-SCH-04
+- **Mục tiêu** — Luồng liên trang giữa `SchedulePanel` và `SchedulesPage`: tạo lịch kèm `acknowledgeCost`, đồng bộ trạng thái `active`/`paused` và `nextRunLocal` hai chiều, `aria-busy`, tiêu điểm hộp thoại xóa, chạy ngay và phục hồi qua "Retry".
+- **Điều kiện & Dữ liệu** — `ScheduleFlow.test.tsx`.
+- **Bước** — Chạy hành trình xuyên hai màn hình.
+- **Kết quả mong đợi** — Dữ liệu đồng bộ nhất quán giữa bảng chi tiết và trang danh sách.
+- **Bằng chứng** — [ScheduleFlow.test.tsx](../../../frontend/src/features/schedules/ScheduleFlow.test.tsx)
+
+## Nghiệm thu thủ công
+
+### WF-SCH-MT-01
+
+- **UC** — UC-WF-SCH-01 đến UC-WF-SCH-04
+- **Trạng thái** — Chưa tự động hóa (nghiệm thu thủ công trên trình duyệt).
+- **Mục tiêu** — Kiểm tra `SchedulePanel` và trang `/runs/schedules` ở độ rộng 375 px và 1920 px.
+- **Điều kiện** — Môi trường bật `FLOWCORTEX_WORKFLOW_SCHEDULES_ENABLED=true`.
+- **Bước** — Mở trang chi tiết workflow và `/runs/schedules` ở hai kích thước màn hình.
+- **Kết quả mong đợi** — Không cuộn ngang trang, nút cao tối thiểu 44 px, danh sách lịch sử cuộn gọn trong vùng của nó.

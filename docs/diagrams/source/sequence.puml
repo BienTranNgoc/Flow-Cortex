@@ -1,0 +1,25 @@
+@startuml
+!pragma layout smetana
+skinparam shadowing false
+actor "Thành viên" as U
+participant "Backend" as B
+queue "RabbitMQ" as Q
+participant "Worker" as W
+U -> B : Khởi chạy
+B --> U : Mã lượt chạy
+opt Cần người duyệt trước khi xử lý
+ B --> U : Chờ duyệt
+ U -> B : Phê duyệt
+end
+B -> Q : Gửi bước media
+Q -> W : Chuyển job
+alt Xử lý thành công
+ W -> Q : completed
+ Q -> B : Kết quả bước
+ B --> U : Cập nhật tiến độ
+else Xử lý thất bại
+ W -> Q : error
+ Q -> B : Lỗi bước
+ B --> U : Trạng thái mới
+end
+@enduml

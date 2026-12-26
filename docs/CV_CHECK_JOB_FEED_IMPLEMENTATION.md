@@ -1,5 +1,7 @@
 # Hướng dẫn Triển khai Kho Việc làm & Gợi ý Việc làm cho Chức năng Check CV
 
+> Hướng dẫn kỹ thuật dành cho kho việc làm. Xem [luồng Check CV hiện hành](features/check-cv/README.md) và [cấu hình mặc định](../backend/boot/app/src/main/resources/application.yml#L932) trước khi áp dụng các giả định trong tài liệu này.
+
 Tài liệu này mô tả cách module `cvcheck` lấy tin tuyển dụng từ hai nguồn có API key (**SerpAPI** — Google Jobs Việt Nam và **JSearch** trên RapidAPI), lưu vào PostgreSQL theo từng vị trí (`role_key`), **làm mới mỗi 7 ngày** bằng `ClusterJob`, và **gợi ý việc làm theo CV** bằng mô hình AI (mặc định là Ollama cục bộ, không cần khóa).
 
 ---

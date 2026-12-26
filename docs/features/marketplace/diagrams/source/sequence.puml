@@ -1,0 +1,42 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+
+actor "Thành viên" as Member
+participant "Giao diện thành viên" as UI
+participant "Backend" as API
+database "PostgreSQL" as DB
+
+Member -> UI : Mở /explore
+par Tải năng lực, bộ lọc và danh sách khám phá
+  UI -> API : GET /api/v1/capabilities
+  API --> UI : {mediaEnabled, adVideoEnabled, adVideoWorkflowId}
+else
+  UI -> API : GET /api/v1/marketplace/facets
+  API --> UI : Bộ lọc loại bước và thống kê danh mục
+else
+  UI -> API : GET /api/v1/marketplace/workflows?sort=trending&page=0&size=20
+  alt Đã xác thực và tham số hợp lệ
+    API -> DB : Đọc workflow công khai (visible, chưa xóa), workflow_discovery_stats, workflow_rating_total
+    DB --> API : Trang quy trình và tổng số mục
+    API --> UI : 200 {data, meta}
+  else Chưa xác thực (401) hoặc tham số sai (400)
+    API --> UI : 401 / 400 Problem Detail
+  end
+end
+
+UI -> UI : Lọc ẩn theo adVideoEnabled và AD_VIDEO_MC_WORKFLOW_ID
+UI --> Member : Hiển thị danh sách quy trình
+
+opt Xem quy trình gợi ý hoặc tương tự
+  alt Gợi ý trên trang Khám phá
+    UI -> API : GET /api/v1/marketplace/recommended?limit=6
+  else Tương tự trên trang chi tiết quy trình
+    UI -> API : GET /api/v1/marketplace/workflows/{id}/similar?limit=6
+  end
+  API --> UI : Danh sách ứng viên (lấy dư)
+  UI -> UI : Lọc ẩn mục không hiển thị và cắt về 4 thẻ
+  UI --> Member : Hiển thị đủ 4 thẻ hợp lệ
+end
+@enduml

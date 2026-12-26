@@ -1,0 +1,56 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+actor "Thành viên" as Member
+participant "Giao diện" as UI
+participant "Workflow / Media API" as API
+participant "DocumentReadStepExecutor" as Reader
+participant "TextValidateStepExecutor" as Validator
+participant "SaveTemplateStepExecutor" as TplSaver
+participant "ExportStepExecutor" as Exporter
+participant "MediaJobs (Kho tệp)" as Media
+
+== UC-WF-DOC-03: Tải lên và đọc tài liệu ==
+Member -> UI : Chọn tệp PDF / DOCX / XLSX (≤ 20 MB)
+UI -> API : Tải tài liệu lên (kiểm tra loại, dung lượng, ContentSniffer)
+alt Tệp không hợp lệ
+  API --> UI : 400 / 422 (không tạo lượt chạy)
+else Tệp hợp lệ
+  API -> Media : Lưu tài liệu đầu vào
+  UI -> API : Khởi chạy lượt chạy
+  API -> Reader : execute(StepContext)
+  Reader -> Media : Đọc nội dung tệp tải lên
+  alt Tệp có mật khẩu / cũ / hỏng / không có chữ
+    Reader --> API : StepFailedException (document_*)
+  else Đọc thành công
+    Reader --> API : {fileType, text, truncated, sheet?, rows?}
+  end
+end
+
+== UC-WF-DOC-01 & UC-WF-DOC-02: Kiểm tra văn bản hoặc lưu mẫu ==
+opt Có bước text.validate
+  API -> Validator : Kiểm tra độ dài, required, forbidden, pattern RE2 (tối đa 1 giây)
+  alt Không đạt điều kiện hoặc quá thời gian
+    Validator --> API : StepFailedException (text_validation_failed / text_pattern_too_slow)
+  else Đạt
+    Validator --> API : Trả nguyên văn đầu vào
+  end
+end
+opt Có bước save_template
+  API -> TplSaver : Ghi mục loại template vào kho dữ liệu (chỉ chủ quy trình)
+  alt Không phải chủ quy trình
+    TplSaver --> API : StepFailedException (save_template_not_owner)
+  else Chủ quy trình
+    TplSaver --> API : {template, sizeBytes}
+  end
+end
+
+== UC-WF-DOC-04: Xuất tệp và tải về ==
+API -> Exporter : Xuất XLSX / DOCX / PDF / CSV (vô hiệu hóa công thức, nhúng font PDF)
+Exporter -> Media : Ghi tệp xuất
+Exporter --> API : {file, mime, bytes}
+Member -> UI : Bấm tải tệp trên trang lượt chạy
+UI -> API : Yêu cầu liên kết tải tệp (chỉ người sở hữu lượt chạy)
+API -> Media : Tạo liên kết tải
+Media --> Member : Tệp đã xuất
+@enduml

@@ -1,0 +1,40 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+
+|Thành viên|
+start
+:Chọn mở chuông thông báo, hộp thư (/notifications)\nhoặc trang Tùy chọn nhận tin;
+
+if (Mở một thông báo?) then (Đọc thông báo)
+  |Giao diện thành viên|
+  if (Thông báo đang chưa đọc?) then (Có)
+    |Backend|
+    :Đánh dấu thông báo đã đọc (POST /read);
+    |Giao diện thành viên|
+    :Cập nhật số đếm chưa đọc và đóng khung chuông;
+  else (Đã đọc)
+  endif
+  if (Thông báo có liên kết đích trong ứng dụng?) then (Có)
+    :Điều hướng tới trang đích tương ứng;
+  else (Không)
+    :Giữ nguyên trang hiện tại;
+  endif
+else (Đổi tùy chọn nhận tin)
+  |Thành viên|
+  :Bật hoặc tắt một công tắc nhận tin;
+  |Giao diện thành viên|
+  :Cập nhật lạc quan và xếp hàng PATCH theo đúng thứ tự thao tác;
+  |Backend|
+  :Lưu trường thay đổi vào tùy chọn nhận tin;
+  if (Lưu thành công?) then (Có)
+    |Giao diện thành viên|
+    :Đồng bộ trạng thái đã lưu giữa hộp thư và trang cài đặt;
+  else (Lỗi 500)
+    |Giao diện thành viên|
+    :Khôi phục giá trị trước đó và hiện cảnh báo lỗi\nkể cả khi đã chuyển thẻ;
+  endif
+endif
+stop
+@enduml

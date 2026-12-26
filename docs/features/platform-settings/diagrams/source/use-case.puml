@@ -1,0 +1,25 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+left to right direction
+
+actor "Nhân viên vận hành" as Viewer
+actor "Quản trị viên" as Admin
+
+Admin -up-|> Viewer
+
+rectangle "Công tắc tính năng" {
+  usecase "UC-PS-01\nXem danh sách công tắc tính năng hiệu lực" as ViewSwitches
+  usecase "UC-PS-02\nCập nhật giá trị công tắc lúc chạy" as UpdateSwitch
+  usecase "Đặt lại về giá trị cấu hình mặc định" as ResetSwitch
+  usecase "Xem lịch sử thay đổi cấu hình" as ViewHistory
+}
+
+Viewer -- ViewSwitches
+Viewer -- ViewHistory
+Admin -- UpdateSwitch
+Admin -- ResetSwitch
+
+ResetSwitch ..> UpdateSwitch : <<extend>>
+@enduml

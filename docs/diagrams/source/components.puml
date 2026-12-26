@@ -1,0 +1,21 @@
+@startuml
+!pragma layout smetana
+skinparam shadowing false
+package "Backend" {
+  component "Controller" as H
+  component "Dịch vụ ứng dụng" as A
+  component "Cổng API của module khác" as I
+  component "Repository" as R
+  component "Điều phối lượt chạy" as B
+}
+database "PostgreSQL" as P
+queue "RabbitMQ" as Q
+component "Worker" as W
+H --> A
+A --> I
+A --> R
+R --> P
+A --> B
+B <--> Q
+Q <--> W
+@enduml

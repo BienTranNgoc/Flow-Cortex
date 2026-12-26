@@ -1,0 +1,69 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+actor "Chủ sở hữu" as Owner
+participant "WorkflowBuilderPage" as UI
+participant "WorkflowController" as Ctrl
+participant "WorkflowService" as Svc
+participant "StepTypesView" as Types
+participant "StepPricer" as Pricer
+database "PostgreSQL" as DB
+
+== Tải trang soạn ==
+Owner -> UI : Mở /workflows/{id}/edit
+par Tải dữ liệu khởi đầu
+  UI -> Ctrl : GET /api/v1/workflows/{id}
+  Ctrl -> Svc : getWorkflow(callerId, id)
+  Svc -> DB : Đọc Workflow và WorkflowStep
+  DB --> Svc : Workflow + Steps
+  Svc --> Ctrl : WorkflowView (owned=true)
+  Ctrl --> UI : 200 OK
+else
+  UI -> Ctrl : GET /api/v1/step-types
+  Ctrl -> Types : list()
+  Types --> Ctrl : 55/57 loại bước (schema, files, pin)
+  Ctrl --> UI : 200 OK
+else
+  UI -> Ctrl : GET /api/v1/workflows/{id}/readiness
+  Ctrl -> Svc : readiness(callerId, id)
+  Svc --> Ctrl : ready, faults, unavailableTypes
+  Ctrl --> UI : 200 OK
+else
+  UI -> Ctrl : GET /api/v1/workflows/{id}/estimate
+  Ctrl -> Pricer : estimate(workflow)
+  Pricer --> Ctrl : totalCredits, complete, steps[]
+  Ctrl --> UI : 200 OK hoặc 503 (tắt tín dụng)
+end
+
+== Sửa cấu hình / ghim model qua tự lưu tuần tự ==
+Owner -> UI : Sửa trường biểu mẫu hoặc chọn model/tier
+UI -> UI : Kiểm tra paramRules và chờ debounce 1500 ms
+UI -> Ctrl : PATCH /api/v1/workflows/{id}/steps/{stepId}
+Ctrl -> Svc : updateStep(...)
+alt Vi phạm lược đồ, ghim hoặc khóa loại
+  Svc --> Ctrl : 400 / 422 ProblemDetail
+  Ctrl --> UI : Lỗi tại steps[i].config
+  UI --> Owner : Dịch thông báo gắn vào đúng ô
+else Hợp lệ
+  Svc -> DB : Lưu WorkflowStep
+  DB --> Svc : Bước đã cập nhật
+  Svc --> Ctrl : 200 OK
+  Ctrl --> UI : Cập nhật lịch sử Undo
+  UI -> Ctrl : Đọc lại graph, readiness và estimate
+  Ctrl --> UI : Trạng thái sẵn sàng và giá mới
+end
+
+== Xuất bản quy trình ==
+Owner -> UI : Xác nhận Xuất bản
+UI -> UI : Đợi flush mọi thay đổi đang chờ trong hàng đợi ghi
+alt Lưu chờ thất bại
+  UI --> Owner : Chặn xuất bản và báo chưa lưu được chỉnh sửa mới nhất
+else Lưu chờ thành công và ready = true
+  UI -> Ctrl : PATCH /api/v1/workflows/{id} {"status":"published"}
+  Ctrl -> Svc : updateWorkflow(...)
+  Svc -> DB : Cập nhật status = PUBLISHED
+  Svc --> Ctrl : 200 OK
+  Ctrl --> UI : Quy trình đã xuất bản
+  UI --> Owner : Hiện trạng thái đã xuất bản và nút Hủy xuất bản
+end
+@enduml

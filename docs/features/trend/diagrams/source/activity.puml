@@ -1,0 +1,56 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+
+|Nhân viên quản trị|
+start
+:Mở trang Danh mục và thẻ xu hướng (/content/trend-taxonomy);
+|Giao diện quản trị|
+:Tải danh sách danh mục và thẻ (GET /api/v1/admin/trend/taxonomy);
+if (Có quyền ghi content.trend_template.manage?) then (Không)
+  :Hiển thị cả hai thẻ Danh mục và Thẻ từ khóa ở chế độ chỉ đọc;
+  stop
+else (Có)
+  |Nhân viên quản trị|
+  if (Chọn thao tác?) then (Thêm danh mục / thẻ)
+    :Nhập tên tiếng Việt và tiếng Anh trong hộp thoại;
+    |Giao diện quản trị|
+    if (Độ dài hợp lệ (danh mục 1–60, thẻ 1–30)?) then (Không)
+      :Đánh dấu lỗi, đưa tiêu điểm về ô lỗi đầu tiên và không gửi API;
+      stop
+    else (Có)
+      |Backend|
+      :Sinh khóa danh mục (nếu là danh mục) và lưu mục mới;
+      if (Thành công 201?) then (Có)
+        |Giao diện quản trị|
+        :Đóng hộp thoại, làm mới danh sách và trả tiêu điểm về nút Thêm;
+      else (422 category-key-exhausted)
+        |Giao diện quản trị|
+        :Giữ hộp thoại mở và báo lỗi tại trường tên tiếng Việt;
+      endif
+    endif
+  elseif (Chọn thao tác?) then (Xóa hoặc ẩn)
+    |Nhân viên quản trị|
+    :Xác nhận xóa trong hộp thoại (xem số mẫu bị ảnh hưởng với thẻ);
+    |Backend|
+    if (Danh mục đang được mẫu sử dụng?) then (Có - 409)
+      |Giao diện quản trị|
+      :Báo không thể xóa và gợi ý nút Ẩn thay thế (PATCH visible=false);
+    else (Không)
+      :Xóa mục và cập nhật danh sách;
+    endif
+  else (Đổi thứ tự)
+    |Backend|
+    :Gửi toàn bộ thứ tự mới qua PUT .../categories/order hoặc .../tags/order;
+    if (Thứ tự khớp danh sách hiện hành?) then (Có)
+      |Giao diện quản trị|
+      :Cập nhật thứ tự, thông báo live region và giữ tiêu điểm trên nút;
+    else (409 taxonomy-order-stale)
+      |Giao diện quản trị|
+      :Báo danh sách đã thay đổi, tự tải lại danh sách và không thử lại PUT;
+    endif
+  endif
+endif
+stop
+@enduml

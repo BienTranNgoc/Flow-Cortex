@@ -1,0 +1,69 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+
+actor "Quản trị viên" as Admin
+participant "Giao diện quản trị" as UI
+participant "Backend" as API
+
+group Quản lý vai trò và công tắc RBAC
+  Admin -> UI : Mở chi tiết vai trò
+  UI -> API : GET /api/v1/admin/roles/{code}
+  API --> UI : RoleResponse (permissions, permissionsVersion)
+  UI -> API : GET /api/v1/admin/permission-catalog
+  API --> UI : Danh mục PermissionCatalogEntry
+  opt Người gọi có quyền system.role.manage
+    UI -> API : GET /api/v1/admin/rbac/runtime
+    alt Công tắc đọc thành công
+      API --> UI : RbacRuntime (mutationsEnabled, source)
+    else Lỗi máy chủ 500
+      API --> UI : Lỗi 500
+      UI --> Admin : Khóa sửa và hiện nút Thử lại
+    end
+  end
+
+  opt Bật hoặc tắt công tắc chỉnh sửa RBAC
+    Admin -> UI : Chuyển công tắc và nhập lý do
+    UI -> API : PUT /api/v1/admin/rbac/runtime
+    API --> UI : RbacRuntime mới
+    UI --> Admin : Cập nhật trạng thái công tắc và khóa/mở nút sửa
+  end
+
+  opt Lưu thay đổi quyền vai trò khi công tắc đang bật
+    Admin -> UI : Nhấn Lưu thay đổi
+    UI -> API : PUT /api/v1/admin/roles/{code}/permissions
+    alt Thành công
+      API --> UI : RoleResponse với permissionsVersion mới
+      UI --> Admin : Thông báo đã lưu quyền
+    else Phiên bản cũ (409)
+      API --> UI : Problem Detail 409
+      UI --> Admin : Báo dữ liệu cũ và cho nạp lại
+    else Từ chối quy tắc quyền (422)
+      API --> UI : Problem Detail 422
+      UI --> Admin : Hiển thị danh sách lỗi và giữ bản nháp
+    end
+  end
+end
+
+group Tra cứu và xuất nhật ký quản trị
+  Admin -> UI : Mở trang nhật ký và chọn bộ lọc
+  UI -> API : GET /api/v1/admin/audit-log/facets
+  API --> UI : Danh sách actions và resourceTypes
+  UI -> API : GET /api/v1/admin/audit-log?status=...&size=50
+  API --> UI : Danh sách AuditLogItem và nextCursor
+  UI --> Admin : Hiển thị bảng nhật ký
+
+  opt Có quyền system.audit_log.export và chọn Xuất CSV
+    Admin -> UI : Nhấn Xuất CSV
+    UI -> API : GET /api/v1/admin/audit-log/export?status=...
+    alt Trong giới hạn xuất
+      API --> UI : 200 text/csv
+      UI --> Admin : Lưu tệp audit-log.csv và báo thành công
+    else Quá giới hạn dòng (422) hoặc lỗi ghi nhận (503)
+      API --> UI : Problem Detail 422 hoặc 503
+      UI --> Admin : Hiển thị lý do lỗi và không tải tệp
+    end
+  end
+end
+@enduml

@@ -1,0 +1,61 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+
+actor "Thành viên" as Member
+participant "Giao diện thành viên" as MemberUI
+participant "Backend" as API
+actor "Quản trị viên" as Admin
+participant "Giao diện quản trị" as AdminUI
+
+group Hành trình người mới phía thành viên
+  MemberUI -> API : GET /api/v1/features
+  API --> MemberUI : {onboarding: true}
+  MemberUI -> API : GET /api/v1/onboarding/status
+  API --> MemberUI : Trạng thái, progress, đáp án đã lưu, sampleWorkflow, firstResult
+
+  opt firstResult == pending
+    MemberUI -> API : POST /api/v1/me/first-result/claim
+    alt Thành công (200)
+      API --> MemberUI : {runId, workflowId}
+      MemberUI -> API : GET /api/v1/onboarding/status
+      API --> MemberUI : Trạng thái mới (firstResult = reported)
+    else Lỗi (500)
+      API --> MemberUI : Lỗi 500 (bỏ qua im lặng, không thử lại)
+    end
+  end
+
+  Member -> MemberUI : Đi qua Welcome -> Tour -> Survey intro
+  loop Từng bước điều hướng (khi không ở chế độ xem lại)
+    MemberUI -> API : POST /api/v1/onboarding/progress ({step, question?, finished?})
+    alt Thành công (200)
+      API --> MemberUI : Tiến độ đã lưu
+    else Xung đột phiên/trạng thái (409)
+      API --> MemberUI : 409 (đóng hộp thoại không hiện lỗi)
+    end
+  end
+
+  loop Từng câu hỏi khảo sát (1..6)
+    Member -> MemberUI : Chọn đáp án và bấm Next / Finish
+    MemberUI -> API : PATCH /api/v1/onboarding/quiz ({field, finished?})
+    alt Lưu thành công (200)
+      API --> MemberUI : Trạng thái hoàn tất khảo sát
+    else Lỗi máy chủ (500)
+      API --> MemberUI : 500 (giữ câu hỏi và lựa chọn, hiện nút Thử lại)
+    end
+  end
+end
+
+group Cấu hình quy trình mẫu phía quản trị
+  Admin -> AdminUI : Mở /onboarding-sample
+  AdminUI -> API : GET /api/v1/admin/onboarding/sample
+  API --> AdminUI : AdminOnboardingSample (workflow, sampleInput, sourceLocale, translations)
+  opt Có quyền platform.setting.update
+    Admin -> AdminUI : Sửa workflowId, sampleInput, ngôn ngữ gốc hoặc bản dịch và bấm Lưu
+    AdminUI -> API : PUT /api/v1/admin/onboarding/sample
+    API --> AdminUI : 200 AdminOnboardingSample mới
+    AdminUI --> Admin : Hiển thị cấu hình đã cập nhật
+  end
+end
+@enduml

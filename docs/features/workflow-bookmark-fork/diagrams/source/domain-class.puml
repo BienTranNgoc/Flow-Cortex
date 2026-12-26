@@ -1,0 +1,25 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+hide empty members
+
+class Workflow {
+  id : UUID
+  ownerId : UUID
+  name : String
+  allowFork : boolean
+  forkCount : int
+  forkedFromId : UUID
+  +forkOf(id, ownerId, name, sourceId)
+  +setAllowFork(allowFork)
+}
+
+class WorkflowBookmark {
+  userId : UUID
+  workflowId : UUID
+  createdAt : Instant
+}
+
+Workflow "1" -- "0..*" WorkflowBookmark : thành viên đã lưu
+Workflow "0..*" --> "0..1" Workflow : sao chép từ (forkedFromId)
+@enduml

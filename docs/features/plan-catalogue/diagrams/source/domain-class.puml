@@ -1,0 +1,59 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+hide empty members
+
+class "CatalogueReader.PlanRow" as PlanRow {
+  id : String
+  name : String
+  nameEn : String
+  taglineVi : String
+  taglineEn : String
+  popular : boolean
+}
+
+class "CatalogueReader.CycleRow" as CycleRow {
+  billingCycle : String
+  priceVnd : long
+  includedCreditsPerMonth : long
+}
+
+class "CatalogueReader.SaleRow" as SaleRow {
+  priceVnd : long
+  slug : String
+  name : String
+  nameEn : String
+  startsAt : Instant
+  endsAt : Instant
+}
+
+class PaymentStatusChangedEvent {
+  transactionId : UUID
+  userId : UUID
+  kind : String
+  itemRef : String
+  amountVnd : long
+  credits : Long
+  fromStatus : String
+  toStatus : String
+  changedAt : Instant
+}
+
+class "StartedPlans.StartedPlan" as StartedPlan {
+  paymentId : UUID
+  userId : UUID
+  credits : long
+  previousPaymentId : UUID
+}
+
+class "PlanCreditRepository.Grant" as PlanCreditGrant {
+  credits : long
+  carried : long
+}
+
+PlanRow "1" *-- "1..*" CycleRow : các chu kỳ giá
+CycleRow "1" o-- "0..1" SaleRow : khuyến mãi đang chạy
+PaymentStatusChangedEvent "1" ..> "0..1" StartedPlan : kích hoạt kỳ gói
+StartedPlan "0..1" -- "0..1" StartedPlan : nâng cấp từ kỳ trước
+StartedPlan "1" -- "0..1" PlanCreditGrant : cấp credit gói
+@enduml

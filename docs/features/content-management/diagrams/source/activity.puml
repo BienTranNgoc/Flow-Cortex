@@ -1,0 +1,39 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+
+|Biên tập viên nội dung|
+start
+:Mở /content/documents và chọn một tài liệu theo slug;
+|Giao diện quản trị|
+:Hiển thị trạng thái (Chưa xuất bản, Có nháp mới hơn, Đã đồng bộ)\nvà tải bản nháp cùng phiên bản hiện tại;
+|Biên tập viên nội dung|
+:Thêm, di chuyển, xóa mục nội dung hoặc sửa siêu dữ liệu SEO;
+if (Đạt giới hạn maxSections?) then (Có)
+  |Giao diện quản trị|
+  :Ẩn nút Thêm mục và hiển thị giới hạn số mục;
+else (Chưa)
+endif
+|Biên tập viên nội dung|
+:Nhấn Lưu bản nháp;
+|Giao diện quản trị|
+if (Tài liệu chưa có bản nháp (version = 0)\nhoặc có thay đổi chưa lưu?) then (Không đổi)
+  :Giữ nút Lưu vô hiệu hóa và bỏ qua yêu cầu ghi thừa;
+else (Cần lưu)
+  |Backend|
+  :Kiểm tra phiên bản hiện tại (version) và lưu bản nháp mới;
+  |Giao diện quản trị|
+  :Cập nhật version mới và vô hiệu hóa nút Lưu;
+endif
+|Biên tập viên nội dung|
+if (Chọn xuất bản phiên bản hiện tại?) then (Có)
+  |Backend|
+  :Xuất bản tài liệu và ghi nhận bản công bố vào lịch sử;
+  |Giao diện quản trị|
+  :Cập nhật trạng thái Đã đồng bộ;
+else (Chưa xuất bản)
+  :Giữ trạng thái Chưa xuất bản hoặc Có nháp mới hơn;
+endif
+stop
+@enduml

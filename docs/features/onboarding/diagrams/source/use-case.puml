@@ -1,0 +1,31 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+left to right direction
+
+actor "Thành viên" as Member
+actor "Nhân viên vận hành" as Viewer
+actor "Quản trị viên" as Admin
+
+Admin -up-|> Viewer
+
+rectangle "Hướng dẫn người mới" {
+  usecase "UC-ONB-01\nThực hiện hành trình giới thiệu và khảo sát" as Journey
+  usecase "Lưu tiến độ từng bước" as SaveProgress
+  usecase "Xem lại hành trình đã hoàn tất" as Replay
+  usecase "Chạy thử quy trình mẫu" as TrySample
+  usecase "UC-ONB-02\nXem cấu hình quy trình mẫu hướng dẫn" as ViewSample
+  usecase "Cập nhật quy trình mẫu và bản dịch" as EditSample
+}
+
+Member -- Journey
+Member -- Replay
+Member -- TrySample
+
+Viewer -- ViewSample
+Admin -- EditSample
+
+Journey ..> SaveProgress : <<include>>
+TrySample ..> Journey : <<extend>>
+@enduml

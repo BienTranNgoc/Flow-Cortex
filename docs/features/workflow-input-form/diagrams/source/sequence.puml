@@ -1,0 +1,53 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+actor "Chủ sở hữu / Thành viên" as User
+participant "Giao diện" as UI
+participant "WorkflowController" as Ctrl
+participant "WorkflowService" as Svc
+participant "InputForm / InputAnswers" as Validator
+database "PostgreSQL" as DB
+
+== UC-WF-FORM-01: Khai báo biểu mẫu ==
+User -> UI : Thêm, sửa, sắp xếp trường và bấm Save form
+UI -> Ctrl : PUT /api/v1/workflows/{id}/input-form
+Ctrl -> Svc : setInputForm(callerId, id, fields)
+alt Không phải chủ sở hữu
+  Svc --> Ctrl : 403 Forbidden
+  Ctrl --> UI : 403
+else Chủ sở hữu
+  Svc -> Validator : normalized(fields) và faults(fields)
+  Svc -> DB : Kiểm tra các bước đang dùng {input:khóa}
+  alt Định nghĩa sai hoặc xóa khóa bước đang đọc
+    Svc --> Ctrl : 422 INPUT_FORM_DEFINITION_INVALID (fields[i].<thuộc tính>)
+    Ctrl --> UI : 422 ProblemDetail
+    UI --> User : Hiện lỗi ngay tại trường tương ứng
+  else Hợp lệ
+    Svc -> DB : Lưu workflow.input_form (NULL nếu rỗng)
+    Svc --> Ctrl : 200 OK
+    Ctrl --> UI : Biểu mẫu đã lưu
+  end
+end
+
+== UC-WF-FORM-02: Điền biểu mẫu và khởi chạy ==
+User -> UI : Điền câu trả lời và bấm Chạy
+UI -> Ctrl : POST /api/v1/workflows/{id}/runs (values)
+Ctrl -> Svc : startRun(callerId, id, request)
+Svc -> DB : Đọc phiên bản đang phục vụ và input_form
+Svc -> Validator : Áp mặc định và kiểm tra câu trả lời + giới hạn 100.000 ký tự
+alt Biểu mẫu đã thay đổi
+  Validator --> Svc : INPUT_FORM_CHANGED
+  Svc --> Ctrl : 422 INPUT_FORM_CHANGED
+  Ctrl --> UI : 422
+  UI -> Ctrl : Tải lại biểu mẫu mới nhất
+else Có câu trả lời sai
+  Validator --> Svc : Lỗi theo values.<khóa>
+  Svc --> Ctrl : 422 INPUT_FORM_INVALID
+  Ctrl --> UI : 422 ProblemDetail (không tạo lượt chạy)
+  UI --> User : Hiện lý do bên dưới từng trường sai
+else Hợp lệ
+  Svc -> DB : Tạo WorkflowRun kèm câu trả lời đã kiểm tra
+  Svc --> Ctrl : 201 Created (WorkflowRun)
+  Ctrl --> UI : Mở trang tiến độ lượt chạy
+end
+@enduml

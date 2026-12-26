@@ -1,0 +1,21 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+left to right direction
+actor "Thành viên" as Member
+rectangle "Check CV và CV Studio" {
+  usecase "UC-CV-01\nĐánh giá CV và xem báo cáo" as Check
+  usecase "Tìm việc phù hợp theo báo cáo" as Jobs
+  usecase "Dịch báo cáo đánh giá" as Translate
+  usecase "UC-CV-02\nMở và sửa bản CV từ lần đánh giá" as Studio
+  usecase "Xem và khôi phục phiên bản CV" as Versions
+  usecase "Xóa bản CV đã lưu" as DeleteDoc
+}
+Member -- Check
+Member -- Studio
+Member -- DeleteDoc
+Jobs ..> Check : <<extend>>
+Translate ..> Check : <<extend>>
+Versions ..> Studio : <<extend>>
+@enduml

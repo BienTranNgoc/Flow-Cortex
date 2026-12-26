@@ -1,0 +1,44 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+actor "Thành viên" as Member
+participant "BookmarkButton / ForkButton" as UI
+participant "WorkflowController" as Ctrl
+participant "WorkflowService" as Svc
+database "PostgreSQL" as DB
+
+== UC-WF-BF-01: Lưu hoặc bỏ lưu workflow ==
+Member -> UI : Nhấn nút lưu
+UI -> UI : Cập nhật lạc quan aria-pressed
+UI -> Ctrl : PUT /api/v1/workflows/{id}/bookmark {saved}
+Ctrl -> Svc : setBookmark(callerId, id, saved)
+Svc -> DB : Kiểm tra quyền xem và upsert/delete workflow_bookmark
+alt Workflow không còn hiển thị
+  Svc --> Ctrl : 404 Not Found
+  Ctrl --> UI : 404
+  UI -> UI : Hoàn tác và loại workflow khỏi cache
+  UI --> Member : Thông báo không còn khả dụng
+else Thành công (idempotent)
+  Svc --> Ctrl : 200 OK {bookmarked}
+  Ctrl --> UI : Trạng thái mới
+  UI -> Ctrl : Làm mới danh sách workflow
+end
+
+== UC-WF-BF-03: Sao chép workflow thành bản nháp ==
+Member -> UI : Nhấn nút Sao chép
+UI -> UI : Đặt aria-busy khóa nút
+UI -> Ctrl : POST /api/v1/workflows/{id}/fork
+Ctrl -> Svc : fork(callerId, id)
+Svc -> DB : Kiểm tra hiển thị, allowFork, không phải chủ sở hữu, không phải dựng sẵn, không chứa connector/tham chiếu lỗi
+alt Bị từ chối
+  Svc --> Ctrl : 403 / 404 / 409 / 422 ProblemDetail
+  Ctrl --> UI : Mã lỗi chi tiết (CANNOT_FORK_OWN, CANNOT_FORK_CONNECTOR_STEP, FORK_REFERENCE_UNRESOLVED)
+  UI --> Member : Hiện thông báo, tải lại hoặc ẩn nút
+else Hợp lệ
+  Svc -> DB : Tạo Workflow.forkOf(...), sao chép bước & biểu mẫu, tăng fork_count
+  DB --> Svc : Workflow mới
+  Svc --> Ctrl : 201 Created (WorkflowResponse)
+  Ctrl --> UI : ID bản nháp mới
+  UI --> Member : Chuyển tới /workflows/{id mới} kèm liên kết "Forked from"
+end
+@enduml

@@ -105,8 +105,16 @@ jobs:
     if: github.event_name == 'pull_request' && needs.changes.outputs.smoke == 'true'
     uses: ./.github/workflows/compose-smoke.yml
 
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: python3 -m unittest discover -s scripts -p 'test_check_docs.py'
+      - run: python3 scripts/check_docs.py
+
   ci-gate:
-    needs: [changes, backend, frontend, contracts, worker, infra, smoke]
+    needs: [changes, backend, frontend, contracts, worker, infra, smoke, docs]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

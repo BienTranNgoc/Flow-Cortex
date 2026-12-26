@@ -1,5 +1,7 @@
 # Kiến trúc Flow-Cortex
 
+[Giao diện thành viên](architecture/frontend.md) gọi [API](api/README.md) của backend. Xem [hợp đồng dữ liệu](api/contracts.md) để tra thông điệp giữa các thành phần và [vòng đời lượt chạy](#vòng-đời-và-kết-quả) để phân biệt trạng thái bước với kết quả job.
+
 ## Ngữ cảnh
 
 ```mermaid
@@ -53,7 +55,7 @@ classDiagram
     WorkflowRun "1" --> "*" RunStep : theo dõi
 ```
 
-Xem [Tạo video quảng cáo](features/product-video/README.md) để theo dõi một ví dụ có các bước tạo clip song song.
+Xem [Tạo video quảng cáo](features/ad-video/README.md) để theo dõi một ví dụ có các bước tạo clip song song.
 
 ### Cờ `schedules`
 
@@ -74,7 +76,7 @@ Backend không tin kết quả `data` mà nhà cung cấp trả về chỉ vì w
 
 ## Kiểm tra ảnh đầu vào bằng AI
 
-`image.inspect` được khai báo trong AI Catalog để Admin bật hoặc tắt. Catalog hợp nhất các capability do dịch vụ và workflow khai báo khi khởi động. Ad Video gọi capability đồng bộ trước khi tạo lượt chạy. Bộ tiêu chí ở tầng LLM định nghĩa prompt, danh sách mã và vai trò hợp lệ. LLM slot phụ trách chọn model và giới hạn thời gian. Giao diện quyết định cách xử lý cảnh báo. [Luồng kiểm tra Ad Video](features/product-video/README.md#kiểm-tra-ảnh-trước-khi-tạo-video)
+`image.inspect` được khai báo trong AI Catalog để Admin bật hoặc tắt. Catalog hợp nhất các capability do dịch vụ và workflow khai báo khi khởi động. Ad Video gọi capability đồng bộ trước khi tạo lượt chạy. Bộ tiêu chí ở tầng LLM định nghĩa prompt, danh sách mã và vai trò hợp lệ. LLM slot phụ trách chọn model và giới hạn thời gian. Giao diện quyết định cách xử lý cảnh báo. [Luồng kiểm tra Ad Video](features/ad-video/README.md#uc-av-02--kiểm-tra-ảnh-đầu-vào)
 
 ## Căn chỉnh lời đọc với timeline (`align_audio`)
 
@@ -98,3 +100,27 @@ Backend không tin kết quả `data` mà nhà cung cấp trả về chỉ vì w
 Giới hạn đệm là tương đối, không tuyệt đối. `MAX_PAD_RATIO = 1.25` so với thời lượng lời đọc: phần im lặng được thêm không được vượt 1.25 lần phần lời đọc đứng trước nó. Một ngưỡng tuyệt đối không dùng được. Từng thử giới hạn 0.5 giây, nhưng track 4 giây với đích 6 giây cần đệm 2 giây, nên một quảng cáo ngắn bình thường bị từ chối. Ngoài ra số giây cố định có nghĩa khác nhau giữa clip 15 giây và clip 2 giây. Vượt giới hạn tương đối thì track quá thưa để căn chỉnh, và lượt chạy cần quay lại bước duyệt thay vì xuất video có nhiều giây im lặng.
 
 Đồ thị bộ lọc không dùng `atrim`. `apad` đã đưa đuôi track về đúng thời lượng đích, còn `atrim` cắt phần lời đọc vừa được đệm thêm, làm ra tệp 2 giây thay vì 6 giây. ffmpeg vẫn thoát với mã 0 và ghi tệp WAV hợp lệ nhưng sai độ dài, nên unit test không bắt được. Các test của handler đo tệp đầu ra bằng `ffprobe` thay vì tin mã thoát. Năng lực này được tính giá 50 credit mỗi yêu cầu trong [rate card](../backend/boot/app/src/main/resources/db/migration/V2026.11.10.100__rate_card.sql) (`V2026.11.10.100`; `V2026.11.11.292` ghi lại cùng mức giá khi thêm `separate_audio`).
+
+## Thành phần backend
+
+Mô hình đọc một yêu cầu. Nhánh qua cổng module khác và nhánh điều phối chỉ áp dụng khi nghiệp vụ cần. [Nguồn PlantUML](diagrams/source/components.puml)
+
+![Thành phần backend](diagrams/images/components.svg)
+
+## Luồng dữ liệu media
+
+Phân biệt tệp trong kho với thông điệp xử lý. Lượt chạy và từng bước do backend quản lý. [Nguồn PlantUML](diagrams/source/flow.puml)
+
+![Luồng dữ liệu media](diagrams/images/flow.svg)
+
+## Duyệt và xử lý bước
+
+Một ví dụ có điểm chờ. Kết quả thành công của một bước chưa xác nhận toàn bộ lượt chạy hoàn tất. [Nguồn PlantUML](diagrams/source/sequence.puml)
+
+![Duyệt và xử lý bước](diagrams/images/sequence.svg)
+
+## Vòng đời và kết quả
+
+Các đường chuyển tiêu biểu theo [trạng thái run](../backend/modules/workflow/src/main/java/com/flowcortex/workflow/domain/RunStatus.java). Đường nét đứt nối các đối tượng khác nhau. Hai giá trị cuối của job là [kết quả trên đường truyền](../contracts/media-result.schema.json). [Nguồn PlantUML](diagrams/source/lifecycle.puml)
+
+![Vòng đời và kết quả](diagrams/images/lifecycle.svg)

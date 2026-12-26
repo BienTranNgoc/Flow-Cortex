@@ -1,0 +1,18 @@
+@startuml
+!pragma layout smetana
+skinparam shadowing false
+actor "Thành viên" as U
+rectangle "API và điều phối" as B
+database "Trạng thái lượt chạy" as P
+queue "RabbitMQ" as Q
+rectangle "Worker" as W
+storage "Tệp trong kho" as S
+U --> B : Dữ liệu đầu vào
+B --> P : Lượt chạy và bước
+B --> Q : Lệnh xử lý
+Q --> W : Job
+W <--> S : Đọc đầu vào, ghi kết quả
+W --> Q : Tiến độ, kết quả hoặc lỗi
+Q --> B : Sự kiện
+B --> U : SSE và truy vấn HTTP
+@enduml

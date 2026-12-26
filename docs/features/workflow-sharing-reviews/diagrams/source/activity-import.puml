@@ -3,26 +3,29 @@
 skinparam defaultFontName Arial
 |Quản trị viên|
 start
-:Chọn tệp JSON;
+:Chọn tệp JSON để nhập workflow;
 |Giao diện|
-if (Tệp tối đa 2 MB và là JSON?) then (Không)
-  :Báo lỗi, không gửi tệp;
+if (Tệp là JSON và tối đa 2 MB?) then (Không)
+  :Báo lỗi tệp, không gửi máy chủ;
   stop
+else (Có)
 endif
-|Hệ thống|
-:Kiểm tra tệp và cấp mã dùng một lần;
+|Backend|
+:Kiểm tra tệp, liệt kê vấn đề, mục kho dữ liệu,\nđịa chỉ ngoài và cấp mã xác nhận dùng một lần;
 |Giao diện|
-:Hiện tên, số bước, vấn đề và địa chỉ ngoài;
+:Hiển thị tóm tắt tên, số bước, kho dữ liệu,\nvấn đề và địa chỉ ngoài;
 if (Có lỗi chặn?) then (Có)
   :Khóa nút nhập;
   stop
+else (Không)
 endif
 |Quản trị viên|
 if (Có địa chỉ ngoài?) then (Có)
-  :Đánh dấu đã kiểm tra địa chỉ;
+  :Đánh dấu đã kiểm tra địa chỉ ngoài;
+else (Không)
 endif
 :Nhấn Nhập thành bản nháp;
-|Hệ thống|
-:Tạo bản nháp của quản trị viên;
+|Backend|
+:Tạo bản nháp mới thuộc quyền quản trị viên;
 stop
 @enduml

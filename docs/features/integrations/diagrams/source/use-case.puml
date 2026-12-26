@@ -1,0 +1,27 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+left to right direction
+
+actor "Thành viên" as Member
+actor "Dịch vụ ngoài\n(Google, Telegram, Slack)" as Provider
+
+rectangle "Kết nối dịch vụ ngoài" {
+  usecase "UC-INT-01\nTra cứu và lọc danh mục tích hợp" as Browse
+  usecase "UC-INT-02\nKết nối dịch vụ ngoài" as Connect
+  usecase "Ủy quyền OAuth2 Google" as OAuth
+  usecase "Kết nối bot Telegram hoặc Slack webhook" as TokenConnect
+  usecase "UC-INT-03\nQuản lý trạng thái sử dụng và ngắt kết nối" as Manage
+}
+
+Member -- Browse
+Member -- Connect
+Member -- Manage
+
+OAuth -- Provider
+TokenConnect -- Provider
+
+OAuth ..> Connect : <<extend>>
+TokenConnect ..> Connect : <<extend>>
+@enduml

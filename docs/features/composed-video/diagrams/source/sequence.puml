@@ -1,0 +1,51 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+actor "Thành viên" as Member
+participant "Thẻ trò chuyện" as Chat
+participant "ComposedVideos" as Service
+participant "Workflow Engine" as Engine
+participant "ImageGeneration" as Img
+queue "RabbitMQ" as MQ
+participant "Worker (Provider / Media)" as Worker
+
+== UC-COMP-01: Báo giá ==
+Member -> Chat : Duyệt kịch bản và xem giá
+Chat -> Service : quote(ownerId, plan)
+Service -> Service : ComposedVideoPlan.of() & biên dịch bước
+Service --> Chat : WorkflowEstimateView (tổng & giá từng bước)
+Chat --> Member : Hiển thị báo giá
+
+== UC-COMP-02: Khởi chạy và ghép video ==
+Member -> Chat : Bấm chạy (đồng ý agreedCredits)
+Chat -> Service : start(ownerId, plan, agreedCredits, acknowledgeCost, requestKey)
+alt Giá thay đổi hoặc thiếu giá bước
+  Service --> Chat : 409 COMPOSED_VIDEO_PRICE_CHANGED
+  Chat --> Member : Yêu cầu xem lại giá mới
+else Đủ điều kiện
+  Service -> Engine : Sao chép ảnh upload và tạo WorkflowRun
+  Service --> Chat : RunView (đang chạy)
+  opt audio != NONE
+    Engine ->> MQ : Gửi job generate_speech (provider.jobs)
+    MQ ->> Worker : Tạo speech.wav
+    Worker ->> MQ : Trả kết quả lời đọc
+    MQ ->> Engine : Hoàn tất bước giọng đọc
+  end
+  loop Với từng cảnh (1..6)
+    opt Cảnh dùng prompt
+      Engine -> Img : generate(model, prompt)
+      Img --> Engine : Ảnh sinh ra (PNG/WebP)
+    end
+    Engine ->> MQ : Gửi job still (media.render.jobs, zoom_in/zoom_out)
+    MQ ->> Worker : Render still.mp4
+    Worker ->> MQ : Trả still.mp4
+    MQ ->> Engine : Hoàn tất bước chuyển động
+  end
+  Engine ->> MQ : Gửi job concat_video (9:16, match_audio)
+  MQ ->> Worker : Ghép clip_1..n và narration thành video.mp4
+  Worker ->> MQ : Trả video.mp4
+  MQ ->> Engine : Hoàn tất lượt chạy
+  Member -> Engine : GET /api/v1/runs/{runId}/steps/{order}/outputs/video.mp4/url
+  Engine --> Member : Liên kết xem/tải video.mp4
+end
+@enduml

@@ -1,0 +1,47 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+hide empty members
+
+interface ComposedVideos {
+  available() : boolean
+  quote(ownerId, plan) : WorkflowEstimateView
+  start(ownerId, plan, agreedCredits, acknowledgeCost, requestKey) : RunView
+}
+
+class ComposedVideoPlan {
+  title : String
+  audio : Audio
+  scenes : List<Scene>
+  of(title, audio, scenes) : ComposedVideoPlan
+}
+
+enum "ComposedVideoPlan.Audio" as Audio {
+  VOICE_FEMALE
+  VOICE_MALE
+  NONE
+}
+
+class "ComposedVideoPlan.Scene" as Scene {
+  narration : String
+  uploadId : UUID
+  prompt : String
+  hasOnePictureSource() : boolean
+}
+
+class WorkflowEstimateView {
+  totalCredits : long
+  complete : boolean
+}
+
+class RunView {
+  id : UUID
+  status : String
+}
+
+ComposedVideoPlan "1" *-- "1..6" Scene : các cảnh
+ComposedVideoPlan --> Audio : giọng đọc
+ComposedVideos ..> ComposedVideoPlan : nhận kịch bản
+ComposedVideos ..> WorkflowEstimateView : trả báo giá
+ComposedVideos ..> RunView : khởi tạo lượt chạy
+@enduml

@@ -3,24 +3,29 @@
 skinparam defaultFontName Arial
 |Chủ sở hữu|
 start
-:Chọn Không công khai và gửi đường dẫn;
+:Chọn Không công khai, đặt hạn nếu cần\nvà gửi đường dẫn /w/{khóa};
 |Người có đường dẫn|
 :Mở /w/{khóa};
-|Hệ thống|
-if (Đường dẫn còn dùng được?) then (Có)
-  :Ghi nhật ký truy cập\nvà trả tên, tác giả, các bước;
+|Backend|
+if (Đường dẫn còn hiệu lực?) then (Có)
+  :Ghi nhật ký truy cập\nvà trả tên, tác giả, danh sách bước;
   |Người có đường dẫn|
   if (Đã đăng nhập?) then (Chưa)
     :Đăng nhập rồi quay lại đường dẫn;
+  else (Có)
+  endif
+  if (Đã xác minh số điện thoại?) then (Chưa)
+    :Xác minh số điện thoại rồi quay lại đường dẫn;
+  else (Có)
   endif
   :Nhấn Mở quy trình;
-  |Hệ thống|
+  |Backend|
   :Cấp quyền truy cập cho thành viên;
   |Người có đường dẫn|
-  :Xem trang chi tiết workflow;
-else (Không)
+  :Xem trang chi tiết workflow không cần khóa;
+else (410 / 404 / 429)
   |Người có đường dẫn|
-  :Đọc lý do: hết hạn, không còn\ndùng được hoặc thử quá nhiều lần;
+  :Đọc thông báo hết hạn, không còn dùng được\nhoặc thử quá nhiều lần;
 endif
 stop
 @enduml

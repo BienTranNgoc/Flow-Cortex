@@ -3,14 +3,19 @@
 skinparam defaultFontName Arial
 left to right direction
 actor "Thành viên" as Member
+actor "Bộ lập lịch cụm" as Scheduler
 rectangle "Lịch chạy workflow" {
-  usecase "UC-WF-SCH-01\nĐặt lịch cho workflow dạng văn bản" as Set
-  usecase "UC-WF-SCH-02\nTạm dừng, tiếp tục,\nchạy ngay, xóa lịch" as Manage
+  usecase "UC-WF-SCH-01\nĐặt lịch cho workflow" as Set
+  usecase "UC-WF-SCH-02\nTạm dừng, tiếp tục, chạy ngay và xóa lịch" as Manage
   usecase "UC-WF-SCH-03\nXem lịch sử các lần chạy" as Fires
-  usecase "UC-WF-SCH-04\nXem mọi lịch của mình" as All
+  usecase "UC-WF-SCH-04\nXem danh sách mọi lịch của mình" as All
+  usecase "UC-WF-SCH-05\nKích hoạt lịch đến hạn theo chu kỳ" as Tick
+  usecase "UC-WF-SCH-06\nTạm dừng lịch bị từ chối và thông báo" as AutoPause
 }
 Member -- Set
 Member -- Manage
 Member -- Fires
 Member -- All
+Scheduler -- Tick
+Tick ..> AutoPause : <<extend>>
 @enduml

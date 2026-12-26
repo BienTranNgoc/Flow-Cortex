@@ -1,39 +1,51 @@
 @startuml
 !pragma layout smetana
 skinparam defaultFontName Arial
+skinparam shadowing false
+
 |Quản trị viên|
 start
-:Chọn Bật ngay hoặc Hẹn giờ,\nxem câu tóm tắt, bấm Lưu;
-|Admin|
-if (Giờ hợp lệ?) then (Không)
-  :Báo lỗi ở đúng ô, giữ dữ liệu;
+:Chọn Bật ngay hoặc Hẹn giờ,\nxem câu tóm tắt giờ Việt Nam (UTC+7), bấm Lưu;
+|Giao diện quản trị|
+if (Giờ bắt đầu và giờ kết thúc hợp lệ?) then (Không)
+  :Báo lỗi ở đúng ô và giữ dữ liệu đã nhập;
   stop
 else (Có)
-  :Gửi yêu cầu ghi;
+  if (Bật ngay khi có đợt khác đang chạy?) then (Có)
+    :Hiển thị cảnh báo kết thúc đợt đang chạy;
+    |Quản trị viên|
+    if (Xác nhận bấm Lưu?) then (Không)
+      stop
+    else (Có)
+    endif
+  else (Không)
+  endif
+  |Giao diện quản trị|
+  :Gửi yêu cầu ghi lên máy chủ;
 endif
-|Máy chủ|
-:Khóa lịch, đọc đồng hồ một lần;
-if (Trùng đợt hoặc bản đọc cũ?) then (Có)
-  |Admin|
-  :Nêu đợt kia hoặc giá trị mới,\nchưa lưu;
+|Backend|
+:Khóa lịch và đọc đồng hồ máy chủ một lần;
+if (Trùng khoảng thời gian hoặc bản đọc cũ?) then (Có)
+  |Giao diện quản trị|
+  :Trả 409 (nêu đợt trùng hoặc giá trị mới), không lưu;
   stop
 else (Không)
-  |Máy chủ|
-  :Lưu đợt và lịch sử\ntrong một giao dịch;
+  |Backend|
+  :Lưu đợt vào auth_look_period, lịch sử và audit\ntrong một giao dịch;
 endif
 |Khách|
-:Mở trang đăng nhập;
+:Mở trang đăng nhập công khai;
 |Ứng dụng thành viên|
-:Hiện biểu mẫu ngay,\nđọc giao diện đang chạy;
-|Máy chủ|
-:Chọn đợt có starts_at <= now < ends_at;
+:Hiển thị biểu mẫu ngay và đọc giao diện đang chạy;
+|Backend|
+:Tìm đợt thỏa starts_at <= now < ends_at;
 |Ứng dụng thành viên|
-if (Trả lời hợp lệ trong 3 giây\nvà tải được hình?) then (Có)
-  :Áp dụng giao diện đang chạy;
+if (Phản hồi hợp lệ trong 3 giây\nvà tải được hình giao diện?) then (Có)
+  :Áp dụng giao diện đang chạy và nhớ trên thiết bị;
 else (Không)
-  :Giữ giao diện đã nhớ còn hạn,\nnếu không thì Mặc định;
+  :Giữ giao diện đã nhớ còn hạn,\nnếu không thì dùng Mặc định;
 endif
 |Khách|
-:Đăng nhập như thường;
+:Đăng nhập bình thường;
 stop
 @enduml

@@ -1,29 +1,35 @@
 @startuml
 !pragma layout smetana
 skinparam defaultFontName Arial
+skinparam shadowing false
+
 |Thành viên|
 start
-:Xóa quy trình của mình;
-|Hệ thống|
-:Ẩn quy trình, dừng đường dẫn chia sẻ,\ntạm dừng mọi lịch chạy;
-:Ghi vào Thùng rác của chủ sở hữu;
+:Xóa quy trình của mình trong trình soạn;
+|Backend|
+:Ẩn quy trình, vô hiệu hóa đường dẫn /w/{khóa},\ntạm dừng mọi lịch chạy và báo chủ lịch khác;
+:Ghi mục vào trash_entry của chủ sở hữu (giữ 30 ngày);
 |Thành viên|
-if (Muốn giữ lại?) then (Có)
-  :Nhấn Khôi phục;
-  |Hệ thống|
-  :Trả quy trình về trạng thái riêng tư,\nkhông khóa chia sẻ, lịch vẫn tạm dừng;
-else (Không)
+if (Muốn giữ lại quy trình?) then (Khôi phục)
+  :Mở Thùng rác và nhấn Khôi phục;
+  |Backend|
+  if (Mục còn tồn tại và không đang bận?) then (Có)
+    :Trả quy trình về trạng thái riêng tư,\nkhông khóa chia sẻ và giữ lịch tạm dừng;
+  else (404 hoặc 409)
+    :Trả 404 (không còn) hoặc 409 kèm lý do đang bận;
+  endif
+else (Xóa vĩnh viễn hoặc hết hạn 30 ngày)
   |Thành viên|
-  :Nhấn Xóa vĩnh viễn hoặc để hết hạn;
-  |Hệ thống|
-  if (Còn lần chạy chưa xong?) then (Có)
-    :Từ chối, giữ mục trong Thùng rác;
+  :Nhấn Xóa vĩnh viễn và xác nhận\n(hoặc bộ quét hằng ngày xử lý quá 30 ngày);
+  |Backend|
+  if (Còn lần chạy chưa kết thúc?) then (Có)
+    :Trả 409 và giữ mục trong Thùng rác;
   else (Không)
-    :Xóa định nghĩa, phiên bản, lịch, đánh giá;
-    if (Đã từng chạy?) then (Có)
-      :Giữ dòng đã đánh dấu để\nlịch sử chạy còn tên;
-    else (Chưa)
-      :Xóa cả dòng quy trình;
+    :Xóa bước, phiên bản, lịch, đánh giá và ảnh đánh giá;
+    if (Quy trình đã từng chạy?) then (Có)
+      :Giữ dòng quy trình với purged_at\nđể lịch sử chạy còn tên;
+    else (Chưa từng chạy)
+      :Xóa hẳn dòng quy trình;
     endif
   endif
 endif

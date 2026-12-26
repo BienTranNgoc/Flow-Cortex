@@ -3,57 +3,63 @@
 skinparam defaultFontName Arial
 |Thành viên|
 start
-:Mở trang workflow dạng văn bản;
-:Chọn "Run a batch";
+:Mở trang workflow dạng văn bản (hoặc biểu mẫu không tệp)\nvà chọn "Run a batch";
 |Giao diện|
-:Mở hộp thoại, chọn dán dòng\nhoặc tải tệp csv, json, jsonl;
+:Mở hộp thoại <dialog> chọn dán dòng\nhoặc tải tệp csv, json, jsonl;
 |Thành viên|
-:Nhập dòng hoặc chọn tệp,\nchọn số lượt chạy cùng lúc, bấm "Start batch";
+:Nhập dòng hoặc chọn tệp, chọn concurrency (1..10)\nvà bấm "Start batch";
 |Giao diện|
-if (Quá 500 dòng, dòng quá 10000 ký tự,\nnội dung quá 2.000.000 ký tự\nhoặc số lượt chạy ngoài 1 đến 10?) then (Có)
-  :Báo lỗi dưới ô tương ứng,\nkhông gửi yêu cầu;
+if (Quá 500 dòng, dòng > 10000 ký tự,\ntệp > 2.000.000 ký tự hoặc concurrency ngoài 1..10?) then (Có)
+  :Báo lỗi dưới ô tương ứng và không gửi yêu cầu;
   |Thành viên|
   stop
+else (Không)
 endif
-:Gửi POST batches\nchỉ với rows hoặc content;
-|Hệ thống|
+:Gửi POST /workflows/{id}/batches\n(chỉ gửi rows hoặc content + format);
+|Backend|
 if (Được chấp nhận?) then (Không)
   |Giao diện|
-  if (Lý do?) then (402 credit)
-    :Hiện khối credit,\n"Run anyway" gửi lại với acknowledgeCost;
-  elseif (409 đủ 5 lượt chưa xong) then
-    :Nêu giới hạn 5, liên kết tới /runs/batches;
-  elseif (422 textInputOnly, 400 Product Video, 404) then
+  if (Lý do từ chối?) then (402 thiếu credit)
+    :Hiện khối credit; "Run anyway" gửi lại với acknowledgeCost;
+  elseif (409 đã đủ 5 lượt chưa xong) then (409)
+    :Nêu giới hạn 5 và liên kết tới /runs/batches;
+  elseif (422 textInputOnly, 400 Ad Video hoặc 404) then (400 / 404 / 422)
     :Giải thích rồi ẩn nút "Run a batch";
   else (503)
-    :Báo chưa thể bắt đầu, có "Retry";
+    :Báo tạm chưa khởi chạy được kèm "Retry";
   endif
   |Thành viên|
   stop
+else (201 Created)
 endif
 |Giao diện|
-:Mở /runs/batches/{id};
+:Mở /runs/batches/{batchId};
 repeat
-  :Đọc lại lượt chạy và trang dòng mỗi 5 giây,\nthông báo thay đổi trong vùng aria-live;
+  :Đọc lại lượt chạy và bảng dòng mỗi 5000 ms (khi tab hiển thị),\nthông báo thay đổi trong vùng aria-live="polite";
   |Thành viên|
-  if (Thao tác?) then (Pause hoặc Resume)
-    |Hệ thống|
-    :Đổi trạng thái, trả lượt chạy mới;
-  elseif (Cancel, sau khi xác nhận) then
-    |Hệ thống|
+  if (Thao tác điều khiển?) then (Pause hoặc Resume)
+    |Backend|
+    :Cập nhật trạng thái có điều kiện, trả bản mới;
+  elseif (Cancel sau khi xác nhận) then (Cancel)
+    |Backend|
     :Hủy các dòng chưa bắt đầu;
   else (Không)
   endif
   |Giao diện|
 repeat while (Trạng thái là running hoặc paused?) is (Có)
-->Không;
-if (Đã kết thúc, có dòng thất bại\nvà chưa có lượt chạy lại?) then (Có)
+if (Đã kết thúc, có dòng thất bại\nvà chưa từng chạy lại?) then (Có)
   |Thành viên|
   :Bấm "Retry failed rows";
-  |Hệ thống|
-  :Tạo lượt chạy mới có parentBatchId;
+  |Backend|
+  if (Có dòng đã gửi kết quả cần xác nhận?) then (Có: 422 DELIVERY_REPEAT_UNCONFIRMED)
+    |Thành viên|
+    :Xác nhận "Send them again" (acknowledgeRepeat = true);
+    |Backend|
+  else (Không)
+  endif
+  :Tạo lô mới gắn parentBatchId;
   |Giao diện|
-  :Mở lượt chạy mới;
+  :Mở trang chi tiết lô mới;
 else (Không)
 endif
 |Thành viên|

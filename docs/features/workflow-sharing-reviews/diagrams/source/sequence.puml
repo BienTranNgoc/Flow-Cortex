@@ -1,0 +1,54 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+actor "Người dùng / Quản trị viên" as User
+participant "Giao diện" as UI
+participant "Workflow API" as API
+database "PostgreSQL" as DB
+
+== UC-WF-SR-02: Mở đường dẫn chia sẻ /w/{khóa} ==
+User -> UI : Truy cập /w/{khóa}
+UI -> API : Đọc xem trước đường dẫn theo khóa
+alt Đường dẫn hết hạn (410), không dùng được (404) hoặc quá giới hạn (429)
+  API --> UI : 410 / 404 / 429
+  UI --> User : Hiện thông báo tương ứng
+else Đường dẫn hợp lệ
+  API -> DB : Ghi nhật ký truy cập và đọc thông tin tác giả (không lộ email)
+  API --> UI : Tên, tác giả, các bước
+  opt Chưa đăng nhập hoặc chưa xác minh SĐT
+    UI --> User : Điều hướng đăng nhập / xác minh rồi quay lại
+  end
+  User -> UI : Nhấn Mở quy trình
+  UI -> API : Cấp quyền truy cập theo khóa
+  API -> DB : Lưu quyền truy cập
+  API --> UI : 200 OK (workflowId)
+  UI --> User : Chuyển tới trang chi tiết workflow
+end
+
+== UC-WF-SR-04: Đọc và viết đánh giá ==
+User -> UI : Mở trang chi tiết hoặc hộp thoại đánh giá
+UI -> API : GET /api/v1/workflows/{id}/reviews/summary
+API -> DB : Tính điểm trung bình, phân bổ sao và canReview (!owner && hasCompletedRun)
+API --> UI : Tóm tắt và cờ canReview
+opt Thành viên gửi đánh giá (canReview = true)
+  User -> UI : Chọn 1–5 sao, nhận xét và tối đa 5 ảnh
+  UI -> API : Lưu đánh giá và ảnh
+  alt Chưa chạy hoàn tất hoặc là chủ sở hữu
+    API --> UI : 403 Forbidden
+  else Hợp lệ
+    API -> DB : Lưu WorkflowReview và WorkflowReviewImage
+    API --> UI : 200 / 201
+  end
+end
+
+== UC-WF-SR-05: Nhập tệp workflow (Quản trị viên) ==
+User -> UI : Tải tệp JSON kiểm tra trước
+UI -> API : Yêu cầu kiểm tra tệp nhập
+API --> UI : Bản xem trước, lỗi chặn, địa chỉ ngoài, mã dùng một lần
+opt Không có lỗi chặn và đã xác nhận địa chỉ ngoài nếu có
+  User -> UI : Nhấn Nhập thành bản nháp
+  UI -> API : Xác nhận nhập kèm mã dùng một lần
+  API -> DB : Tạo bản nháp workflow cùng các mục kho dữ liệu đã bật
+  API --> UI : 201 Created (workflow mới)
+end
+@enduml

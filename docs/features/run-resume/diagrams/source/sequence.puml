@@ -1,0 +1,51 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+actor "Chủ lượt chạy" as Member
+participant "Giao diện lượt chạy\n(useRunResume)" as UI
+participant "RunResumption API" as API
+participant "RunStartGuards" as Guards
+database "PostgreSQL" as DB
+
+== UC-RUN-RES-01 & UC-RUN-RES-02: Thử lại hoặc Thực thi một bước ==
+Member -> UI : Bấm Thử lại (hoặc Thực thi)
+UI -> API : POST /api/v1/runs/{id}/steps/{stepId}/retry (hoặc /execute)
+API -> DB : Kiểm tra quyền sở hữu và trạng thái bước/lượt
+alt Không thuộc chủ hoặc sai trạng thái
+  API --> UI : 404 / 409 kèm machine code (vd workflow.run.notFailed)
+  UI --> Member : Ánh xạ bảng lỗi S5-1..S5-19 và đọc lại lượt nếu cần
+else Trạng thái hợp lệ
+  opt Cờ tín dụng bật
+    API -> Guards : checkDefs(ownerId, stepDef, acknowledgeCost)
+    alt Số dư <= 0
+      Guards --> API : 402 INSUFFICIENT_CREDITS
+      API --> UI : 402 (bước giữ nguyên error)
+      UI --> Member : Hiện liên kết nạp tín dụng (/profile)
+    else Số dư > 0 nhưng thiếu và chưa xác nhận
+      Guards --> API : 402 kèm số thiếu
+      API --> UI : 402
+      UI --> Member : Hiện nút "Run anyway"
+      Member -> UI : Bấm "Run anyway"
+      UI -> API : POST .../retry ({acknowledgeCost: true})
+    end
+  end
+  API -> DB : Tăng attempt, xếp bước lại hàng đợi và mở lượt running
+  DB --> API : RunView mới
+  API --> UI : 200 OK (RunView)
+  UI -> UI : Cập nhật cache ['runs', id] và làm mới số dư tín dụng
+  UI --> Member : Hiển thị bước đang chạy lại
+end
+
+== UC-RUN-RES-03: Thử lại cả lượt chạy ==
+Member -> UI : Chọn bước trong "From step" và bấm Retry run
+UI -> API : POST /api/v1/runs/{id}/retry ({fromStepOrder})
+alt Lượt đang chạy hoặc fromStepOrder sai
+  API --> UI : 409 workflow.run.notFinished / 422 WORKFLOW_RETRY_FROM_INVALID
+  UI --> Member : Hiển thị lỗi dưới danh sách chọn
+else Hợp lệ
+  API -> DB : Tạo WorkflowRun mới tái sử dụng các bước trước đã hoàn tất
+  DB --> API : newRunId
+  API --> UI : 200 OK (newRun)
+  UI --> Member : Điều hướng tới /workflows/{id}/runs/{newId}
+end
+@enduml

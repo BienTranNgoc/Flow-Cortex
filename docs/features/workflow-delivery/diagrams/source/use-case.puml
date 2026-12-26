@@ -1,0 +1,17 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+left to right direction
+actor "Chủ sở hữu quy trình" as Owner
+rectangle "Gửi kết quả quy trình" {
+  usecase "UC-WF-DEL-01\nKết nối kênh nhận kết quả (Telegram, Slack, Email)" as Connect
+  usecase "UC-WF-DEL-02\nGửi kết quả quy trình cho chính mình" as Deliver
+  usecase "UC-WF-DEL-03\nXác nhận gửi lại khi chạy lại bước đã gửi" as ConfirmRepeat
+  usecase "Kiểm tra chủ sở hữu và nơi nhận" as Guard
+}
+Owner -- Connect
+Owner -- Deliver
+Owner -- ConfirmRepeat
+Deliver ..> Guard : <<include>>
+Deliver ..> ConfirmRepeat : <<extend>>
+@enduml

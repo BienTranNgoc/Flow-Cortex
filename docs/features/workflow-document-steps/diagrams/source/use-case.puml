@@ -1,0 +1,20 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+left to right direction
+actor "Chủ sở hữu quy trình" as Owner
+actor "Thành viên" as Member
+rectangle "Bước văn bản, đọc tài liệu và xuất tệp" {
+  usecase "UC-WF-DOC-01\nXử lý văn bản và kiểm tra điều kiện" as Text
+  usecase "UC-WF-DOC-02\nLưu mẫu văn bản vào kho dữ liệu" as SaveTpl
+  usecase "UC-WF-DOC-03\nTải và đọc tài liệu PDF, DOCX, XLSX" as ReadDoc
+  usecase "UC-WF-DOC-04\nXuất kết quả ra tệp XLSX, DOCX, PDF, CSV" as ExportDoc
+}
+Owner -- Text
+Owner -- SaveTpl
+Owner -- ReadDoc
+Owner -- ExportDoc
+Member -- Text
+Member -- ReadDoc
+Member -- ExportDoc
+@enduml

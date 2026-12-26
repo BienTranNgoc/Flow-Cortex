@@ -1,0 +1,49 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+hide empty members
+
+class "DubSegments.Segment" as Segment {
+  index : int
+  startMs : long
+  endMs : long
+  zh : String
+  vi : String
+  edited : boolean
+  slotMs() : long
+}
+
+class ReviewedSegments {
+  LIMIT_FACTOR : int
+  of(originalPayload) : Optional
+  segments() : List<Segment>
+  approved(reviewedPayload, charsPerSecond) : String
+}
+
+class PickOptions {
+  detect(content) : Optional
+}
+
+class TranslateStepExecutor {
+  TYPE : String
+  type() : String
+  mode() : Mode
+  pool() : Pool
+  maxRuntime() : Duration
+}
+
+class TtsStepExecutor {
+  TYPE : String
+  VOICE_FILE : String
+  MANIFEST : String
+  type() : String
+  mode() : Mode
+  pool() : Pool
+  maxRuntime() : Duration
+}
+
+ReviewedSegments "1" *-- "1..*" Segment : kiểm tra và gắn cờ edited
+TranslateStepExecutor ..> Segment : dịch từ zh sang vi
+TtsStepExecutor ..> Segment : tổng hợp giọng đọc
+PickOptions ..> Segment : loại trừ danh sách có thời gian
+@enduml

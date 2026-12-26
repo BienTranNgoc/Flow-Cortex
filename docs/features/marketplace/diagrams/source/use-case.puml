@@ -1,0 +1,22 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+left to right direction
+
+actor "Thành viên" as Member
+
+rectangle "Khám phá quy trình" {
+  usecase "UC-MKT-01\nDuyệt, tìm kiếm và lọc quy trình công khai" as Browse
+  usecase "Lọc ẩn quy trình theo năng lực hệ thống" as FilterCap
+  usecase "UC-MKT-02\nXem quy trình gợi ý và quy trình tương tự" as Recommend
+  usecase "Mở chi tiết để lưu hoặc sao chép quy trình" as OpenDetail
+}
+
+Member -- Browse
+Member -- Recommend
+Member -- OpenDetail
+
+Browse ..> FilterCap : <<include>>
+Recommend ..> FilterCap : <<include>>
+@enduml

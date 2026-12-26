@@ -1,0 +1,57 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+hide empty members
+
+class Workflow {
+  id : UUID
+  ownerId : UUID
+  name : String
+}
+
+class WorkflowSchedule {
+  id : UUID
+  ownerId : UUID
+  workflowId : UUID
+  frequency : String
+  dayOfWeek : Short
+  dayOfMonth : Short
+  localTime : LocalTime
+  timeZone : String
+  status : String
+  pausedAt : Instant
+  nextRunAt : Instant
+  pauseReason : String
+  input : String
+  formInput : boolean
+  acknowledgeCost : boolean
+  +isActive()
+}
+
+class ScheduleFire {
+  id : UUID
+  ownerId : UUID
+  workflowId : UUID
+  scheduleId : UUID
+  trigger : String
+  scheduledAt : Instant
+  status : String
+  requestKey : String
+  errorCode : String
+  errorKey : String
+  errorArgs : String
+  createdAt : Instant
+}
+
+class WorkflowRun {
+  id : UUID
+  workflowId : UUID
+  ownerId : UUID
+  status : String
+}
+
+Workflow "1" -- "0..*" WorkflowSchedule : lịch của từng thành viên (tối đa 1/thành viên)
+WorkflowSchedule "0..1" -- "0..*" ScheduleFire : lịch sử kích hoạt (giữ lại khi xóa lịch)
+Workflow "1" -- "0..*" ScheduleFire : lịch sử theo workflow
+ScheduleFire "0..*" --> "0..1" WorkflowRun : liên kết qua requestKey
+@enduml

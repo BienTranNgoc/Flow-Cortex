@@ -2,17 +2,17 @@
 !pragma layout smetana
 skinparam defaultFontName Arial
 left to right direction
-actor "Chủ workflow" as Owner
+actor "Chủ sở hữu workflow" as Owner
 actor "Thành viên" as Member
-rectangle "Biểu mẫu đầu vào" {
-  usecase "UC-WF-FORM-01\nKhai báo biểu mẫu" as Define
-  usecase "UC-WF-FORM-02\nĐiền và chạy" as Run
-  usecase "UC-WF-FORM-03\nChạy hàng loạt, theo lịch\nvà từ trò chuyện" as Other
-  usecase "Kiểm tra từng câu trả lời" as Check
+rectangle "Biểu mẫu đầu vào của workflow" {
+  usecase "UC-WF-FORM-01\nKhai báo biểu mẫu đầu vào" as Define
+  usecase "UC-WF-FORM-02\nĐiền biểu mẫu và khởi chạy" as Run
+  usecase "UC-WF-FORM-03\nChạy lô, theo lịch hoặc từ trò chuyện" as Channels
+  usecase "Kiểm tra câu trả lời theo biểu mẫu" as Validate
 }
 Owner -- Define
 Member -- Run
-Member -- Other
-Run ..> Check : <<include>>
-Other ..> Check : <<include>>
+Member -- Channels
+Run ..> Validate : <<include>>
+Channels ..> Validate : <<include>>
 @enduml

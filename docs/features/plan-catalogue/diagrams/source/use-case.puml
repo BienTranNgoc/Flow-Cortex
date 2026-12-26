@@ -1,0 +1,26 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+left to right direction
+actor "Khách truy cập" as Visitor
+actor "Thành viên" as Member
+actor "Cổng thanh toán mô phỏng" as Gateway
+actor "Bộ đối soát định kỳ" as Reconciler
+rectangle "Bảng giá gói tháng" {
+  usecase "UC-PLAN-01\nXem bảng giá và khuyến mãi" as View
+  usecase "UC-PLAN-02\nMua gói tháng hoặc nâng cấp" as Buy
+  usecase "Xác nhận nâng cấp gói" as ConfirmUpgrade
+  usecase "Thay thế đơn đang mở" as ReplaceOrder
+  usecase "UC-PLAN-03\nKích hoạt kỳ gói và cấp credit" as Activate
+  usecase "Cấp bù credit kỳ gói bị lỡ" as Reconcile
+}
+Visitor -- View
+Member -- View
+Member -- Buy
+ConfirmUpgrade ..> Buy : <<extend>>
+ReplaceOrder ..> Buy : <<extend>>
+Gateway -- Activate
+Reconciler -- Reconcile
+Reconcile ..> Activate : <<extend>>
+@enduml

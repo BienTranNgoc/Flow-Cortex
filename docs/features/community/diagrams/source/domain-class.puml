@@ -1,0 +1,91 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+hide empty members
+
+class Member {
+  userId : UUID
+  username : String
+  name : String
+  joinedAt : Instant
+  bio : String
+  activityPrivacy : String
+  statsPrivacy : String
+  following : boolean
+  liveFollower : boolean
+  followsViewer : boolean
+}
+
+class Block {
+  id : UUID
+  username : String
+  name : String
+  createdAt : Instant
+}
+
+class Post {
+  id : UUID
+  authorId : UUID
+  username : String
+  name : String
+  body : String
+  workflowId : UUID
+  createdAt : Instant
+  editedAt : Instant
+  likes : long
+  replies : long
+  liked : boolean
+  saved : boolean
+  position : Instant
+  rank : long
+}
+
+class PostImage {
+  id : UUID
+  postId : UUID
+  objectKey : String
+  mimeType : String
+  width : int
+  height : int
+}
+
+class Reply {
+  id : UUID
+  authorId : UUID
+  username : String
+  name : String
+  body : String
+  createdAt : Instant
+}
+
+enum Kind {
+  POST
+  REPLY
+}
+
+class ReportedContent {
+  kind : Kind
+  id : UUID
+  username : String
+  name : String
+  body : String
+  hidden : boolean
+  openReports : long
+  lastReportedAt : Instant
+}
+
+class ReportLine {
+  contentId : UUID
+  reason : String
+  details : String
+}
+
+Member "1" -- "0..*" Post : đăng bài (authorId)
+Member "1" -- "0..*" Reply : viết trả lời (authorId)
+Member "1" -- "0..*" Block : chặn (blocker_id)
+Post "1" *-- "0..4" PostImage : đính kèm ảnh (postId)
+Post "1" *-- "0..*" Reply : chứa trả lời (post_id)
+ReportedContent "1" --> "1" Kind : phân loại nội dung
+ReportedContent "1" o-- "1..*" ReportLine : gom các báo cáo (contentId)
+@enduml

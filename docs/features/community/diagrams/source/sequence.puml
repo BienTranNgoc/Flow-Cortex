@@ -1,0 +1,66 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+
+actor "Thành viên" as Member
+participant "Giao diện thành viên" as UI
+participant "Backend" as API
+participant "MediaJobs" as Media
+database "PostgreSQL" as DB
+actor "Nhân viên kiểm duyệt" as Moderator
+participant "Giao diện quản trị" as AdminUI
+
+group Theo dõi, chặn và đăng bài trên bảng tin
+  Member -> UI : Mở /community hoặc /u/{username}
+  UI -> API : GET /api/v1/community/posts?order=newest
+  alt Cờ community đang tắt
+    API --> UI : 503 Service Unavailable
+  else Cờ community đang bật
+    API -> DB : Truy vấn PostRepository.newest (lọc visible, quyền riêng tư và chặn hai chiều)
+    DB --> API : Danh sách Post kèm likes, replies, liked, saved
+    API --> UI : 200 Trang bài viết và con trỏ
+  end
+
+  opt Đăng bài kèm tối đa 4 ảnh và 1 quy trình công khai
+    Member -> UI : Gửi nội dung, uploadIds và workflowId
+    UI -> API : POST /api/v1/community/posts
+    API -> Media : Giữ ảnh hẳn (keepProfileImage + confirmProfileImages)
+    alt Giữ ảnh thành công và còn hạn mức giờ
+      API -> DB : Ghi community_post và community_post_image
+      DB --> API : Bài viết mới
+      API --> UI : 201 Bài viết đã đăng
+    else Giữ ảnh lỗi, chưa bật trang hoặc vượt hạn mức
+      API --> UI : 400 / 422 / 429 Problem Detail (không ghi bài)
+    end
+  end
+
+  opt Chặn thành viên
+    Member -> UI : Xác nhận chặn
+    UI -> API : POST /api/v1/community/members/{username}/block
+    API -> DB : pg_advisory_xact_lock (lockPair), xóa follow hai chiều, chèn community_block
+    DB --> API : Bản ghi Block
+    API --> UI : 200 Block (không gửi thông báo cho bên bị chặn)
+  end
+end
+
+group Báo xấu và kiểm duyệt
+  Member -> UI : Bấm Báo xấu bài viết hoặc trả lời
+  UI -> API : POST /api/v1/community/posts/{id}/report
+  alt Nội dung xem được, của người khác và còn hạn mức 10 lần/giờ
+    API -> DB : Chèn community_report (khóa FOR SHARE trên nội dung visible, trùng bỏ qua)
+    API --> UI : 204 No Content
+  else Của chính mình (403), không xem được (404) hoặc quá giới hạn (429)
+    API --> UI : 403 / 404 / 429 Problem Detail
+  end
+
+  Moderator -> AdminUI : Mở /community-reports (hoạt động cả khi cờ community tắt)
+  AdminUI -> API : GET /api/v1/admin/community-reports
+  API -> DB : Gom báo cáo theo nội dung (không trả danh tính người báo)
+  API --> AdminUI : Danh sách ReportedContent
+  Moderator -> AdminUI : Chọn Ẩn, Khôi phục hoặc Bỏ qua
+  AdminUI -> API : POST /api/v1/admin/community-reports/{kind}/{id}/hide\nhoặc /restore, /dismiss
+  API -> DB : Cập nhật status (visible/hidden), đóng báo cáo mở và ghi audit log
+  API --> AdminUI : 200 Kết quả kiểm duyệt (báo tác giả khi Ẩn)
+end
+@enduml

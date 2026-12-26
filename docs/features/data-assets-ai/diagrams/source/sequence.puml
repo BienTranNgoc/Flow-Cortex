@@ -1,0 +1,45 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+actor "Thành viên" as Member
+participant "Giao diện (/assets, /chat)" as UI
+participant "Asset / Chat API" as API
+participant "MediaJobs & Object Store" as Media
+participant "LibraryFileKeptListener" as Listener
+database "PostgreSQL" as DB
+
+== UC-DAA-02: Tải tệp thẳng vào Kho ==
+Member -> UI : Chọn hoặc kéo thả tệp vào Kho
+UI -> API : POST /api/v1/assets/uploads
+API -> Media : Xin UploadGrant (URL PUT đã ký)
+Media --> API : uploadId + presigned PUT URL
+API --> UI : 200 OK (uploadId, url, headers)
+UI -> Media : PUT tệp trực tiếp lên kho đối tượng
+Media --> UI : 200 OK
+UI -> API : POST /api/v1/assets ({uploadId, fileName})
+API -> Media : Kiểm tra nội dung khớp đuôi và chuẩn hóa tệp (keepLibraryFile)
+API -> DB : Kiểm tra hạn mức space (5 GB) và chèn space_asset trong giao dịch
+alt Vượt trần dung lượng space
+  DB --> API : QUOTA_EXCEEDED
+  API --> UI : 409 asset.uploadQuotaExceeded
+else Lưu thành công (hoặc trùng uploadId trả 200)
+  DB --> API : assetId
+  API ->> Listener : LibraryFileKept(assetId) (sau commit, thử lại ~1 ngày)
+  Listener -> DB : Khóa dòng space_asset (bỏ qua nếu đã xóa hẳn)
+  Listener -> Media : confirmDriveFile(file)
+  API --> UI : 201 Created / 200 OK (tài nguyên mới)
+  UI --> Member : Hiển thị tệp và cập nhật thanh dung lượng
+end
+
+== UC-DAA-04: Mở hội thoại theo URL ==
+Member -> UI : Mở /chat/{conversationId}
+UI -> API : GET /api/v1/chat/conversations/{id}
+API -> DB : Kiểm tra owner_id và đọc tiêu đề, ghim, thư mục
+alt Không thuộc chủ sở hữu
+  API --> UI : 404 Not Found
+else Hợp lệ
+  DB --> API : Chi tiết hội thoại
+  API --> UI : 200 OK
+  UI --> Member : Hiển thị hội thoại và đồng bộ sidebar
+end
+@enduml

@@ -1,0 +1,67 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+
+actor "Quản trị viên nội dung" as Admin
+participant "Giao diện quản trị" as UI
+participant "Backend" as API
+database "PostgreSQL" as DB
+
+Admin -> UI : Mở /content/trend-taxonomy
+UI -> API : GET /api/v1/admin/trend/taxonomy
+API -> DB : Đọc trend_category và trend_tag theo display_order
+DB --> API : Danh sách categories và tags kèm usageCount
+API --> UI : 200 {categories, tags}
+
+opt Thêm danh mục hoặc thẻ từ khóa
+  Admin -> UI : Nhập nameVi, nameEn và bấm Save
+  alt Danh mục
+    UI -> API : POST /api/v1/admin/trend/taxonomy/categories ({nameVi, nameEn})
+  else Thẻ từ khóa
+    UI -> API : POST /api/v1/admin/trend/taxonomy/tags ({nameVi, nameEn})
+  end
+  alt Tạo thành công (201)
+    API -> DB : Chèn trend_category hoặc trend_tag
+    API --> UI : 201 Mục mới
+    UI --> Admin : Đóng hộp thoại, làm mới bảng và trả tiêu điểm về nút Thêm
+  else Hết khóa sinh từ tên tiếng Việt (422)
+    API --> UI : 422 Problem Detail (category-key-exhausted)
+    UI --> Admin : Giữ hộp thoại mở và đưa tiêu điểm về ô tên tiếng Việt
+  end
+end
+
+opt Xóa danh mục đang được sử dụng và chuyển sang ẩn
+  Admin -> UI : Xác nhận xóa danh mục {key}
+  UI -> API : DELETE /api/v1/admin/trend/taxonomy/categories/{key}
+  alt Đang có mẫu dùng (409 category-in-use)
+    API --> UI : 409 Problem Detail kèm templateCount
+    UI --> Admin : Hiện cảnh báo và nút "Hide instead"
+    Admin -> UI : Bấm "Hide instead"
+    UI -> API : PATCH /api/v1/admin/trend/taxonomy/categories/{key} ({visible: false})
+    API -> DB : Cập nhật visible = false
+    API --> UI : 200 Danh mục đã ẩn
+  else Không có mẫu dùng (204)
+    API -> DB : Xóa bản ghi trend_category
+    API --> UI : 204 No Content
+  end
+end
+
+opt Đổi thứ tự hiển thị (API riêng cho danh mục và thẻ)
+  Admin -> UI : Bấm di chuyển lên/xuống một dòng
+  alt Danh mục
+    UI -> API : PUT /api/v1/admin/trend/taxonomy/categories/order ({keys: [...]})
+  else Thẻ từ khóa
+    UI -> API : PUT /api/v1/admin/trend/taxonomy/tags/order ({ids: [...]})
+  end
+  alt Thành công (200)
+    API -> DB : Cập nhật display_order đồng bộ
+    API --> UI : 200 Danh sách mới
+    UI --> Admin : Thông báo vị trí mới trong live region
+  else Danh sách đã thay đổi (409 taxonomy-order-stale)
+    API --> UI : 409 Problem Detail
+    UI -> API : GET /api/v1/admin/trend/taxonomy (tải lại, không thử lại PUT)
+    API --> UI : Danh sách mới nhất
+  end
+end
+@enduml

@@ -1,0 +1,49 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+actor "Thành viên" as Member
+participant "Giao diện Billing" as UI
+participant "Billing API" as Billing
+participant "Credit Service" as Credit
+participant "Cổng VietQR mô phỏng" as Gateway
+database "PostgreSQL" as DB
+
+== UC-PLAN-01: Xem bảng giá ==
+Member -> UI : Mở /billing/plans
+UI -> Billing : GET /api/v1/billing/plans
+Billing -> DB : Đọc pricing_tier, pricing_tier_version, price_campaign
+DB --> Billing : 4 gói và giá khuyến mãi đang chạy
+Billing --> UI : 200 OK
+UI -> Billing : GET /api/v1/billing/plan
+Billing --> UI : Gói hiện tại hoặc rỗng
+UI --> Member : Hiển thị bảng giá và thẻ gói hiện tại
+
+== UC-PLAN-02 & UC-PLAN-03: Mở đơn, thanh toán và cấp credit ==
+opt Đang có gói và chọn gói cao hơn
+  Member -> UI : Mở /billing/plans/upgrade/{planId} và xác nhận
+end
+Member -> UI : Bấm thanh toán gói
+UI -> Billing : POST /api/v1/billing/plan-orders ({planId, replaceOrderId?})
+alt Gói miễn phí / không tồn tại hoặc bậc không hợp lệ
+  Billing --> UI : 404 plan_not_found / 409 plan_already_active | plan_change_not_allowed
+  UI --> Member : Hiển thị lý do từ chối
+else Hợp lệ
+  Billing -> DB : Tạo payment_transaction (kind=plan_purchase, khóa giá & credit)
+  DB --> Billing : Đơn chờ thanh toán
+  Billing --> UI : 200 OK (orderId, mã VietQR)
+  UI --> Member : Chuyển tới /billing/topups/{orderId}
+  Gateway -> Billing : Thông báo thanh toán thành công
+  Billing -> DB : Đánh dấu succeeded và kiểm tra bậc gói đang chạy
+  alt Không áp dụng được (đã có gói >= bậc mua)
+    Billing -> DB : Ghi payment_review (plan_not_applicable)
+  else Áp dụng được
+    Billing -> DB : Tạo member_plan_period (1 tháng VN, đóng sớm kỳ cũ nếu nâng cấp)
+    Billing ->> Credit : Sự kiện sau commit (PlanStartedEvent)
+    Credit -> DB : Khóa credit_wallet, ghi plan_credit_grant, PLAN và EXPIRY (nếu có)
+    Credit -> DB : Cập nhật member_plan_period.credited_at
+  end
+  UI -> Billing : Đọc trạng thái đơn /billing/topups/{orderId}
+  Billing --> UI : Đã kích hoạt (khi kỳ chạy và credited_at != NULL)
+  UI --> Member : Hiển thị gói đã kích hoạt
+end
+@enduml

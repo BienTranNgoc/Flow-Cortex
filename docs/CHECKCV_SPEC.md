@@ -1,4 +1,7 @@
 # Đặc tả Kỹ thuật Hệ thống CheckCV & Huấn luyện Mô hình ConFit v2 (ACL 2025)
+
+> Đề xuất sản phẩm và nghiên cứu. Xem [luồng Check CV hiện hành](features/check-cv/README.md) và [cấu hình mặc định](../backend/boot/app/src/main/resources/application.yml#L932) trước khi áp dụng các giả định trong tài liệu này.
+
 **Dự án:** Flow-Cortex  
 **Phiên bản:** 1.0.0  
 **Tác giả:** Flow-Cortex Engineering & Research Team  

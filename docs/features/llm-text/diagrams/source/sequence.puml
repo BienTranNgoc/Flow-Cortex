@@ -1,0 +1,48 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+actor "Thành viên" as Member
+participant "Workflow API\n& Start Guards" as Guards
+participant "ModelCatalog\n(In-memory Snapshot)" as Catalog
+participant "LlmTextStepExecutor" as Exec
+participant "LlmClient\n(Ollama / Gemini)" as LLM
+participant "RunStepTransactions\n& CreditAccounts" as Tx
+database "PostgreSQL" as DB
+
+== UC-LLMTEXT-02: Kiểm tra trước khi chạy ==
+Member -> Guards : Khởi chạy workflow chứa bước llm.text
+Guards -> Catalog : resolve(ModelResolveRequest)
+Catalog --> Guards : ModelResolution (hoặc lỗi MODEL_UNRESOLVED)
+alt Không giải được model
+  Guards --> Member : 422 MODEL_UNRESOLVED (0 credit)
+else Giải được model
+  opt Cờ credit bật
+    Guards -> Tx : estimateLines(TextCall.lines(model, estIn, estOut))
+    alt Thiếu giá hoặc thiếu số dư
+      Tx --> Guards : MODEL_UNPRICED / INSUFFICIENT_CREDITS
+      Guards --> Member : 422 / 402 (không tạo lượt chạy)
+    end
+  end
+  Guards -> DB : Tạo WorkflowRun và RunStep
+  Guards --> Member : Trả lượt chạy đang chạy
+end
+
+== UC-LLMTEXT-03: Thực thi inline và trừ phí khi hoàn tất ==
+Tx -> Exec : Nhận bước (chargesOnCompletion = true, chưa trừ ví)
+Exec -> Catalog : resolve(ModelResolveRequest)
+Exec -> LLM : generateText() hoặc generateJson()
+alt Lỗi nhà cung cấp / chặn an toàn / vượt ngữ cảnh Ollama
+  LLM --> Exec : Provider failure
+  Exec -> DB : Đánh dấu bước ERROR (provider_*, 0 credit)
+else Thành công
+  LLM --> Exec : Nội dung + inputTokens + outputTokens
+  Exec -> Tx : Hoàn tất kèm completionRateLines
+  Tx -> DB : REQUIRES_NEW: lockById(runId) + trừ credit thực tế + CAS COMPLETED
+  alt Số dư không đủ lúc hoàn tất
+    DB --> Tx : Từ chối (không âm ví)
+    Tx -> DB : Ghi bước ERROR (INSUFFICIENT_CREDITS)
+  else Thành công
+    DB --> Tx : Commit trạng thái COMPLETED và bút toán debit
+  end
+end
+@enduml

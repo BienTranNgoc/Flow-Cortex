@@ -1,0 +1,68 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+
+|Người dùng|
+start
+:Chọn Đăng ký, Đăng nhập hoặc Khôi phục mật khẩu;
+
+if (Chọn Đăng ký?) then (Đăng ký)
+  :Nhập email, mật khẩu và tên;
+  |Backend|
+  :Chuẩn hóa email và kiểm tra duy nhất;
+  if (Dữ liệu hợp lệ và chưa tồn tại?) then (Có)
+    :Tạo tài khoản vai trò MEMBER;
+    if (Luồng yêu cầu xác minh email?) then (Có)
+      |Người dùng|
+      :Mở liên kết xác nhận email;
+      |Backend|
+      :Đánh dấu email đã xác minh;
+    else (Không)
+    endif
+    :Cấp token phiên đăng nhập;
+    stop
+  else (Không)
+    :Trả lỗi dữ liệu hoặc trùng email;
+    stop
+  endif
+elseif (Chọn Khôi phục mật khẩu?) then (Khôi phục)
+  |Giao diện|
+  if (Cờ passwordReset đang bật?) then (Có)
+    |Người dùng|
+    :Yêu cầu liên kết đặt lại và nhập mật khẩu mới;
+    |Backend|
+    :Cập nhật mật khẩu và thu hồi phiên cũ;
+    stop
+  else (Tắt)
+    :Hiển thị mục khôi phục ở trạng thái vô hiệu hóa;
+    stop
+  endif
+else (Đăng nhập)
+  |Người dùng|
+  :Gửi email và mật khẩu;
+  |Backend|
+  :Kiểm tra mật khẩu và trạng thái tài khoản;
+  if (Thông tin đúng?) then (Có)
+    if (Tài khoản đang ACTIVE?) then (Có)
+      if (Bật xác thực hai lớp TOTP?) then (Có)
+        |Người dùng|
+        :Nhập mã TOTP hoặc mã khôi phục;
+        |Backend|
+        :Kiểm tra mã hai lớp;
+      else (Không)
+      endif
+      :Cấp access token và tạo RefreshToken;
+      |Giao diện|
+      :Tải /api/v1/auth/me và /api/v1/auth/profile;
+      stop
+    else (SUSPENDED)
+      :Trả lỗi 403 Problem Detail;
+      stop
+    endif
+  else (Sai email hoặc mật khẩu)
+    :Ghi nhận lần thất bại và trả lỗi 401 Problem Detail;
+    stop
+  endif
+endif
+@enduml

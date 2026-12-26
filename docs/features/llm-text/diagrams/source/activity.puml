@@ -1,0 +1,45 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+|Thành viên|
+start
+:Cấu hình bước llm.text (text/json, ghim model/tier)\nvà khởi chạy workflow;
+|Backend (Guards)|
+:Giải model qua ModelCatalog trên snapshot in-memory\n(model > tier > mặc định > standard);
+if (Giải được model chạy được?) then (Không)
+  :Từ chối 422 MODEL_UNRESOLVED (hoặc 503 CATALOG_UNAVAILABLE),\n0 credit;
+  stop
+endif
+if (Cờ credit đang bật?) then (Có)
+  :Ước lượng chi phí theo TextPrices;
+  if (Model có dòng giá text và đủ số dư?) then (Không)
+    :Từ chối 422 MODEL_UNPRICED hoặc 402 INSUFFICIENT_CREDITS,\n0 credit;
+    stop
+  endif
+endif
+:Tạo lượt chạy và nhận bước (bỏ qua trừ trước);
+|Backend (LlmTextStepExecutor)|
+if (Có config.prompt hoặc input của bước?) then (Không)
+  :Ghi lỗi EMPTY_PROMPT, 0 lần gọi, 0 credit;
+  stop
+endif
+if (outputFormat = json?) then (Có)
+  :Gọi LlmClient.generateJson (kèm responseSchema);
+else (text)
+  :Gọi LlmClient.generateText;
+endif
+if (Nhà cung cấp trả kết quả hợp lệ?) then (Không)
+  :Ghi mã lỗi provider_*, 0 credit\n(không log nội dung nhạy cảm);
+  stop
+endif
+:Ghi completionRateLines theo token thực tế;
+:Mở giao dịch REQUIRES_NEW khóa lượt chạy,\ntrừ credit thực tế và hoàn tất CAS;
+if (Đủ số dư và CAS thành công?) then (Không)
+  :Hoàn tác trừ phí (nếu mất CAS)\nhoặc ghi lỗi INSUFFICIENT_CREDITS (không âm ví);
+  stop
+endif
+|Thành viên|
+:Nhận đầu ra text/json kèm model, provider và usage;
+stop
+@enduml

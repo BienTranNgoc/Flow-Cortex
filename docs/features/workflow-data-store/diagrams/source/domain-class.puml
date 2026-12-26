@@ -1,0 +1,39 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+hide empty members
+
+class Workflow {
+  id : UUID
+  ownerId : UUID
+  name : String
+}
+
+class WorkflowDataEntry {
+  id : UUID
+  workflowId : UUID
+  key : String
+  dataType : String
+  value : String
+  sizeBytes : int
+  readableByRunners : boolean
+  createdAt : Instant
+  updatedAt : Instant
+  +replace(value, dataType, sizeBytes, now)
+  +markReadableByRunners(readable)
+  +isReadableByRunners()
+}
+
+class WorkflowStep {
+  id : UUID
+  workflowId : UUID
+  stepOrder : short
+  type : String
+  inputRef : String
+  config : String
+}
+
+Workflow "1" *-- "0..100" WorkflowDataEntry : mục khóa-giá trị (tối đa 512 KB/mục)
+Workflow "1" *-- "0..*" WorkflowStep : các bước
+WorkflowStep "0..*" ..> "0..*" WorkflowDataEntry : đọc {data:KHÓA} / ghi data_store.set
+@enduml

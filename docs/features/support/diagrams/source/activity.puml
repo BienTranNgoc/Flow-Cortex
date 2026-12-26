@@ -1,0 +1,42 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+
+|Nhân viên hỗ trợ|
+start
+:Mở bài hướng dẫn tại /support/articles/{id} hoặc /new;
+|Giao diện quản trị|
+if (Mở /new nhưng thiếu content.help_article.manage?) then (Có)
+  :Báo không có quyền tạo bài và ẩn nút tạo;
+  stop
+else (Không)
+endif
+if (Có quyền content.help_article.manage\nhoặc content.help_topic.view?) then (Có)
+  |Backend|
+  :Đọc danh sách chủ đề (/kb/groups) và chi tiết bài (/kb/articles/{id});
+  |Giao diện quản trị|
+  if (API chủ đề trả 403 khi đang chỉ đọc?) then (Có)
+    :Giữ nguyên nội dung bài ở chế độ chỉ đọc,\nẩn trường chủ đề và không hiện cảnh báo lỗi;
+    stop
+  else (Thành công)
+  endif
+else (Chỉ có content.help_article.view)
+  |Backend|
+  :Chỉ đọc chi tiết bài (/kb/articles/{id}), không gọi /kb/groups;
+  |Giao diện quản trị|
+  :Hiển thị bài ở chế độ chỉ đọc, ẩn nút Lưu và Công bố;
+  stop
+endif
+|Nhân viên hỗ trợ|
+:Soạn nội dung, chọn chủ đề, vị trí Bắt đầu hoặc đổi trạng thái\n(Công bố / Lưu trữ / Công bố lại);
+|Backend|
+:Kiểm tra slug duy nhất và giới hạn tối đa 3 bài Bắt đầu;
+if (Hợp lệ?) then (Có)
+  :Cập nhật Article, tính lại searchText và trả trạng thái mới;
+else (Xung đột 409 slug-taken hoặc featured-full)
+  |Giao diện quản trị|
+  :Báo lỗi ngay tại trường Slug hoặc Vị trí Bắt đầu;
+endif
+stop
+@enduml

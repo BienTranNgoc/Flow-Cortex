@@ -1,0 +1,37 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+actor "Chủ sở hữu" as Owner
+participant "Giao diện" as UI
+participant "DataStoreSetStepExecutor" as Executor
+participant "WorkflowDataStore" as Store
+participant "WorkflowWriteAccess" as Access
+database "PostgreSQL" as DB
+
+== UC-WF-DS-01: Quản lý mục với kiểm tra xung đột lạc quan ==
+Owner -> UI : Thêm, sửa hoặc xóa mục (gửi expectedUpdatedAt)
+UI -> Store : put/delete(caller, workflowId, key, change, seen)
+Store -> Access : lockForWrite(caller, workflowId)
+Store -> DB : Đọc WorkflowDataEntry hiện tại
+alt expectedUpdatedAt khác updatedAt đã lưu
+  Store --> UI : 409 DATA_STORE_CONFLICT (không ghi)
+  UI --> Owner : Giữ nội dung đang gõ, mời bấm "Tải bản hiện tại"
+else Khớp hoặc không gửi expectedUpdatedAt
+  Store -> DB : Lưu hoặc xóa bản ghi (tối đa 100 khóa, 512 KB/giá trị)
+  Store --> UI : 200 OK / 204 No Content
+end
+
+== UC-WF-DS-03: Bước data_store.set ghi mục lúc chạy ==
+Executor -> DB : Đọc WorkflowRun để xác định người chạy
+Executor -> Store : put(Caller.member(runOwner), workflowId, key, value, dataType)
+alt Người chạy không phải chủ quy trình
+  Store --> Executor : 403 workflow.notOwner
+  Executor --> Executor : StepFailedException (data_store_set_not_owner)
+else Chủ quy trình
+  Store -> Access : lockForWrite (tuần tự hóa các lần chạy cùng ghi)
+  Store -> DB : Upsert WorkflowDataEntry (giữ readable_by_runners cũ)
+  DB --> Store : Entry đã lưu
+  Store --> Executor : Entry (key, dataType, sizeBytes)
+  Executor --> Executor : Trả JSON {key, dataType, sizeBytes}
+end
+@enduml

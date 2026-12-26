@@ -4,21 +4,29 @@ skinparam defaultFontName Arial
 |Thành viên|
 start
 :Mở trang workflow;
-|Máy chủ|
-if (Workflow có biểu mẫu?) then (Không)
+|Backend|
+if (Workflow có khai báo biểu mẫu?) then (Không)
   |Thành viên|
-  :Nhập một văn bản hoặc một tệp như trước;
+  :Nhập một văn bản hoặc tải một tệp như trước;
   stop
 else (Có)
 endif
 |Thành viên|
 repeat
-  :Điền các trường và bấm chạy;
-  |Máy chủ|
-  :Đọc biểu mẫu đang phát hành,\nđặt mặc định cho trường không gửi,\nkiểm tra từng câu trả lời;
-  backward:Hiện lý do tại từng trường;
-repeat while (Có câu trả lời sai?) is (Có) not (Không)
-:Tạo lượt chạy, lưu câu trả lời theo khóa;
-:Mỗi bước đọc {input:khóa},\nbước trước hoặc toàn bộ câu trả lời;
+  :Điền giá trị các trường và bấm chạy;
+  |Backend|
+  :Đọc biểu mẫu của phiên bản đang phục vụ;
+  if (Biểu mẫu đã bị xóa hoặc đổi loại đầu vào?) then (Có)
+    :Trả 422 INPUT_FORM_CHANGED;
+    |Thành viên|
+    :Đọc lại biểu mẫu mới nhất;
+    stop
+  else (Không)
+  endif
+  :Điền mặc định cho trường không gửi\nvà kiểm tra từng câu trả lời cùng trần 100.000 ký tự;
+  backward:Trả 422 INPUT_FORM_INVALID tại values.<khóa>;
+repeat while (Có câu trả lời không hợp lệ?) is (Có) not (Không)
+:Tạo lượt chạy và lưu câu trả lời theo khóa;
+:Đọc tại từng bước {input:khóa}, kết quả bước trước hoặc toàn bộ câu trả lời;
 stop
 @enduml

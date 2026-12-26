@@ -1,0 +1,64 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+hide empty members
+
+class Workflow {
+  id : UUID
+  ownerId : UUID
+  name : String
+}
+
+class BatchRun {
+  id : UUID
+  ownerId : UUID
+  workflowId : UUID
+  parentBatchId : UUID
+  name : String
+  concurrency : short
+  acknowledgeCost : boolean
+  formInput : boolean
+  status : String
+  pauseReason : String
+  cancelReason : String
+  totalRows : int
+  repeatConfirmedAt : Instant
+  createdAt : Instant
+  finishedAt : Instant
+  dispatchedAt : Instant
+  +withRepeatConfirmedAt(confirmedAt)
+  +withFormInput(formInput)
+}
+
+class BatchRunRow {
+  id : UUID
+  batchId : UUID
+  rowIndex : int
+  sourceRowIndex : Integer
+  input : String
+  status : String
+  runId : UUID
+  retryOfRunId : UUID
+  startFailures : short
+  stopRequested : boolean
+  errorCode : String
+  errorMessage : String
+  claimedAt : Instant
+  startedAt : Instant
+  finishedAt : Instant
+  +retryOf(failed, id, batchId, rowIndex)
+  +lastRunId()
+}
+
+class WorkflowRun {
+  id : UUID
+  workflowId : UUID
+  ownerId : UUID
+  status : String
+}
+
+Workflow "1" -- "0..*" BatchRun : các lô chạy
+BatchRun "0..1" <-- "0..1" BatchRun : chạy lại một lần (parentBatchId)
+BatchRun "1" *-- "1..500" BatchRunRow : các dòng đầu vào
+BatchRunRow "0..*" --> "0..1" WorkflowRun : lượt chạy thực thi (runId)
+@enduml

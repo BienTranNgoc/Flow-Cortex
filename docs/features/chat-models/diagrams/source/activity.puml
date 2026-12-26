@@ -1,0 +1,38 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+|Thành viên|
+start
+:Gửi tin nhắn trong Trò chuyện;
+|Hệ thống (ChatGateway)|
+if (FLOWCORTEX_CHAT_ENABLED đang bật?) then (Không)
+  :Từ chối yêu cầu;
+  stop
+endif
+if (Quản trị viên đã cấu hình llm_slot_chain?) then (Có)
+  :Lọc bỏ mô hình thiếu khóa, tắt hoặc đang nghỉ\n(giữ lại mô hình cuối chuỗi);
+else (Không)
+  :Dùng mô hình mặc định flowcortex.chat.model;
+endif
+repeat
+  :Gọi mô hình hiện tại;
+  if (Thành công và có lời gọi công cụ?) then (Có)
+    :Thực thi công cụ và giữ nguyên mô hình\ncho vòng kế tiếp;
+  elseif (Lỗi trước chữ đầu tiên\nvà trước lời gọi công cụ?) then (Có)
+    if (Lỗi kết nối/timeout\nvà còn lượt thử lại?) then (Có)
+      :Chờ retry-wait (dừng ngay nếu thành viên hủy);
+    else (Chuyển mô hình)
+      :Chuyển sang mô hình kế tiếp trong chuỗi\n(nếu còn);
+    endif
+  else (Hoàn tất / Dừng / Lỗi sau chữ đầu)
+    :Kết thúc lượt chat;
+    break
+  endif
+repeat while (Còn vòng hoặc còn mô hình?) is (Có)
+:Tính tổng token các vòng, usage_state\nvà cost_credits theo bảng giá text;
+:Ghi chat_turn_usage\n(lỗi ghi chỉ log, không làm hỏng câu trả lời);
+|Thành viên|
+:Nhận câu trả lời hoặc trạng thái kết thúc;
+stop
+@enduml

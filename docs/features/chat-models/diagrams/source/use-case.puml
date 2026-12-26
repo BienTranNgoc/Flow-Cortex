@@ -1,0 +1,20 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+left to right direction
+actor "Quản trị viên" as Admin
+actor "Thành viên" as Member
+actor "Nhà cung cấp LLM" as Provider
+rectangle "Mô hình chat và sổ sử dụng" {
+  usecase "UC-CHATMODEL-01\nCấu hình chuỗi mô hình chat" as Config
+  usecase "UC-CHATMODEL-02\nĐịnh tuyến lượt chat và ghi sổ sử dụng" as Route
+  usecase "UC-CHATMODEL-03\nXem báo cáo mức dùng và chi phí" as Report
+  usecase "Xuất báo cáo CSV mức dùng" as Export
+}
+Admin -- Config
+Admin -- Report
+Export ..> Report : <<extend>>
+Member -- Route
+Route -- Provider
+@enduml

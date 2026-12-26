@@ -1,0 +1,64 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+actor "Thành viên" as Member
+participant "StepTypesController" as TypesCtrl
+participant "StepTypesView" as TypesView
+participant "WorkflowController" as WfCtrl
+participant "WorkflowService" as WfSvc
+participant "CapabilityLock" as Lock
+participant "ParamContract" as Contract
+participant "StepPins" as Pins
+participant "CapabilityModels" as Models
+participant "CreditAccounts" as Credits
+
+== UC-WSP-01: Đọc danh sách loại bước ==
+Member -> TypesCtrl : GET /api/v1/step-types
+alt Chưa đăng nhập
+  TypesCtrl --> Member : 401 Unauthorized
+else Đã đăng nhập
+  TypesCtrl -> TypesView : list()
+  TypesView -> Models : runnable(types)
+  Models --> TypesView : Map<type, List<ModelOption>>
+  opt Credit đang bật
+    TypesView -> Credits : priceTables(types)
+    Credits --> TypesView : Map<type, PriceTable>
+  end
+  TypesView --> TypesCtrl : List<Entry> (đã sắp theo thứ tự tự nhiên)
+  TypesCtrl --> Member : 200 OK (List<StepTypeResponse>)
+end
+
+== UC-WSP-02: Sửa bước kèm kiểm tra khóa loại, lược đồ và ghim ==
+Member -> WfCtrl : PATCH /api/v1/workflows/{id}/steps/{stepId}
+WfCtrl -> WfSvc : updateStep(workflowId, stepId, command)
+WfSvc -> Lock : violation(storedType, sentType, storedConfig, sentConfig)
+alt Đổi loại bước hoặc child.type của iterate
+  Lock --> WfSvc : Kind.TYPE hoặc Kind.CHILD
+  WfSvc --> WfCtrl : 422 CAPABILITY_LOCKED
+  WfCtrl --> Member : 422 ProblemDetail
+else Không vi phạm khóa loại
+  Lock --> WfSvc : null
+  WfSvc -> Contract : violations(schema, config)
+  alt Vi phạm quy tắc riêng hoặc ParamContract
+    Contract --> WfSvc : List<String> (lỗi đầu tiên)
+    WfSvc --> WfCtrl : 400 steps[i].config
+    WfCtrl --> Member : 400 ProblemDetail
+  else Hợp lệ lược đồ
+    Contract --> WfSvc : []
+    opt Ghim model hoặc tier thay đổi
+      WfSvc -> Models : runnable(changedTypes)
+      Models --> WfSvc : Map<type, List<ModelOption>>
+      WfSvc -> Pins : fault(type, storedConfig, sentConfig, runnableRows)
+      alt Ghim không hợp lệ
+        Pins --> WfSvc : Mã lỗi StepPins
+        WfSvc --> WfCtrl : 400 steps[i].config
+        WfCtrl --> Member : 400 ProblemDetail
+      else Ghim hợp lệ
+        Pins --> WfSvc : null
+      end
+    end
+    WfSvc --> WfCtrl : WorkflowView đã lưu
+    WfCtrl --> Member : 200 OK
+  end
+end
+@enduml

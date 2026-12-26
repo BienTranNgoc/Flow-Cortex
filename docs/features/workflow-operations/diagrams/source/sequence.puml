@@ -1,0 +1,38 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+actor "Quản trị viên" as Admin
+participant "Admin Dashboard / Tables" as UI
+participant "Admin Runs & Workflows API" as API
+database "PostgreSQL" as DB
+
+== UC-WF-OPS-01 & UC-WF-OPS-02: Tải /dashboard theo quyền ==
+Admin -> UI : Mở /dashboard (mặc định 7, 14 hoặc 30 ngày)
+par Quyền workflow.run.view
+  UI -> API : GET /api/v1/admin/runs/daily-stats?days=7|14|30
+  API -> DB : Nhóm workflow_run theo ngày Asia/Ho_Chi_Minh
+  DB --> API : Số tổng và số error theo ngày
+  API --> UI : Danh sách đủ ngày (điền 0 cho ngày trống)
+else Quyền workflow.run.view
+  UI -> API : GET /api/v1/admin/runs/status-summary
+  API -> DB : Đếm tổng và từng nhóm trạng thái trong một truy vấn
+  DB --> API : total, completed, failed, running, waitingApproval, other
+  API --> UI : RunStatusSummary (dùng chung cho thẻ và biểu đồ)
+else Quyền workflow.workflow.view
+  UI -> API : GET /api/v1/admin/workflows?sort=runsLast7Days&size=5
+  API -> DB : Xếp hạng quy trình chưa xóa theo lượt chạy 7 ngày rồi phân trang
+  alt Tải thành công
+    API --> UI : Tối đa 5 quy trình kèm số lượt chạy 7 ngày
+  else Lỗi
+    API --> UI : 5xx -> Hiện lỗi tải bảng xếp hạng
+  end
+end
+UI --> Admin : Hiển thị biểu đồ, bảng xếp hạng và tổng Cần xử lý ngay (hoặc "-" nếu thiếu số đếm)
+
+== UC-WF-OPS-03: Theo dõi bảng /workflows và /media-jobs ==
+Admin -> UI : Lọc trên /workflows hoặc /media-jobs
+UI -> API : GET /api/v1/admin/workflows hoặc /api/v1/admin/media/jobs
+API -> DB : Truy vấn trang dữ liệu theo bộ lọc
+API --> UI : Trang dữ liệu kèm deliveryCount, queueDeadline, leaseUntil, runDeadline
+UI --> Admin : Hiện nhãn "Không công khai", hạn xử lý đến trước và mốc chi tiết khi mở ô
+@enduml

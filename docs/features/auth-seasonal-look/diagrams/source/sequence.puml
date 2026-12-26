@@ -1,0 +1,66 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+
+actor "Quản trị viên" as Admin
+participant "Giao diện quản trị" as AdminUI
+participant "Backend" as API
+database "PostgreSQL" as DB
+actor "Khách" as Visitor
+participant "Ứng dụng thành viên" as MemberUI
+
+group Quản trị xem lịch và đặt lịch giao diện mùa
+  Admin -> AdminUI : Mở /auth-look
+  AdminUI -> API : GET /api/v1/admin/auth-look
+  API -> DB : Đọc các đợt auth_look_period theo giờ máy chủ
+  DB --> API : Đợt đang chạy, sắp tới và 10 đợt gần nhất
+  API --> AdminUI : Trạng thái hiện tại và danh sách đợt
+  AdminUI -> API : GET /api/v1/admin/auth-look/history
+  API --> AdminUI : Lịch sử thay đổi (app_setting_change)
+
+  opt Tạo đợt bật ngay hoặc hẹn giờ
+    Admin -> AdminUI : Chọn giao diện, nhập giờ UTC+7 và bấm Lưu
+    AdminUI -> API : POST /api/v1/admin/auth-look/periods
+    API -> DB : Kiểm tra ràng buộc không chồng lấn (GiST) và lưu đợt + lịch sử
+    alt Lưu thành công
+      DB --> API : Đợt mới đã lưu
+      API --> AdminUI : 201 Đợt giao diện mới
+      AdminUI --> Admin : Cập nhật lịch và trạng thái
+    else Trùng đợt (409 auth_look_overlap)
+      API --> AdminUI : 409 Problem Detail kèm giao diện và khung giờ đợt kia
+      AdminUI --> Admin : Hiển thị cảnh báo trùng đợt, giữ biểu mẫu
+    else Bản đọc cũ (409 auth_look_stale)
+      API --> AdminUI : 409 Problem Detail kèm người sửa, giờ sửa, giá trị mới
+      AdminUI --> Admin : Yêu cầu tải giá trị mới trước khi lưu lại
+    end
+  end
+
+  opt Đổi giờ kết thúc, về Mặc định ngay hoặc xóa đợt chưa chạy
+    Admin -> AdminUI : Chọn thao tác trên đợt và xác nhận
+    alt Đổi giờ kết thúc
+      AdminUI -> API : PUT /api/v1/admin/auth-look/periods/{id}
+    else Kết thúc đợt đang chạy
+      AdminUI -> API : POST /api/v1/admin/auth-look/periods/{id}/end
+    else Xóa đợt chưa bắt đầu
+      AdminUI -> API : DELETE /api/v1/admin/auth-look/periods/{id}
+    end
+    API -> DB : Cập nhật hoặc xóa đợt và ghi lịch sử
+    API --> AdminUI : 200 / 204 Kết quả cập nhật
+  end
+end
+
+group Khách mở trang đăng nhập
+  Visitor -> MemberUI : Mở trang dùng chung khung đăng nhập
+  MemberUI --> Visitor : Hiển thị biểu mẫu ngay
+  MemberUI -> API : GET /api/v1/auth-look (ẩn danh, no-store)
+  API -> DB : Tìm đợt có starts_at <= now < ends_at
+  DB --> API : Đợt đang chạy hoặc rỗng
+  API --> MemberUI : {look, endsAt}
+  alt Phản hồi hợp lệ trong 3 giây và tải được hình
+    MemberUI --> Visitor : Áp dụng giao diện mùa và lưu tạm theo endsAt
+  else Lỗi, quá 3 giây hoặc không tải được hình
+    MemberUI --> Visitor : Dùng giao diện đã nhớ còn hạn hoặc Mặc định
+  end
+end
+@enduml

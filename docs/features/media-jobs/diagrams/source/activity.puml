@@ -1,0 +1,32 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+|Quản trị viên|
+start
+:Mở /media-jobs và chọn bộ lọc trạng thái (tùy chọn);
+|Giao diện Admin|
+:Hiển thị trạng thái đang tải;
+|Backend|
+:Kiểm tra quyền workflow.run.view\nvà đọc trang tác vụ media từ run_step;
+if (Trạng thái phản hồi?) then (503 Tắt)
+  |Giao diện Admin|
+  :Hiển thị bảng điều khiển đang tắt;
+  stop
+elseif (500 Lỗi đọc) then (Lỗi)
+  :Hiển thị thông báo lỗi và nút Thử lại;
+  stop
+else (200 Thành công)
+endif
+if (Có tác vụ khớp bộ lọc?) then (Không)
+  :Hiển thị danh sách trống và nút Xóa bộ lọc;
+  stop
+endif
+:Suy diễn nhãn hạn xử lý theo luật reaper\nvà hiển thị dấu gạch ngang nếu dữ liệu cũ thiếu;
+|Quản trị viên|
+:Đọc mã đầy đủ, mở chi tiết mốc hạn/số lần phát\nhoặc đọc mã lỗi và thông báo engine;
+if (Cần kiểm tra cập nhật từ reaper?) then (Có)
+  :Bấm Làm mới để đọc lại danh sách;
+endif
+stop
+@enduml

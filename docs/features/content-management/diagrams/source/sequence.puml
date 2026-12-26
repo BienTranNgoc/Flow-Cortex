@@ -1,0 +1,47 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+
+actor "Biên tập viên nội dung" as Editor
+participant "Giao diện quản trị" as AdminUI
+participant "Backend" as API
+actor "Khách" as Guest
+participant "Ứng dụng thành viên" as PublicUI
+
+group Soạn thảo, lưu bản nháp và xuất bản
+  Editor -> AdminUI : Mở danh sách tài liệu (/content/documents)
+  AdminUI -> API : GET /api/v1/admin/content/documents
+  API --> AdminUI : Danh sách ContentDocumentSummary (draftVersion, publishedVersion)
+  AdminUI --> Editor : Hiển thị bảng trạng thái (Unpublished, New draft, Synced)
+
+  Editor -> AdminUI : Mở trình sửa tài liệu {slug}
+  AdminUI -> API : GET /api/v1/admin/content/documents/{slug}
+  API --> AdminUI : ContentDocumentDraft (version, sections, seoMeta)
+
+  opt Có thay đổi hoặc chưa từng có bản nháp (version == 0)
+    Editor -> AdminUI : Chỉnh sửa mục/SEO và bấm Save
+    AdminUI -> API : PUT /api/v1/admin/content/documents/{slug} ({version, sections, seoMeta})
+    API --> AdminUI : 200 ContentDocumentDraft (version tăng thêm 1)
+    AdminUI --> Editor : Thông báo đã lưu phiên bản mới
+  end
+
+  opt Xuất bản và kiểm tra lịch sử phiên bản
+    Editor -> AdminUI : Bấm Xuất bản
+    AdminUI -> API : POST /api/v1/admin/content/documents/{slug}/publish
+    API --> AdminUI : 200 Bản công bố mới
+    Editor -> AdminUI : Xem lịch sử phiên bản
+    AdminUI -> API : GET /api/v1/admin/content/documents/{slug}/revisions
+    API --> AdminUI : Danh sách revision
+  end
+end
+
+group Thư viện media và đọc công khai
+  Editor -> AdminUI : Mở /content/media hoặc hộp chọn MediaPicker
+  AdminUI -> API : GET /api/v1/admin/content/media
+  API --> AdminUI : Trang danh sách tệp media
+  Guest -> PublicUI : Mở trang pháp lý/nội dung công khai
+  PublicUI -> API : GET /api/v1/content/documents/{slug}
+  API --> PublicUI : Bản đã xuất bản hiện hành
+end
+@enduml

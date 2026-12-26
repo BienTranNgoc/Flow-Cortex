@@ -1,0 +1,18 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+left to right direction
+actor "Thành viên" as Member
+rectangle "Video theo kịch bản cảnh" {
+  usecase "UC-COMP-01\nBáo giá kịch bản cảnh" as Quote
+  usecase "UC-COMP-02\nKhởi chạy và ghép video dọc" as Start
+  usecase "UC-COMP-03\nThử lại bước hoặc chạy lại lượt" as Retry
+  usecase "Kiểm tra giới hạn kịch bản" as Validate
+}
+Member -- Quote
+Member -- Start
+Member -- Retry
+Quote ..> Validate : <<include>>
+Start ..> Validate : <<include>>
+@enduml

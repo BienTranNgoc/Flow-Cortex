@@ -1,0 +1,63 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+
+|Thành viên|
+start
+:Mở trang Kết nối dịch vụ ngoài (/integrations);
+|Giao diện thành viên|
+fork
+  :Đọc danh mục dịch vụ (/api/v1/connectors/directory);
+fork again
+  :Đọc kết nối hiện có (/api/v1/connectors);
+end fork
+if (Tải danh sách kết nối lỗi?) then (Có)
+  :Báo lỗi và chỉ thử lại /api/v1/connectors;
+  stop
+else (Không)
+endif
+|Thành viên|
+:Tìm kiếm, lọc danh mục hoặc chọn một dịch vụ;
+if (Dịch vụ đang ở trạng thái sắp ra mắt?) then (Có)
+  |Giao diện thành viên|
+  :Hiển thị thông tin giới thiệu và không có nút hành động;
+  stop
+else (Đã hỗ trợ)
+  if (Chọn Kết nối mới?) then (Kết nối)
+    if (Dịch vụ dùng OAuth2 Google?) then (Google)
+      |Backend|
+      :Chuyển hướng ủy quyền Google và trả về /integrations?connector=google&result=...;
+      |Giao diện thành viên|
+      :Đọc kết quả một lần, thông báo và xóa tham số khỏi URL;
+    else (Telegram hoặc Slack)
+      |Thành viên|
+      :Nhập Bot token hoặc Webhook URL và gửi;
+      |Giao diện thành viên|
+      :Xóa trống ô nhập bí mật ngay sau khi gửi;
+      |Backend|
+      if (Xác thực với dịch vụ ngoài hợp lệ?) then (Có)
+        :Lưu kết nối và trả tên hiển thị (không trả lại webhook/token);
+      else (Từ chối 400)
+        |Giao diện thành viên|
+        :Hiển thị lý do từ chối với ô nhập đã làm trống;
+      endif
+    endif
+  else (Quản lý kết nối hiện có)
+    |Thành viên|
+    :Bật/tắt sử dụng trong lượt chạy, chọn phòng chat mặc định\nhoặc ngắt kết nối;
+    |Backend|
+    if (Cập nhật thành công?) then (Có)
+      |Giao diện thành viên|
+      :Cập nhật trạng thái kết nối;
+    elseif (Không còn tồn tại 404?) then (404)
+      |Giao diện thành viên|
+      :Đóng hộp thoại và làm mới danh sách;
+    else (Từ chối 503)
+      |Giao diện thành viên|
+      :Khôi phục công tắc về giá trị trước đó và báo lý do;
+    endif
+  endif
+endif
+stop
+@enduml

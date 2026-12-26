@@ -1,0 +1,82 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+hide empty members
+
+class "StepTypesView.Entry" as Entry {
+  type : String
+  pinRequired : boolean
+}
+
+class StepParamSchema {
+  declared : boolean
+  closed : boolean
+  +undeclared()
+  +closed(fields)
+  +open(fields)
+}
+
+class ParamField {
+  key : String
+  kind : Kind
+  required : boolean
+  choices : List<String>
+  min : BigDecimal
+  max : BigDecimal
+  maxLength : Integer
+  maxItems : Integer
+  defaultValue : Object
+  closed : Boolean
+}
+
+class "StepTypesView.Files" as Files {
+  source : boolean
+  remoteSourcesOnly : boolean
+}
+
+class "StepTypesView.FileSlot" as FileSlot {
+  key : String
+  numbered : boolean
+  min : int
+  max : int
+  required : boolean
+  kinds : List<String>
+  runUpload : boolean
+}
+
+class "StepTypesView.FileOutput" as FileOutput {
+  name : String
+  kind : String
+}
+
+class ModelOption {
+  modelKey : String
+  providerKey : String
+  vendorLabel : String
+  makerLabel : String
+  tier : String
+}
+
+class PriceTable {
+  estimatorKind : String
+  creditsPerRun : Long
+}
+
+class PriceRow {
+  unit : String
+  providerKey : String
+  modelKey : String
+  creditsPerUnit : BigDecimal
+  charged : boolean
+}
+
+Entry "1" *-- "1" StepParamSchema : lược đồ
+Entry "1" *-- "1" Files : cổng tệp
+Entry "1" o-- "0..*" ModelOption : model khả dụng
+Entry "1" o-- "0..1" PriceTable : bảng giá
+StepParamSchema "1" *-- "0..*" ParamField : trường khai báo
+ParamField "0..1" *-- "0..*" ParamField : trường lồng / phần tử
+Files "1" *-- "0..*" FileSlot : khe tệp vào
+Files "1" *-- "0..*" FileOutput : tệp đầu ra
+PriceTable "1" *-- "0..*" PriceRow : dòng giá
+@enduml

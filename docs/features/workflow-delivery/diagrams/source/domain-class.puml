@@ -1,0 +1,55 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+hide empty members
+
+class DeliverySteps {
+  +executors()
+  +channelOf(stepType)
+}
+
+class DeliveryStepExecutor {
+  +type()
+  +execute(context)
+}
+
+interface DeliveryChannel {
+  +name()
+  +enabled()
+  +send(...)
+}
+
+class TelegramDeliveryChannel
+class EmailDeliveryChannel
+class SlackDeliveryChannel
+
+class DeliveryLedger {
+  +begin(stepId, ownerId, channel, dailyLimit)
+  +finish(deliveryId, outcome)
+}
+
+enum "DeliveryLedger.Permit" as Permit {
+  SEND
+  SEND_AGAIN
+  SEND_REPEAT
+  ALREADY_SENT
+  UNCLEAR
+  LIMIT_REACHED
+}
+
+enum "DeliveryLedger.Outcome" as Outcome {
+  SENT
+  UNCLEAR
+  FAILED
+}
+
+DeliveryChannel <|.. TelegramDeliveryChannel
+DeliveryChannel <|.. EmailDeliveryChannel
+DeliveryChannel <|.. SlackDeliveryChannel
+DeliverySteps "1" o-- "3" DeliveryChannel : đăng ký kênh
+DeliverySteps "1" *-- "3" DeliveryStepExecutor : sinh executor theo kênh
+DeliveryStepExecutor "1" --> "1" DeliveryChannel : ủy quyền gửi
+DeliveryStepExecutor "1" --> "1" DeliveryLedger : ghi sổ trước và sau gửi
+DeliveryLedger ..> Permit : quyết định
+DeliveryLedger ..> Outcome : ghi nhận
+@enduml

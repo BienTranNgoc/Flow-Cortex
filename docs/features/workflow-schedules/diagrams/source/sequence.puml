@@ -1,0 +1,57 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+actor "Thành viên" as Member
+participant "SchedulePanel" as UI
+participant "Schedule API" as API
+participant "ScheduleTickJob" as Tick
+participant "BackgroundWorkGate" as Gate
+participant "WorkflowRunService" as RunSvc
+participant "NotificationService" as Bell
+database "PostgreSQL" as DB
+
+== UC-WF-SCH-01 & UC-WF-SCH-02: Đặt lịch hoặc chạy ngay ==
+Member -> UI : Điền lịch và bấm Save schedule (hoặc Run now)
+UI -> API : PUT /api/v1/workflows/{id}/schedule hoặc POST /schedule/run-now
+alt Cờ schedules tắt
+  API --> UI : 503 feature.turnedOff
+  UI --> Member : Đọc lại cờ và gỡ bảng nếu cờ đã tắt
+else Cờ schedules bật
+  API -> DB : Kiểm tra quyền, biểu mẫu/văn bản và ghi workflow_schedule (hoặc tạo lượt chạy)
+  alt Lỗi xác thực / 402 thiếu credit / 403 chặn khu vực / 422
+    API --> UI : 400 / 402 / 403 / 422 ProblemDetail
+    UI --> Member : Hiện thông báo theo errorMap
+  else Thành công
+    API --> UI : 200 OK / 201 Created
+    UI --> Member : Cập nhật lịch hoặc mở trang lượt chạy
+  end
+end
+
+== UC-WF-SCH-05 & UC-WF-SCH-06: Tick định kỳ chạy lịch đến hạn ==
+Tick -> DB : findDue(now, batch=200) các lịch active có next_run_at <= now
+loop Từng lịch đến hạn (tối đa 1000 lịch hoặc 4 phút)
+  Tick -> Gate : Kiểm tra tài khoản chủ lịch có được chạy nền
+  alt Chủ lịch bị khóa hoặc đang xóa tài khoản
+    Tick -> DB : Dịch con trỏ next_run_at sang khung kế tiếp (không ghi fire)
+  else Được phép chạy nền
+    Tick -> DB : claim có điều kiện theo next_run_at + chèn ScheduleFire (starting)
+    opt Chiếm khung thành công
+      Tick -> RunSvc : Khởi chạy với requestKey = scheduled:<scheduleId>:<ms>
+      alt Khởi chạy thành công
+        RunSvc --> Tick : WorkflowRun
+        Tick -> DB : Đánh dấu ScheduleFire = started
+      else Từ chối (402 / 403 / 422 / 404 / 503)
+        RunSvc --> Tick : Lý do từ chối
+        Tick -> DB : Đánh dấu ScheduleFire = failed
+        opt Thuộc nhóm lỗi cần tạm dừng (deliveryNotReady, workflowUnavailable, workflowIncomplete, textInputOnly, connectorNotOwned, ruleInvalid)
+          Tick -> DB : pauseRefused (chỉ khi con trỏ chưa bị thành viên sửa)
+        end
+        opt Thuộc nhóm cần rung chuông
+          Tick -> Bell : Gửi thông báo schedule_failed
+        end
+      end
+    end
+  end
+end
+Tick -> DB : Hồi phục các dòng starting quá 10 phút (healStarted hoặc failStale startInterrupted)
+@enduml

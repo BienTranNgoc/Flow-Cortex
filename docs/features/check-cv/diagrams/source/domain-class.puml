@@ -1,0 +1,60 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+hide empty members
+
+class "CvDocumentRepository.DocumentRow" as DocumentRow {
+  id : UUID
+  runId : UUID
+  title : String
+  content : String
+  suggestions : String
+  revision : int
+  createdAt : Instant
+  updatedAt : Instant
+}
+
+class "CvDocumentRepository.VersionRow" as VersionRow {
+  id : long
+  documentId : UUID
+  revision : int
+  reason : String
+  content : String
+  createdAt : Instant
+}
+
+class CvDocumentContent {
+  sections : List<CvSection>
+  states : List<CvSuggestionState>
+  checked(sections, states, knownSuggestions) : CvDocumentContent
+}
+
+class "CvDocumentContent.CvSection" as CvSection {
+  id : String
+  kind : String
+  title : String
+  items : List<CvItem>
+}
+
+class "CvDocumentContent.CvItem" as CvItem {
+  id : String
+  bullet : boolean
+  text : String
+}
+
+class "CvDocumentContent.CvSuggestionState" as CvSuggestionState
+
+class "CvCheckMetering.Charge" as Charge {
+  memberId : UUID
+  capability : Capability
+  id : UUID
+  day : LocalDate
+}
+
+DocumentRow "1" *-- "1..20" VersionRow : lịch sử phiên bản
+DocumentRow "1" *-- "1" CvDocumentContent : nội dung JSON
+CvDocumentContent "1" *-- "0..100" CvSection : các mục
+CvDocumentContent "1" *-- "0..*" CvSuggestionState : trạng thái đề xuất
+CvSection "1" *-- "0..*" CvItem : các dòng nội dung
+Charge "0..*" ..> "0..1" DocumentRow : lượt đánh giá nguồn
+@enduml

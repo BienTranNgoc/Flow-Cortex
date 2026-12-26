@@ -1,0 +1,70 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+
+|Quản trị viên|
+start
+:Chọn phân hệ Vai trò hoặc Nhật ký quản trị;
+
+if (Thao tác quản lý vai trò?) then (Vai trò)
+  :Mở trang danh sách hoặc chi tiết vai trò;
+  |Giao diện quản trị|
+  if (Có quyền system.role.manage?) then (Có)
+    |Backend|
+    :Đọc trạng thái công tắc RBAC và chi tiết vai trò;
+    |Giao diện quản trị|
+    if (Đọc công tắc thành công và đang bật?) then (Có)
+      |Quản trị viên|
+      :Chỉnh sửa tên, mô tả hoặc ma trận quyền;
+      :Nhấn lưu thay đổi;
+      |Giao diện quản trị|
+      if (Dữ liệu hợp lệ và đủ quyền xem kèm theo?) then (Có)
+        |Backend|
+        :Cập nhật quyền với expectedVersion;
+        if (Cập nhật thành công?) then (Có)
+          :Cập nhật tên và mô tả nếu thay đổi;
+          |Giao diện quản trị|
+          :Hiển thị thông báo lưu thành công;
+        else (Lỗi 409 hoặc 422)
+          |Giao diện quản trị|
+          :Hiển thị lỗi xung đột hoặc từ chối\nvà giữ bản nháp;
+        endif
+      else (Không)
+        :Hiển thị lỗi trường dữ liệu;
+      endif
+    else (Tắt, bị môi trường khóa hoặc lỗi đọc)
+      :Khóa thao tác sửa và cho phép thử tải lại nếu lỗi;
+    endif
+  else (Chỉ có system.role.view)
+    |Backend|
+    :Trả danh sách hoặc chi tiết vai trò;
+    |Giao diện quản trị|
+    :Hiển thị ở chế độ chỉ đọc,\nkhông gọi API công tắc RBAC;
+  endif
+else (Nhật ký quản trị)
+  :Nhập bộ lọc trạng thái, tác nhân, từ khóa hoặc khoảng ngày;
+  |Giao diện quản trị|
+  if (Khoảng ngày hợp lệ?) then (Có)
+    |Backend|
+    :Truy vấn danh sách nhật ký theo cursor;
+    |Giao diện quản trị|
+    :Hiển thị bảng nhật ký và chi tiết dòng khi chọn;
+    if (Yêu cầu xuất CSV và có system.audit_log.export?) then (Có)
+      |Backend|
+      :Xuất tệp CSV theo đúng bộ lọc hiện tại;
+      if (Số dòng trong giới hạn và ghi nhận được?) then (Có)
+        |Giao diện quản trị|
+        :Tải tệp audit-log.csv và báo hoàn tất;
+      else (Lỗi 422 hoặc 503)
+        |Giao diện quản trị|
+        :Hiển thị lý do từ chối và không tải tệp;
+      endif
+    else (Không)
+    endif
+  else (Từ ngày sau đến ngày)
+    :Báo lỗi khoảng ngày và không gửi yêu cầu;
+  endif
+endif
+stop
+@enduml

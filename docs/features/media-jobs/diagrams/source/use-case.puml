@@ -1,0 +1,15 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+left to right direction
+actor "Quản trị viên" as Admin
+rectangle "Theo dõi tác vụ media" {
+  usecase "UC-MEDIAJOB-01\nLọc và theo dõi danh sách tác vụ media" as List
+  usecase "UC-MEDIAJOB-02\nKiểm tra hạn xử lý và chi tiết lỗi" as Inspect
+  usecase "Làm mới trạng thái tác vụ" as Refresh
+}
+Admin -- List
+Admin -- Refresh
+Inspect ..> List : <<extend>>
+@enduml

@@ -3,24 +3,24 @@
 skinparam defaultFontName Arial
 left to right direction
 actor "Chủ sở hữu quy trình" as Owner
-actor "Thành viên khác" as Other
 rectangle "Trình soạn quy trình" {
-  usecase "UC-WB-01\nTạo quy trình mới" as Create
-  usecase "Đổi tên quy trình" as Rename
-  usecase "Xóa quy trình" as Delete
-  usecase "Thêm bước từ bảng chọn" as Add
-  usecase "Sửa tên, tham chiếu đầu vào\nvà cài đặt JSON của bước" as Edit
-  usecase "Đổi thứ tự bước" as Reorder
-  usecase "Xóa bước" as Remove
-  usecase "Mở trang soạn từ trang chi tiết" as OpenEditor
+  usecase "UC-WB-01\nSoạn quy trình theo danh sách" as ListEdit
+  usecase "UC-WB-02\nSoạn và nối bước trên canvas" as CanvasEdit
+  usecase "UC-WB-03\nHoàn tác, làm lại và tự lưu" as Tools
+  usecase "UC-WB-04\nKiểm tra sẵn sàng và xuất bản" as Publish
+  usecase "UC-WB-05\nCấu hình bước bằng biểu mẫu và cổng tệp" as ParamForm
+  usecase "UC-WB-06\nGhim model và xem giá ước tính" as PinEstimate
+  usecase "UC-WB-07\nXem tín dụng từng bước trên trang chạy" as StepCredits
+  usecase "Đọc danh sách loại bước và lược đồ" as ReadTypes
 }
-Owner -- Create
-Owner -- Rename
-Owner -- Delete
-Owner -- Add
-Owner -- Edit
-Owner -- Reorder
-Owner -- Remove
-Owner -- OpenEditor
-Other -- OpenEditor : chỉ thấy thông báo\n"chỉ chủ sở hữu được sửa"
+Owner -- ListEdit
+Owner -- CanvasEdit
+Owner -- Tools
+Owner -- Publish
+Owner -- ParamForm
+Owner -- PinEstimate
+Owner -- StepCredits
+ListEdit ..> ReadTypes : <<include>>
+CanvasEdit ..> ReadTypes : <<include>>
+ParamForm ..> ReadTypes : <<include>>
 @enduml

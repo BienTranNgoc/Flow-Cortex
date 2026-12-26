@@ -1,0 +1,53 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+|Thành viên|
+start
+if (Chọn thao tác nào?) then (Đánh giá CV)
+  :Mở /check-cv, nộp PDF/văn bản CV\nvà JD (tùy chọn);
+  |Hệ thống|
+  if (Công tắc Check CV đang bật?) then (Không)
+    :Trả 503 trước khi trừ phí/hạn mức;
+    stop
+  endif
+  :Kiểm tra CV, JD, hạn mức và tính phí;
+  if (Đầu vào hợp lệ?) then (Không)
+    :Báo lỗi riêng cho CV hoặc JD;
+    stop
+  endif
+  :Gọi mô hình đánh giá CV;
+  if (Thành công?) then (Không)
+    :Hoàn điểm (và hoàn hạn mức nếu lỗi nhà cung cấp);
+    stop
+  endif
+  :Ghi lượt chạy (kèm header X-Run-Id)\nvà trả báo cáo đánh giá;
+  |Thành viên|
+  :Xem báo cáo; có thể yêu cầu tìm việc\nhoặc dịch báo cáo;
+  stop
+else (Mở và sửa bản CV - CV Studio)
+  |Thành viên|
+  :Gửi yêu cầu mở bản CV từ runId;
+  |Hệ thống|
+  if (Bản CV đã tồn tại?) then (Có)
+    :Trả bản đã lưu (200);
+  else (Không)
+    if (Lượt chạy của chủ, hoàn tất,\nchưa xóa và CV hợp lệ?) then (Không)
+      :Trả 404 / 400 / 422;
+      stop
+    endif
+    :Tách mục/dòng cố định, lưu kèm đề xuất (201);
+  endif
+  |Thành viên|
+  repeat
+    :Chỉnh sửa mục/dòng hoặc áp dụng đề xuất\nvà lưu với revision hiện tại;
+    |Hệ thống|
+    if (revision khớp và trong giới hạn?) then (Không)
+      :Trả 409 cv-document-changed\nhoặc 400 cv-document-invalid;
+    else (Có)
+      :Lưu bản mới (tự giữ phiên bản nếu >= 5 phút\nhoặc keepVersion, tối đa 20 bản);
+    endif
+  repeat while (Tiếp tục chỉnh sửa?) is (Có)
+  stop
+endif
+@enduml

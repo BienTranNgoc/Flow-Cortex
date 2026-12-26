@@ -1,0 +1,251 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam entity {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+}
+hide circle
+left to right direction
+
+package "Tài khoản & RBAC" {
+  entity "app_user" as app_user {
+    * id : uuid <<PK>>
+    --
+    email : varchar <<UK>>
+    role : varchar
+  }
+  entity "personal_access_token" as pat {
+    * id : uuid <<PK>>
+    --
+    user_id : uuid <<FK>>
+  }
+  entity "role" as role {
+    * code : varchar <<PK>>
+  }
+  entity "permission" as permission {
+    * key : varchar <<PK>>
+  }
+}
+
+package "Không gian & Tài sản" {
+  entity "space" as space {
+    * id : uuid <<PK>>
+    --
+    owner_id : uuid
+  }
+  entity "media_asset" as media_asset {
+    * id : uuid <<PK>>
+    --
+    owner_id : uuid
+    space_id : uuid
+  }
+  entity "space_asset" as space_asset {
+    * id : uuid <<PK>>
+    --
+    space_id : uuid
+    owner_id : uuid
+    media_asset_id : uuid <<UK>>
+  }
+  entity "space_entity" as space_entity {
+    * id : uuid <<PK>>
+    --
+    space_id : uuid
+  }
+}
+
+package "Quy trình & Điều phối" {
+  entity "workflow" as workflow {
+    * id : uuid <<PK>>
+    --
+    owner_id : uuid
+    sample_run_id : uuid <<FK>>
+  }
+  entity "workflow_step" as workflow_step {
+    * id : uuid <<PK>>
+    --
+    workflow_id : uuid <<FK>>
+  }
+  entity "workflow_run" as workflow_run {
+    * id : uuid <<PK>>
+    --
+    workflow_id : uuid <<FK>>
+    owner_id : uuid
+  }
+  entity "run_step" as run_step {
+    * id : uuid <<PK>>
+    --
+    run_id : uuid <<FK>>
+  }
+  entity "review_task" as review_task {
+    * id : uuid <<PK>>
+    --
+    run_id : uuid <<FK>>
+    run_step_id : uuid <<FK, UK>>
+  }
+  entity "batch_run" as batch_run {
+    * id : uuid <<PK>>
+    --
+    workflow_id : uuid <<FK>>
+    owner_id : uuid
+  }
+  entity "workflow_schedule" as workflow_schedule {
+    * id : uuid <<PK>>
+    --
+    workflow_id : uuid <<FK>>
+    owner_id : uuid
+  }
+}
+
+package "Credit, Gói & Thanh toán" {
+  entity "credit_wallet" as credit_wallet {
+    * user_id : uuid <<PK>>
+  }
+  entity "credit_ledger" as credit_ledger {
+    * id : uuid <<PK>>
+    --
+    user_id : uuid
+    run_id : uuid
+    source_id : uuid
+  }
+  entity "pricing_tier" as pricing_tier {
+    * id : text <<PK>>
+  }
+  entity "member_plan_period" as member_plan_period {
+    * id : uuid <<PK>>
+    --
+    user_id : uuid
+    tier_id : text <<FK>>
+    payment_id : uuid <<UK>>
+  }
+  entity "payment_transaction" as payment_transaction {
+    * id : uuid <<PK>>
+    --
+    user_id : uuid
+    transfer_code : text <<UK>>
+  }
+}
+
+package "Trò chuyện, Tác tử & Danh mục AI" {
+  entity "chat_conversation" as chat_conversation {
+    * id : uuid <<PK>>
+    --
+    owner_id : uuid
+  }
+  entity "teammate_bot" as teammate_bot {
+    * id : uuid <<PK>>
+    --
+    owner_id : uuid
+    space_id : uuid
+  }
+  entity "teammate_thread" as teammate_thread {
+    * id : uuid <<PK>>
+    --
+    owner_id : uuid
+    space_id : uuid
+    bot_id : uuid <<FK>>
+  }
+  entity "capability_catalog" as capability_catalog {
+    * capability : text <<PK>>
+  }
+  entity "model_catalog" as model_catalog {
+    * capability : text <<PK, FK>>
+    * model_key : text <<PK>>
+  }
+}
+
+package "CV, Cộng đồng & Hỗ trợ" {
+  entity "cv_document" as cv_document {
+    * id : uuid <<PK>>
+    --
+    owner_id : uuid <<FK>>
+    run_id : uuid
+  }
+  entity "community_post" as community_post {
+    * id : uuid <<PK>>
+    --
+    author_id : uuid <<FK>>
+    workflow_id : uuid
+  }
+  entity "support_request" as support_request {
+    * id : uuid <<PK>>
+    --
+    requester_id : uuid
+    ai_conversation_id : uuid <<FK>>
+  }
+  entity "notification" as notification {
+    * id : uuid <<PK>>
+    --
+    user_id : uuid
+  }
+}
+
+package "Nội dung & Nền tảng" {
+  entity "content_document" as content_document {
+    * id : uuid <<PK>>
+    --
+    slug : varchar
+    status : varchar
+  }
+  entity "trend_category" as trend_category {
+    * key : varchar <<PK>>
+  }
+  entity "app_setting" as app_setting {
+    * key : varchar <<PK>>
+  }
+  entity "event_publication" as event_publication {
+    * id : uuid <<PK>>
+  }
+}
+
+' === Quan hệ khóa ngoại vật lý (FK trong cùng module — nét liền) ===
+app_user ||--o{ pat : "user_id"
+role }o--o{ permission : "role_permission"
+app_user ||--o{ cv_document : "owner_id"
+app_user ||--o{ community_post : "author_id"
+
+workflow ||--|{ workflow_step : "workflow_id"
+workflow ||--o{ workflow_run : "workflow_id"
+workflow ||--o{ batch_run : "workflow_id"
+workflow ||--o{ workflow_schedule : "workflow_id"
+workflow_run ||--|{ run_step : "run_id"
+workflow_run ||--o{ review_task : "run_id"
+run_step ||--o| review_task : "run_step_id"
+
+pricing_tier ||--o{ member_plan_period : "tier_id"
+teammate_bot ||--o{ teammate_thread : "bot_id"
+capability_catalog ||--o{ model_catalog : "capability"
+
+' === Quan hệ logic xuyên module (không FK theo ADR-0003 — nét đứt) ===
+app_user ||..o{ space : "owner_id"
+app_user ||..o{ workflow : "owner_id"
+app_user ||..o{ workflow_run : "owner_id"
+app_user ||..o| credit_wallet : "user_id"
+app_user ||..o{ payment_transaction : "user_id"
+app_user ||..o{ chat_conversation : "owner_id"
+app_user ||..o{ teammate_bot : "owner_id"
+app_user ||..o{ support_request : "requester_id"
+app_user ||..o{ notification : "user_id"
+role ||..o{ app_user : "role"
+
+space ||..o{ space_asset : "space_id"
+space ||..o{ space_entity : "space_id"
+space ||..o{ media_asset : "space_id"
+media_asset ||..o| space_asset : "media_asset_id"
+
+credit_wallet ||..o{ credit_ledger : "user_id"
+payment_transaction ||..o| member_plan_period : "payment_id"
+payment_transaction ||..o| credit_ledger : "source_id"
+workflow_run ||..o{ credit_ledger : "run_id"
+workflow_run ||..o| cv_document : "run_id"
+workflow ||..o{ community_post : "workflow_id"
+
+legend bottom
+  |= Kiểu đường |= Ý nghĩa |
+  | Nét liền (---) | Khóa ngoại vật lý (FK) trong cùng module |
+  | Nét đứt (...) | Quan hệ logic xuyên module (không FK - ADR-0003) |
+end legend
+@enduml

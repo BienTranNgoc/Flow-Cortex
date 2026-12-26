@@ -1,0 +1,20 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+left to right direction
+actor "Thành viên" as Member
+rectangle "Thử lại và chạy tiếp lượt chạy" {
+  usecase "UC-RUN-RES-01\nThử lại bước lỗi" as RetryStep
+  usecase "Đặt lại bước lỗi về pending" as ResetStep
+  usecase "Thực thi bước pending kế tiếp" as ExecStep
+  usecase "UC-RUN-RES-02\nKiểm tra tín dụng cho bước" as CreditCheck
+  usecase "UC-RUN-RES-03\nThử lại cả lượt chạy từ một bước" as RetryRun
+}
+Member -- RetryStep
+Member -- ResetStep
+Member -- ExecStep
+Member -- RetryRun
+RetryStep ..> CreditCheck : <<include>>
+ExecStep ..> CreditCheck : <<include>>
+@enduml

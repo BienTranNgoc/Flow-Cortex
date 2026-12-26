@@ -1,0 +1,21 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+left to right direction
+actor "Thành viên" as Member
+rectangle "Dữ liệu, tài nguyên và trò chuyện AI" {
+  usecase "UC-DAA-01\nDuyệt, lọc và xem chi tiết Kho" as BrowseAssets
+  usecase "Xem và ghim/ẩn Lịch sử kết quả" as HistoryTab
+  usecase "UC-DAA-02\nTải tệp thẳng vào Kho" as UploadAsset
+  usecase "UC-DAA-03\nQuản lý Thực thể tái sử dụng" as ManageEntities
+  usecase "UC-DAA-04\nKhởi tạo và điều hướng hội thoại AI" as ChatNav
+  usecase "Xác nhận quy trình do Nodi gợi ý" as ConfirmFlow
+}
+Member -- BrowseAssets
+HistoryTab ..> BrowseAssets : <<extend>>
+Member -- UploadAsset
+Member -- ManageEntities
+Member -- ChatNav
+ConfirmFlow ..> ChatNav : <<extend>>
+@enduml

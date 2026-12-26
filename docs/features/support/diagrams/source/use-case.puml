@@ -1,0 +1,27 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+left to right direction
+
+actor "Nhân viên hỗ trợ\n(chỉ xem)" as Viewer
+actor "Quản trị viên hỗ trợ" as Manager
+actor "Hệ thống (profile dev)" as DevSystem
+
+Manager -up-|> Viewer
+
+rectangle "Hỗ trợ phía quản trị" {
+  usecase "UC-SUP-01\nĐọc bài hướng dẫn" as ReadArticle
+  usecase "UC-SUP-02\nTạo, sửa và đổi trạng thái bài hướng dẫn" as ManageArticle
+  usecase "Nạp danh sách chủ đề" as LoadTopics
+  usecase "UC-SUP-03\nXem chi tiết yêu cầu hỗ trợ" as ViewTicket
+  usecase "Khởi tạo 4 bài hướng dẫn mẫu" as SeedKb
+}
+
+Viewer -- ReadArticle
+Viewer -- ViewTicket
+Manager -- ManageArticle
+DevSystem -- SeedKb
+
+ManageArticle ..> LoadTopics : <<include>>
+@enduml

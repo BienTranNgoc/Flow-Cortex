@@ -1,0 +1,53 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+hide empty members
+
+class TurnJob {
+  assistantId : UUID
+  ownerId : UUID
+  conversationId : UUID
+  seq : int
+  locale : String
+}
+
+class TurnUsage {
+  model() : String
+  state() : State
+  inputTokens() : long
+  outputTokens() : long
+  stream(request, sink) : LlmChatOutcome
+}
+
+enum "TurnUsage.State" as UsageState {
+  KNOWN
+  PARTIAL
+  UNKNOWN
+  wire() : String
+}
+
+interface LlmChatTurn {
+  model() : String
+  abandonedUsage() : boolean
+  stream(request, sink) : LlmChatOutcome
+}
+
+interface LlmChatOutcome
+
+interface LlmTextCosts {
+  credits(model, inputTokens, outputTokens) : Optional<BigDecimal>
+}
+
+class TurnUsageLedger {
+  DISCARDED : String
+  record(job, outcome, errorCode, usage) : void
+  recordSwept(stuck) : void
+}
+
+TurnUsage "1" --> "1" LlmChatTurn : bọc lượt gọi mô hình
+TurnUsage --> UsageState : trạng thái đếm
+TurnUsage ..> LlmChatOutcome : thu thập kết quả mỗi vòng
+TurnUsageLedger ..> TurnJob : định danh lượt
+TurnUsageLedger ..> TurnUsage : đọc token và trạng thái
+TurnUsageLedger --> LlmTextCosts : tính cost_credits
+@enduml

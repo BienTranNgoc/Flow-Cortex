@@ -1,0 +1,59 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+hide empty members
+
+class "ConversationStore.StoredMessage" as StoredMessage {
+  id : UUID
+  seq : int
+  role : String
+  kind : String
+  body : String
+  payload : String
+  status : String
+  createdAt : Instant
+}
+
+class "ConversationStore.Feedback" as Feedback {
+  verdict : String
+  reason : String
+}
+
+class "ConversationLog.OpenRead" as OpenRead {
+  id : UUID
+  title : String
+}
+
+class "MemoryFactStore.Fact" as MemoryFact {
+  id : UUID
+  factKey : String
+  label : String
+  value : String
+  topic : String
+  source : String
+  updatedAt : Instant
+}
+
+class ScriptCard {
+  type : String
+  state : String
+  version : int
+  revision : int
+  title : String
+  audio : String
+}
+
+class "ScriptCard.Scene" as ScriptScene {
+  id : String
+  narration : String
+  source : String
+  uploadId : UUID
+  prompt : String
+}
+
+StoredMessage "1" -- "0..1" Feedback : đánh giá của thành viên
+StoredMessage "0..*" -- "0..*" OpenRead : được đọc dưới phiên audit
+StoredMessage "1" o-- "0..1" ScriptCard : payload thẻ kịch bản
+ScriptCard "1" *-- "1..6" ScriptScene : các cảnh kịch bản
+StoredMessage "0..*" ..> "0..*" MemoryFact : nguồn học ghi nhớ
+@enduml
