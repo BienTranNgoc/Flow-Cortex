@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { ApiError } from '@flow-cortex/api-client';
+import { PasswordPolicyChecklist } from '@flow-cortex/ui-kit';
 import { ArrowsClockwise, DownloadSimple, Plus } from '@phosphor-icons/react';
 import { useMeQuery } from '../auth/useAuth';
 import { ROLE_CODES } from './enumLabels';
@@ -61,6 +62,7 @@ export function UsersPage() {
   const {
     register,
     handleSubmit,
+    watch,
     reset,
     formState: { errors },
   } = useForm<CreateUserFormValues>({
@@ -289,11 +291,44 @@ export function UsersPage() {
                 id="new-user-password"
                 type="password"
                 autoComplete="new-password"
+                aria-invalid={errors.password || createError?.errors?.password ? 'true' : 'false'}
+                aria-describedby={[
+                  errors.password?.message ? 'new-user-password-error' : undefined,
+                  createError?.errors?.password ? 'new-user-password-server-error' : undefined,
+                  'new-user-password-checklist',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
                 {...register('password')}
               />
+              <PasswordPolicyChecklist
+                id="new-user-password-checklist"
+                password={watch('password')}
+                showErrors={Boolean(errors.password || createError?.errors?.password)}
+                labels={{
+                  heading: t('users.passwordChecklist.heading'),
+                  minLength: t('users.passwordChecklist.minLength'),
+                  uppercase: t('users.passwordChecklist.uppercase'),
+                  lowercase: t('users.passwordChecklist.lowercase'),
+                  digit: t('users.passwordChecklist.digit'),
+                  special: t('users.passwordChecklist.special'),
+                  statusIdle: t('users.passwordChecklist.statusIdle'),
+                  statusMet: t('users.passwordChecklist.statusMet'),
+                  statusInvalid: t('users.passwordChecklist.statusInvalid'),
+                }}
+              />
               {errors.password?.message && (
-                <p className="cortex-admin-form-error" role="alert">
+                <p id="new-user-password-error" className="cortex-admin-form-error" role="alert">
                   {t(errors.password.message)}
+                </p>
+              )}
+              {createError?.errors?.password && (
+                <p
+                  id="new-user-password-server-error"
+                  className="cortex-admin-form-error"
+                  role="alert"
+                >
+                  {createError.errors.password}
                 </p>
               )}
             </div>

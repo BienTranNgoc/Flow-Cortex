@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { getToken, setToken } from '@flow-cortex/api-client';
+import { toast } from '@flow-cortex/ui-kit';
 import i18n from '../../lib/i18n';
 import viAuth from '../../locales/vi/auth.json';
 import { stubApi, type FakeReply } from '../../test/fakeApi';
@@ -26,8 +27,8 @@ function fillAndSubmit({
   fireEvent.change(screen.getByLabelText('Last name'), { target: { value: lastName } });
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: email } });
   fireEvent.change(screen.getByLabelText('Username (optional)'), { target: { value: username } });
-  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Secret123' } });
-  fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'Secret123' } });
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Secret123!' } });
+  fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'Secret123!' } });
   fireEvent.click(screen.getByRole('button', { name: 'Get started free →' }));
 }
 
@@ -43,8 +44,8 @@ function fillAndSubmitVi({
   fireEvent.change(screen.getByLabelText('Tên người dùng (không bắt buộc)'), {
     target: { value: username },
   });
-  fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'Secret123' } });
-  fireEvent.change(screen.getByLabelText('Nhập lại mật khẩu'), { target: { value: 'Secret123' } });
+  fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'Secret123!' } });
+  fireEvent.change(screen.getByLabelText('Nhập lại mật khẩu'), { target: { value: 'Secret123!' } });
   fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }));
 }
 
@@ -70,13 +71,14 @@ const REGISTERED_BODY = {
   firstName: 'An',
   lastName: 'Tran',
   email: 'an@example.com',
-  password: 'Secret123',
+  password: 'Secret123!',
   rememberMe: true,
 };
 
 describe('RegisterPage', () => {
   afterEach(() => {
     setToken(null);
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });
@@ -252,6 +254,77 @@ describe('RegisterPage', () => {
     expect(Object.fromEntries(url.searchParams)).toEqual({ remember_me: 'true', return_to: '/' });
   });
 
+  it('refuses a weak password, updates the checklist with screen-reader state, links aria-describedby, and notifies via toast', async () => {
+    const errToast = vi.spyOn(toast, 'err');
+    const calls = stubApi({});
+    renderRegister();
+
+    const passwordInput = screen.getByLabelText('Password');
+    const confirmInput = screen.getByLabelText('Confirm password');
+    const checklist = screen.getByRole('list', { name: 'Password requirements' });
+    expect(checklist).toHaveAttribute('id', 'register-password-checklist');
+    expect(passwordInput).toHaveAttribute('aria-describedby', 'register-password-checklist');
+    expect(confirmInput).not.toHaveAttribute('aria-describedby', 'register-password-checklist');
+    expect(checklist).toHaveTextContent('At least 8 characters, max 72 UTF-8 bytes');
+    expect(checklist.querySelector('[data-criterion="special"]')).toHaveAttribute(
+      'data-state',
+      'idle',
+    );
+    expect(checklist.querySelector('[data-criterion="special"]')).toHaveTextContent('Not yet met');
+
+    fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'An' } });
+    fireEvent.change(screen.getByLabelText('Last name'), { target: { value: 'Tran' } });
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'an@example.com' } });
+    fireEvent.change(passwordInput, { target: { value: 'Abcdef1ế' } });
+    fireEvent.change(confirmInput, {
+      target: { value: 'Abcdef1ế' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Get started free →' }));
+
+    expect(
+      await screen.findByText(
+        'Password must include uppercase, lowercase, a number, and a special character',
+      ),
+    ).toBeInTheDocument();
+    expect(passwordInput).toHaveAttribute(
+      'aria-describedby',
+      'register-password-error register-password-checklist',
+    );
+    expect(checklist.querySelector('[data-criterion="special"]')).toHaveAttribute(
+      'data-state',
+      'invalid',
+    );
+    expect(checklist.querySelector('[data-criterion="special"]')).toHaveTextContent(
+      'Missing requirement',
+    );
+    expect(checklist.querySelector('[data-criterion="digit"]')).toHaveAttribute('data-state', 'met');
+    expect(checklist.querySelector('[data-criterion="digit"]')).toHaveTextContent('Met');
+    expect(errToast).toHaveBeenCalledWith(
+      'Password must include uppercase, lowercase, a number, and a special character',
+    );
+    expect(calls).toEqual([]);
+  });
+
+  it('fires one summary toast on multiple client errors and a server error toast on refusal', async () => {
+    const errToast = vi.spyOn(toast, 'err');
+    stubApi({
+      'POST /api/v1/auth/register': {
+        status: 403,
+        body: { status: 403, detail: 'Self-registration is not available' },
+      },
+    });
+    renderRegister();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Get started free →' }));
+    expect(await screen.findByText('First name is required')).toBeInTheDocument();
+    expect(errToast).toHaveBeenCalledWith('Please check the highlighted fields and try again.');
+
+    errToast.mockClear();
+    fillAndSubmit();
+    expect(await screen.findByText('Self-registration is not available')).toBeInTheDocument();
+    expect(errToast).toHaveBeenCalledWith('Self-registration is not available');
+  });
+
   it('links to no legal page the app does not serve', () => {
     renderRegister();
 
@@ -299,10 +372,10 @@ describe('RegisterPage', () => {
         target: { value: 'new.creator@example.com' },
       });
       fireEvent.change(screen.getByLabelText(viAuth.register.passwordLabel), {
-        target: { value: 'register-password-1' },
+        target: { value: 'RegisterPass1!' },
       });
       fireEvent.change(screen.getByLabelText(viAuth.register.confirmPasswordLabel), {
-        target: { value: 'register-password-1' },
+        target: { value: 'RegisterPass1!' },
       });
       fireEvent.click(screen.getByRole('button', { name: viAuth.register.submit }));
 
@@ -325,10 +398,10 @@ describe('RegisterPage', () => {
         target: { value: 'an@example.com' },
       });
       fireEvent.change(screen.getByLabelText(viAuth.register.passwordLabel), {
-        target: { value: 'Secret123' },
+        target: { value: 'Secret123!' },
       });
       fireEvent.change(screen.getByLabelText(viAuth.register.confirmPasswordLabel), {
-        target: { value: 'Secret123' },
+        target: { value: 'Secret123!' },
       });
       fireEvent.click(screen.getByRole('button', { name: viAuth.register.submit }));
 
@@ -355,6 +428,13 @@ describe('RegisterPage', () => {
       ]) {
         expect(screen.getByLabelText(label)).toBeInTheDocument();
       }
+      expect(screen.getByLabelText('Mật khẩu')).toHaveAttribute(
+        'aria-describedby',
+        'register-password-checklist',
+      );
+      const checklist = screen.getByRole('list', { name: viAuth.passwordChecklist.heading });
+      expect(checklist).toHaveTextContent(viAuth.passwordChecklist.minLength);
+      expect(checklist).toHaveTextContent(viAuth.passwordChecklist.statusIdle);
     });
 
     it('renders inside the auth shell with its mascot, banner stage and one level-1 heading', () => {

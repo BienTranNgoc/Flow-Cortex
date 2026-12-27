@@ -395,7 +395,7 @@ class TotpSignInIT extends AbstractTotpIT {
         Reply done = complete(opened, currentCode(enrolment.secret()));
         assertThat(done.status()).isEqualTo(200);
         Reply set = call(HttpMethod.PUT, "/api/v1/me/password", done.text("accessToken"),
-                Map.of("passwordSetupToken", setupToken, "password", "brand-new-pass-1", "firstName", "Binh",
+                Map.of("passwordSetupToken", setupToken, "password", "BrandNewPass1!", "firstName", "Binh",
                         "lastName", "Le"), Map.of(), false);
         assertThat(set.status()).as("set password: %s", set.body()).isEqualTo(200);
         assertThat(hasMfaClaim(set.text("accessToken"))).as("the session keeps the caller's level").isTrue();

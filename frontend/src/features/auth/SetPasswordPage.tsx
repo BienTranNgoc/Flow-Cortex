@@ -1,9 +1,16 @@
+import { PasswordPolicyChecklist, toast } from '@flow-cortex/ui-kit';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AuthLink } from './AuthLink';
+import {
+  joinDescribedBy,
+  notifyAuthValidationError,
+  notifyServerFieldOrFallback,
+  passwordChecklistLabels,
+} from './authToast';
 import { ResendConfirmation } from './ConfirmEmailPage';
 import { PasswordRevealButton } from './PasswordRevealButton';
 import { setPasswordSchema, type SetPasswordFormValues } from './registerSchema';
@@ -160,6 +167,7 @@ function SetPasswordForm({ setupToken, onExpired }: SetPasswordFormProps) {
   const {
     register,
     handleSubmit,
+    watch,
     setError,
     formState: { errors },
   } = useForm<SetPasswordFormValues>({
@@ -167,35 +175,45 @@ function SetPasswordForm({ setupToken, onExpired }: SetPasswordFormProps) {
     defaultValues: { firstName: '', lastName: '', username: '', password: '', confirmPassword: '' },
   });
 
-  const onSubmit = handleSubmit(({ firstName, lastName, username, password }) => {
-    setPassword.mutate(
-      {
-        passwordSetupToken: setupToken,
-        password,
-        firstName,
-        lastName,
-        ...(username === '' ? {} : { username }),
-      },
-      {
-        onSuccess: () => navigate('/', { replace: true }),
-        onError: (error) => {
-          if (problemCodeFrom(error) === PASSWORD_SETUP_TOKEN_INVALID) {
-            onExpired();
-            return;
-          }
-          const refused = fieldErrorsFrom(error);
-          let shown = 0;
-          for (const field of SERVER_FIELDS) {
-            const message = refused[field];
-            if (message) {
-              setError(field, { type: 'server', message }, { shouldFocus: shown === 0 });
-              shown += 1;
-            }
-          }
+  const onSubmit = handleSubmit(
+    ({ firstName, lastName, username, password }) => {
+      setPassword.mutate(
+        {
+          passwordSetupToken: setupToken,
+          password,
+          firstName,
+          lastName,
+          ...(username === '' ? {} : { username }),
         },
-      },
-    );
-  });
+        {
+          onSuccess: () => navigate('/', { replace: true }),
+          onError: (error) => {
+            if (problemCodeFrom(error) === PASSWORD_SETUP_TOKEN_INVALID) {
+              toast.err(t('auth.setPassword.expired'));
+              onExpired();
+              return;
+            }
+            const refused = fieldErrorsFrom(error);
+            let shown = 0;
+            for (const field of SERVER_FIELDS) {
+              const message = refused[field];
+              if (message) {
+                setError(field, { type: 'server', message }, { shouldFocus: shown === 0 });
+                shown += 1;
+              }
+            }
+            notifyServerFieldOrFallback(
+              refused,
+              SERVER_FIELDS,
+              failureMessage({ error }, t, 'auth.setPassword.saveFailed'),
+              t,
+            );
+          },
+        },
+      );
+    },
+    (fieldErrors) => notifyAuthValidationError(fieldErrors, t),
+  );
 
   const refusedFields = fieldErrorsFrom(setPassword.error);
   const serverError =
@@ -228,7 +246,10 @@ function SetPasswordForm({ setupToken, onExpired }: SetPasswordFormProps) {
                   className="auth-input"
                   autoComplete={autoComplete}
                   aria-invalid={message ? 'true' : 'false'}
-                  aria-describedby={message ? `${id}-error` : undefined}
+                  aria-describedby={joinDescribedBy(
+                    message ? `${id}-error` : undefined,
+                    name === 'password' ? 'set-password-checklist' : undefined,
+                  )}
                   {...register(name)}
                 />
                 {isPassword && (
@@ -239,6 +260,14 @@ function SetPasswordForm({ setupToken, onExpired }: SetPasswordFormProps) {
                   />
                 )}
               </div>
+              {name === 'password' && (
+                <PasswordPolicyChecklist
+                  id="set-password-checklist"
+                  password={watch('password')}
+                  showErrors={Boolean(errors.password)}
+                  labels={passwordChecklistLabels(t)}
+                />
+              )}
               {message && (
                 <p id={`${id}-error`} role="alert" className="auth-error">
                   {message}

@@ -294,7 +294,8 @@ class AuthController {
             @NotBlank(message = "Last name is required") @Size(max = 100) String lastName,
             @Pattern(regexp = "^[a-z0-9_]{3,20}$", message = "Use 3–20 lowercase letters, digits or _") String username,
             @NotBlank @jakarta.validation.constraints.Email @Size(max = 254) String email,
-            @NotBlank @Size(min = 8, max = 72) @MaxUtf8Bytes(72) String password,
+            @Schema(description = StrongPassword.OPENAPI_DESCRIPTION)
+            @NotBlank @Size(min = 8, max = 72) @MaxUtf8Bytes(72) @StrongPassword String password,
             Boolean rememberMe) {
     }
 
@@ -332,7 +333,8 @@ class AuthController {
 
     record ResetPasswordRequest(
             @NotBlank @Size(max = 128) String token,
-            @NotBlank @Size(min = 8, max = 72) @MaxUtf8Bytes(72) String password) {
+            @Schema(description = StrongPassword.OPENAPI_DESCRIPTION)
+            @NotBlank @Size(min = 8, max = 72) @MaxUtf8Bytes(72) @StrongPassword String password) {
     }
 
     record PasswordResetResponse(

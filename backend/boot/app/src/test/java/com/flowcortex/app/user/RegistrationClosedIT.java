@@ -34,11 +34,11 @@ class RegistrationClosedIT extends AbstractUserModuleIT {
         String email = uniqueEmail("register-closed");
 
         ResponseEntity<ProblemView> response = restTemplate.postForEntity("/api/v1/auth/register",
-                new RegisterRequest(email, "register-password-1", "Closed"), ProblemView.class);
+                new RegisterRequest(email, "RegisterPass1!", "Closed"), ProblemView.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_PROBLEM_JSON);
         assertThat(response.getBody().detail()).isEqualTo("Self-registration is not available");
-        assertThat(loginRaw(email, "register-password-1").getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(loginRaw(email, "RegisterPass1!").getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 }

@@ -1,3 +1,4 @@
+import { toast } from '@flow-cortex/ui-kit';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -55,7 +56,9 @@ export function RequestResetForm({ action }: Readonly<RequestResetFormProps>) {
     const parsed = resendEmailSchema.safeParse(typedEmail);
     if (!parsed.success) {
       forgot.reset();
-      refuseEmail(t(parsed.error.issues[0]?.message ?? 'auth.validation.emailInvalid'));
+      const message = t(parsed.error.issues[0]?.message ?? 'auth.validation.emailInvalid');
+      refuseEmail(message);
+      toast.err(message);
       return;
     }
     setEmailError(null);
@@ -64,7 +67,13 @@ export function RequestResetForm({ action }: Readonly<RequestResetFormProps>) {
       onError: (error) => {
         if (editVersion.current !== submittedVersion) return;
         const message = fieldErrorsFrom(error).email;
-        if (message) refuseEmail(message);
+        if (message) {
+          refuseEmail(message);
+          toast.err(message);
+          return;
+        }
+        const fallback = refusalMessage({ error }, t);
+        if (fallback) toast.err(fallback);
       },
     });
   };

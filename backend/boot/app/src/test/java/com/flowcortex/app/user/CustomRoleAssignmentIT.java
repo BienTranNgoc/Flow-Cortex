@@ -39,7 +39,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @AutoConfigureTestRestTemplate
 class CustomRoleAssignmentIT extends AbstractUserModuleIT {
 
-    private static final String PASSWORD = "correct-password-1";
+    private static final String PASSWORD = "CorrectPass1!";
 
     @Autowired
     private JdbcTemplate jdbc;

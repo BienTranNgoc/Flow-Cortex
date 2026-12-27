@@ -1,3 +1,4 @@
+import { toast } from '@flow-cortex/ui-kit';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -35,6 +36,7 @@ async function submit(user: ReturnType<typeof userEvent.setup>, email: string) {
 
 describe('ForgotPasswordPage', () => {
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
@@ -59,11 +61,13 @@ describe('ForgotPasswordPage', () => {
   });
 
   it('refuses a malformed email at its field without sending anything', async () => {
+    const errToast = vi.spyOn(toast, 'err');
     const { calls, user } = renderPage({});
 
     await submit(user, 'an.example.com');
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Enter a valid email address');
+    expect(errToast).toHaveBeenCalledWith('Enter a valid email address');
     expect(screen.getByLabelText('Email')).toHaveFocus();
     expect(calls.filter((call) => call.path === '/api/v1/auth/forgot-password')).toEqual([]);
   });
@@ -102,6 +106,7 @@ describe('ForgotPasswordPage', () => {
   });
 
   it('shows the wait in whole minutes when rate limited', async () => {
+    const errToast = vi.spyOn(toast, 'err');
     const { user } = renderPage({
       [FORGOT]: {
         status: 429,
@@ -118,6 +123,7 @@ describe('ForgotPasswordPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Too many reset requests. Try again in 21 minutes.',
     );
+    expect(errToast).toHaveBeenCalledWith('Too many reset requests. Try again in 21 minutes.');
   });
 
   it('reads "Sending…" and stays disabled until the answer arrives', async () => {

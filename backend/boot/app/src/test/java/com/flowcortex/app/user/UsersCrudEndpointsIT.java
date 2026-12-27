@@ -42,7 +42,7 @@ class UsersCrudEndpointsIT extends AbstractUserModuleIT {
         String newEmail = uniqueEmail("created-member");
 
         ResponseEntity<UserResponseView> response = post("/api/v1/users", token,
-                new CreateUserRequestView(newEmail, "member-password-1", "New Member", "MEMBER"),
+                new CreateUserRequestView(newEmail, "MemberPass1!", "New Member", "MEMBER"),
                 UserResponseView.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
@@ -60,11 +60,25 @@ class UsersCrudEndpointsIT extends AbstractUserModuleIT {
     void createUserPasswordOver72Utf8BytesReturns400NamingTheField() {
         UserView admin = seedAdmin("admin-long-password");
         String token = adminToken(admin);
-        // 25 characters but 73 UTF-8 bytes: within a character limit of 72, past BCrypt's byte limit.
-        String password = "ế".repeat(24) + "a";
+        // 27 characters and 73 UTF-8 bytes: meets complexity, within 72 chars, past BCrypt's byte limit.
+        String password = "Ab1!" + "ế".repeat(23);
 
         ResponseEntity<String> response = post("/api/v1/users", token,
                 new CreateUserRequestView(uniqueEmail("long-password"), password, "New Member", "MEMBER"),
+                String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.valueOf("application/problem+json"));
+        assertThat(response.getBody()).contains("\"password\"");
+    }
+
+    @Test
+    void createUserWeakPasswordReturns400NamingTheField() {
+        UserView admin = seedAdmin("admin-weak-password");
+        String token = adminToken(admin);
+
+        ResponseEntity<String> response = post("/api/v1/users", token,
+                new CreateUserRequestView(uniqueEmail("weak-password"), "password123", "Weak Member", "MEMBER"),
                 String.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
@@ -78,7 +92,7 @@ class UsersCrudEndpointsIT extends AbstractUserModuleIT {
         String token = adminToken(admin);
 
         ResponseEntity<String> response = post("/api/v1/users", token,
-                new CreateUserRequestView("not-an-email", "member-password-1", "New Member", "MEMBER"),
+                new CreateUserRequestView("not-an-email", "MemberPass1!", "New Member", "MEMBER"),
                 String.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
@@ -93,12 +107,12 @@ class UsersCrudEndpointsIT extends AbstractUserModuleIT {
         String duplicateEmail = uniqueEmail("duplicate-target");
 
         ResponseEntity<UserResponseView> first = post("/api/v1/users", token,
-                new CreateUserRequestView(duplicateEmail, "member-password-1", "First", "MEMBER"),
+                new CreateUserRequestView(duplicateEmail, "MemberPass1!", "First", "MEMBER"),
                 UserResponseView.class);
         assertThat(first.getStatusCode()).isEqualTo(HttpStatus.CREATED);
 
         ResponseEntity<String> second = post("/api/v1/users", token,
-                new CreateUserRequestView(duplicateEmail, "member-password-1", "Second", "MEMBER"), String.class);
+                new CreateUserRequestView(duplicateEmail, "MemberPass1!", "Second", "MEMBER"), String.class);
 
         assertThat(second.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(second.getHeaders().getContentType()).isEqualTo(MediaType.valueOf("application/problem+json"));
@@ -153,7 +167,7 @@ class UsersCrudEndpointsIT extends AbstractUserModuleIT {
                 .isEqualTo(MediaType.valueOf("application/problem+json"));
 
         ResponseEntity<String> createResponse = post("/api/v1/users", memberToken,
-                new CreateUserRequestView(uniqueEmail("should-not-be-created"), "password123", "Nope", "MEMBER"),
+                new CreateUserRequestView(uniqueEmail("should-not-be-created"), "MemberPass1!", "Nope", "MEMBER"),
                 String.class);
         assertThat(createResponse.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(userService.searchUsers(admin.id(), UserQuery.all(), 0, 100).items().stream()

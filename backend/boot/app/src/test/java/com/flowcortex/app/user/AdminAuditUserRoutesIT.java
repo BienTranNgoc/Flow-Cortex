@@ -29,7 +29,7 @@ import tools.jackson.databind.json.JsonMapper;
 @AutoConfigureTestRestTemplate
 class AdminAuditUserRoutesIT extends AbstractUserModuleIT {
 
-    private static final String PASSWORD = "correct-password-1";
+    private static final String PASSWORD = "CorrectPass1!";
     private static final String ACTIVE_SUPER_ADMIN =
             "role = 'ADMIN' AND status = 'ACTIVE' AND admin_disabled_at IS NULL";
     private static final JsonMapper JSON = JsonMapper.builder().build();

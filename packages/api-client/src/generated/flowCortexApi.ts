@@ -490,6 +490,7 @@ export interface SetPasswordRequest {
    */
   passwordSetupToken: string;
   /**
+   * At least 8 characters and at most 72 UTF-8 bytes, with uppercase, lowercase, digit, and symbol.
    * @minLength 8
    * @maxLength 72
    */
@@ -2408,6 +2409,7 @@ export interface CreateUserRequest {
   /** @minLength 1 */
   email: string;
   /**
+   * At least 8 characters and at most 72 UTF-8 bytes, with uppercase, lowercase, digit, and symbol.
    * @minLength 8
    * @maxLength 72
    */
@@ -3911,6 +3913,7 @@ export interface ResetPasswordRequest {
    */
   token: string;
   /**
+   * At least 8 characters and at most 72 UTF-8 bytes, with uppercase, lowercase, digit, and symbol.
    * @minLength 8
    * @maxLength 72
    */
@@ -3953,6 +3956,7 @@ export interface RegisterRequest {
    */
   email: string;
   /**
+   * At least 8 characters and at most 72 UTF-8 bytes, with uppercase, lowercase, digit, and symbol.
    * @minLength 8
    * @maxLength 72
    */

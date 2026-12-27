@@ -65,8 +65,8 @@ class PasswordResetIT extends AbstractUserModuleIT {
 
     static final String OWNER_EMAIL = "reset-owner@example.com";
     private static final String OWNER_PASSWORD = "owner-password-1";
-    private static final String PASSWORD = "old-password-1";
-    private static final String NEW_PASSWORD = "NewSecret8";
+    private static final String PASSWORD = "OldPassword1!";
+    private static final String NEW_PASSWORD = "NewSecret8!";
     private static final String RESET_REQUESTED = "{\"status\":\"reset_requested\"}";
     private static final Pattern RESET_LINK = Pattern.compile(
             "http://localhost:5173/reset-password#token=([A-Za-z0-9_-]+)");
@@ -276,6 +276,10 @@ class PasswordResetIT extends AbstractUserModuleIT {
         String email = memberWithPassword("accepted");
         String token = requestResetLink(email);
 
+        ResponseEntity<ProblemView> weak = reset(token, "password123", ProblemView.class);
+        assertThat(weak.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(weak.getBody().errors()).containsKey("password");
+
         ResponseEntity<ResetView> response = reset(token, NEW_PASSWORD, ResetView.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -305,7 +309,7 @@ class PasswordResetIT extends AbstractUserModuleIT {
         String token = requestResetLink(memberWithPassword("used-twice"));
         assertThat(reset(token, NEW_PASSWORD, String.class).getStatusCode()).isEqualTo(HttpStatus.OK);
 
-        assertResetLinkInvalid(reset(token, "AnotherSecret9", ProblemView.class));
+        assertResetLinkInvalid(reset(token, "AnotherSecret9!", ProblemView.class));
         assertResetLinkInvalid(reset("not-a-token", NEW_PASSWORD, ProblemView.class));
     }
 
@@ -382,7 +386,7 @@ class PasswordResetIT extends AbstractUserModuleIT {
         ExecutorService tabs = Executors.newFixedThreadPool(2);
         try {
             List<Future<HttpStatusCode>> answers = new ArrayList<>();
-            for (String password : List.of("FirstTab88", "SecondTab88")) {
+            for (String password : List.of("FirstTab88!", "SecondTab88!")) {
                 answers.add(tabs.submit(() -> {
                     start.await();
                     return reset(token, password, String.class).getStatusCode();

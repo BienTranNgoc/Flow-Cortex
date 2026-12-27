@@ -255,7 +255,19 @@
     "emailRequired": "Hãy nhập email",
     "emailInvalid": "Hãy nhập địa chỉ email hợp lệ",
     "passwordMin": "Mật khẩu phải có ít nhất 8 ký tự",
-    "passwordMax": "Mật khẩu chỉ được tối đa 72 ký tự",
+    "passwordMax": "Mật khẩu chỉ được tối đa 72 byte",
+    "passwordWeak": "Mật khẩu phải gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt",
     "nameRequired": "Hãy nhập tên"
+  },
+  "passwordChecklist": {
+    "heading": "Yêu cầu mật khẩu",
+    "minLength": "Tối thiểu 8 ký tự, tối đa 72 byte UTF-8",
+    "uppercase": "Ít nhất 1 chữ hoa (A–Z)",
+    "lowercase": "Ít nhất 1 chữ thường (a–z)",
+    "digit": "Ít nhất 1 chữ số (0–9)",
+    "special": "Ít nhất 1 ký tự đặc biệt (!@#$…)",
+    "statusIdle": "Chưa đạt",
+    "statusMet": "Đã đạt",
+    "statusInvalid": "Thiếu yêu cầu"
   }
 }

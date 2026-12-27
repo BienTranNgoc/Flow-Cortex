@@ -55,7 +55,7 @@ class UsernameChangeIT extends AbstractUserModuleIT {
 
     static final String OWNER_EMAIL = "username-owner@example.com";
     private static final String OWNER_PASSWORD = "owner-password-1";
-    private static final String PASSWORD = "correct-password-1";
+    private static final String PASSWORD = "CorrectPass1!";
     private static final String PATH = "/api/v1/auth/profile/username";
     private static final Pattern CONFIRM_LINK = Pattern.compile(
             "http://localhost:5173/confirm-email\\?token=([A-Za-z0-9_-]+)");
@@ -289,15 +289,15 @@ class UsernameChangeIT extends AbstractUserModuleIT {
                 ConfirmedView.class).getBody();
 
         ResponseEntity<ProblemView> refused = put("/api/v1/me/password", confirmed.accessToken(),
-                new PasswordRequest(confirmed.passwordSetupToken(), "new-password-1", "Binh", "Le", "admin"),
+                new PasswordRequest(confirmed.passwordSetupToken(), "NewPassword1!", "Binh", "Le", "admin"),
                 ProblemView.class);
 
         assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
         assertThat(refused.getBody().code()).isEqualTo("USERNAME_NOT_ALLOWED");
-        assertThat(login(email, "new-password-1")).as("no password was set").isNull();
+        assertThat(login(email, "NewPassword1!")).as("no password was set").isNull();
 
         ResponseEntity<String> retried = put("/api/v1/me/password", confirmed.accessToken(),
-                new PasswordRequest(confirmed.passwordSetupToken(), "new-password-1", "Binh", "Le", freshName()),
+                new PasswordRequest(confirmed.passwordSetupToken(), "NewPassword1!", "Binh", "Le", freshName()),
                 String.class);
         assertThat(retried.getStatusCode()).as("the refusal left the setup token unspent").isEqualTo(HttpStatus.OK);
     }

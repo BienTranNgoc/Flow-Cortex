@@ -12,6 +12,19 @@ export {
 export { javaStrip, strippedLength } from './javaStrip';
 export { Markdown, type MarkdownProps } from './Markdown';
 export { LanguageToggle, type LanguageToggleLabels, type ToggleLocale } from './LanguageToggle';
+export {
+  evaluatePasswordPolicy,
+  hasAllPasswordGroups,
+  PASSWORD_MAX_UTF8_BYTES,
+  PASSWORD_MIN_LENGTH,
+  utf8ByteLength,
+  type PasswordPolicyEvaluation,
+} from './passwordPolicy';
+export {
+  PasswordPolicyChecklist,
+  type PasswordPolicyChecklistLabels,
+  type PasswordPolicyChecklistProps,
+} from './PasswordPolicyChecklist';
 export { PasswordRevealButton, type PasswordRevealButtonProps } from './PasswordRevealButton';
 export { configureClientErrorReporting, reportClientError } from './reportClientError';
 export { Pagination, type PaginationLabels, type PaginationProps } from './Pagination';

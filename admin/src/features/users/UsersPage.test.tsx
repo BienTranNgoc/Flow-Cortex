@@ -292,6 +292,74 @@ describe('UsersPage', () => {
     });
   });
 
+  describe('create user password policy', () => {
+    it('shows live password checklist with aria-describedby, blocks weak passwords client-side, and submits strong passwords', async () => {
+      const calls = stubApi({
+        [ME_PATH]: { status: 200, body: ADMIN_ME },
+        [STATS_PATH]: STATS,
+        [LIST_PATH]: pageOf([ALICE]),
+        'POST /api/v1/users': { status: 201, body: ALICE },
+      });
+      const user = userEvent.setup();
+      renderRoute('/users', '/users', <UsersPage />);
+      await screen.findByText(ALICE.email);
+
+      await user.click(screen.getByRole('button', { name: 'Add user' }));
+      const form = screen.getByRole('form', { name: 'Add user' });
+      const passwordInput = within(form).getByLabelText('Password');
+      const checklist = within(form).getByRole('list', { name: 'Password requirements' });
+      expect(passwordInput).toHaveAttribute('aria-describedby', 'new-user-password-checklist');
+      expect(checklist).toHaveTextContent('At least 8 characters, max 72 UTF-8 bytes');
+      expect(checklist.querySelector('[data-criterion="special"]')).toHaveAttribute(
+        'data-state',
+        'idle',
+      );
+      expect(checklist.querySelector('[data-criterion="special"]')).toHaveTextContent(
+        'Not yet met',
+      );
+
+      await user.type(within(form).getByLabelText('Email'), 'new@flowcortex.dev');
+      await user.type(passwordInput, 'Abcdef1ế');
+      await user.type(within(form).getByLabelText('Name'), 'New User');
+      await user.click(within(form).getByRole('button', { name: 'Create user' }));
+
+      expect(
+        await within(form).findByText(
+          'Password must include uppercase, lowercase, a number, and a special character',
+        ),
+      ).toBeInTheDocument();
+      expect(passwordInput).toHaveAttribute(
+        'aria-describedby',
+        'new-user-password-error new-user-password-checklist',
+      );
+      expect(checklist.querySelector('[data-criterion="special"]')).toHaveAttribute(
+        'data-state',
+        'invalid',
+      );
+      expect(checklist.querySelector('[data-criterion="special"]')).toHaveTextContent(
+        'Missing requirement',
+      );
+      expect(calls.some((call) => call.method === 'POST')).toBe(false);
+
+      await user.clear(passwordInput);
+      await user.type(passwordInput, 'MemberPass1!');
+      expect(checklist.querySelector('[data-criterion="special"]')).toHaveAttribute(
+        'data-state',
+        'met',
+      );
+      expect(checklist.querySelector('[data-criterion="special"]')).toHaveTextContent('Met');
+      await user.click(within(form).getByRole('button', { name: 'Create user' }));
+
+      await waitFor(() => expect(calls.some((call) => call.method === 'POST')).toBe(true));
+      expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
+        email: 'new@flowcortex.dev',
+        password: 'MemberPass1!',
+        name: 'New User',
+        role: 'MEMBER',
+      });
+    });
+  });
+
   describe('account control', () => {
     it('hides edit for a staff row without the admin-account key and says why', async () => {
       const support = {

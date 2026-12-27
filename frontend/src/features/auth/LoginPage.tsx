@@ -1,4 +1,5 @@
 import { ApiError } from '@flow-cortex/api-client';
+import { toast } from '@flow-cortex/ui-kit';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { TFunction } from 'i18next';
 import { useEffect, useState } from 'react';
@@ -10,6 +11,7 @@ import { OAuthButton } from '../../app/OAuthButton';
 import { useFeatures } from '../../app/useFeatures';
 import { activeLocale } from '../../lib/i18n';
 import { AuthLink } from './AuthLink';
+import { notifyAuthValidationError } from './authToast';
 import { useAuthPose } from './authPose';
 import { ResendConfirmation } from './ConfirmEmailPage';
 import { loginSchema, type LoginFormValues } from './loginSchema';
@@ -48,6 +50,22 @@ function localTime(date: Date): string {
 /** Only a 401 means the email or password is wrong; any other refusal is not the visitor's typo. */
 function isWrongCredentials(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401;
+}
+
+function loginServerErrorText(error: unknown, t: TFunction): string {
+  if (problemCodeFrom(error) === EMAIL_NOT_CONFIRMED) {
+    return t('auth.login.emailNotConfirmed');
+  }
+  if (isWrongCredentials(error)) {
+    return (
+      failureMessage({ error }, t, 'auth.login.failedFallback') ?? t('auth.login.failedFallback')
+    );
+  }
+  const lockedText = accountLockedMessage(error, t, activeLocale());
+  if (lockedText) return lockedText;
+  const lockedUntil = lockedUntilFrom(error);
+  if (lockedUntil) return t('auth.login.locked', { time: localTime(lockedUntil) });
+  return failureMessage({ error }, t, 'auth.login.retryLater') ?? t('auth.login.retryLater');
 }
 
 function otherLoginFailure(
@@ -140,27 +158,31 @@ export function LoginPage() {
     return <Navigate to={returnTo} replace />;
   }
 
-  const onSubmit = handleSubmit((values) => {
-    if (values.rememberMe) {
-      setRememberedEmail(values.email);
-    } else {
-      clearRememberedEmail();
-    }
-    setEditedSinceSubmit(false);
-    loginMutation.mutate(values, {
-      onSuccess: (outcome) => {
-        if (outcome.kind === 'totp') {
-          navigate('/login/totp', { state: { from: returnTo, focusHeading: true } });
-          return;
-        }
-        setSubmitSucceeded(true);
-      },
-      onError: (error) => {
-        setNotice(undefined);
-        setShake(isWrongCredentials(error));
-      },
-    });
-  });
+  const onSubmit = handleSubmit(
+    (values) => {
+      if (values.rememberMe) {
+        setRememberedEmail(values.email);
+      } else {
+        clearRememberedEmail();
+      }
+      setEditedSinceSubmit(false);
+      loginMutation.mutate(values, {
+        onSuccess: (outcome) => {
+          if (outcome.kind === 'totp') {
+            navigate('/login/totp', { state: { from: returnTo, focusHeading: true } });
+            return;
+          }
+          setSubmitSucceeded(true);
+        },
+        onError: (error) => {
+          setNotice(undefined);
+          setShake(isWrongCredentials(error));
+          toast.err(loginServerErrorText(error, t));
+        },
+      });
+    },
+    (fieldErrors) => notifyAuthValidationError(fieldErrors, t),
+  );
 
   // The Google message describes the redirect that opened the page, not any later attempt.
   const oauthError = submittedOnce ? null : searchParams.get('oauth_error');
