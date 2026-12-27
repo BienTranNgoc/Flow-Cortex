@@ -1,6 +1,6 @@
 import { toast } from '@flow-cortex/ui-kit';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import i18n from '../../lib/i18n';
@@ -66,7 +66,9 @@ function resetCalls(calls: { path: string }[]) {
 async function choose(user: ReturnType<typeof userEvent.setup>, password: string, confirm: string) {
   await user.type(await screen.findByLabelText('New password'), password);
   await user.type(screen.getByLabelText('Confirm password'), confirm);
-  await user.click(screen.getByRole('button', { name: 'Set new password' }));
+  const submitButton = screen.getByRole('button', { name: 'Set new password' });
+  await user.click(submitButton);
+  return submitButton;
 }
 
 describe('ResetPasswordPage', () => {
@@ -151,13 +153,15 @@ describe('ResetPasswordPage', () => {
         }),
     });
 
-    await choose(user, 'OldSecret8!', 'OldSecret8!');
+    const submitButton = await choose(user, 'OldSecret8!', 'OldSecret8!');
+    await waitFor(() => expect(submitButton).toHaveAttribute('aria-busy', 'true'));
     const passwordInput = screen.getByLabelText('New password');
     const confirmInput = screen.getByLabelText('Confirm password');
     await user.clear(passwordInput);
     await user.type(passwordInput, 'EditedPass9!');
     confirmInput.focus();
 
+    expect(submitButton).toHaveAttribute('aria-busy', 'true');
     releaseReply({
       status: 400,
       body: {
@@ -166,7 +170,7 @@ describe('ResetPasswordPage', () => {
         errors: { password: 'Password rejected by server' },
       },
     });
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await waitFor(() => expect(submitButton).toHaveAttribute('aria-busy', 'false'));
 
     expect(passwordInput).toHaveValue('EditedPass9!');
     expect(screen.queryByText('Password rejected by server')).not.toBeInTheDocument();
@@ -184,9 +188,11 @@ describe('ResetPasswordPage', () => {
         }),
     });
 
-    await choose(user, 'OldSecret8!', 'OldSecret8!');
+    const submitButton = await choose(user, 'OldSecret8!', 'OldSecret8!');
+    await waitFor(() => expect(submitButton).toHaveAttribute('aria-busy', 'true'));
     await user.type(screen.getByLabelText('New password'), 'x');
 
+    expect(submitButton).toHaveAttribute('aria-busy', 'true');
     releaseReply({
       status: 422,
       body: {

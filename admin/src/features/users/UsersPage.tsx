@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
@@ -45,6 +45,10 @@ function isFiltered(params: UsersParams): boolean {
   return params.q !== '' || params.role !== '' || params.state !== '';
 }
 
+function passwordProblemFrom(error: unknown): string | null {
+  return error instanceof ApiError ? (error.problem?.errors?.password ?? null) : null;
+}
+
 export function UsersPage() {
   const { t } = useTranslation();
   const locale = activeLocale();
@@ -59,6 +63,8 @@ export function UsersPage() {
   const exportMutation = useExportUsers();
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [searchInput, setSearchInput] = useState(params.q);
+  const [serverPasswordError, setServerPasswordError] = useState<string | null>(null);
+  const passwordEditVersion = useRef(0);
   const {
     register,
     handleSubmit,
@@ -95,10 +101,19 @@ export function UsersPage() {
   }, [params.q]);
 
   const onCreate = handleSubmit((values) => {
+    setServerPasswordError(null);
+    const submittedVersion = passwordEditVersion.current;
     createMutation.mutate(values, {
       onSuccess: () => {
+        passwordEditVersion.current += 1;
+        setServerPasswordError(null);
         reset({ email: '', password: '', name: '', role: 'MEMBER' });
         setShowCreateForm(false);
+      },
+      onError: (error) => {
+        if (passwordEditVersion.current === submittedVersion) {
+          setServerPasswordError(passwordProblemFrom(error));
+        }
       },
     });
   });
@@ -291,20 +306,25 @@ export function UsersPage() {
                 id="new-user-password"
                 type="password"
                 autoComplete="new-password"
-                aria-invalid={errors.password || createError?.errors?.password ? 'true' : 'false'}
+                aria-invalid={errors.password || serverPasswordError ? 'true' : 'false'}
                 aria-describedby={[
                   errors.password?.message ? 'new-user-password-error' : undefined,
-                  createError?.errors?.password ? 'new-user-password-server-error' : undefined,
+                  serverPasswordError ? 'new-user-password-server-error' : undefined,
                   'new-user-password-checklist',
                 ]
                   .filter(Boolean)
                   .join(' ')}
-                {...register('password')}
+                {...register('password', {
+                  onChange: () => {
+                    passwordEditVersion.current += 1;
+                    setServerPasswordError(null);
+                  },
+                })}
               />
               <PasswordPolicyChecklist
                 id="new-user-password-checklist"
                 password={watch('password')}
-                showErrors={Boolean(errors.password || createError?.errors?.password)}
+                showErrors={Boolean(errors.password || serverPasswordError)}
                 labels={{
                   heading: t('users.passwordChecklist.heading'),
                   minLength: t('users.passwordChecklist.minLength'),
@@ -322,13 +342,13 @@ export function UsersPage() {
                   {t(errors.password.message)}
                 </p>
               )}
-              {createError?.errors?.password && (
+              {serverPasswordError && (
                 <p
                   id="new-user-password-server-error"
                   className="cortex-admin-form-error"
                   role="alert"
                 >
-                  {createError.errors.password}
+                  {serverPasswordError}
                 </p>
               )}
             </div>
