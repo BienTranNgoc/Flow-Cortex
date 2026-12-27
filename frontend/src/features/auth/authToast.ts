@@ -6,6 +6,7 @@ export function passwordChecklistLabels(t: TFunction): PasswordPolicyChecklistLa
   return {
     heading: t('auth.passwordChecklist.heading'),
     minLength: t('auth.passwordChecklist.minLength'),
+    maxBytesExceeded: t('auth.passwordChecklist.maxBytesExceeded'),
     uppercase: t('auth.passwordChecklist.uppercase'),
     lowercase: t('auth.passwordChecklist.lowercase'),
     digit: t('auth.passwordChecklist.digit'),

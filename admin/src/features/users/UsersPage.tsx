@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { ApiError } from '@flow-cortex/api-client';
-import { PasswordPolicyChecklist } from '@flow-cortex/ui-kit';
+import { PasswordPolicyChecklist, shouldShowPasswordChecklist } from '@flow-cortex/ui-kit';
 import { ArrowsClockwise, DownloadSimple, Plus } from '@phosphor-icons/react';
 import { useMeQuery } from '../auth/useAuth';
 import { ROLE_CODES } from './enumLabels';
@@ -63,6 +63,7 @@ export function UsersPage() {
   const exportMutation = useExportUsers();
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [searchInput, setSearchInput] = useState(params.q);
+  const [passwordFocused, setPasswordFocused] = useState(false);
   const [serverPasswordError, setServerPasswordError] = useState<string | null>(null);
   const passwordEditVersion = useRef(0);
   const {
@@ -120,6 +121,26 @@ export function UsersPage() {
 
   const createError =
     createMutation.error instanceof ApiError ? createMutation.error.problem : undefined;
+  const passwordValue = watch('password');
+  const showPasswordChecklist = shouldShowPasswordChecklist({
+    focused: passwordFocused,
+    password: passwordValue,
+    showErrors: Boolean(errors.password || serverPasswordError),
+  });
+  const passwordField = register('password', {
+    onChange: () => {
+      passwordEditVersion.current += 1;
+      setServerPasswordError(null);
+    },
+  });
+  const passwordDescribedBy =
+    [
+      errors.password?.message ? 'new-user-password-error' : undefined,
+      serverPasswordError ? 'new-user-password-server-error' : undefined,
+      showPasswordChecklist ? 'new-user-password-checklist' : undefined,
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined;
   const exportError = exportMutation.error;
   const exportRefused = exportError instanceof ApiError && exportError.status === 422;
   const page = usersQuery.data;
@@ -307,27 +328,23 @@ export function UsersPage() {
                 type="password"
                 autoComplete="new-password"
                 aria-invalid={errors.password || serverPasswordError ? 'true' : 'false'}
-                aria-describedby={[
-                  errors.password?.message ? 'new-user-password-error' : undefined,
-                  serverPasswordError ? 'new-user-password-server-error' : undefined,
-                  'new-user-password-checklist',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-                {...register('password', {
-                  onChange: () => {
-                    passwordEditVersion.current += 1;
-                    setServerPasswordError(null);
-                  },
-                })}
+                aria-describedby={passwordDescribedBy}
+                {...passwordField}
+                onFocus={() => setPasswordFocused(true)}
+                onBlur={(event) => {
+                  setPasswordFocused(false);
+                  return passwordField.onBlur(event);
+                }}
               />
               <PasswordPolicyChecklist
                 id="new-user-password-checklist"
-                password={watch('password')}
+                password={passwordValue}
                 showErrors={Boolean(errors.password || serverPasswordError)}
+                visible={showPasswordChecklist}
                 labels={{
                   heading: t('users.passwordChecklist.heading'),
                   minLength: t('users.passwordChecklist.minLength'),
+                  maxBytesExceeded: t('users.passwordChecklist.maxBytesExceeded'),
                   uppercase: t('users.passwordChecklist.uppercase'),
                   lowercase: t('users.passwordChecklist.lowercase'),
                   digit: t('users.passwordChecklist.digit'),

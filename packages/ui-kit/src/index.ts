@@ -22,6 +22,8 @@ export {
 } from './passwordPolicy';
 export {
   PasswordPolicyChecklist,
+  shouldShowPasswordChecklist,
+  type PasswordChecklistVisibilityInput,
   type PasswordPolicyChecklistLabels,
   type PasswordPolicyChecklistProps,
 } from './PasswordPolicyChecklist';

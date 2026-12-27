@@ -1,15 +1,19 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { evaluatePasswordPolicy, hasAllPasswordGroups } from '../passwordPolicy';
-import { PasswordPolicyChecklist } from '../PasswordPolicyChecklist';
+import {
+  PasswordPolicyChecklist,
+  shouldShowPasswordChecklist,
+} from '../PasswordPolicyChecklist';
 
 const LABELS = {
   heading: 'Password requirements',
-  minLength: 'At least 8 characters, max 72 UTF-8 bytes',
-  uppercase: 'One uppercase letter (A–Z)',
-  lowercase: 'One lowercase letter (a–z)',
-  digit: 'One number (0–9)',
-  special: 'One special character (!@#$…)',
+  minLength: '8+ chars',
+  maxBytesExceeded: '≤ 72 UTF-8 bytes',
+  uppercase: 'Uppercase (A–Z)',
+  lowercase: 'Lowercase (a–z)',
+  digit: 'Number (0–9)',
+  special: 'Special char',
   statusIdle: 'Not yet met',
   statusMet: 'Met',
   statusInvalid: 'Missing requirement',
@@ -58,11 +62,42 @@ describe('evaluatePasswordPolicy', () => {
   });
 });
 
+describe('shouldShowPasswordChecklist', () => {
+  it('hides when untouched or when valid and blurred, and shows on focus, partial input, or error', () => {
+    expect(shouldShowPasswordChecklist({ focused: false, password: '', showErrors: false })).toBe(
+      false,
+    );
+    expect(shouldShowPasswordChecklist({ focused: true, password: '', showErrors: false })).toBe(
+      true,
+    );
+    expect(
+      shouldShowPasswordChecklist({ focused: false, password: 'weak', showErrors: false }),
+    ).toBe(true);
+    expect(
+      shouldShowPasswordChecklist({ focused: true, password: 'Abcdef1!', showErrors: false }),
+    ).toBe(true);
+    expect(
+      shouldShowPasswordChecklist({ focused: false, password: 'Abcdef1!', showErrors: false }),
+    ).toBe(false);
+    expect(shouldShowPasswordChecklist({ focused: false, password: '', showErrors: true })).toBe(
+      true,
+    );
+  });
+});
+
 describe('PasswordPolicyChecklist', () => {
-  it('announces neutral, met, and invalid states to screen readers without live announcements', () => {
+  it('renders nothing when visible is false', () => {
+    const { container } = render(
+      <PasswordPolicyChecklist password="" visible={false} labels={LABELS} />,
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('announces neutral, met, and invalid states to screen readers with a 5-step progress counter', () => {
     const { rerender } = render(<PasswordPolicyChecklist password="" labels={LABELS} />);
     const list = screen.getByRole('list', { name: LABELS.heading });
     expect(list).not.toHaveAttribute('aria-live');
+    expect(screen.getByText('0/5')).toBeInTheDocument();
     const items = list.querySelectorAll('li');
     expect(items).toHaveLength(5);
     items.forEach((item) => {
@@ -71,18 +106,21 @@ describe('PasswordPolicyChecklist', () => {
     });
 
     rerender(<PasswordPolicyChecklist password="Abcdef12!" labels={LABELS} />);
+    expect(screen.getByText('5/5')).toBeInTheDocument();
     list.querySelectorAll('li').forEach((item) => {
       expect(item).toHaveAttribute('data-state', 'met');
       expect(item).toHaveTextContent(LABELS.statusMet);
     });
   });
 
-  it('marks missing criteria invalid with screen-reader text when showErrors is true and flags overlong UTF-8 passwords', () => {
+  it('marks missing criteria invalid with screen-reader text when showErrors is true and swaps length pill on >72 UTF-8 bytes', () => {
     const { rerender } = render(
       <PasswordPolicyChecklist password="Abcdef1ế" showErrors labels={LABELS} />,
     );
     const list = screen.getByRole('list', { name: LABELS.heading });
+    expect(screen.getByText('4/5')).toBeInTheDocument();
     expect(list.querySelector('[data-criterion="length"]')).toHaveAttribute('data-state', 'met');
+    expect(list.querySelector('[data-criterion="length"]')).toHaveTextContent(LABELS.minLength);
     expect(list.querySelector('[data-criterion="special"]')).toHaveAttribute(
       'data-state',
       'invalid',
@@ -95,6 +133,9 @@ describe('PasswordPolicyChecklist', () => {
     expect(list.querySelector('[data-criterion="length"]')).toHaveAttribute(
       'data-state',
       'invalid',
+    );
+    expect(list.querySelector('[data-criterion="length"]')).toHaveTextContent(
+      LABELS.maxBytesExceeded,
     );
     expect(list.querySelector('[data-criterion="length"]')).toHaveTextContent(LABELS.statusInvalid);
   });

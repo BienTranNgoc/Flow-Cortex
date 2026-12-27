@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -254,18 +254,22 @@ describe('RegisterPage', () => {
     expect(Object.fromEntries(url.searchParams)).toEqual({ remember_me: 'true', return_to: '/' });
   });
 
-  it('refuses a weak password, updates the checklist with screen-reader state, links aria-describedby, and notifies via toast', async () => {
+  it('refuses a weak password, toggles the checklist on focus/blur with screen-reader state, links aria-describedby, and notifies via toast', async () => {
     const errToast = vi.spyOn(toast, 'err');
     const calls = stubApi({});
     renderRegister();
 
     const passwordInput = screen.getByLabelText('Password');
     const confirmInput = screen.getByLabelText('Confirm password');
+    expect(screen.queryByRole('list', { name: 'Password requirements' })).not.toBeInTheDocument();
+    expect(passwordInput).not.toHaveAttribute('aria-describedby');
+    expect(confirmInput).not.toHaveAttribute('aria-describedby', 'register-password-checklist');
+
+    fireEvent.focus(passwordInput);
     const checklist = screen.getByRole('list', { name: 'Password requirements' });
     expect(checklist).toHaveAttribute('id', 'register-password-checklist');
     expect(passwordInput).toHaveAttribute('aria-describedby', 'register-password-checklist');
-    expect(confirmInput).not.toHaveAttribute('aria-describedby', 'register-password-checklist');
-    expect(checklist).toHaveTextContent('At least 8 characters, max 72 UTF-8 bytes');
+    expect(checklist).toHaveTextContent('8+ chars');
     expect(checklist.querySelector('[data-criterion="special"]')).toHaveAttribute(
       'data-state',
       'idle',
@@ -303,6 +307,13 @@ describe('RegisterPage', () => {
       'Password must include uppercase, lowercase, a number, and a special character',
     );
     expect(calls).toEqual([]);
+
+    fireEvent.change(passwordInput, { target: { value: 'StrongPass1!' } });
+    fireEvent.blur(passwordInput, { relatedTarget: confirmInput });
+    await waitFor(() => {
+      expect(screen.queryByRole('list', { name: 'Password requirements' })).not.toBeInTheDocument();
+    });
+    expect(passwordInput).not.toHaveAttribute('aria-describedby');
   });
 
   it('fires one summary toast on multiple client errors and a server error toast on refusal', async () => {
@@ -428,10 +439,12 @@ describe('RegisterPage', () => {
       ]) {
         expect(screen.getByLabelText(label)).toBeInTheDocument();
       }
-      expect(screen.getByLabelText('Mật khẩu')).toHaveAttribute(
-        'aria-describedby',
-        'register-password-checklist',
-      );
+      const passwordInput = screen.getByLabelText('Mật khẩu');
+      expect(
+        screen.queryByRole('list', { name: viAuth.passwordChecklist.heading }),
+      ).not.toBeInTheDocument();
+      fireEvent.focus(passwordInput);
+      expect(passwordInput).toHaveAttribute('aria-describedby', 'register-password-checklist');
       const checklist = screen.getByRole('list', { name: viAuth.passwordChecklist.heading });
       expect(checklist).toHaveTextContent(viAuth.passwordChecklist.minLength);
       expect(checklist).toHaveTextContent(viAuth.passwordChecklist.statusIdle);

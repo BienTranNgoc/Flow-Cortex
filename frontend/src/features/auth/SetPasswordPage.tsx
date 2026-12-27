@@ -1,4 +1,4 @@
-import { PasswordPolicyChecklist, toast } from '@flow-cortex/ui-kit';
+import { PasswordPolicyChecklist, shouldShowPasswordChecklist, toast } from '@flow-cortex/ui-kit';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useForm } from 'react-hook-form';
@@ -164,6 +164,7 @@ function SetPasswordForm({ setupToken, onExpired }: SetPasswordFormProps) {
   const navigate = useNavigate();
   const setPassword = useSetPasswordMutation();
   const [shownFields, setShownFields] = useState<Record<string, boolean>>({});
+  const [passwordFocused, setPasswordFocused] = useState(false);
   const {
     register,
     handleSubmit,
@@ -215,6 +216,13 @@ function SetPasswordForm({ setupToken, onExpired }: SetPasswordFormProps) {
     (fieldErrors) => notifyAuthValidationError(fieldErrors, t),
   );
 
+  const passwordValue = watch('password');
+  const showPasswordChecklist = shouldShowPasswordChecklist({
+    focused: passwordFocused,
+    password: passwordValue,
+    showErrors: Boolean(errors.password),
+  });
+
   const refusedFields = fieldErrorsFrom(setPassword.error);
   const serverError =
     setPassword.isError && !SERVER_FIELDS.some((field) => refusedFields[field])
@@ -239,7 +247,19 @@ function SetPasswordForm({ setupToken, onExpired }: SetPasswordFormProps) {
               <label htmlFor={id} className="auth-label">
                 {t(labelKey)}
               </label>
-              <div className="auth-control">
+              <div
+                className="auth-control"
+                onFocus={name === 'password' ? () => setPasswordFocused(true) : undefined}
+                onBlur={
+                  name === 'password'
+                    ? (event) => {
+                        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                          setPasswordFocused(false);
+                        }
+                      }
+                    : undefined
+                }
+              >
                 <input
                   id={id}
                   type={isPassword && shown ? 'text' : type}
@@ -248,7 +268,9 @@ function SetPasswordForm({ setupToken, onExpired }: SetPasswordFormProps) {
                   aria-invalid={message ? 'true' : 'false'}
                   aria-describedby={joinDescribedBy(
                     message ? `${id}-error` : undefined,
-                    name === 'password' ? 'set-password-checklist' : undefined,
+                    name === 'password' && showPasswordChecklist
+                      ? 'set-password-checklist'
+                      : undefined,
                   )}
                   {...register(name)}
                 />
@@ -263,8 +285,9 @@ function SetPasswordForm({ setupToken, onExpired }: SetPasswordFormProps) {
               {name === 'password' && (
                 <PasswordPolicyChecklist
                   id="set-password-checklist"
-                  password={watch('password')}
+                  password={passwordValue}
                   showErrors={Boolean(errors.password)}
+                  visible={showPasswordChecklist}
                   labels={passwordChecklistLabels(t)}
                 />
               )}

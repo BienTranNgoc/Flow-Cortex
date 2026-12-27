@@ -86,23 +86,39 @@ test.describe('PR1-C23 — Auth Password Policy, Toast & A11y (Mocked UI/E2E)', 
     const checklist = page.locator('#register-password-checklist');
 
     await expect(passwordInput).toBeVisible();
+    // Hidden by default until the visitor focuses the password field or triggers validation.
+    await expect(checklist).toHaveCount(0);
+    await expect(passwordInput).not.toHaveAttribute('aria-describedby', /register-password-checklist/);
+    await expect(confirmInput).not.toHaveAttribute('aria-describedby', /register-password-checklist/);
+
+    await passwordInput.focus();
+    await expect(checklist).toBeVisible();
     await expect(checklist).not.toHaveAttribute('aria-live');
     await expect(passwordInput).toHaveAttribute('aria-describedby', 'register-password-checklist');
-    await expect(confirmInput).not.toHaveAttribute('aria-describedby', /register-password-checklist/);
 
     // Verify Chromium's real Accessibility Tree exposes screen-reader state for every criterion.
     await expect(checklist).toMatchAriaSnapshot(`
       - list "Password requirements":
-        - listitem: /At least 8 characters, max 72 UTF-8 bytes\\s*, Not yet met/
-        - listitem: /At least 1 uppercase letter \\(A–Z\\)\\s*, Not yet met/
-        - listitem: /At least 1 lowercase letter \\(a–z\\)\\s*, Not yet met/
-        - listitem: /At least 1 number \\(0–9\\)\\s*, Not yet met/
-        - listitem: /At least 1 special character \\(!@#\\$…\\)\\s*, Not yet met/
+        - listitem: /8\\+ chars\\s*, Not yet met/
+        - listitem: /Uppercase \\(A–Z\\)\\s*, Not yet met/
+        - listitem: /Lowercase \\(a–z\\)\\s*, Not yet met/
+        - listitem: /Number \\(0–9\\)\\s*, Not yet met/
+        - listitem: /Special char\\s*, Not yet met/
     `);
 
-    // 1. Empty submit -> single summary toast, zero API calls.
+    // 1. Empty submit -> single summary toast, zero API calls, and hover reveals close button.
     await page.getByRole('button', { name: 'Get started free →' }).click();
     await expectTopRightErrorToast(page, 'Please check the highlighted fields and try again.');
+    const summaryToast = page
+      .locator('[data-sonner-toast][data-type="error"]')
+      .filter({ hasText: 'Please check the highlighted fields and try again.' })
+      .first();
+    const closeButton = summaryToast.locator('[data-close-button="true"]');
+    await expect(closeButton).toHaveCSS('opacity', '0');
+    await summaryToast.hover();
+    await expect(closeButton).toHaveCSS('opacity', '1');
+    await closeButton.click();
+    await expect(summaryToast).toHaveCount(0);
     expect(registerBodies).toHaveLength(0);
 
     // 2. Vietnamese accented letter (NFC & NFD) and space must NOT satisfy the symbol criterion.
@@ -125,11 +141,11 @@ test.describe('PR1-C23 — Auth Password Policy, Toast & A11y (Mocked UI/E2E)', 
     }
     await expect(checklist).toMatchAriaSnapshot(`
       - list "Password requirements":
-        - listitem: /At least 8 characters, max 72 UTF-8 bytes\\s*, Met/
-        - listitem: /At least 1 uppercase letter \\(A–Z\\)\\s*, Met/
-        - listitem: /At least 1 lowercase letter \\(a–z\\)\\s*, Met/
-        - listitem: /At least 1 number \\(0–9\\)\\s*, Met/
-        - listitem: /At least 1 special character \\(!@#\\$…\\)\\s*, Missing requirement/
+        - listitem: /8\\+ chars\\s*, Met/
+        - listitem: /Uppercase \\(A–Z\\)\\s*, Met/
+        - listitem: /Lowercase \\(a–z\\)\\s*, Met/
+        - listitem: /Number \\(0–9\\)\\s*, Met/
+        - listitem: /Special char\\s*, Missing requirement/
     `);
     await expectTopRightErrorToast(
       page,
@@ -148,32 +164,37 @@ test.describe('PR1-C23 — Auth Password Policy, Toast & A11y (Mocked UI/E2E)', 
       'data-state',
       'invalid',
     );
+    await expect(checklist.locator('[data-criterion="length"]')).toContainText('≤ 72 UTF-8 bytes');
     const exact72Bytes = `Ab1!${'ế'.repeat(22)}xy`;
     await passwordInput.fill(exact72Bytes);
-    await confirmInput.fill(exact72Bytes);
     await expect(checklist).toMatchAriaSnapshot(`
       - list "Password requirements":
-        - listitem: /At least 8 characters, max 72 UTF-8 bytes\\s*, Met/
-        - listitem: /At least 1 uppercase letter \\(A–Z\\)\\s*, Met/
-        - listitem: /At least 1 lowercase letter \\(a–z\\)\\s*, Met/
-        - listitem: /At least 1 number \\(0–9\\)\\s*, Met/
-        - listitem: /At least 1 special character \\(!@#\\$…\\)\\s*, Met/
+        - listitem: /8\\+ chars\\s*, Met/
+        - listitem: /Uppercase \\(A–Z\\)\\s*, Met/
+        - listitem: /Lowercase \\(a–z\\)\\s*, Met/
+        - listitem: /Number \\(0–9\\)\\s*, Met/
+        - listitem: /Special char\\s*, Met/
     `);
+
+    // Blurring once all 5 criteria pass collapses the checklist cleanly.
+    await confirmInput.fill(exact72Bytes);
+    await expect(checklist).toHaveCount(0);
 
     // 4. Valid strong password submits and surfaces server refusal toast.
     await page.getByRole('button', { name: 'Get started free →' }).click();
     expect(registerBodies).toHaveLength(1);
     await expectTopRightErrorToast(page, 'Self-registration is not available');
 
-    // 5. Switch to Vietnamese and verify localized checklist & ARIA tree.
+    // 5. Switch to Vietnamese, focus password again and verify localized checklist & ARIA tree.
     await page.getByRole('button', { name: /^VI/ }).click();
+    await passwordInput.focus();
     await expect(checklist).toMatchAriaSnapshot(`
       - list "Yêu cầu mật khẩu":
-        - listitem: /Tối thiểu 8 ký tự, tối đa 72 byte UTF-8\\s*, Đã đạt/
-        - listitem: /Ít nhất 1 chữ hoa \\(A–Z\\)\\s*, Đã đạt/
-        - listitem: /Ít nhất 1 chữ thường \\(a–z\\)\\s*, Đã đạt/
-        - listitem: /Ít nhất 1 chữ số \\(0–9\\)\\s*, Đã đạt/
-        - listitem: /Ít nhất 1 ký tự đặc biệt \\(!@#\\$…\\)\\s*, Đã đạt/
+        - listitem: /8\\+ ký tự\\s*, Đã đạt/
+        - listitem: /Chữ hoa \\(A–Z\\)\\s*, Đã đạt/
+        - listitem: /Chữ thường \\(a–z\\)\\s*, Đã đạt/
+        - listitem: /Số \\(0–9\\)\\s*, Đã đạt/
+        - listitem: /Ký tự đặc biệt\\s*, Đã đạt/
     `);
 
     expect(diag.pageErrors).toEqual([]);
@@ -267,6 +288,8 @@ test.describe('PR1-C23 — Auth Password Policy, Toast & A11y (Mocked UI/E2E)', 
     const passwordInput = page.locator('#set-password-password');
     const confirmInput = page.locator('#set-password-confirmPassword');
     await expect(passwordInput).toBeVisible();
+    await expect(page.locator('#set-password-checklist')).toHaveCount(0);
+    await passwordInput.focus();
     await expect(passwordInput).toHaveAttribute('aria-describedby', 'set-password-checklist');
     await expect(confirmInput).not.toHaveAttribute('aria-describedby', /set-password-checklist/);
 
@@ -349,6 +372,8 @@ test.describe('PR1-C23 — Auth Password Policy, Toast & A11y (Mocked UI/E2E)', 
     const passwordInput = page.locator('#reset-password-password');
     const confirmInput = page.locator('#reset-password-confirmPassword');
     await expect(passwordInput).toBeVisible();
+    await expect(page.locator('#reset-password-checklist')).toHaveCount(0);
+    await passwordInput.focus();
     await expect(passwordInput).toHaveAttribute('aria-describedby', 'reset-password-checklist');
     await expect(confirmInput).not.toHaveAttribute('aria-describedby', /reset-password-checklist/);
 
@@ -520,14 +545,16 @@ test.describe('PR1-C23 — Auth Password Policy, Toast & A11y (Mocked UI/E2E)', 
 
     const passwordInput = page.locator('#new-user-password');
     const checklist = page.locator('#new-user-password-checklist');
+    await expect(checklist).toHaveCount(0);
+    await passwordInput.focus();
     await expect(passwordInput).toHaveAttribute('aria-describedby', 'new-user-password-checklist');
     await expect(checklist).toMatchAriaSnapshot(`
       - list "Password requirements":
-        - listitem: /At least 8 characters, max 72 UTF-8 bytes\\s*, Not yet met/
-        - listitem: /At least 1 uppercase letter \\(A–Z\\)\\s*, Not yet met/
-        - listitem: /At least 1 lowercase letter \\(a–z\\)\\s*, Not yet met/
-        - listitem: /At least 1 number \\(0–9\\)\\s*, Not yet met/
-        - listitem: /At least 1 special character \\(!@#\\$…\\)\\s*, Not yet met/
+        - listitem: /8\\+ chars\\s*, Not yet met/
+        - listitem: /Uppercase \\(A–Z\\)\\s*, Not yet met/
+        - listitem: /Lowercase \\(a–z\\)\\s*, Not yet met/
+        - listitem: /Number \\(0–9\\)\\s*, Not yet met/
+        - listitem: /Special char\\s*, Not yet met/
     `);
 
     await page.locator('#new-user-email').fill('new@flowcortex.dev');
@@ -548,11 +575,11 @@ test.describe('PR1-C23 — Auth Password Policy, Toast & A11y (Mocked UI/E2E)', 
     await passwordInput.fill('MemberPass1!');
     await expect(checklist).toMatchAriaSnapshot(`
       - list "Password requirements":
-        - listitem: /At least 8 characters, max 72 UTF-8 bytes\\s*, Met/
-        - listitem: /At least 1 uppercase letter \\(A–Z\\)\\s*, Met/
-        - listitem: /At least 1 lowercase letter \\(a–z\\)\\s*, Met/
-        - listitem: /At least 1 number \\(0–9\\)\\s*, Met/
-        - listitem: /At least 1 special character \\(!@#\\$…\\)\\s*, Met/
+        - listitem: /8\\+ chars\\s*, Met/
+        - listitem: /Uppercase \\(A–Z\\)\\s*, Met/
+        - listitem: /Lowercase \\(a–z\\)\\s*, Met/
+        - listitem: /Number \\(0–9\\)\\s*, Met/
+        - listitem: /Special char\\s*, Met/
     `);
 
     await page.getByRole('button', { name: 'Create user' }).click();
@@ -567,13 +594,14 @@ test.describe('PR1-C23 — Auth Password Policy, Toast & A11y (Mocked UI/E2E)', 
     // Verify Vietnamese checklist wording on Admin Create User as well.
     await page.getByRole('button', { name: /^VI/ }).click();
     await page.getByRole('button', { name: 'Thêm người dùng' }).click();
+    await page.locator('#new-user-password').focus();
     await expect(page.locator('#new-user-password-checklist')).toMatchAriaSnapshot(`
       - list "Yêu cầu mật khẩu":
-        - listitem: /Tối thiểu 8 ký tự, tối đa 72 byte UTF-8\\s*, Chưa đạt/
-        - listitem: /Ít nhất 1 chữ hoa \\(A–Z\\)\\s*, Chưa đạt/
-        - listitem: /Ít nhất 1 chữ thường \\(a–z\\)\\s*, Chưa đạt/
-        - listitem: /Ít nhất 1 chữ số \\(0–9\\)\\s*, Chưa đạt/
-        - listitem: /Ít nhất 1 ký tự đặc biệt \\(!@#\\$…\\)\\s*, Chưa đạt/
+        - listitem: /8\\+ ký tự\\s*, Chưa đạt/
+        - listitem: /Chữ hoa \\(A–Z\\)\\s*, Chưa đạt/
+        - listitem: /Chữ thường \\(a–z\\)\\s*, Chưa đạt/
+        - listitem: /Số \\(0–9\\)\\s*, Chưa đạt/
+        - listitem: /Ký tự đặc biệt\\s*, Chưa đạt/
     `);
 
     expect(diag.pageErrors).toEqual([]);

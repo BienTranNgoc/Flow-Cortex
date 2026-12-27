@@ -1,4 +1,4 @@
-import { PasswordPolicyChecklist, toast } from '@flow-cortex/ui-kit';
+import { PasswordPolicyChecklist, shouldShowPasswordChecklist, toast } from '@flow-cortex/ui-kit';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -118,6 +118,7 @@ function ResetPasswordForm({ token, onLinkInvalid }: Readonly<ResetPasswordFormP
   const reset = useResetPasswordMutation();
   const [shownFields, setShownFields] = useState<Record<string, boolean>>({});
   const [focused, setFocused] = useState<'password' | null>(null);
+  const [passwordFocused, setPasswordFocused] = useState(false);
   const [editedSinceSubmit, setEditedSinceSubmit] = useState(false);
   const passwordEditVersion = useRef(0);
   const {
@@ -182,6 +183,13 @@ function ResetPasswordForm({ token, onLinkInvalid }: Readonly<ResetPasswordFormP
     (fieldErrors) => notifyAuthValidationError(fieldErrors, t),
   );
 
+  const passwordValue = watch('password');
+  const showPasswordChecklist = shouldShowPasswordChecklist({
+    focused: passwordFocused,
+    password: passwordValue,
+    showErrors: Boolean(errors.password),
+  });
+
   const serverError =
     reset.isError && !fieldErrorsFrom(reset.error).password
       ? (resetWaitMessage(reset.error, t) ?? failureMessage(reset, t, 'auth.reset.password.failed'))
@@ -210,7 +218,19 @@ function ResetPasswordForm({ token, onLinkInvalid }: Readonly<ResetPasswordFormP
               <label htmlFor={id} className="auth-label">
                 {t(labelKey)}
               </label>
-              <div className="auth-control">
+              <div
+                className="auth-control"
+                onFocus={name === 'password' ? () => setPasswordFocused(true) : undefined}
+                onBlur={
+                  name === 'password'
+                    ? (event) => {
+                        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                          setPasswordFocused(false);
+                        }
+                      }
+                    : undefined
+                }
+              >
                 <input
                   id={id}
                   type={shown ? 'text' : 'password'}
@@ -220,7 +240,9 @@ function ResetPasswordForm({ token, onLinkInvalid }: Readonly<ResetPasswordFormP
                   aria-invalid={message ? 'true' : 'false'}
                   aria-describedby={joinDescribedBy(
                     message ? `${id}-error` : undefined,
-                    name === 'password' ? 'reset-password-checklist' : undefined,
+                    name === 'password' && showPasswordChecklist
+                      ? 'reset-password-checklist'
+                      : undefined,
                   )}
                   {...field}
                   onFocus={() => setFocused('password')}
@@ -238,8 +260,9 @@ function ResetPasswordForm({ token, onLinkInvalid }: Readonly<ResetPasswordFormP
               {name === 'password' && (
                 <PasswordPolicyChecklist
                   id="reset-password-checklist"
-                  password={watch('password')}
+                  password={passwordValue}
                   showErrors={Boolean(errors.password)}
+                  visible={showPasswordChecklist}
                   labels={passwordChecklistLabels(t)}
                 />
               )}

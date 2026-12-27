@@ -1,4 +1,4 @@
-import { PasswordPolicyChecklist } from '@flow-cortex/ui-kit';
+import { PasswordPolicyChecklist, shouldShowPasswordChecklist } from '@flow-cortex/ui-kit';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState, type ReactNode } from 'react';
 import { useForm, type FieldErrors, type UseFormRegister } from 'react-hook-form';
@@ -46,10 +46,11 @@ interface FieldProps {
   /** Which way the card mascot turns while this field has focus. */
   focusAs?: Focused;
   onFocused: (focused: Focused) => void;
+  onFocusWithinChange?: ((focused: boolean) => void) | undefined;
   onEdited: () => void;
   register: UseFormRegister<RegisterFormValues>;
   errors: FieldErrors<RegisterFormValues>;
-  describedById?: string;
+  describedById?: string | undefined;
   children?: ReactNode;
 }
 
@@ -59,6 +60,7 @@ function Field({
   autoComplete,
   focusAs = null,
   onFocused,
+  onFocusWithinChange,
   onEdited,
   register,
   errors,
@@ -78,7 +80,19 @@ function Field({
       <label htmlFor={id} className="auth-label">
         {t(`auth.register.${name}Label`)}
       </label>
-      <div className="auth-control">
+      <div
+        className="auth-control"
+        onFocus={onFocusWithinChange ? () => onFocusWithinChange(true) : undefined}
+        onBlur={
+          onFocusWithinChange
+            ? (event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                  onFocusWithinChange(false);
+                }
+              }
+            : undefined
+        }
+      >
         <input
           id={id}
           type={isPassword && shown ? 'text' : type}
@@ -118,6 +132,7 @@ export function RegisterPage() {
   const registerMutation = useRegisterMutation();
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [focused, setFocused] = useState<Focused>(null);
+  const [passwordFocused, setPasswordFocused] = useState(false);
   const [editedSinceSubmit, setEditedSinceSubmit] = useState(false);
   const {
     register,
@@ -216,6 +231,13 @@ export function RegisterPage() {
     onEdited: () => setEditedSinceSubmit(true),
   };
 
+  const passwordValue = watch('password');
+  const showPasswordChecklist = shouldShowPasswordChecklist({
+    focused: passwordFocused,
+    password: passwordValue,
+    showErrors: Boolean(errors.password),
+  });
+
   const buttonLabel = (() => {
     if (registerMutation.isSuccess) return t('auth.register.succeeded');
     if (isPending) return t('auth.register.submitting');
@@ -248,13 +270,15 @@ export function RegisterPage() {
           type="password"
           autoComplete="new-password"
           focusAs="password"
-          describedById="register-password-checklist"
+          describedById={showPasswordChecklist ? 'register-password-checklist' : undefined}
+          onFocusWithinChange={setPasswordFocused}
           {...fieldProps}
         >
           <PasswordPolicyChecklist
             id="register-password-checklist"
-            password={watch('password')}
+            password={passwordValue}
             showErrors={Boolean(errors.password)}
+            visible={showPasswordChecklist}
             labels={passwordChecklistLabels(t)}
           />
         </Field>

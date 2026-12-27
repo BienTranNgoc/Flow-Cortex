@@ -115,8 +115,12 @@ describe('ResetPasswordPage', () => {
 
     const passwordInput = await screen.findByLabelText('New password');
     const confirmInput = screen.getByLabelText('Confirm password');
-    expect(passwordInput).toHaveAttribute('aria-describedby', 'reset-password-checklist');
+    expect(screen.queryByRole('list', { name: 'Password requirements' })).not.toBeInTheDocument();
+    expect(passwordInput).not.toHaveAttribute('aria-describedby');
     expect(confirmInput).not.toHaveAttribute('aria-describedby', 'reset-password-checklist');
+
+    await user.click(passwordInput);
+    expect(passwordInput).toHaveAttribute('aria-describedby', 'reset-password-checklist');
 
     await choose(user, 'password123', 'password123');
 

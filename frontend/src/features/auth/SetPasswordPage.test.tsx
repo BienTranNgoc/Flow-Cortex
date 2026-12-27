@@ -114,8 +114,12 @@ describe('SetPasswordPage', () => {
 
     const passwordInput = screen.getByLabelText('New password');
     const confirmInput = screen.getByLabelText('Confirm password');
-    expect(passwordInput).toHaveAttribute('aria-describedby', 'set-password-checklist');
+    expect(screen.queryByRole('list', { name: 'Password requirements' })).not.toBeInTheDocument();
+    expect(passwordInput).not.toHaveAttribute('aria-describedby');
     expect(confirmInput).not.toHaveAttribute('aria-describedby', 'set-password-checklist');
+
+    await user.click(passwordInput);
+    expect(passwordInput).toHaveAttribute('aria-describedby', 'set-password-checklist');
 
     await fill(user, { password: 'password123' });
 

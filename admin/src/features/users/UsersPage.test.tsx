@@ -307,9 +307,15 @@ describe('UsersPage', () => {
       await user.click(screen.getByRole('button', { name: 'Add user' }));
       const form = screen.getByRole('form', { name: 'Add user' });
       const passwordInput = within(form).getByLabelText('Password');
+      expect(
+        within(form).queryByRole('list', { name: 'Password requirements' }),
+      ).not.toBeInTheDocument();
+      expect(passwordInput).not.toHaveAttribute('aria-describedby');
+
+      await user.click(passwordInput);
       const checklist = within(form).getByRole('list', { name: 'Password requirements' });
       expect(passwordInput).toHaveAttribute('aria-describedby', 'new-user-password-checklist');
-      expect(checklist).toHaveTextContent('At least 8 characters, max 72 UTF-8 bytes');
+      expect(checklist).toHaveTextContent('8+ chars');
       expect(checklist.querySelector('[data-criterion="special"]')).toHaveAttribute(
         'data-state',
         'idle',
@@ -332,22 +338,20 @@ describe('UsersPage', () => {
         'aria-describedby',
         'new-user-password-error new-user-password-checklist',
       );
-      expect(checklist.querySelector('[data-criterion="special"]')).toHaveAttribute(
-        'data-state',
-        'invalid',
-      );
-      expect(checklist.querySelector('[data-criterion="special"]')).toHaveTextContent(
-        'Missing requirement',
-      );
+      const invalidSpecial = within(form)
+        .getByRole('list', { name: 'Password requirements' })
+        .querySelector('[data-criterion="special"]');
+      expect(invalidSpecial).toHaveAttribute('data-state', 'invalid');
+      expect(invalidSpecial).toHaveTextContent('Missing requirement');
       expect(calls.some((call) => call.method === 'POST')).toBe(false);
 
       await user.clear(passwordInput);
       await user.type(passwordInput, 'MemberPass1!');
-      expect(checklist.querySelector('[data-criterion="special"]')).toHaveAttribute(
-        'data-state',
-        'met',
-      );
-      expect(checklist.querySelector('[data-criterion="special"]')).toHaveTextContent('Met');
+      const metSpecial = within(form)
+        .getByRole('list', { name: 'Password requirements' })
+        .querySelector('[data-criterion="special"]');
+      expect(metSpecial).toHaveAttribute('data-state', 'met');
+      expect(metSpecial).toHaveTextContent('Met');
       await user.click(within(form).getByRole('button', { name: 'Create user' }));
 
       await waitFor(() => expect(calls.some((call) => call.method === 'POST')).toBe(true));
@@ -377,7 +381,6 @@ describe('UsersPage', () => {
       await user.click(screen.getByRole('button', { name: 'Add user' }));
       const form = screen.getByRole('form', { name: 'Add user' });
       const passwordInput = within(form).getByLabelText('Password');
-      const checklist = within(form).getByRole('list', { name: 'Password requirements' });
       const submitButton = within(form).getByRole('button', { name: 'Create user' });
 
       await user.type(within(form).getByLabelText('Email'), 'new@flowcortex.dev');
@@ -438,10 +441,11 @@ describe('UsersPage', () => {
         'aria-describedby',
         'new-user-password-error new-user-password-checklist',
       );
-      expect(checklist.querySelector('[data-criterion="special"]')).toHaveAttribute(
-        'data-state',
-        'invalid',
-      );
+      expect(
+        within(form)
+          .getByRole('list', { name: 'Password requirements' })
+          .querySelector('[data-criterion="special"]'),
+      ).toHaveAttribute('data-state', 'invalid');
     });
 
     it('ignores stale server password error when password is edited before response while keeping email error', async () => {
@@ -462,7 +466,6 @@ describe('UsersPage', () => {
       await user.click(screen.getByRole('button', { name: 'Add user' }));
       const form = screen.getByRole('form', { name: 'Add user' });
       const passwordInput = within(form).getByLabelText('Password');
-      const checklist = within(form).getByRole('list', { name: 'Password requirements' });
       const submitButton = within(form).getByRole('button', { name: 'Create user' });
 
       await user.type(within(form).getByLabelText('Email'), 'new@flowcortex.dev');
@@ -496,10 +499,11 @@ describe('UsersPage', () => {
       );
       expect(passwordInput).toHaveAttribute('aria-invalid', 'false');
       expect(passwordInput).toHaveAttribute('aria-describedby', 'new-user-password-checklist');
-      expect(checklist.querySelector('[data-criterion="special"]')).toHaveAttribute(
-        'data-state',
-        'met',
-      );
+      expect(
+        within(form)
+          .getByRole('list', { name: 'Password requirements' })
+          .querySelector('[data-criterion="special"]'),
+      ).toHaveAttribute('data-state', 'met');
     });
   });
 
