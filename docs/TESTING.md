@@ -8,6 +8,22 @@
 - **Hợp đồng và smoke test** chạy qua [CI contracts](../.github/workflows/contracts-ci.yml) và [Compose smoke](../.github/workflows/compose-smoke.yml). Xem [thiết lập cục bộ](../LOCAL_SETUP.md) khi cần dịch vụ thật.
 - **Bộ E2E / API / tải cục bộ (local-only, không chạy trong CI):** nằm tại [local-e2e](../local-e2e/README.md) (Playwright UI/E2E, Postman/Newman, Grafana k6); yêu cầu cấu hình thông tin đăng nhập qua biến môi trường.
 
+## Chọn tầng kiểm thử backend
+
+Chọn tầng nhẹ nhất có thể quan sát hành vi cần kiểm chứng. Ví dụ, kiểm tra JSON lỗi và kiểm tra quyền truy cập trên cùng một endpoint có thể cần hai tầng khác nhau.
+
+| Hành vi | Cách kiểm tra |
+|---|---|
+| Quy tắc nghiệp vụ, validator, mapper | JUnit thuần, ưu tiên khởi tạo trực tiếp |
+| Routing, validation, JSON, mã HTTP | [MockMvc standaloneSetup](../backend/modules/billing/src/test/java/com/flowcortex/billing/catalog/CatalogueControllerWebTest.java), gắn advice khi kiểm tra ánh xạ lỗi |
+| Phân quyền, filter, interceptor | `@WebMvcTest` với cấu hình liên quan hoặc `@SpringBootTest` khi cần cả chuỗi xử lý |
+| Truy vấn, migration, khóa dữ liệu | `@DataJpaTest` với PostgreSQL và các migration liên quan |
+| Luồng xuyên mô-đun, giao dịch, hàng đợi | `@SpringBootTest` với [AbstractPostgresBootTest](../backend/boot/app/src/test/java/com/flowcortex/AbstractPostgresBootTest.java) hoặc lớp nền của tính năng |
+
+Tái sử dụng Spring context và container trong cùng JVM khi cấu hình tương đương. Dùng dữ liệu riêng cho từng ca, dọn trạng thái dùng chung và kiểm tra cả tác vụ nền nằm ngoài phạm vi rollback. Dùng `@DirtiesContext` khi cần context mới hoặc không thể cô lập bằng cách dọn có chọn lọc. Khi thay đổi cách cô lập, chạy riêng, chạy cùng bộ test và đổi thứ tự chạy.
+
+Khi đọc JaCoCo, kiểm tra nguồn dữ liệu từng project, phiên bản mã, suite và shard. Lượt chạy lọc thiếu dữ liệu để kết luận toàn bộ project đạt ngưỡng. Mục tiêu là 90% LINE cho từng project. Đối chiếu ngưỡng đang áp dụng trong Gradle theo [quy tắc kiểm thử backend](../agent-kit/rules/backend-testing.md).
+
 ## Quản lý ca kiểm thử
 
 Unit test kiểm tra quy tắc riêng lẻ. Component test kiểm tra biểu mẫu và phản hồi giao diện. Integration test kiểm tra các thành phần phối hợp như API, DB và RabbitMQ. End-to-end kiểm tra hành trình hoàn chỉnh trong môi trường phù hợp. Test thực thi nằm cùng thành phần triển khai. Dùng fixture trong suite tương ứng và dữ liệu giả lập cho thông tin cá nhân.
