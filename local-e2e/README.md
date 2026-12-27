@@ -99,11 +99,12 @@ export E2E_ADMIN_TOTP_SECRET="<totp-base32-secret>"
 # Chạy toàn bộ bộ test Playwright (headless)
 npm test
 
-# Hoặc chạy riêng luồng nghiệp vụ chính (--headed khi demo) / smoke / full UI audit / cv-check
+# Hoặc chạy riêng luồng nghiệp vụ chính (--headed khi demo) / smoke / full UI audit / cv-check / auth password policy & a11y
 npx playwright test tests/business-flows.spec.ts --headed
 npx playwright test tests/ui-smoke.spec.ts
 npx playwright test tests/full-ui-audit.spec.ts
 npx playwright test tests/cv-check-jd-pdf.spec.ts
+npx playwright test tests/auth-password-policy-e2e.spec.ts
 
 # Smoke test Production: bị bỏ qua nếu không khai báo PROD_BASE_URL
 PROD_BASE_URL="https://<production-host>" PROD_PASSWORD="<member-password>" npx playwright test tests/prod-smoke.spec.ts
