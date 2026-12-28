@@ -87,7 +87,6 @@ export function PhoneVerificationStatusPage() {
   return (
     <div>
       <PageHeading
-        eyebrow={t('phoneVerification.eyebrow')}
         title={t('phoneVerification.title')}
         description={t('phoneVerification.description')}
       />

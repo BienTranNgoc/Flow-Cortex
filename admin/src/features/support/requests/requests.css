@@ -214,7 +214,7 @@
   display: none;
 }
 
-.request-fact-assignee dd {
+.request-facts .request-fact-assignee dd {
   align-items: flex-start;
   flex-direction: column;
 }

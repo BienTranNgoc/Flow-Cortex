@@ -1,5 +1,4 @@
 {
-  "eyebrow": "Quản trị",
   "title": "Cài đặt",
   "description": "Các công tắc và giới hạn có hiệu lực từ yêu cầu kế tiếp, không cần khởi động lại.",
   "readOnly": "Bạn chỉ xem được các cài đặt này, không thể thay đổi.",
@@ -13,7 +12,7 @@
   "saveFailed": "Không lưu được. Vui lòng thử lại.",
   "reset": "Đặt lại về giá trị cấu hình",
   "integerRange": "Nhập một số nguyên từ {{min}} đến {{max}}.",
-  "bounds": "Từ {{min}} đến {{max}}",
+  "bounds": "Từ {{min}} đến {{max}}.",
   "changedBy": "{{email}} đã thay đổi lúc {{at}}",
   "changedAt": "Đã thay đổi lúc {{at}}",
   "vetoedNote": "Đang bị tắt bởi cấu hình máy chủ; giá trị đã lưu sẽ có hiệu lực khi cấu hình được gỡ.",
@@ -51,8 +50,6 @@
   },
   "source": {
     "STORED": "Do quản trị viên đặt",
-    "CONFIGURED": "Từ cấu hình máy chủ",
-    "DEFAULT": "Mặc định",
     "VETOED": "Bị tắt bởi cấu hình máy chủ",
     "DEGRADED": "Kho cài đặt không khả dụng"
   },
@@ -77,39 +74,39 @@
       "editor": {
         "project_max_versions": {
           "label": "Số phiên bản giữ cho mỗi dự án",
-          "help": "Các phiên bản cũ vượt quá số này bị xoá khi lưu dự án. Từ 1 đến 200."
+          "help": "Các phiên bản cũ vượt quá số này bị xoá khi lưu dự án."
         },
         "project_max_bytes": {
           "label": "Dung lượng tối đa của tài liệu dự án (byte)",
-          "help": "Trình dựng từ chối lưu tài liệu dự án lớn hơn mức này. Từ 100000 đến 10000000 byte."
+          "help": "Trình dựng từ chối lưu tài liệu dự án lớn hơn mức này."
         },
         "batch_max_items": {
           "label": "Số cảnh mỗi lần tạo hàng loạt",
-          "help": "Trình dựng từ chối lần tạo hàng loạt hoặc tách cảnh bằng AI có nhiều cảnh hơn mức này. Từ 1 đến 12."
+          "help": "Trình dựng từ chối lần tạo hàng loạt hoặc tách cảnh bằng AI có nhiều cảnh hơn mức này."
         },
         "take_check_daily_max": {
           "label": "Số lượt kiểm lại mỗi người mỗi ngày",
-          "help": "Thành viên đã dùng hết số lượt kiểm lại này trong ngày sẽ bị từ chối đến ngày hôm sau (giờ Việt Nam). Từ 1 đến 200."
+          "help": "Thành viên đã dùng hết số lượt kiểm lại này trong ngày sẽ bị từ chối đến ngày hôm sau (giờ Việt Nam)."
         },
         "stems_max_duration_sec": {
           "label": "Độ dài tối đa của đoạn tách giọng và nhạc (giây)",
-          "help": "Trình dựng từ chối tách giọng và nhạc khỏi đoạn dài hơn mức này. Từ 60 đến 3600 giây."
+          "help": "Trình dựng từ chối tách giọng và nhạc khỏi đoạn dài hơn mức này."
         },
         "speakers_max_duration_sec": {
           "label": "Độ dài tối đa của đoạn tách người nói (giây)",
-          "help": "Trình dựng từ chối tách người nói trong đoạn dài hơn mức này. Từ 60 đến 1800 giây."
+          "help": "Trình dựng từ chối tách người nói trong đoạn dài hơn mức này."
         },
         "derive_max_duration_sec": {
           "label": "Độ dài tối đa của nguồn để tạo bản phái sinh (giây)",
-          "help": "Trình dựng từ chối tạo đoạn mới từ nguồn dài hơn mức này. Từ 10 đến 3600 giây."
+          "help": "Trình dựng từ chối tạo đoạn mới từ nguồn dài hơn mức này."
         },
         "beats_max_duration_sec": {
           "label": "Độ dài tối đa của đoạn phân tích nhịp (giây)",
-          "help": "Trình dựng từ chối phân tích nhịp của đoạn dài hơn mức này. Từ 30 đến 1200 giây."
+          "help": "Trình dựng từ chối phân tích nhịp của đoạn dài hơn mức này."
         },
         "audio_tools_max_duration_sec": {
           "label": "Độ dài tối đa của track cho công cụ âm thanh (giây)",
-          "help": "Trình dựng từ chối trích âm thanh của track dài hơn mức này. Từ 60 đến 14400 giây."
+          "help": "Trình dựng từ chối trích âm thanh của track dài hơn mức này."
         }
       }
     },
@@ -121,7 +118,7 @@
         },
         "grace_period_days": {
           "label": "Số ngày để thành viên đổi ý",
-          "help": "Thành viên có thể huỷ yêu cầu cho đến hết số ngày này kể từ lúc gửi. Mỗi yêu cầu giữ thời hạn đang áp dụng lúc gửi. Từ 1 đến 365 ngày."
+          "help": "Thành viên có thể huỷ yêu cầu cho đến hết số ngày này kể từ lúc gửi. Mỗi yêu cầu giữ thời hạn đang áp dụng lúc gửi."
         }
       },
       "pw_reset": {
@@ -175,7 +172,7 @@
         },
         "resolved_days": {
           "label": "Số ngày trước khi đóng yêu cầu đã giải quyết",
-          "help": "Tính từ lần đầu thành viên mở yêu cầu đã giải quyết. Từ 1 đến 90 ngày."
+          "help": "Tính từ lần đầu thành viên mở yêu cầu đã giải quyết."
         }
       },
       "reply_mail": {
@@ -185,7 +182,7 @@
         },
         "window_minutes": {
           "label": "Số phút gộp các trả lời vào một email",
-          "help": "Các trả lời gửi trong khoảng này đến thành viên trong một email. 0 là gửi ngay; tối đa 1440 phút."
+          "help": "Các trả lời gửi trong khoảng này đến thành viên trong một email. 0 là gửi ngay."
         }
       },
       "retention": {
@@ -195,7 +192,7 @@
         },
         "closed_request_months": {
           "label": "Số tháng lưu yêu cầu đã đóng",
-          "help": "Tính từ hoạt động cuối của yêu cầu. Từ 6 đến 120 tháng."
+          "help": "Tính từ hoạt động cuối của yêu cầu."
         }
       },
       "sla": {
@@ -207,19 +204,19 @@
         },
         "new_hours": {
           "label": "Số giờ trước khi yêu cầu mới quá hạn",
-          "help": "Tính từ hoạt động cuối của yêu cầu. Từ 1 đến 720 giờ. Mốc cảnh báo bằng hoặc cao hơn giới hạn này thì không có mức \"sắp quá hạn\"."
+          "help": "Tính từ hoạt động cuối của yêu cầu. Mốc cảnh báo bằng hoặc cao hơn giới hạn này thì không có mức \"sắp quá hạn\"."
         },
         "new_warn_hours": {
           "label": "Số giờ trước khi yêu cầu mới sắp quá hạn",
-          "help": "Tính từ hoạt động cuối của yêu cầu. Từ 1 đến 720 giờ. Bằng hoặc cao hơn giới hạn thì không bao giờ hiện \"sắp quá hạn\"."
+          "help": "Tính từ hoạt động cuối của yêu cầu. Bằng hoặc cao hơn giới hạn thì không bao giờ hiện \"sắp quá hạn\"."
         },
         "in_progress_days": {
           "label": "Số ngày trước khi yêu cầu đang xử lý quá hạn",
-          "help": "Tính từ hoạt động cuối của yêu cầu. Từ 1 đến 90 ngày. Mốc cảnh báo bằng hoặc cao hơn giới hạn này thì không có mức \"sắp quá hạn\"."
+          "help": "Tính từ hoạt động cuối của yêu cầu. Mốc cảnh báo bằng hoặc cao hơn giới hạn này thì không có mức \"sắp quá hạn\"."
         },
         "in_progress_warn_days": {
           "label": "Số ngày trước khi yêu cầu đang xử lý sắp quá hạn",
-          "help": "Tính từ hoạt động cuối của yêu cầu. Từ 1 đến 90 ngày. Bằng hoặc cao hơn giới hạn thì không bao giờ hiện \"sắp quá hạn\"."
+          "help": "Tính từ hoạt động cuối của yêu cầu. Bằng hoặc cao hơn giới hạn thì không bao giờ hiện \"sắp quá hạn\"."
         }
       }
     }

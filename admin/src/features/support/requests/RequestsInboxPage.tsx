@@ -151,7 +151,6 @@ export function RequestsInboxPage() {
     <main>
       <div className="cortex-admin-page-heading">
         <div>
-          <p className="cortex-admin-eyebrow">{t('support.requests.eyebrow')}</p>
           <h1>{t('support.requests.inboxTitle')}</h1>
           <p className="cortex-admin-page-description">{t('support.requests.description')}</p>
         </div>

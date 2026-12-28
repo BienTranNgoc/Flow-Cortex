@@ -210,7 +210,7 @@ Every signed-in page shows the same three states for its primary data, built fro
 
 ## Layout
 
-Pages stay free of horizontal scroll at 375, 768 and 1280px. Vertical and horizontal rhythm follows the `--sp-1..7` scale (4, 8, 12, 16, 24, 32, 48px). Controls (inputs, the search field, buttons, icon buttons and topbar pills) are `control-h` tall (36px on desktop; compact buttons use `control-h-sm` at 32px), and both scale to `hit-min` (44px) alongside `--fs-input` (`--fs-base`, 16px) on `(any-pointer: coarse)` or below 1024px. Sidebar entries stay `hit-min` everywhere, collapsing cleanly into centered 44×44px buttons in the 72px rail without vertical shift. Adjacent controls keep at least 8px apart.
+Pages stay free of horizontal scroll at 375, 768 and 1280px. Vertical and horizontal rhythm follows the `--sp-1..7` scale (4, 8, 12, 16, 24, 32, 48px). Controls (inputs, the search field, buttons, icon buttons and topbar pills) are `control-h` tall (36px on desktop; compact buttons use `control-h-sm` at 32px), and both scale to `hit-min` (44px) alongside `--fs-input` (`--fs-base`, 16px) on `(any-pointer: coarse)` or below 1024px. Sidebar entries stay `hit-min` everywhere, collapsing cleanly into centered 44×44px buttons in the 72px rail without vertical shift. The VI | EN toggle sits in the topbar from 1024px and in the account menu below that, never in both. Cards leave out a figure that is empty or zero. Adjacent controls keep at least 8px apart.
 
 ## Z-Index Scale
 
@@ -356,7 +356,7 @@ Legacy `ConfirmDialog` remains exported from `@flow-cortex/ui-kit` until UI-2..U
 
 ### Sections
 
-- Menu: the sidebar holds at most seven entries: Home, Explore, Chat, My space, Community, Settings and Docs. A new member page joins a section instead of adding an entry; every page keeps its own address, and the entry stays current on all addresses below its pages.
+- Menu: the sidebar holds at most seven entries: Home, the assistant, Explore, My space, Community, Settings and Docs. A new member page joins a section instead of adding an entry; every page keeps its own address, and the entry stays current on all addresses below its pages.
 - My space: Workflows, Library, Entities, Runs and Trash share a `page-tabs` row above the page heading, which wraps on a phone and stays when a page fails; a tab carries the name of the page it opens. Detail pages show their breadcrumb instead of the tabs.
 - Settings: Profile, Integrations, Billing, Notifications and Wording memory share a menu: a `page-tabs` row above the page, and from 1760px, where four plan cards still fit beside it, a 12rem column at its left whose current entry is `primary` on `primary-soft`. Its pages keep their own widths but share one left edge.
 ### Chat
@@ -366,7 +366,7 @@ Legacy `ConfirmDialog` remains exported from `@flow-cortex/ui-kit` until UI-2..U
 
 ### Home
 
-- Hero: centred layout with `NodiAvatar`, personalized greeting (`33px` from 768px, `24px` below), lede, and a `795px` central stage. When `chat` is enabled, a flat segmented `Agents | Tools` pill switch (`primary` sliding fill, `transform` only) toggles between the embedded chat `Composer` (creates a conversation and navigates to `/chat/:id`) and the `Tools` panel (`paper-2`, `card-edge`, roving-tabindex category tabs, 2-column tool grid); when `chat` is off, the `Tools` panel renders directly with the primary `/workflows` CTA.
+- Hero: centred layout with `NodiAvatar`, one greeting that asks what to make (`33px` from 768px, `24px` below) and a `795px` central stage. The assistant's composer is the only call to action on the first view: no lede and no links beside it. When `chat` is enabled, a flat segmented `Agents | Tools` pill switch (`primary` sliding fill, `transform` only) toggles between the embedded chat `Composer` (creates a conversation and navigates to `/chat/:id`) and the `Tools` panel (`paper-2`, `card-edge`, roving-tabindex category tabs, 2-column tool grid); when `chat` is off, the `Tools` panel renders directly with the primary `/workflows` CTA.
 - Decorative node backdrop: on viewports `>= 1024px` with enough side margin around the `795px` stage, two draggable workflow node clusters flank the stage with SVG bezier links in `edge`; marked `aria-hidden="true"` with no focusable controls and hidden below `1024px`.
 - Curated column (`1115px` centred): compact horizontal "Needs your attention" bar (`complementary` landmark), 2-column 16:9 Showcase tiles (`paper-2` badge and `92% paper-2` hover/focus overlay preserving >= 4.5:1 contrast in Light and Dark without gradients or blur), Featured workflows grid (`24px` heading, `Featured / Recently used / Saved` tabs), and Continue recent work grid.
 - Tab Nổi bật ưu tiên CV Checker và các workflow có ảnh bìa. CV Checker vẫn hiển thị khi danh sách workflow tải thành công nhưng rỗng. [Kiểm thử nhãn Nổi bật](src/app/home/HomePage.test.tsx#L156) · [Kiểm thử danh sách rỗng](src/app/home/HomePage.test.tsx#L262)
