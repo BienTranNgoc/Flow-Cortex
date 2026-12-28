@@ -123,7 +123,7 @@ class FilmServiceTest {
         when(store.findIdByRequestKey(OWNER, "key-1")).thenReturn(Optional.of(film.getValue().id()));
         assertThat(service(true).start(OWNER, start).created()).isFalse();
         // The page asks like this for the film of a press whose pictures the member took back.
-        assertThat(service(true).start(OWNER, start("")).id()).isEqualTo(film.getValue().id());
+        assertThat(service(true).start(OWNER, start("")).filmId()).isEqualTo(film.getValue().id());
         verify(media, times(1)).putFilmPicture(any(), any());
     }
 

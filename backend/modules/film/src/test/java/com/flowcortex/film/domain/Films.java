@@ -28,6 +28,7 @@ public final class Films {
     /** A film of the first recipe, finished in two steps, until a test says otherwise. */
     public int recipeVersion = 1;
     public String musicTrack;
+    public Instant deletedAt;
     /** The member's pictures the character and the place are drawn from. */
     public UUID girlFrom;
     public UUID yardFrom;
@@ -51,7 +52,7 @@ public final class Films {
         Film film = new Film(id, owner, "Đèn", new Film.Input("s", "", null, null), style, frame,
                 new Film.Models("nano-banana-2-lite", "vertical_ad_clip_v2", "720p", "vi_voice_v1"), recipeVersion, ceiling,
                 scriptState, "v2", List.of(), scriptState == Film.ScriptState.FAILED ? "writer_busy" : null, null,
-                shootAgreed, shootAgreed == null ? null : NOW, NOW, NOW, turnSince, musicTrack);
+                shootAgreed, shootAgreed == null ? null : NOW, NOW, NOW, turnSince, musicTrack, deletedAt);
         return new Film.Content(film,
                 List.of(new Film.Cast(girl.id(), 1, girl.key(), girl.name(), girl.look(), girl.voice(), girlFrom)),
                 List.of(new Film.Place(yard.id(), 1, yard.key(), yard.name(), yard.look(), yardFrom)),

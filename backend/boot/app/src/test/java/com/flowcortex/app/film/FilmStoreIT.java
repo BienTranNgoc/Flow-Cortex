@@ -381,6 +381,78 @@ class FilmStoreIT extends AbstractPostgresBootTest {
                 List.of(line));
     }
 
+    private String title(Film.New film) {
+        return store.find(film.id()).orElseThrow().title();
+    }
+
+    @Test
+    void twoScriptsWithOneTitleStoredAtTheSameMomentGetTwoNames() throws Exception {
+        UUID owner = UUID.randomUUID();
+        List<Film.New> films = List.of(film(owner, "a"), film(owner, "b"));
+        films.forEach(store::insert);
+
+        atOnce(2, i -> {
+            written(films.get(i));
+            return true;
+        });
+
+        assertThat(films).extracting(this::title).containsExactlyInAnyOrder("Title", "Title (2)");
+    }
+
+    @Test
+    void aNameTheOwnerGaveStaysWhenTheScriptIsWritten() {
+        UUID owner = UUID.randomUUID();
+        Film.New film = film(owner, "k");
+        store.insert(film);
+        failed(film);
+
+        assertThat(store.rename(owner, film.id(), "Mine")).isTrue();
+        assertThat(store.rewriteScript(film.id(), NOW.plusSeconds(1))).isTrue();
+        written(film);
+
+        assertThat(title(film)).isEqualTo("Mine");
+        assertThat(store.rename(UUID.randomUUID(), film.id(), "Theirs")).isFalse();
+    }
+
+    @Test
+    void aFilmInTheTrashTakesNoTryAndNoAgreementAndItsScriptIsNotStored() {
+        UUID owner = UUID.randomUUID();
+        Film.New film = film(owner, "k");
+        store.insert(film);
+        UUID claim = UUID.randomUUID();
+        store.claimWriting(film.id(), claim, NOW, NOW.minusSeconds(60));
+
+        assertThat(store.trash(owner, film.id(), NOW.plusSeconds(1))).contains("");
+        assertThat(store.trash(owner, film.id(), NOW.plusSeconds(2))).isEmpty();
+        assertThat(store.saveStoryboard(film.id(), claim, layout(), null, NOW.plusSeconds(2))).isFalse();
+        assertThat(store.startTake(film.id(), FilmTake.Kind.CHARACTER, UUID.randomUUID(), 1,
+                new FilmTake.With(null, null, null), NOW.plusSeconds(2))).isEmpty();
+        assertThat(store.agree(film.id(), false, 10, NOW.plusSeconds(2))).isFalse();
+        assertThat(store.rewriteScript(film.id(), NOW.plusSeconds(2))).isFalse();
+
+        assertThat(store.restore(owner, film.id(), NOW.plusSeconds(3))).isTrue();
+        Film back = store.find(film.id()).orElseThrow();
+        assertThat(back.deletedAt()).isNull();
+        assertThat(back.ceilingCredits()).isNull();
+        assertThat(back.failureCode()).isEqualTo("film_deleted");
+    }
+
+    @Test
+    void aFilmWithAnUnsettledTryIsNotPurged() {
+        UUID owner = UUID.randomUUID();
+        Film.New film = film(owner, "k");
+        store.insert(film);
+        written(film);
+        UUID take = store.startTake(film.id(), FilmTake.Kind.CHARACTER, UUID.randomUUID(), 1,
+                new FilmTake.With(null, null, null), NOW.plusSeconds(1)).orElseThrow();
+        store.trash(owner, film.id(), NOW.plusSeconds(2));
+
+        assertThat(store.purge(owner, film.id())).isEqualTo(FilmStore.Purge.UNSETTLED);
+        store.failStart(take, "film_deleted", NOW.plusSeconds(3));
+        assertThat(store.purge(owner, film.id())).isEqualTo(FilmStore.Purge.PURGED);
+        assertThat(store.purge(owner, film.id())).isEqualTo(FilmStore.Purge.GONE);
+    }
+
     @Test
     void oneRequestKeyMakesOneFilmForItsOwnerOnly() {
         UUID owner = UUID.randomUUID();

@@ -55,6 +55,7 @@ export const ACTION_LABEL_KEYS = {
   'chat.conversation.view': 'roles.catalog.actions.chat.conversation.view',
   'user.account.adjust_credit': 'roles.catalog.actions.user.account.adjust_credit',
   'payment.review.view': 'roles.catalog.actions.payment.review.view',
+  'content.film_sample.manage': 'roles.catalog.actions.content.film_sample.manage',
   'content.film_confirmation.view': 'roles.catalog.actions.content.film_confirmation.view',
 } satisfies Record<PermissionKey, string>;
 

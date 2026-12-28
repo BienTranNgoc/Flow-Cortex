@@ -1506,6 +1506,11 @@ erDiagram
     timestamptz turn_asked_at "lần hỏi chỗ gần nhất"
     varchar turn_lane "đang chờ loại việc nào: pictures, clips"
     varchar music_track "bản nhạc đã gán, rỗng: không có nhạc"
+    timestamptz deleted_at "đang ở Thùng rác từ lúc này"
+    boolean title_given "chủ phim đã tự đặt tên"
+    timestamptz sample_at "được đánh dấu làm phim mẫu"
+    uuid sample_by "quản trị viên đánh dấu"
+    varchar sample_name "tên phim lúc đánh dấu"
   }
   film_take {
     uuid id PK
@@ -1526,6 +1531,8 @@ erDiagram
 Phần hoàn thiện theo `film.recipe_version`: 2 có bốn loại `item_kind` là `track`, `join`, `mix`, `cut`; 1 (phim bắt đầu trước đó) chỉ có `track` và `cut`. `made_with.sources` của `track`, `join` và `mix` giữ id các lần làm mà chúng được làm từ đó. `turn_lane` còn có giá trị `finish` cho hàng chờ nối, trộn và ghi phụ đề. Không thêm migration.
 
 `V2026.12.28.400` thêm `film.music_track`: mã bản nhạc trong `film/music-tracks.json`, ghi một lần khi lưu kịch bản và chỉ bị xóa khi bản đó không còn lấy được.
+
+`V2026.12.28.600` thêm `deleted_at`, `title_given`, `sample_at`, `sample_by` và `sample_name`, cùng quyền `content.film_sample.manage`.
 
 `V2026.12.28.700` thêm `film_reference`, cột `reference_id` của `film_character` và `film_place` (rỗng: vẽ từ lời), và `film_people_confirmation`. Bảng xác nhận không có khóa ngoại tới `film` để xác nhận còn lại khi phim bị xóa vĩnh viễn. Migration cũng thêm quyền `content.film_confirmation.view`, chưa gán cho vai trò nào.
 

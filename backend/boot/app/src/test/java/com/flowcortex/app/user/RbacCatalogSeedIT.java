@@ -73,6 +73,7 @@ class RbacCatalogSeedIT extends AbstractUserModuleIT {
         operationManager.remove(Permission.USER_ACCOUNT_ADJUST_CREDIT.key());
         operationManager.remove(Permission.CHAT_CONVERSATION_VIEW.key());
         operationManager.remove(Permission.PAYMENT_REVIEW_VIEW.key());
+        operationManager.remove(Permission.CONTENT_FILM_SAMPLE_MANAGE.key());
         operationManager.remove(Permission.CONTENT_FILM_CONFIRMATION_VIEW.key());
 
         assertThat(keysOf("OPERATION_MANAGER")).contains(Permission.PAYMENT_SETTING_VIEW.key(),

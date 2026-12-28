@@ -18,7 +18,7 @@ export interface FilmReferencePicture {
 export interface ReferenceProblem {
   readonly key: 'type' | 'tooMany' | 'failed';
   readonly name?: string;
-  readonly detail?: string;
+  readonly detail?: string | undefined;
 }
 
 /** What a start still needs, as a text key below `film.references.need`. */

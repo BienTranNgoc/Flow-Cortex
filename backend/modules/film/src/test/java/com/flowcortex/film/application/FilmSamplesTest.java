@@ -1,0 +1,64 @@
+package com.flowcortex.film.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.flowcortex.film.domain.FilmTake;
+import com.flowcortex.film.domain.Films;
+import com.flowcortex.film.infrastructure.FilmStore;
+import com.flowcortex.shared.web.NotFoundException;
+import java.time.Clock;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+
+class FilmSamplesTest {
+
+    private final FilmStore store = mock(FilmStore.class);
+    private final Clock clock = mock(Clock.class);
+    private final FilmSamples samples = new FilmSamples(mock(FilmService.class), store, mock(FilmViews.class), clock);
+
+    /** A film of the first recipe with its two clips, voice track and cut made. */
+    private static Films finished() {
+        Films film = new Films().storyboard();
+        film.shootAgreed = 500L;
+        film.done(FilmTake.Kind.CLIP, film.first.id());
+        film.done(FilmTake.Kind.CLIP, film.second.id());
+        film.done(FilmTake.Kind.TRACK, film.id);
+        film.done(FilmTake.Kind.CUT, film.id);
+        return film;
+    }
+
+    @Test
+    void onlyAFinishedFilmIsShownUnderItsMarkedName() {
+        Films done = finished();
+        Films board = new Films().storyboard();
+        when(clock.instant()).thenReturn(Films.NOW);
+        when(store.readSamples(anyInt())).thenReturn(List.of(new FilmStore.Sample("Marked", done.content()),
+                new FilmStore.Sample("Half", board.content())));
+        when(store.readSample(board.id)).thenReturn(Optional.of(new FilmStore.Sample("Half", board.content())));
+
+        assertThat(samples.list()).extracting(FilmSamples.Card::name).containsExactly("Marked");
+        assertThatThrownBy(() -> samples.get(board.id)).isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void theListIsReadOnceInTwoMinutesAndAFailedReadIsNotKept() {
+        when(clock.instant()).thenReturn(Films.NOW);
+        when(store.readSamples(anyInt())).thenThrow(new IllegalStateException()).thenReturn(List.of());
+
+        assertThatThrownBy(samples::list).isInstanceOf(IllegalStateException.class);
+        samples.list();
+        samples.list();
+        verify(store, times(2)).readSamples(FilmSamples.READ);
+
+        when(clock.instant()).thenReturn(Films.NOW.plus(FilmSamples.KEPT));
+        samples.list();
+        verify(store, times(3)).readSamples(FilmSamples.READ);
+    }
+}

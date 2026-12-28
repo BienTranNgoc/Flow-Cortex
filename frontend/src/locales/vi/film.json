@@ -1,5 +1,43 @@
 {
   "closed": "Xưởng Phim chưa mở cho tài khoản này.",
+  "shelf": {
+    "samples": "Phim mẫu",
+    "mine": "Phim của bạn"
+  },
+  "menu": {
+    "open": "Thêm thao tác",
+    "rename": "Đổi tên",
+    "delete": "Chuyển vào Thùng rác"
+  },
+  "rename": {
+    "title": "Đổi tên phim",
+    "name": "Tên phim",
+    "save": "Lưu tên",
+    "saving": "Đang lưu",
+    "cancel": "Huỷ",
+    "failed": "Chưa đổi được tên. Bạn có thể bấm lại."
+  },
+  "delete": {
+    "title": "Chuyển phim vào Thùng rác?",
+    "body": "Bạn lấy lại được phim cùng hình, clip và các lần quay từ Thùng rác.",
+    "running": "Phần đang làm vẫn chạy nốt và tính điểm như thường. Phần chưa bắt đầu sẽ không làm nữa.",
+    "keep": "Giữ lại",
+    "deleting": "Đang chuyển",
+    "failed": "Chưa chuyển được phim. Bạn có thể bấm lại."
+  },
+  "sample": {
+    "story": "Câu chuyện",
+    "use": "Dùng cốt truyện này",
+    "notFound": "Không có phim mẫu này.",
+    "made": "Phim này được làm thế nào",
+    "steps": {
+      "story": "Người làm kể câu chuyện bằng vài câu.",
+      "script": "Kịch bản được viết, chia thành các cảnh và lời thoại.",
+      "board": "Nhân vật, bối cảnh và hình từng cảnh được vẽ, lời thoại được đọc.",
+      "shoot": "Từng cảnh được quay thành clip.",
+      "finish": "Các clip được ghép với lời thoại, cân âm lượng và gắn phụ đề."
+    }
+  },
   "loading": "Đang tải phim",
   "start": {
     "title": "Hôm nay bạn muốn kể chuyện gì?",
@@ -315,6 +353,7 @@
     "image_refused": "Dịch vụ AI từ chối nội dung này.",
     "picture_unfit": "Có hình cảnh không dùng để quay được. Làm tiếp để vẽ lại hình đó.",
     "price_changed": "Giá đã tăng hơn mức bạn đồng ý nên phim đã dừng. Hãy xem giá mới rồi làm tiếp.",
+    "film_deleted": "Phim đã dừng khi chuyển vào Thùng rác. Bạn làm tiếp được.",
     "code": "{{sentence}} Mã lỗi: {{code}}."
   }
 }

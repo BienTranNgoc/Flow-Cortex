@@ -54,6 +54,7 @@ class PermissionTest {
                         Permission.CHAT_CONVERSATION_VIEW,
                         Permission.USER_ACCOUNT_ADJUST_CREDIT,
                         Permission.PAYMENT_REVIEW_VIEW,
+                        Permission.CONTENT_FILM_SAMPLE_MANAGE,
                         Permission.CONTENT_FILM_CONFIRMATION_VIEW);
     }
 

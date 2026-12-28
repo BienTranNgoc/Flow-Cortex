@@ -62,6 +62,7 @@ public enum Permission {
     CHAT_CONVERSATION_VIEW("chat.conversation.view", false),
     USER_ACCOUNT_ADJUST_CREDIT("user.account.adjust_credit", false),
     PAYMENT_REVIEW_VIEW("payment.review.view", false),
+    CONTENT_FILM_SAMPLE_MANAGE("content.film_sample.manage", false),
     CONTENT_FILM_CONFIRMATION_VIEW("content.film_confirmation.view", false);
 
     private static final Map<String, Permission> BY_KEY =

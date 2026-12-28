@@ -15,6 +15,7 @@ const FILM_CODES: ReadonlySet<string> = new Set([
   'image_refused',
   'picture_unfit',
   'price_changed',
+  'film_deleted',
 ]);
 
 export function filmItems(film: Film): FilmItem[] {
@@ -109,7 +110,12 @@ export function redoing(film: Film): boolean {
   return boardItems(film).some(isMaking);
 }
 
-export function statusText(film: Film, t: TFunction): string {
+interface Standing {
+  readonly status: Film['status'];
+  readonly progress: { readonly clipsDone: number; readonly clipsTotal: number };
+}
+
+export function statusText(film: Standing, t: TFunction): string {
   const { clipsDone, clipsTotal } = film.progress;
   return film.status === 'STORYBOARD' && clipsDone > 0
     ? t('film.status.partShot', { done: clipsDone, total: clipsTotal })

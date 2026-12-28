@@ -85,7 +85,7 @@ Trước khi bấm quay, chủ phim làm lại được từng hình cảnh ho�
 
 ### Máy chủ
 
-- `POST /api/v1/films`, `GET /api/v1/films/estimate`, `GET /api/v1/films/{id}`, `POST /api/v1/films/{id}/storyboard`, `/shoot`, `/resume`, `/scenes/reshoot`, `/items/{itemId}/redo`, `/looks`; `PUT /api/v1/films/{id}/lines/{lineId}`, `/speakers/{who}/voice`. Hợp đồng: [OpenAPI](../../openapi.yaml). Dữ liệu: [ERD](../../ERD.md).
+- `POST /api/v1/films`, `GET /api/v1/films/estimate`, `GET /api/v1/films/{id}`, `POST /api/v1/films/{id}/storyboard`, `/shoot`, `/resume`, `/scenes/reshoot`, `/items/{itemId}/redo`, `/looks`; `PUT /api/v1/films/{id}/lines/{lineId}`, `/speakers/{who}/voice`; `GET /api/v1/films`, `PATCH` và `DELETE /api/v1/films/{id}`, `GET /api/v1/films/samples` và `/samples/{id}`. Hợp đồng: [OpenAPI](../../openapi.yaml). Dữ liệu: [ERD](../../ERD.md).
 - Phim của người khác được trả lời như phim không tồn tại.
 - `GET /api/v1/admin/films/{id}/people-confirmation` cho quản trị viên có quyền `content.film_confirmation.view` đọc ai đã xác nhận, lúc nào, đúng câu chữ và ngôn ngữ đã hiện, và mã các ảnh. Mỗi lần đọc được ghi vào nhật ký kiểm toán. Quyền này chưa gán sẵn cho vai trò nào. Xác nhận được giữ cả khi phim đã xóa vĩnh viễn; trang phim không hiện nó.
 - Địa chỉ file của phim (hình, tiếng, clip, phim hoàn chỉnh) là liên kết ký sẵn giữ nguyên trong một ngày theo giờ Việt Nam, trên mọi máy chủ, và sống 25 giờ tính từ đầu ngày: đọc lại phim trong ngày không làm trình phát tải lại. Đổi lại, ai có được liên kết thì mở được đúng file đó tối đa 25 giờ. Kho file không dùng khóa cố định (quyền theo vai trò) thì trả liên kết ngắn hạn như thường, 15 phút. Các file khác của hệ thống vẫn dùng liên kết 15 phút.
@@ -93,8 +93,29 @@ Trước khi bấm quay, chủ phim làm lại được từng hình cảnh ho�
 - Giới hạn chung số clip quay cùng lúc cho mọi phim: `FLOWCORTEX_FILM_CLIPS_AT_ONCE`, mặc định 3; số hình (nhân vật, bối cảnh, hình cảnh) vẽ cùng lúc: `FLOWCORTEX_FILM_PICTURES_AT_ONCE`, mặc định 4; số bước nối, trộn và ghi phụ đề cùng lúc: `FLOWCORTEX_FILM_FINISHING_AT_ONCE`, mặc định 2. Phim vượt giới hạn thì chờ rồi tự chạy tiếp theo lượt.
 - Phần việc chạy qua quy trình hệ thống: lượt chạy của phim không hiện trong lịch sử, khay và số liệu sử dụng. Chỉ video hoàn chỉnh vào Kho.
 
+## Danh sách, tên, Thùng rác và phim mẫu
+
+### Danh sách và tên
+
+- Trang bắt đầu hiện 8 phim mới nhất của thành viên (route nhận `limit` 1 đến 24, mặc định 12), mỗi thẻ có hình, tên và trạng thái. Danh sách ẩn khi trống hoặc không đọc được. Phim trong Thùng rác không được liệt kê.
+- Phim lấy tên theo kịch bản. Trùng tên với phim khác của cùng chủ thì thêm « (2)» tới « (9)», cắt bớt để vẫn trong 120 ký tự; hết đuôi thì giữ tên gốc.
+- Chủ phim đổi tên trong trang phim (một dòng, 1 đến 120 ký tự). Kịch bản viết lại và lần làm lại không đổi tên đó. Video đã vào Kho giữ tên cũ.
+
+### Chuyển vào Thùng rác
+
+- Chuyển phim vào Thùng rác lấy lại giá đã đồng ý, bỏ các lần làm lại chưa bắt đầu và kết thúc kịch bản đang viết. Phần đang chạy vẫn xong và được tính hoặc hoàn điểm như thường, kết quả được giữ. Trong lúc ở Thùng rác, mọi route của phim trả 404.
+- Khi Thùng rác của sản phẩm đang tắt, trang phim không có lệnh chuyển vào Thùng rác, vì thành viên sẽ không lấy lại được phim.
+- Khôi phục chỉ bỏ dấu xóa: không gì tự chạy. Phim mời làm tiếp với giá phải đồng ý lại.
+- Xóa vĩnh viễn bị chặn khi còn lần làm chưa chốt. Phim, kịch bản và các lần làm bị xóa; sổ điểm, lịch sử lượt chạy, video trong Kho và các file đã tạo trong kho file được giữ.
+
+### Phim mẫu
+
+- Quản trị viên có quyền `content.film_sample.manage` đánh dấu hoặc bỏ dấu một phim đã xong bằng `PUT` và `DELETE /api/v1/admin/films/{id}/sample`; cả hai được ghi nhật ký. Phim mẫu mang tên của phim lúc đánh dấu, chủ đổi tên sau đó không đổi tên mẫu.
+- Trang bắt đầu hiện tối đa 4 phim mẫu (đọc 12 phim được đánh dấu lâu nhất, lọc phim đã xong và không ở Thùng rác; máy chủ giữ danh sách 2 phút).
+- Mọi thành viên đăng nhập xem được: câu chuyện, vai, bối cảnh, các cảnh, phim và cách phim được làm. Không có giá, ghi chú, địa chỉ tải hay chủ phim; nút duy nhất là dùng cốt truyện (điền sẵn câu chuyện, phong cách và khung hình vào form). Liên kết xem sống tối đa 25 giờ.
+
 ## Chưa có
 
-Nhân vật đã lưu trong thư viện, bài nhạc trong bộ nhạc, nhạc do thành viên đưa lên, hiệu ứng, danh sách phim, đổi tên, xóa, phim mẫu và trợ lý. Đây là các phần dự kiến.
+Nhân vật đã lưu trong thư viện, bài nhạc trong bộ nhạc, nhạc do thành viên đưa lên, hiệu ứng và trợ lý. Đây là các phần dự kiến. Chưa có màn hình quản trị để đánh dấu phim mẫu.
 
 [Ca kiểm thử](testing.md)

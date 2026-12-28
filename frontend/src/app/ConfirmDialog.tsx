@@ -1,4 +1,4 @@
-import { useId, useRef, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode, type RefObject } from 'react';
 // The dialog is dressed like the one that stops a run.
 import '../features/workflow/WorkflowPages.css';
 import { useModalDialog } from '../lib/useModalDialog';
@@ -14,6 +14,8 @@ interface ConfirmDialogProps {
   busy: boolean;
   /** The action takes something away, so its button is drawn as a warning. */
   danger?: boolean;
+  /** Where focus starts instead of on the harmless choice, such as a field to fill in. */
+  initialFocus?: RefObject<HTMLElement>;
   onCancel: () => void;
   onConfirm: () => void;
 }
@@ -31,13 +33,14 @@ export function ConfirmDialog({
   busyLabel,
   busy,
   danger = false,
+  initialFocus,
   onCancel,
   onConfirm,
 }: Readonly<ConfirmDialogProps>) {
   const titleId = useId();
   const textId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
-  const dialogRef = useModalDialog(open, cancelRef);
+  const dialogRef = useModalDialog(open, initialFocus ?? cancelRef);
 
   return (
     <dialog

@@ -165,6 +165,7 @@
         "document": "Tài liệu",
         "media": "Thư viện media",
         "trend_template": "Mẫu trend",
+        "film_sample": "Phim mẫu",
         "film_confirmation": "Xác nhận người thật trong phim"
       },
       "platform": {
@@ -246,6 +247,9 @@
         "trend_template": {
           "view": "Xem mẫu trend",
           "manage": "Quản lý mẫu trend"
+        },
+        "film_sample": {
+          "manage": "Đánh dấu phim mẫu"
         },
         "film_confirmation": {
           "view": "Xem xác nhận được phép dùng hình ảnh người thật"

@@ -9,6 +9,7 @@ dependencies {
     implementation(project(":modules:credit"))
     implementation(project(":modules:jobs"))
     implementation(project(":modules:settings"))
+    implementation(project(":modules:trash"))
     implementation(project(":shared:web"))
     implementation(project(":shared:security"))
 
