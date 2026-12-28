@@ -61,6 +61,16 @@ describe('the price card before the shoot', () => {
     expect(await screen.findByText('Clips: 1, 6 seconds in all')).toBeInTheDocument();
   });
 
+  it.each([
+    ['calm', 'Background music: calm'],
+    [NONE, 'This film will have no background music.'],
+  ])('says before the press what music the film gets, for %j', async (music, said) => {
+    open(film({ music }));
+
+    expect(await screen.findByText(said)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Shoot/ })).toBeInTheDocument();
+  });
+
   it('shows no part when one is unknown', async () => {
     open(film({ shootClipCredits: 480, shootFinishCredits: NONE }));
 

@@ -64,6 +64,12 @@ def handle(
         )
     require_audio(VOICE_KEY, voice, processes)
     voice_s = input_seconds(VOICE_KEY, voice, processes, "audio_extraction_failed")
+    # A film is made also when its music cannot be read.
+    film_music_lufs: float | None = None
+    if film_mix and background is not None:
+        film_music_lufs = _film_music(background, processes)
+        if film_music_lufs is None:
+            background = None
     for key, path in ((BACKGROUND_KEY, background), (EFFECTS_KEY, effects)):
         if path is not None:
             require_audio(key, path, processes)
@@ -94,6 +100,7 @@ def handle(
             picture if music == "video" else background,
             effects,
             processes,
+            music_lufs=film_music_lufs,
         )
 
     scratch = processes.scratch_dir()
@@ -111,6 +118,7 @@ def handle(
             chosen.target,
             target,
             level_voice=film_mix,
+            repeat_music=film_mix and music == "file",
         ),
         processes,
         "compose_failed",
@@ -146,13 +154,34 @@ def _check_keys(inputs: Mapping[str, Path]) -> str:
     )
 
 
+def _film_music(path: Path, processes: ProcessRunner) -> float | None:
+    """The loudness of a film's music, or None to leave it out: no audio, no readable length or no
+    loudness. A signal or a kill is not caught, so it stays a transient error."""
+    try:
+        require_audio(BACKGROUND_KEY, path, processes)
+        seconds = input_seconds(BACKGROUND_KEY, path, processes, "audio_extraction_failed")
+        lufs = _lufs(path, processes) if seconds > 0 else None
+    except PermanentError as failed:
+        log.warning("the music is left out", extra={"reason": failed.code})
+        return None
+    if lufs is None:
+        log.warning("the music is left out", extra={"reason": "no readable length or loudness"})
+    return lufs
+
+
 def _gains(
-    voice: Path, music: Path | None, effects: Path | None, processes: ProcessRunner
+    voice: Path,
+    music: Path | None,
+    effects: Path | None,
+    processes: ProcessRunner,
+    music_lufs: float | None = None,
 ) -> dict[str, float]:
     """The gain in dB of each source that is mixed. A measurement that cannot be read, or a
-    silent source, keeps 0 dB; an ffmpeg that fails on it fails the compose."""
+    silent source, keeps 0 dB; an ffmpeg that fails on it fails the compose. `music_lufs` is
+    the music's loudness when it was already measured."""
     voice_lufs = _lufs(voice, processes)
-    music_lufs = _lufs(music, processes) if music is not None else None
+    if music is not None and music_lufs is None:
+        music_lufs = _lufs(music, processes)
     effects_lufs = _lufs(effects, processes) if effects is not None else None
     for source, lufs, present in (
         (VOICE_KEY, voice_lufs, True),
@@ -186,6 +215,7 @@ def _encode_argv(
     length: float,
     target: Path,
     level_voice: bool = False,
+    repeat_music: bool = False,
 ) -> list[str]:
     video_chain = ",".join(filter(None, [EVEN_CROP, tpad]))
     graph = audio_graph(
@@ -195,6 +225,7 @@ def _encode_argv(
         {BACKGROUND_KEY: 0.0, EFFECTS_KEY: 0.0, **mixed},
         length,
         level_voice=level_voice,
+        repeat_music=repeat_music,
     )
     paths: Sequence[Path]
     if graph is None:

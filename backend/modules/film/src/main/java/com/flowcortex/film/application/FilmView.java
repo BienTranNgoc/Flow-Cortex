@@ -19,6 +19,7 @@ import java.util.UUID;
  * @param spentCredits what the made and failed tries have cost so far
  * @param film        the finished film, only when the status is {@code DONE}
  * @param waitingForTurn nothing of the film is under way because other films have the places
+ * @param music       the mood of the film's music, {@code null} when it gets none
  */
 @Schema(name = "Film")
 public record FilmView(
@@ -43,7 +44,8 @@ public record FilmView(
         @Schema(requiredMode = RequiredMode.REQUIRED) List<Offer> offers,
         Finished film,
         @Schema(requiredMode = RequiredMode.REQUIRED) boolean waitingForTurn,
-        @Schema(requiredMode = RequiredMode.REQUIRED) List<Voice> voices) {
+        @Schema(requiredMode = RequiredMode.REQUIRED) List<Voice> voices,
+        String music) {
 
     /** A voice a speaker can be given; {@code gender} is {@code female} or {@code male}. */
     @Schema(name = "FilmVoice")

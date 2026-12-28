@@ -191,6 +191,41 @@ public interface MediaJobs {
     /** {@link #bindRunInputs} for the copies of {@link #copyRunSources}. */
     void bindRunSources(UUID runId, List<MediaAssetInput> copies);
 
+    /** Where the product's own sounds lie in the media bucket. Only the server ever names a file there. */
+    String STOCK_SOUND_PREFIX = "content/film-music/";
+
+    /** A sound of the product copied into a run's inputs, not registered yet. */
+    record StockSound(MediaJobInput input, long bytes) {
+    }
+
+    /**
+     * Whether the sound at {@code key} can be had. False when the store says that there is no such file, or denies
+     * reading it; a store that cannot be asked throws.
+     *
+     * @throws IllegalArgumentException if {@code key} is not below {@link #STOCK_SOUND_PREFIX}
+     */
+    default boolean hasStockSound(String key) {
+        throw new UnsupportedOperationException("hasStockSound is not implemented");
+    }
+
+    /**
+     * Copies the sound at {@code key} under {@code runs/<runId>/inputs/<bindingKey>} with run-input retention,
+     * without writing any database rows. Call outside any transaction.
+     *
+     * @throws IllegalArgumentException if {@code key} is not below {@link #STOCK_SOUND_PREFIX}
+     */
+    default StockSound copyStockSound(UUID runId, String bindingKey, String key) {
+        throw new UnsupportedOperationException("copyStockSound is not implemented");
+    }
+
+    /**
+     * Registers such a copy as an asset of {@code ownerId}, so that it is bound to the run like its other inputs.
+     * Call inside the transaction that creates the run, so that a failed start leaves no row.
+     */
+    default MediaAssetInput registerStockSound(UUID ownerId, StockSound sound) {
+        throw new UnsupportedOperationException("registerStockSound is not implemented");
+    }
+
     /**
      * Keeps {@code ownerId}'s upload {@code uploadId}, granted for {@link UploadPurpose#CONTENT_MEDIA}, at
      * {@code content/<mediaId>} of the media bucket and registers it as an asset. An image is read, checked

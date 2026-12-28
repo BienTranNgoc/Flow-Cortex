@@ -50,15 +50,17 @@ public class FilmDriver {
     private final FilmPrices prices;
     private final FilmProperties properties;
     private final MediaJobs media;
+    private final FilmMusic music;
     private final Clock clock;
 
     FilmDriver(FilmStore store, SystemRuns runs, FilmPrices prices, FilmProperties properties, MediaJobs media,
-            Clock clock) {
+            FilmMusic music, Clock clock) {
         this.store = store;
         this.runs = runs;
         this.prices = prices;
         this.properties = properties;
         this.media = media;
+        this.music = music;
         this.clock = clock;
     }
 
@@ -167,7 +169,17 @@ public class FilmDriver {
         Item item = new Item(take.kind(), take.itemId());
         boolean shoot = take.kind().ofShoot();
         try {
-            SystemRunRequest request = FilmRunRequests.of(content, item, take.id(), properties.voices());
+            FilmMusic.Track track = null;
+            if (item.kind() == FilmTake.Kind.MIX && film.musicTrack() != null) {
+                // Before the store is asked: a run a crash left without its id is paid and has its music already.
+                Optional<UUID> started = runs.started(film.ownerId(), requestKey(film.id(), take));
+                if (started.isPresent()) {
+                    store.takeRunning(take.id(), started.get(), clock.instant());
+                    return true;
+                }
+                track = track(film);
+            }
+            SystemRunRequest request = FilmRunRequests.of(content, item, take.id(), properties.voices(), track);
             // A price that is no longer covered still finds a run already started, and starts no new one.
             long agreed = -1;
             if (FilmSituation.covered(content, shoot, remaining)) {
@@ -192,6 +204,20 @@ public class FilmDriver {
             retryOrGiveUp(take, e);
         }
         return false;
+    }
+
+    /**
+     * The film's track, looked for before its mix starts. One that is no longer in the list or whose file is gone is
+     * dropped for good, so that it never holds the film; a store that cannot be asked throws and is asked again.
+     */
+    private FilmMusic.Track track(Film film) {
+        String id = film.musicTrack();
+        FilmMusic.Track track = music.find(id).filter(it -> media.hasStockSound(it.key())).orElse(null);
+        if (track == null) {
+            LOG.warn("Music of a film cannot be had; it is made without: film={} track={}", film.id(), id);
+            store.dropMusic(film.id(), id);
+        }
+        return track;
     }
 
     private void retryOrGiveUp(FilmTake take, RuntimeException why) {

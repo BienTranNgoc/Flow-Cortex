@@ -93,7 +93,7 @@ public class FilmStore {
             rs.getString("narrator_voice"), strings(rs.getString("left_out")), rs.getString("failure_code"),
             instant(rs, "failed_at"), rs.getObject("shoot_agreed_credits", Long.class),
             instant(rs, "shoot_started_at"), instant(rs, "created_at"), instant(rs, "updated_at"),
-            instant(rs, "turn_since"));
+            instant(rs, "turn_since"), rs.getString("music_track"));
 
     private static final RowMapper<Film.Cast> CHARACTERS = (rs, i) -> new Film.Cast(
             rs.getObject("id", UUID.class), rs.getInt("position"), rs.getString("script_key"), rs.getString("name"),
@@ -202,17 +202,22 @@ public class FilmStore {
                         .addValue("now", Timestamp.from(now)));
     }
 
-    /** Stores the script and every item of it at once, only for the holder of the claim. */
+    /**
+     * Stores the script and every item of it at once, only for the holder of the claim. {@code musicTrack} is the
+     * film's track for good, {@code null} for none.
+     */
     @Transactional
-    public boolean saveStoryboard(UUID filmId, UUID claim, Layout layout, Instant now) {
+    public boolean saveStoryboard(UUID filmId, UUID claim, Layout layout, String musicTrack, Instant now) {
         int rows = jdbc.update("""
                 UPDATE film SET script_state = 'written', title = :title, narrator_voice = :narrator,
-                                left_out = CAST(:leftOut AS jsonb), script = CAST(:script AS jsonb), updated_at = :now
+                                left_out = CAST(:leftOut AS jsonb), script = CAST(:script AS jsonb),
+                                music_track = :music, updated_at = :now
                 WHERE id = :film AND script_state = 'writing' AND writing_claim = :claim""",
                 params("film", filmId).addValue("claim", claim).addValue("title", layout.title())
                         .addValue("narrator", layout.narratorVoice())
                         .addValue("leftOut", JSON.writeValueAsString(layout.leftOut()))
-                        .addValue("script", layout.scriptJson()).addValue("now", Timestamp.from(now)));
+                        .addValue("script", layout.scriptJson()).addValue("music", musicTrack)
+                        .addValue("now", Timestamp.from(now)));
         if (rows == 0) {
             return false;
         }
@@ -245,6 +250,15 @@ public class FilmStore {
                         .addValue("position", line.position()).addValue("speaker", line.speakerId())
                         .addValue("words", line.words()).addValue("manner", line.manner())));
         return true;
+    }
+
+    /**
+     * Takes away the film's track when it cannot be had any more. {@code updated_at} stays: no press is judged by
+     * the music.
+     */
+    public void dropMusic(UUID filmId, String musicTrack) {
+        jdbc.update("UPDATE film SET music_track = NULL WHERE id = :film AND music_track = :music",
+                params("film", filmId).addValue("music", musicTrack));
     }
 
     /** Marks a film whose script will not be written, only for the holder of the claim. */

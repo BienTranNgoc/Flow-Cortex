@@ -55,6 +55,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -438,6 +439,52 @@ class MediaJobsImpl implements MediaJobs {
             bindings.save(new MediaAssetBinding(runId, storedObject.key(), assetId, nextPos, now));
         }
         return new MediaAssetInput(assetId, storedObject);
+    }
+
+    @Override
+    public boolean hasStockSound(String key) {
+        requireStockSound(key);
+        String bucket = properties.s3().bucket();
+        try {
+            return store.head(bucket, key).isPresent();
+        } catch (S3Exception e) {
+            if (e.statusCode() != 403) {
+                throw e;
+            }
+            // A missing file reads like this to a client that may not list the bucket; either way it cannot be had.
+            LOG.error("Object store denied reading a sound of the product, so the backend's store policy may be "
+                    + "missing a grant: bucket={} key={}", bucket, key, e);
+            return false;
+        }
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NEVER)
+    public StockSound copyStockSound(UUID runId, String bindingKey, String key) {
+        requireStockSound(key);
+        String bucket = properties.s3().bucket();
+        String targetKey = runInputKey(runId, bindingKey);
+        long bytes = store.head(bucket, key)
+                .orElseThrow(() -> new IllegalStateException("The object store has no sound at " + key))
+                .size();
+        store.copy(bucket, key, bucket, targetKey);
+        return new StockSound(new MediaJobInput(bindingKey, bucket, targetKey), bytes);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public MediaAssetInput registerStockSound(UUID ownerId, StockSound sound) {
+        UUID assetId = UUID.randomUUID();
+        assets.save(new MediaAsset(assetId, ownerId, personalSpaces.personalSpaceOf(ownerId), "audio",
+                sound.input().bucket(), sound.input().objectKey(), "audio/mpeg", sound.bytes(), null,
+                Instant.now()));
+        return new MediaAssetInput(assetId, sound.input());
+    }
+
+    private static void requireStockSound(String key) {
+        if (key == null || !MediaJob.isBelow(STOCK_SOUND_PREFIX, key)) {
+            throw new IllegalArgumentException("Not a sound of the product: " + key);
+        }
     }
 
     private static void validatePresetJpeg(String bindingKey, byte[] jpegBytes) {

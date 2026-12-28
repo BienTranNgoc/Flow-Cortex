@@ -53,6 +53,16 @@ class ScriptCheckTest {
     }
 
     @Test
+    void aMoodOutsideTheListOrNoneAtAllNeverBreaksAScript() {
+        assertThat(check(script -> script.put("mood", "sad")).script().mood()).isEqualTo("sad");
+        for (ScriptCheck.Result result : new ScriptCheck.Result[] {check(script -> { }),
+                check(script -> script.put("mood", "angry")), check(script -> script.put("mood", 3))}) {
+            assertThat(result.broken()).isEmpty();
+            assertThat(result.script().mood()).isEqualTo("calm");
+        }
+    }
+
+    @Test
     void anAnswerInsideTheLimitsIsAccepted() {
         ScriptCheck.Result result = check(script -> { });
 

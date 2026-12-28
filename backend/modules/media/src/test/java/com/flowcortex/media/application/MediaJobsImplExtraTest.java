@@ -43,6 +43,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 
 class MediaJobsImplExtraTest {
 
@@ -85,6 +86,23 @@ class MediaJobsImplExtraTest {
         UUID runId = UUID.randomUUID();
         return new ProviderJob("1", UUID.randomUUID(), runId, runId, 1, capability, params, List.of(),
                 "runs/" + runId + "/steps/1/attempts/1/", 1, 60, Instant.now());
+    }
+
+    @Test
+    void aSoundThatIsMissingOrDeniedCannotBeHadAndAStoreThatFailsSaysNeither() {
+        String key = "content/film-music/calm-a.mp3";
+        when(store.head(MEDIA_BUCKET, key))
+                .thenReturn(Optional.of(new S3MediaStore.StoredObject(4L, "audio/mpeg")))
+                .thenReturn(Optional.empty())
+                .thenThrow(S3Exception.builder().statusCode(403).build())
+                .thenThrow(S3Exception.builder().statusCode(503).build());
+
+        assertThat(jobs.hasStockSound(key)).isTrue();
+        assertThat(jobs.hasStockSound(key)).isFalse();
+        assertThat(jobs.hasStockSound(key)).isFalse();
+        assertThatThrownBy(() -> jobs.hasStockSound(key)).isInstanceOf(S3Exception.class);
+        assertThatThrownBy(() -> jobs.hasStockSound("runs/x/inputs/music"))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

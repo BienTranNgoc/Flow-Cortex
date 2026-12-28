@@ -641,6 +641,7 @@ export interface Film {
   film?: FilmFinished;
   waitingForTurn: boolean;
   voices: FilmVoice[];
+  music?: string;
 }
 
 export interface FilmWords {

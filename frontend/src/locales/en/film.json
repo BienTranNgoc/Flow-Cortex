@@ -98,6 +98,8 @@
     "shootApartPrice": "Shooting is priced separately: {{price}} credits.",
     "clips": "Clips: {{count, number}}, {{seconds, number}} seconds in all",
     "finishing": "Finishing: voices, joining, sound level and captions",
+    "music": "Background music: {{mood}}",
+    "noMusic": "This film will have no background music.",
     "boardCheck": "Look at the price before going on with the storyboard.",
     "boardUnknown": "The price of the rest of the storyboard is not known right now.",
     "total": "Total, at most",
@@ -146,6 +148,14 @@
     "waiting": "Waiting to be shot",
     "queued": "Waiting for a machine",
     "heard": "Last signal: {{time}}"
+  },
+  "mood": {
+    "cheerful": "cheerful",
+    "warm": "warm",
+    "calm": "calm",
+    "suspense": "suspenseful",
+    "sad": "sad",
+    "adventure": "adventurous"
   },
   "times": {
     "morning": "morning",

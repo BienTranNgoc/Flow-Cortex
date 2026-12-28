@@ -1489,6 +1489,7 @@ erDiagram
     timestamptz turn_since "chờ chỗ trong giới hạn chung từ lúc này"
     timestamptz turn_asked_at "lần hỏi chỗ gần nhất"
     varchar turn_lane "đang chờ loại việc nào: pictures, clips"
+    varchar music_track "bản nhạc đã gán, rỗng: không có nhạc"
   }
   film_take {
     uuid id PK
@@ -1507,6 +1508,8 @@ erDiagram
 `V2026.12.28.100` thêm `turn_since`, `turn_asked_at` và `again`. `V2026.12.28.200` thêm `made_with` và `asked`, và điền `made_with` cho các lần đọc lời thoại đã có. Dòng của lời thoại, nhân vật và cảnh không bị sửa khi làm lại: chúng giữ mô tả đầu tiên, còn giá trị đang dùng nằm trên lần làm. `made_with` của một hình còn giữ thay đổi đã xin cho mọi cảnh (`all`) và id các lần làm của nhân vật, bối cảnh mà hình được vẽ từ đó (`sources`). `V2026.12.28.300` thêm `turn_lane`: phim đã quay một phần có thể chờ vẽ lại hình, nên hàng chờ được ghi cùng lúc bắt đầu chờ thay vì suy từ việc phim đã quay hay chưa.
 
 Phần hoàn thiện theo `film.recipe_version`: 2 có bốn loại `item_kind` là `track`, `join`, `mix`, `cut`; 1 (phim bắt đầu trước đó) chỉ có `track` và `cut`. `made_with.sources` của `track`, `join` và `mix` giữ id các lần làm mà chúng được làm từ đó. `turn_lane` còn có giá trị `finish` cho hàng chờ nối, trộn và ghi phụ đề. Không thêm migration.
+
+`V2026.12.28.400` thêm `film.music_track`: mã bản nhạc trong `film/music-tracks.json`, ghi một lần khi lưu kịch bản và chỉ bị xóa khi bản đó không còn lấy được.
 
 `owner_id` và `run_id` không có khóa ngoại sang module khác; các bảng con xóa theo `film`. Người kể chuyện không phải nhân vật: dòng thoại của người kể có `speaker_id` rỗng. `film_take` là một lần làm một mục (nhân vật, bối cảnh, ảnh cảnh, lời thoại, clip, bản dựng); mỗi mục có nhiều nhất một lần đang mở và mỗi số thứ tự chỉ một lần.
 

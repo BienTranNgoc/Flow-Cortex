@@ -46,8 +46,12 @@ final class ScriptSchema {
         put(scene, "motion", string());
         put(scene, "lines", array(line, 0, ScriptRules.MAX_LINES));
 
-        ObjectNode script = object("title", "characters", "places", "scenes", "leftOut");
+        ObjectNode script = object("title", "characters", "places", "scenes", "leftOut", "mood");
         put(script, "title", string());
+        ObjectNode mood = string();
+        ArrayNode moods = mood.putArray("enum");
+        ScriptRules.MOODS.forEach(moods::add);
+        put(script, "mood", mood);
         put(script, "characters", array(character, 1, ScriptRules.MAX_CHARACTERS));
         put(script, "places", array(place, 1, ScriptRules.MAX_PLACES));
         put(script, "narratorVoice", string());

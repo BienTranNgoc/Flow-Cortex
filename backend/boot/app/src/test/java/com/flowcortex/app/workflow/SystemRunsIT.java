@@ -263,6 +263,34 @@ class SystemRunsIT extends AbstractWorkflowHttpIT {
         assertThat(systemRuns.states(owner.id(), List.of(runId)).getFirst().creditsCharged()).isZero();
     }
 
+    @Test
+    void aSoundOfTheProductIsCopiedIntoTheRunAndBoundLikeItsOtherInputs() {
+        UserView owner = fundedMember("system-stock", 1000);
+        String key = "content/film-music/" + UUID.randomUUID() + ".mp3";
+        try (S3Client store = objectStore()) {
+            store.putObject(request -> request.bucket(MEDIA_BUCKET).key(key).contentType("audio/mpeg"),
+                    RequestBody.fromBytes("tune".getBytes(StandardCharsets.UTF_8)));
+        }
+
+        UUID runId = run(owner, stock(key), "stock");
+
+        assertThat(jdbc.queryForObject("SELECT a.object_key FROM media_asset_binding b JOIN media_asset a "
+                + "ON a.id = b.asset_id WHERE b.run_id = ? AND b.binding_key = 'music'", String.class, runId))
+                .isEqualTo("runs/" + runId + "/inputs/music");
+        assertThatThrownBy(() -> run(owner, stock("content/film-music/not-there.mp3"), "missing"))
+                .isInstanceOf(RuntimeException.class);
+        assertThatThrownBy(() -> run(owner, stock("runs/" + runId + "/inputs/music"), "outside"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(runsOf(owner)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM media_asset WHERE owner_id = ?", Long.class,
+                owner.id())).isEqualTo(1);
+    }
+
+    private static SystemRunRequest stock(String key) {
+        return new SystemRunRequest("Nhạc", List.of(new Step("echo", "echo", null)), "go",
+                List.of(Source.stock("music", key)));
+    }
+
     private long balance(UserView member) {
         return jdbc.queryForObject("SELECT balance FROM credit_wallet WHERE user_id = ?", Long.class, member.id());
     }
