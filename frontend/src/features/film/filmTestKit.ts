@@ -20,8 +20,9 @@ export function scene(position: number, over: Partial<FilmScene> = {}): FilmScen
       url: `https://files.test/scene-${position}.png?sig=1`,
       failureCode: NONE,
       tries: 1,
+      behind: false,
     },
-    clip: { state: 'PENDING', url: NONE, failureCode: NONE, tries: 0 },
+    clip: { state: 'PENDING', url: NONE, failureCode: NONE, tries: 0, behind: false },
     lineFit: NONE,
     lines: [
       {
@@ -30,7 +31,12 @@ export function scene(position: number, over: Partial<FilmScene> = {}): FilmScen
         voice: 'Trúc Ly',
         words: `Đèn ơi ${position}`,
         durationMs: NONE,
-        sound: { state: 'DONE', url: `https://files.test/line-${position}.mp3?sig=1`, tries: 1 },
+        sound: {
+          state: 'DONE',
+          url: `https://files.test/line-${position}.mp3?sig=1`,
+          tries: 1,
+          behind: false,
+        },
       },
     ],
     ...over,
@@ -51,14 +57,14 @@ export function film(over: Partial<Film> = {}): Film {
       {
         id: 'c1',
         name: 'Mây',
-        picture: { state: 'DONE', url: 'https://files.test/c.png', tries: 1 },
+        picture: { state: 'DONE', url: 'https://files.test/c.png', tries: 1, behind: false },
       },
     ],
     places: [
       {
         id: 'p1',
         name: 'Bến Sậy',
-        picture: { state: 'DONE', url: 'https://files.test/p.png', tries: 1 },
+        picture: { state: 'DONE', url: 'https://files.test/p.png', tries: 1, behind: false },
       },
     ],
     scenes: [scene(1), scene(2)],
@@ -100,6 +106,14 @@ export function redoableScene(position: number, over: Partial<FilmScene> = {}): 
   };
 }
 
+/** A storyboard whose sheet and place can also be changed, each drawing at 12 credits. */
+export function castFilm(over: Partial<Film> = {}): Film {
+  const made = redoableFilm();
+  const priced = (entries: Film['characters']) =>
+    entries.map((it) => ({ ...it, picture: { ...it.picture, retryCredits: 12 } }));
+  return { ...made, characters: priced(made.characters), places: priced(made.places), ...over };
+}
+
 /** A clip that failed and is offered alone at 270 credits. */
 export const failedAlone = {
   state: 'FAILED',
@@ -107,6 +121,7 @@ export const failedAlone = {
   failureCode: 'provider_timeout',
   retryCredits: 270,
   tries: 1,
+  behind: false,
 } as const;
 
 /** A film being shot: scene 1 failed and can be re-shot, scene 2 is still in the making. */
@@ -114,7 +129,10 @@ export function shootingWithAFailure(over: Partial<Film> = {}): Film {
   return film({
     status: 'SHOOTING',
     offers: [],
-    scenes: [scene(1, { clip: failedAlone }), scene(2, { clip: { state: 'RUNNING', tries: 1 } })],
+    scenes: [
+      scene(1, { clip: failedAlone }),
+      scene(2, { clip: { state: 'RUNNING', tries: 1, behind: false } }),
+    ],
     ...over,
   });
 }

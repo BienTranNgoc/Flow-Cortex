@@ -16,6 +16,7 @@ import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.UnprocessableEntityException;
 import com.flowcortex.workflow.api.SystemRuns;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -40,7 +41,7 @@ public class FilmActions {
 
     /** What can be made again on its own; a scene's id names its picture as well as its clip. */
     public enum Redone {
-        PICTURE, LINE
+        PICTURE, LINE, CHARACTER, PLACE
     }
 
     /** One item to be made again, and what with. */
@@ -137,7 +138,8 @@ public class FilmActions {
             FilmSituation.Offer offer = now.offer(Action.RESUME).orElse(null);
             if (offer == null) {
                 // At work on another item alone, the failed ones this press is for would stay failed.
-                boolean left = content.film().shootStartedAt() == null && FilmSituation.storyboardItems(content)
+                boolean left = (content.film().shootStartedAt() == null ? FilmSituation.storyboardItems(content)
+                        : FilmSituation.boardAtWork(content) ? FilmSituation.shootItems(content) : List.<Item>of())
                         .stream().anyMatch(item -> FilmSituation.state(content, item) == ItemState.FAILED);
                 if (now.working() && !left) {
                     return true;
@@ -195,6 +197,10 @@ public class FilmActions {
                 throw notOffered();
             }
             Item clip = new Item(FilmTake.Kind.CLIP, sceneId);
+            if (FilmSituation.changing(content, new Item(FilmTake.Kind.PICTURE, sceneId))) {
+                // Were the new picture to fail, the clip would be paid for and open on the one to be replaced.
+                throw running();
+            }
             if (FilmSituation.reshootable(content, sceneId, shootPrice)) {
                 failed.add(wish(content, clip, null));
             } else if (!alreadyTaken(content, clip)) {
@@ -212,32 +218,96 @@ public class FilmActions {
     }
 
     /**
-     * Makes one scene picture or one line's sound again. {@code after} is the number of tries the member saw, so that
-     * a repeated or late press changes nothing. A note, only for a picture: {@code null} keeps the one in use, an
-     * empty one returns to the first description.
+     * Makes one sheet, place, scene picture or line's sound again. {@code after} is the number of tries the member saw,
+     * so that a repeated or late press changes nothing. A note, not for a line: {@code null} keeps the one in use, an
+     * empty one returns to the first description. That of a sheet or place is its look.
      */
     public void redo(UUID ownerId, UUID filmId, UUID itemId, Redone kind, String note, Integer after,
             Long agreedCredits) {
         decide(() -> {
             Film.Content content = films.get(ownerId, filmId);
-            if (content.film().shootStartedAt() != null || kind == null) {
+            if (kind == null) {
                 throw notOffered();
             }
-            Item item = kind == Redone.PICTURE
-                    ? new Item(FilmTake.Kind.PICTURE, require(content.scenes().stream().map(Film.Scene::id), itemId))
-                    : new Item(FilmTake.Kind.LINE, require(content.lines().stream().map(Film.Line::id), itemId));
+            Item item = switch (kind) {
+                case PICTURE -> new Item(FilmTake.Kind.PICTURE,
+                        require(content.scenes().stream().map(Film.Scene::id), itemId));
+                case LINE -> new Item(FilmTake.Kind.LINE,
+                        require(content.lines().stream().map(Film.Line::id), itemId));
+                case CHARACTER -> new Item(FilmTake.Kind.CHARACTER,
+                        require(content.characters().stream().map(Film.Cast::id), itemId));
+                case PLACE -> new Item(FilmTake.Kind.PLACE,
+                        require(content.places().stream().map(Film.Place::id), itemId));
+            };
+            FilmSituation now = views.situation(content, true);
+            requireShootRested(content, now);
             requireAtRest(content, item);
             requireSeen(content, item, after);
-            Long board = requireRedoable(content, List.of(item));
+            requireRedoable(content, now, List.of(item));
             if (note != null && kind == Redone.LINE) {
                 throw unprocessable(new LocalizedMessage("film.note.notTaken"), "FILM_NOTE_NOT_TAKEN");
             }
             FilmTake.With with = FilmSituation.with(content, item);
+            String asked = with.note();
             if (note != null) {
                 String typed = ScriptCheck.typed(note, MAX_NOTE);
-                with = new FilmTake.With(with.words(), with.voice(), typed.isEmpty() ? null : typed);
+                asked = typed.isEmpty() ? null : typed;
             }
-            return change(content, board, List.of(new Change(item, with)), agreedCredits);
+            return change(content, now, List.of(new Change(item,
+                    new FilmTake.With(with.words(), with.voice(), asked, with.all(), null))), agreedCredits);
+        });
+    }
+
+    /**
+     * Changes how a character or place looks, or, with no {@code subjectId}, gives one change to every scene, in one
+     * press for one price. The subject is drawn first, then each scene picture that shows it and has been tried.
+     * {@code after} is the number of tries the member saw of the subject. Not once the shoot began.
+     */
+    public void look(UUID ownerId, UUID filmId, UUID subjectId, String change, Integer after, Long agreedCredits) {
+        decide(() -> {
+            Film.Content content = films.get(ownerId, filmId);
+            if (content.film().shootStartedAt() != null) {
+                throw notOffered();
+            }
+            Item subject = subjectId == null ? null : subject(content, subjectId);
+            FilmSituation now = views.situation(content, true);
+            if (subject != null) {
+                requireAtRest(content, subject);
+                requireSeen(content, subject, after);
+            }
+            if (!FilmSituation.boardOpen(content, now.storyboardPrice())) {
+                throw notOffered();
+            }
+            String typed = ScriptCheck.typed(Objects.requireNonNullElse(change, ""), MAX_NOTE);
+            if (typed.isEmpty()) {
+                throw unprocessable(new LocalizedMessage("film.look.missing"), "FILM_LOOK_MISSING");
+            }
+            Stream<Item> tried = (subject != null ? FilmSituation.showing(content, subject)
+                    : content.scenes().stream().map(scene -> new Item(FilmTake.Kind.PICTURE, scene.id())).toList())
+                    .stream().filter(picture -> FilmSituation.newest(content, picture).isPresent());
+            List<Change> changes = new ArrayList<>();
+            if (subject != null) {
+                if (typed.equalsIgnoreCase(FilmSituation.with(content, subject).note())) {
+                    throw unchangedLook();
+                }
+                requireRedoable(content, now, List.of(subject));
+                changes.add(new Change(subject, new FilmTake.With(null, null, typed)));
+                tried.forEach(picture -> {
+                    FilmTake.With with = FilmSituation.with(content, picture);
+                    changes.add(new Change(picture,
+                            new FilmTake.With(null, null, with.note(), with.all(), null)));
+                });
+            } else {
+                tried.filter(picture -> !typed.equalsIgnoreCase(FilmSituation.with(content, picture).all()))
+                        .forEach(picture -> changes.add(new Change(picture, new FilmTake.With(null, null,
+                                FilmSituation.with(content, picture).note(), typed, null))));
+                if (changes.isEmpty()) {
+                    throw unchangedLook();
+                }
+            }
+            // Also one about to be repeated by itself: that try would be made, and paid, without the change.
+            changes.forEach(wished -> requireAtRest(content, wished.item()));
+            return change(content, now, changes, agreedCredits);
         });
     }
 
@@ -245,19 +315,18 @@ public class FilmActions {
     public void rewrite(UUID ownerId, UUID filmId, UUID lineId, String words, Integer after, Long agreedCredits) {
         decide(() -> {
             Film.Content content = films.get(ownerId, filmId);
-            if (content.film().shootStartedAt() != null) {
-                throw notOffered();
-            }
             Item item = new Item(FilmTake.Kind.LINE, require(content.lines().stream().map(Film.Line::id), lineId));
+            FilmSituation now = views.situation(content, true);
+            requireShootRested(content, now);
             requireAtRest(content, item);
             requireSeen(content, item, after);
-            Long board = requireRedoable(content, List.of(item));
+            requireRedoable(content, now, List.of(item));
             FilmTake.With with = FilmSituation.with(content, item);
             String typed = ScriptCheck.typed(Objects.requireNonNullElse(words, ""), ScriptRules.MAX_LINE);
             if (typed.isEmpty() || typed.equalsIgnoreCase(with.words())) {
                 throw unprocessable(new LocalizedMessage("film.words.unchanged"), "FILM_WORDS_UNCHANGED");
             }
-            return change(content, board,
+            return change(content, now,
                     List.of(new Change(item, new FilmTake.With(typed, with.voice(), null))), agreedCredits);
         });
     }
@@ -269,9 +338,6 @@ public class FilmActions {
     public void voice(UUID ownerId, UUID filmId, String who, String voice, Long agreedCredits) {
         decide(() -> {
             Film.Content content = films.get(ownerId, filmId);
-            if (content.film().shootStartedAt() != null) {
-                throw notOffered();
-            }
             List<Item> spoken = content.lines().stream()
                     .filter(line -> line.speakerId() == null ? ScriptRules.NARRATOR.equals(who)
                             : line.speakerId().toString().equals(who))
@@ -280,6 +346,8 @@ public class FilmActions {
             if (spoken.isEmpty() || properties.voices().stream().noneMatch(it -> it.id().equals(voice))) {
                 throw notOffered();
             }
+            FilmSituation now = views.situation(content, true);
+            requireShootRested(content, now);
             spoken.forEach(item -> requireAtRest(content, item));
             List<Change> changes = spoken.stream()
                     .filter(item -> !voice.equals(FilmSituation.with(content, item).voice()))
@@ -289,8 +357,8 @@ public class FilmActions {
             if (changes.isEmpty()) {
                 throw notOffered();
             }
-            Long board = requireRedoable(content, changes.stream().map(Change::item).toList());
-            return change(content, board, changes, agreedCredits);
+            requireRedoable(content, now, changes.stream().map(Change::item).toList());
+            return change(content, now, changes, agreedCredits);
         });
     }
 
@@ -298,7 +366,7 @@ public class FilmActions {
      * The one end of a change: price, balance, then the wishes. An item that has a result adds its price to the total,
      * all from the one reading of the film; one without a result is in the agreed total already.
      */
-    private boolean change(Film.Content content, Long board, List<Change> changes, Long agreedCredits) {
+    private boolean change(Film.Content content, FilmSituation now, List<Change> changes, Long agreedCredits) {
         long price = 0;
         long again = 0;
         boolean raises = false;
@@ -315,12 +383,16 @@ public class FilmActions {
         }
         agreed(price, agreedCredits);
         requireBalance(content.film().ownerId(), price);
-        Long total = raises ? FilmSituation.spent(content, false) + board + again : null;
+        Long total = raises ? FilmSituation.spent(content, false) + now.storyboardPrice() + again : null;
         List<FilmStore.Wish> wishes = changes.stream()
                 .map(it -> wish(content, it.item(), it.asked()))
                 .toList();
         UUID filmId = content.film().id();
-        if (!store.change(filmId, total, content.film().updatedAt(), wishes, clock.instant())) {
+        Instant seen = content.film().updatedAt();
+        boolean stored = content.film().shootStartedAt() == null
+                ? store.change(filmId, total, seen, wishes, clock.instant())
+                : store.changeShot(filmId, total, seen, wishes, clock.instant());
+        if (!stored) {
             return false;
         }
         runner.advance(filmId);
@@ -346,12 +418,36 @@ public class FilmActions {
         return ids.filter(id -> id.equals(wanted)).findFirst().orElseThrow(FilmActions::notOffered);
     }
 
-    /** Nothing is changed on an item that is being made or waits to be. */
+    /** Once the shoot began, the storyboard is changed only while no clip or finishing run is under way. */
+    private static void requireShootRested(Film.Content content, FilmSituation now) {
+        if (content.film().shootStartedAt() != null && FilmSituation.shootAtWork(content, now.shootPrice())) {
+            throw notOffered();
+        }
+    }
+
+    /**
+     * Nothing is changed on an item that is being made or waits to be, nor on one whose change would mix old and new.
+     */
     private static void requireAtRest(Film.Content content, Item item) {
         ItemState state = FilmSituation.state(content, item);
-        if (state == ItemState.RUNNING || state == ItemState.PENDING) {
-            throw new ConflictException(new LocalizedMessage("film.item.running"), "FILM_ITEM_RUNNING");
+        if (state == ItemState.RUNNING || state == ItemState.PENDING || FilmSituation.mixed(content, item)) {
+            throw running();
         }
+    }
+
+    private static Item subject(Film.Content content, UUID id) {
+        if (content.places().stream().anyMatch(place -> place.id().equals(id))) {
+            return new Item(FilmTake.Kind.PLACE, id);
+        }
+        return new Item(FilmTake.Kind.CHARACTER, require(content.characters().stream().map(Film.Cast::id), id));
+    }
+
+    private static ConflictException running() {
+        return new ConflictException(new LocalizedMessage("film.item.running"), "FILM_ITEM_RUNNING");
+    }
+
+    private static UnprocessableEntityException unchangedLook() {
+        return unprocessable(new LocalizedMessage("film.look.unchanged"), "FILM_LOOK_UNCHANGED");
     }
 
     private static void requireSeen(Film.Content content, Item item, Integer after) {
@@ -360,13 +456,11 @@ public class FilmActions {
         }
     }
 
-    /** Gives what is left of the storyboard, at the prices of now. */
-    private Long requireRedoable(Film.Content content, List<Item> items) {
-        Long board = views.situation(content, true).storyboardPrice();
-        if (!items.stream().allMatch(item -> FilmSituation.redoable(content, item, board))) {
+    private static void requireRedoable(Film.Content content, FilmSituation now, List<Item> items) {
+        if (!items.stream().allMatch(item -> FilmSituation.redoable(content, item, now.storyboardPrice(),
+                now.shootPrice()))) {
             throw notOffered();
         }
-        return board;
     }
 
     /** Waiting, under way, or made by a later try; a scene made at its first try was never offered. */

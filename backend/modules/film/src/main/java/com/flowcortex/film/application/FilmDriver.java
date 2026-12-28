@@ -104,7 +104,8 @@ public class FilmDriver {
         // Every round takes an item or passes one, so no more rounds than items are needed.
         int rounds = FilmSituation.storyboardItems(content).size() + FilmSituation.shootItems(content).size();
         for (int round = 0; round < rounds; round++) {
-            boolean shoot = film.shootStartedAt() != null;
+            // Changes of the storyboard of a shot film come first, against the storyboard's total.
+            boolean shoot = film.shootStartedAt() != null && !FilmSituation.boardAtWork(content);
             Long price = prices.remaining(content, shoot, true);
             FilmSituation now = FilmSituation.of(content, shoot ? null : price, shoot ? price : null);
             if (now.move() == FilmSituation.Move.REST) {
@@ -124,7 +125,7 @@ public class FilmDriver {
             }
             int number = FilmSituation.newest(content, item).map(take -> take.tryNumber() + 1).orElse(1);
             Integer atOnce = placesFor(item.kind());
-            FilmTake.With with = FilmSituation.with(content, item);
+            FilmTake.With with = FilmSituation.toMake(content, item);
             // An item above the limit of all films is not taken: the film stays moving and a later pass asks again.
             Optional<UUID> taking = atOnce != null
                     ? store.takeTurn(filmId, item.kind(), item.id(), number, with, atOnce, clock.instant())
@@ -139,7 +140,7 @@ public class FilmDriver {
             // What is left as of this reading: an item that ended since the last one counts as spent here, and the
             // older price would count it a second time and stop the film for a risen price.
             if (!start(taken, FilmSituation.newest(taken, item).orElseThrow(),
-                    prices.remaining(taken, shoot, false))) {
+                    prices.remaining(taken, item.kind().ofShoot(), false))) {
                 return;
             }
             content = store.read(filmId).orElseThrow();

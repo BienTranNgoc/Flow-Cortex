@@ -43,22 +43,33 @@ final class FilmRunRequests {
         return switch (item.kind()) {
             case CHARACTER -> {
                 Film.Cast character = find(content.characters(), Film.Cast::id, item.id());
-                yield picture(film, "sheet", FilmPrompts.characterSheet(style(film), character), List.of());
+                yield picture(film, "sheet", FilmPrompts.characterSheet(style(film), character,
+                        madeWith(content, item, takeId).note()), List.of());
             }
             case PLACE -> {
                 Film.Place place = find(content.places(), Film.Place::id, item.id());
-                yield picture(film, "place", FilmPrompts.place(style(film), place), List.of());
+                yield picture(film, "place", FilmPrompts.place(style(film), place,
+                        madeWith(content, item, takeId).note()), List.of());
             }
             case PICTURE -> {
                 Film.Scene scene = find(content.scenes(), Film.Scene::id, item.id());
-                List<UUID> cast = scene.characterIds().stream().distinct().toList();
-                List<Source> sources = new ArrayList<>(IntStream.range(0, cast.size())
-                        .mapToObj(i -> made.apply("sheet_" + (i + 1),
-                                new Item(FilmTake.Kind.CHARACTER, cast.get(i))))
-                        .toList());
-                sources.add(made.apply(PLACE_SOURCE, new Item(FilmTake.Kind.PLACE, scene.placeId())));
+                FilmTake.With with = madeWith(content, item, takeId);
+                List<Source> sources = new ArrayList<>();
+                List<FilmPrompts.Look> looks = new ArrayList<>();
+                // The sheets in the scene's order, then the place: the very tries recorded on this one.
+                for (Item source : FilmSituation.sources(content, item)) {
+                    FilmTake used = used(content, source, with);
+                    boolean place = source.kind() == FilmTake.Kind.PLACE;
+                    sources.add(output(place ? PLACE_SOURCE : "sheet_" + (sources.size() + 1), used));
+                    String note = used.madeWith() == null ? null : used.madeWith().note();
+                    if (note != null) {
+                        looks.add(new FilmPrompts.Look(place
+                                ? find(content.places(), Film.Place::id, source.id()).name()
+                                : find(content.characters(), Film.Cast::id, source.id()).name(), note));
+                    }
+                }
                 yield picture(film, "picture", FilmPrompts.scene(style(film), scene, content.characters(),
-                        madeWith(content, item, takeId).note()), sources);
+                        with.note(), with.all(), looks), sources);
             }
             case LINE -> {
                 FilmTake.With with = madeWith(content, item, takeId);
@@ -89,6 +100,14 @@ final class FilmRunRequests {
                 .filter(take -> take.id().equals(takeId) && take.madeWith() != null)
                 .map(FilmTake::madeWith)
                 .findFirst().orElseGet(() -> FilmSituation.row(content, item));
+    }
+
+    /** The try of a source that a picture's try recorded; the one in use for a try with no record. */
+    private static FilmTake used(Film.Content content, Item source, FilmTake.With with) {
+        List<UUID> recorded = with.sources() == null ? List.of() : with.sources();
+        return FilmSituation.tries(content, source).stream()
+                .filter(take -> recorded.contains(take.id()))
+                .findFirst().orElseGet(() -> resultOf(content, source));
     }
 
     /** A request that prices like the run of {@code kind}: its sources are only names, a quote reads none. */
@@ -192,8 +211,15 @@ final class FilmRunRequests {
 
     /** The file of the item's newest result, as a source of another run. */
     private static Source output(Film.Content content, String name, Item item) {
-        FilmTake take = FilmSituation.result(content, item)
-                .orElseThrow(() -> new IllegalStateException("The source " + name + " is not made: " + item));
+        return output(name, resultOf(content, item));
+    }
+
+    private static FilmTake resultOf(Film.Content content, Item item) {
+        return FilmSituation.result(content, item)
+                .orElseThrow(() -> new IllegalStateException("A source is not made: " + item));
+    }
+
+    private static Source output(String name, FilmTake take) {
         String key = take.output().objectKey();
         // An item's own run has one step.
         return Source.output(name, take.runId(), 1, key.substring(key.lastIndexOf('/') + 1));

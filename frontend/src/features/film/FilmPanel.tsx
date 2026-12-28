@@ -4,10 +4,21 @@ import { useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { activeLocale } from '../../lib/i18n';
 import { formatCredits } from '../credits/formatCredits';
-import { clipFailed, failureText, filmItems, filmLang, linesOf, shootBegan } from './filmModel';
+import {
+  clipFailed,
+  failureText,
+  filmItems,
+  filmLang,
+  isMadeAgain,
+  linesOf,
+  shootBegan,
+  showing,
+} from './filmModel';
 import { FilmLineRow } from './FilmLineRow';
+import { FilmAllScenes, FilmLookChange } from './FilmLookChange';
 import { FilmPicture } from './FilmPicture';
 import { FilmPictureRedo } from './FilmPictureRedo';
+import { RedoFailed } from './FilmRedoParts';
 import { FilmVoiceChange } from './FilmVoiceChange';
 import type { useFilmPress } from './useFilm';
 import { useFilmDrafts, type Drafts } from './useFilmDrafts';
@@ -53,6 +64,8 @@ function SceneLines({ scene, ...props }: RedoProps & { readonly scene: FilmScene
 interface ReshootProps {
   readonly pressing: ReturnType<typeof useFilmPress>;
   readonly onReshoot: (credits: number) => void;
+  /** A change of the storyboard is made first. */
+  readonly changing: boolean;
 }
 
 /** A failed scene's own offer; the same button stays while the clip it started is made. */
@@ -61,6 +74,7 @@ function Reshoot({
   scene,
   pressing,
   onReshoot,
+  changing,
 }: ReshootProps & { readonly film: Film; readonly scene: FilmScene }) {
   const { t } = useTranslation();
   const key = `clip:${scene.id}`;
@@ -77,11 +91,11 @@ function Reshoot({
       <button
         type="button"
         className="cortex-btn cortex-btn--primary film-btn"
-        aria-disabled={price == null || pressing.sending}
+        aria-disabled={price == null || pressing.sending || changing}
         aria-busy={sending}
         aria-describedby="film-reshoot-why"
         onClick={() => {
-          if (price != null) onReshoot(price);
+          if (price != null && !changing) onReshoot(price);
         }}
       >
         {t(making ? 'film.panel.reshooting' : 'film.panel.reshoot', { n: scene.position })}
@@ -92,7 +106,7 @@ function Reshoot({
         )}
       </button>
       <p id="film-reshoot-why" className="film-muted">
-        {t('film.panel.joins')}
+        {t(changing ? 'film.redo.waitShot' : 'film.panel.joins')}
       </p>
       <p className="film-muted" role="status">
         {price === null && t('film.action.noPrice')}
@@ -108,6 +122,7 @@ function SceneTab({
   pressing,
   drafts,
   onReshoot,
+  changing,
   onExpired,
 }: RedoProps & ReshootProps & { readonly scene: FilmScene }) {
   const { t } = useTranslation();
@@ -121,17 +136,19 @@ function SceneTab({
   );
   // The server dates a failed clip only when it was given up for its silence.
   const silentSince = scene.clip.state === 'FAILED' ? scene.clip.heardAt : undefined;
+  // Once the shoot began, words can be cut only while the server offers it.
+  const wordsOpen =
+    !shootBegan(film) || scene.lines.some((line) => line.sound.retryCredits != null);
   return (
     <>
       <h2>{t('film.strip.scene', { n: scene.position })}</h2>
       <SceneFacts film={film} scene={scene} />
-      {/* Words can be cut only before the shoot. */}
-      {!shootBegan(film) && scene.lineFit === 'FASTER' && (
+      {wordsOpen && scene.lineFit === 'FASTER' && (
         <div className="film-note film-note--warn">
           <p>{t('film.panel.faster')}</p>
         </div>
       )}
-      {!shootBegan(film) && scene.lineFit === 'CUT_WORDS' && (
+      {wordsOpen && scene.lineFit === 'CUT_WORDS' && (
         <div className="film-note film-note--warn">
           <p>{t('film.panel.cutWords')}</p>
         </div>
@@ -152,7 +169,13 @@ function SceneTab({
           })}
         </p>
       )}
-      <Reshoot film={film} scene={scene} pressing={pressing} onReshoot={onReshoot} />
+      <Reshoot
+        film={film}
+        scene={scene}
+        pressing={pressing}
+        onReshoot={onReshoot}
+        changing={changing}
+      />
       <FilmPictureRedo film={film} scene={scene} pressing={pressing} drafts={drafts} />
       <h3>{t('film.panel.lines')}</h3>
       {scene.lines.length === 0 ? (
@@ -193,33 +216,51 @@ function ScriptTab({ onOpen, ...props }: RedoProps & { onOpen: (index: number) =
 function CastList({
   film,
   entries,
-  face = false,
+  place = false,
   pressing,
   drafts,
   onExpired,
-}: RedoProps & { readonly entries: readonly FilmEntry[]; readonly face?: boolean }) {
+}: RedoProps & { readonly entries: readonly FilmEntry[]; readonly place?: boolean }) {
   const { t } = useTranslation();
   const lang = filmLang(film);
   return (
     <ul className="film-cast">
       {entries.map((entry) => {
-        const scenes = film.scenes
-          .filter((it) => it.placeId === entry.id || it.characterIds.includes(entry.id))
-          .map((it) => it.position);
+        const scenes = showing(film, entry.id).map((it) => it.position);
+        const { picture } = entry;
         return (
           <li key={entry.id}>
             {/* A character's sheet shows the face on its right. */}
-            <FilmPicture item={entry.picture} face={face} onExpired={onExpired} />
+            <FilmPicture item={picture} face={!place} onExpired={onExpired} />
             <div>
               <h4 lang={lang}>{entry.name}</h4>
               <p className="film-muted">{t('film.panel.inScenes', { list: scenes.join(', ') })}</p>
-              <FilmVoiceChange
-                film={film}
-                who={entry.id}
-                name={entry.name}
-                pressing={pressing}
-                drafts={drafts}
-              />
+              {picture.state === 'FAILED' && (
+                <p className="film-bad">{failureText(picture.failureCode, t)}</p>
+              )}
+              <RedoFailed item={picture} />
+              {isMadeAgain(film, picture) && (
+                <p className="film-muted">
+                  {t(picture.url ? 'film.look.drawing' : 'film.look.drawingNew')}
+                </p>
+              )}
+              <details className="film-change">
+                <summary>{t('film.look.open', { who: entry.name })}</summary>
+                <FilmLookChange
+                  film={film}
+                  entry={entry}
+                  place={place}
+                  pressing={pressing}
+                  drafts={drafts}
+                />
+                <FilmVoiceChange
+                  film={film}
+                  who={entry.id}
+                  name={entry.name}
+                  pressing={pressing}
+                  drafts={drafts}
+                />
+              </details>
             </div>
           </li>
         );
@@ -231,6 +272,7 @@ function CastList({
 interface FilmPanelProps extends PanelProps {
   readonly pressing: ReturnType<typeof useFilmPress>;
   readonly onReshoot: (index: number, sceneId: string, credits: number) => void;
+  readonly changing: boolean;
   readonly selected: number;
   readonly onOpen: (index: number) => void;
 }
@@ -239,6 +281,7 @@ export function FilmPanel({
   film,
   pressing,
   onReshoot,
+  changing,
   selected,
   onOpen,
   onExpired,
@@ -294,6 +337,7 @@ export function FilmPanel({
             pressing={pressing}
             drafts={drafts}
             onReshoot={(credits) => onReshoot(selected, scene.id, credits)}
+            changing={changing}
             onExpired={onExpired}
           />
         )}
@@ -315,7 +359,6 @@ export function FilmPanel({
             <CastList
               film={film}
               entries={film.characters}
-              face
               pressing={pressing}
               drafts={drafts}
               onExpired={onExpired}
@@ -333,10 +376,12 @@ export function FilmPanel({
             <CastList
               film={film}
               entries={film.places}
+              place
               pressing={pressing}
               drafts={drafts}
               onExpired={onExpired}
             />
+            <FilmAllScenes film={film} pressing={pressing} drafts={drafts} />
           </>
         )}
       </div>

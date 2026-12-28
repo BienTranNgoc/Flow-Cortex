@@ -138,6 +138,7 @@
     "scene": "Scene {{n}}",
     "drawing": "Drawing",
     "drawFailed": "Not drawn",
+    "behind": "Earlier version",
     "lineFailed": "Not read",
     "shooting": "Shooting",
     "shot": "Shot",
@@ -179,7 +180,36 @@
     "joins": "Once no clip is missing the film is put together by itself, within the total you agreed to.",
     "silentSince": "The signal was lost, stopped at {{time}}.",
     "faster": "The lines are a little long and will be read a little faster.",
-    "cutWords": "The lines are longer than the scene: take out some words."
+    "cutWords": "The lines are longer than the scene: take out some words.",
+    "behind": "A character or the place was redrawn after this picture. This picture can still be used."
+  },
+  "look": {
+    "open": "Change {{who}}",
+    "label": "Look of {{who}}",
+    "exampleCharacter": "For example: wearing a blue raincoat",
+    "examplePlace": "For example: more reeds",
+    "change": "Change it in scenes: {{count, number}}",
+    "changing": "Changing the look",
+    "changeHelp": "“Change it in scenes” draws the sample picture first, then replaces the pictures of these scenes with new ones.",
+    "keeps": "“Redraw only the sample picture” keeps the scene pictures; the ones already drawn are marked as drawn from the earlier version.",
+    "only": "Redraw only the sample picture",
+    "redrawing": "Redrawing the sample picture",
+    "drawing": "This sample picture is being drawn again.",
+    "drawingNew": "This sample picture is being drawn.",
+    "empty": "Write the new look to change it in the scenes.",
+    "same": "Write something other than the look in use to change it in the scenes.",
+    "notReady": "You cannot press this yet: not everything is ready."
+  },
+  "all": {
+    "title": "Change all scenes",
+    "label": "A change for all scenes",
+    "example": "For example: warmer colours",
+    "help": "The pictures of the changed scenes are replaced with new ones.",
+    "change": "Redraw scene pictures: {{count, number}}",
+    "changeNone": "Redraw the scene pictures",
+    "changing": "Changing all scenes",
+    "empty": "Write the change for all scenes.",
+    "same": "Every drawn scene picture already has this change."
   },
   "redo": {
     "picture": "Change the picture",
@@ -213,12 +243,20 @@
     "priceChanged": "The price rose above what you agreed to, so it was not made again.",
     "pictureUnfit": "The new picture cannot be used for the shoot.",
     "wait": "Wait until everything being made is finished before shooting.",
+    "waitShot": "Wait until the change is made before pressing this.",
+    "usedAtShoot": "A new picture is only used when this scene is shot.",
     "done": {
+      "sheet": "The sample picture of {{who}} was drawn again.",
+      "look": "The look of {{who}} was changed in the scenes.",
+      "all": "The scene pictures were changed.",
       "picture": "The picture of scene {{n}} was drawn again.",
       "line": "The line of {{who}}, scene {{n}}, was read again.",
       "voice": "The voice of {{who}} was changed."
     },
     "notDone": {
+      "sheet": "The sample picture of {{who}} could not be drawn again.",
+      "look": "The look of {{who}} could not be changed everywhere.",
+      "all": "Not all scene pictures could be changed.",
       "picture": "The picture of scene {{n}} could not be drawn again.",
       "line": "The line of {{who}}, scene {{n}}, could not be read again.",
       "voice": "The voice of {{who}} could not be changed."

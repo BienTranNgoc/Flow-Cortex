@@ -546,6 +546,8 @@ export interface FilmItem {
   heardAt?: string;
   tries: number;
   note?: string;
+  behind: boolean;
+  allScenes?: string;
 }
 
 export interface FilmEntry {
@@ -3344,11 +3346,20 @@ export interface FilmReshoot {
   credits: number;
 }
 
+export interface FilmLook {
+  subjectId?: string;
+  change: string;
+  after?: number;
+  credits: number;
+}
+
 export type FilmRedoKind = (typeof FilmRedoKind)[keyof typeof FilmRedoKind];
 
 export const FilmRedoKind = {
   PICTURE: 'PICTURE',
   LINE: 'LINE',
+  CHARACTER: 'CHARACTER',
+  PLACE: 'PLACE',
 } as const;
 
 export interface FilmRedo {
@@ -20902,6 +20913,52 @@ export const resumeFilm = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(filmAgreement),
+  });
+};
+
+export type changeFilmLookResponse202 = {
+  data: Film;
+  status: 202;
+};
+
+export type changeFilmLookResponseSuccess = changeFilmLookResponse202 & {
+  headers: Headers;
+};
+export type changeFilmLookResponse = changeFilmLookResponseSuccess;
+
+export const getChangeFilmLookUrl = (id: string) => {
+  return `/api/v1/films/${id}/looks`;
+};
+
+export const changeFilmLook = async (
+  id: string,
+  filmLook: FilmLook,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<changeFilmLookResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<changeFilmLookResponse>(getChangeFilmLookUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(filmLook),
   });
 };
 

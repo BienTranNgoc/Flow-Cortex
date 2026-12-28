@@ -1,6 +1,7 @@
 package com.flowcortex.film.domain;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -19,10 +20,15 @@ public record FilmTake(UUID id, Kind kind, UUID itemId, int tryNumber, Status st
         boolean again, With madeWith, With asked) {
 
     /**
-     * What a member can change about an item: the words and voice of a line, the note of a scene picture. A part that
-     * does not belong to the item is {@code null}.
+     * What a try is made with: the words and voice of a line, the note of a sheet, place or scene picture, and for a
+     * picture the change asked of all scenes and the tries of its sources in use when it was taken. A part that does
+     * not belong to the item is {@code null}.
      */
-    public record With(String words, String voice, String note) {
+    public record With(String words, String voice, String note, String all, List<UUID> sources) {
+
+        public With(String words, String voice, String note) {
+            this(words, voice, note, null, null);
+        }
     }
 
     /** {@code TRACK} is the voice track and {@code CUT} the finished film joined under it. */

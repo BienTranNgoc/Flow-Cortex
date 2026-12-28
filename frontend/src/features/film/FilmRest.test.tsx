@@ -16,6 +16,7 @@ const failedClip = {
   url: NONE,
   failureCode: 'provider_timeout',
   tries: 1,
+  behind: false,
 } as const;
 
 /** The second scene failed, so the film rests at its storyboard. */
@@ -29,6 +30,7 @@ const resting = (over: Partial<Film> = {}) =>
           url: 'https://files.test/scene-1.mp4?sig=1',
           failureCode: NONE,
           tries: 1,
+          behind: false,
         },
       }),
       scene(2, { clip: failedClip }),
@@ -181,6 +183,7 @@ describe('the poster of a video', () => {
             url: `https://files.test/scene-${n}.mp4`,
             failureCode: NONE,
             tries: 1,
+            behind: false,
           },
         }),
       ),

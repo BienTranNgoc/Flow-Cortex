@@ -69,17 +69,15 @@ public class FilmViews {
         Long board = written ? prices.remaining(content, false, false) : null;
         FilmSituation now = FilmSituation.of(content, board, shoot.total());
         List<FilmView.Entry> characters = content.characters().stream()
-                .map(it -> new FilmView.Entry(it.id(), it.name(),
-                        item(content, FilmTake.Kind.CHARACTER, it.id(), it.name())))
+                .map(it -> entry(content, FilmTake.Kind.CHARACTER, it.id(), it.name(), now))
                 .toList();
         List<FilmView.Entry> places = content.places().stream()
-                .map(it -> new FilmView.Entry(it.id(), it.name(),
-                        item(content, FilmTake.Kind.PLACE, it.id(), it.name())))
+                .map(it -> entry(content, FilmTake.Kind.PLACE, it.id(), it.name(), now))
                 .toList();
         Long clipPrice = film.shootStartedAt() != null ? prices.clip(film, false) : null;
         Map<UUID, Instant> heard = heard(content);
         List<FilmView.Scene> scenes = content.scenes().stream()
-                .map(scene -> scene(content, scene, board, shoot.total(), clipPrice, heard))
+                .map(scene -> scene(content, scene, now, clipPrice, heard))
                 .toList();
         int clipsDone = (int) scenes.stream()
                 .filter(scene -> scene.clip().state() == FilmSituation.ItemState.DONE).count();
@@ -133,8 +131,13 @@ public class FilmViews {
         return failed == null && risen ? "price_changed" : failed;
     }
 
-    private FilmView.Scene scene(Film.Content content, Film.Scene scene, Long boardPrice, Long shootPrice,
-            Long clipPrice, Map<UUID, Instant> heard) {
+    private FilmView.Entry entry(Film.Content content, FilmTake.Kind kind, UUID id, String name, FilmSituation now) {
+        return new FilmView.Entry(id, name,
+                redoable(content, item(content, kind, id, name), new Item(kind, id), now));
+    }
+
+    private FilmView.Scene scene(Film.Content content, Film.Scene scene, FilmSituation now, Long clipPrice,
+            Map<UUID, Instant> heard) {
         List<Film.Line> spoken = content.lines().stream().filter(line -> line.sceneId().equals(scene.id())).toList();
         List<Integer> sounds = spoken.stream()
                 .map(line -> FilmSituation.result(content, new Item(FilmTake.Kind.LINE, line.id()))
@@ -147,26 +150,27 @@ public class FilmViews {
                     FilmTake.With with = FilmSituation.with(content, sound);
                     return new FilmView.Line(line.id(), line.speakerId(), with.voice(), with.words(),
                             redoable(content, item(content, sound.kind(), line.id(), "line-" + line.position()),
-                                    sound, boardPrice),
+                                    sound, now),
                             FilmSituation.result(content, sound).map(FilmTake::durationMs).orElse(null));
                 })
                 .toList();
         String name = "scene-" + scene.position();
         FilmView.Item picture = redoable(content, item(content, FilmTake.Kind.PICTURE, scene.id(), name),
-                new Item(FilmTake.Kind.PICTURE, scene.id()), boardPrice);
+                new Item(FilmTake.Kind.PICTURE, scene.id()), now);
         return new FilmView.Scene(scene.id(), scene.position(), scene.seconds(), scene.summary(), scene.timeOfDay(),
                 scene.placeId(), scene.characterIds(), picture,
-                clip(content, scene.id(), name, shootPrice, clipPrice, heard), lines,
+                clip(content, scene.id(), name, now.shootPrice(), clipPrice, heard), lines,
                 sounds.size() == spoken.size() ? LineTrack.fit(scene.seconds(), sounds) : null);
     }
 
     /** The item with the price of making it again, when that is offered. */
-    private FilmView.Item redoable(Film.Content content, FilmView.Item view, Item item, Long boardPrice) {
-        if (!FilmSituation.redoable(content, item, boardPrice)) {
+    private FilmView.Item redoable(Film.Content content, FilmView.Item view, Item item, FilmSituation now) {
+        if (!FilmSituation.redoable(content, item, now.storyboardPrice(), now.shootPrice())) {
             return view;
         }
         return new FilmView.Item(view.state(), view.url(), view.failureCode(), prices.one(content, item, false),
-                view.heardAt(), view.tries(), view.note());
+                view.heardAt(), view.tries(), view.note(), view.behind(),
+                view.allScenes());
     }
 
     private FilmView.Item item(Film.Content content, FilmTake.Kind kind, UUID id, String name) {
@@ -181,8 +185,9 @@ public class FilmViews {
                 ? newest.filter(take -> take.status() == FilmTake.Status.FAILED)
                         .map(FilmTake::failureCode).orElse(null)
                 : null;
+        FilmTake.With with = FilmSituation.with(content, item);
         return new FilmView.Item(state, url, failure, null, null,
-                newest.map(FilmTake::tryNumber).orElse(0), FilmSituation.with(content, item).note());
+                newest.map(FilmTake::tryNumber).orElse(0), with.note(), FilmSituation.behind(content, item), with.all());
     }
 
     private FilmView.Item clip(Film.Content content, UUID sceneId, String name, Long shootPrice, Long clipPrice,
@@ -200,7 +205,7 @@ public class FilmViews {
         }
         return new FilmView.Item(clip.state(), clip.url(), clip.failureCode(),
                 FilmSituation.reshootable(content, sceneId, shootPrice) ? clipPrice : null, heardAt, clip.tries(),
-                clip.note());
+                clip.note(), false, null);
     }
 
     private FilmView.Finished finished(Film.Content content) {

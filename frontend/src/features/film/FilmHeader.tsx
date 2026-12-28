@@ -1,4 +1,4 @@
-import type { Film } from '@flow-cortex/api-client';
+import type { Film, FilmOffer } from '@flow-cortex/api-client';
 import { CaretLeft } from '@phosphor-icons/react/dist/csr/CaretLeft';
 import { useState, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,6 +16,8 @@ interface FilmHeaderProps {
   readonly pressing: ReturnType<typeof useFilmPress>;
   /** Something is made again: the shoot button stays and waits. */
   readonly waiting: boolean;
+  /** The same for a partly shot film: the button to go on stays and waits. */
+  readonly changing: boolean;
   /** Reads the film again, for a link that is still good. */
   readonly onRead: () => Promise<Film | undefined>;
 }
@@ -42,13 +44,18 @@ function Download({ film, onRead }: Pick<FilmHeaderProps, 'film' | 'onRead'>) {
   );
 }
 
-export function FilmHeader({ film, titleRef, pressing, waiting, onRead }: FilmHeaderProps) {
+export function FilmHeader(props: FilmHeaderProps) {
+  const { film, titleRef, pressing, waiting, changing, onRead } = props;
   const { t } = useTranslation();
   const wallet = useBalance();
   const price = (amount: number) => formatCredits(amount, activeLocale());
   const offer = film.offers[0];
   const unknown = offer !== undefined && offer.credits == null;
   const credits = offer ? offer.credits : film.shootCredits;
+  const heldLabel = () =>
+    changing
+      ? offerLabel(film, { action: 'RESUME' } as FilmOffer, t)
+      : t('film.action.shoot', { seconds: film.seconds });
   return (
     <header className="film-head">
       <Link to="/films" className="film-icon-btn" aria-label={t('film.page.back')}>
@@ -75,7 +82,7 @@ export function FilmHeader({ film, titleRef, pressing, waiting, onRead }: FilmHe
         </p>
       </div>
       <div className="film-head__action">
-        {(offer || waiting) && (
+        {(offer || waiting || changing) && (
           <button
             type="button"
             className="cortex-btn cortex-btn--primary film-btn"
@@ -86,7 +93,7 @@ export function FilmHeader({ film, titleRef, pressing, waiting, onRead }: FilmHe
               if (offer) void pressing.press(offer);
             }}
           >
-            {offer ? offerLabel(film, offer, t) : t('film.action.shoot', { seconds: film.seconds })}
+            {offer ? offerLabel(film, offer, t) : heldLabel()}
             {!!credits && (
               <span className="film-btn__price">
                 {t('film.action.points', { price: price(credits) })}
@@ -100,6 +107,7 @@ export function FilmHeader({ film, titleRef, pressing, waiting, onRead }: FilmHe
         <p id="film-why" className="film-muted" role="status">
           {unknown && t('film.action.noPrice')}
           {waiting && t('film.redo.wait')}
+          {changing && t('film.redo.waitShot')}
           {pressing.sending && !pressing.sendingKey && t('film.action.sending')}
         </p>
       </div>

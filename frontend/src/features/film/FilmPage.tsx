@@ -10,7 +10,15 @@ import { invalidateBalance } from '../credits/useBalance';
 import { FilmCost } from './FilmCost';
 import { FilmDraftingCard } from './FilmDraftingCard';
 import { FilmHeader } from './FilmHeader';
-import { failedScene, failureText, filmLang, redoing, speakerName, statusText } from './filmModel';
+import {
+  failedScene,
+  failureText,
+  filmLang,
+  redoing,
+  shotChanging,
+  speakerName,
+  statusText,
+} from './filmModel';
 import { FilmPanel } from './FilmPanel';
 import { FilmPlayer } from './FilmPlayer';
 import { FilmStopNotes } from './FilmStopNotes';
@@ -47,9 +55,10 @@ function RedoAnnouncement({ film, news }: Readonly<{ film: Film; news: RedoNews 
     const [kind, id = ''] = news.key.split(':');
     const scene = film.scenes.find((it) => it.id === id || it.lines.some((line) => line.id === id));
     const speaker = kind === 'voice' ? id : scene?.lines.find((line) => line.id === id)?.speakerId;
+    const subject = [...film.characters, ...film.places].find((it) => it.id === id);
     text = t(`film.redo.${news.failed ? 'notDone' : 'done'}.${kind}`, {
       n: scene?.position,
-      who: speakerName(film, speaker) ?? t('film.panel.narrator'),
+      who: subject?.name ?? speakerName(film, speaker) ?? t('film.panel.narrator'),
     });
   }
   return (
@@ -110,6 +119,7 @@ function FilmView({ film, read }: Readonly<{ film: Film; read: () => Promise<Fil
   if (ready && !opened) setOpened(true);
   const board = ready || (opened && film.scenes.length > 0);
   const waiting = board && redoing(film);
+  const changing = board && shotChanging(film);
 
   // The scene stays chosen, although the film may then no longer rest on it.
   const panelPressing = {
@@ -131,6 +141,7 @@ function FilmView({ film, read }: Readonly<{ film: Film; read: () => Promise<Fil
         titleRef={title}
         pressing={pressing}
         waiting={waiting}
+        changing={changing}
         onRead={read}
       />
       <p className="visually-hidden" role="status">
@@ -171,12 +182,13 @@ function FilmView({ film, read }: Readonly<{ film: Film; read: () => Promise<Fil
               />
             </div>
             <FilmStrip film={film} selected={picked} onPick={pick} onExpired={onExpired} />
-            <FilmCost film={priced} waiting={waiting} />
+            <FilmCost film={priced} waiting={waiting || changing} />
           </div>
           <FilmPanel
             film={film}
             pressing={panelPressing}
             onReshoot={reshoot}
+            changing={changing}
             selected={picked ?? 0}
             onOpen={pick}
             onExpired={onExpired}

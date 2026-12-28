@@ -38,7 +38,15 @@ class FilmController {
             @Schema(requiredMode = RequiredMode.REQUIRED) Long credits) {
     }
 
-    /** Make one picture or line again; {@code after} is the number of tries the page shows for it. */
+    /**
+     * Change how the character or place {@code subjectId} looks, {@code after} being the tries the page shows for it,
+     * or with no subject give one change to all scenes.
+     */
+    record FilmLook(UUID subjectId, @Schema(requiredMode = RequiredMode.REQUIRED) String change, Integer after,
+            @Schema(requiredMode = RequiredMode.REQUIRED) Long credits) {
+    }
+
+    /** Make one sheet, place, picture or line again; {@code after} is the number of tries the page shows for it. */
     record FilmRedo(@Schema(requiredMode = RequiredMode.REQUIRED) FilmActions.Redone kind, String note,
             @Schema(requiredMode = RequiredMode.REQUIRED) Integer after,
             @Schema(requiredMode = RequiredMode.REQUIRED) Long credits) {
@@ -124,6 +132,14 @@ class FilmController {
     FilmView redo(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @PathVariable UUID itemId,
             @RequestBody FilmRedo redo) {
         actions.redo(owner(jwt), id, itemId, redo.kind(), redo.note(), redo.after(), redo.credits());
+        return view(owner(jwt), id);
+    }
+
+    @PostMapping("/{id}/looks")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @Operation(operationId = "changeFilmLook")
+    FilmView look(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @RequestBody FilmLook look) {
+        actions.look(owner(jwt), id, look.subjectId(), look.change(), look.after(), look.credits());
         return view(owner(jwt), id);
     }
 

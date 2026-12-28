@@ -325,6 +325,137 @@ class FilmActionsTest {
                 FilmTake.Status.SUCCEEDED, new FilmTake.With("Trời tối.", "v3", null)))), any());
     }
 
+    private static FilmStore.Wish again(FilmTake made, String note, String all) {
+        return new FilmStore.Wish(made.id(), FilmTake.Status.SUCCEEDED,
+                new FilmTake.With(null, null, note, all, null));
+    }
+
+    @Test
+    void aLookAsksForItsSubjectAndEveryPictureThatShowsItAtOneExactPrice() {
+        film.storyboard();
+        FilmTake sheet = result(FilmTake.Kind.CHARACTER, film.girl.id());
+        FilmTake first = result(FilmTake.Kind.PICTURE, film.first.id());
+        FilmTake second = film.with(result(FilmTake.Kind.PICTURE, film.second.id()),
+                new FilmTake.With(null, null, "add a moon"), false, null);
+        read();
+        when(prices.remaining(any(), eq(false), anyBoolean())).thenReturn(0L);
+
+        assertCode(() -> actions.look(film.owner, film.id, film.girl.id(), "a red dress", 1, 20L),
+                "FILM_PRICE_CHANGED");
+        assertCode(() -> actions.look(film.owner, film.id, film.girl.id(), "a red dress", 0, 21L),
+                "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> actions.look(film.owner, film.id, UUID.randomUUID(), "a red dress", 1, 21L),
+                "FILM_ACTION_NOT_OFFERED");
+        assertLook(" [x] ", "FILM_LOOK_MISSING");
+        verify(store, never()).change(any(), any(), any(), any(), any());
+        actions.look(film.owner, film.id, film.girl.id(), " a  red dress ", 1, 21L);
+
+        // Sixty spent, nothing left to make, three runs of seven.
+        verify(store).change(eq(film.id), eq(81L), eq(Films.NOW), eq(List.of(again(sheet, "a red dress", null),
+                again(first, null, null), again(second, "add a moon", null))), any());
+    }
+
+    private void assertLook(String change, String code) {
+        assertThatThrownBy(() -> actions.look(film.owner, film.id, film.girl.id(), change, 1, 21L))
+                .isInstanceOfSatisfying(UnprocessableEntityException.class,
+                        refused -> assertThat(refused.getCode()).isEqualTo(code));
+    }
+
+    @Test
+    void aChangeOfAllScenesWaitsForAPictureAboutToBeRepeated() {
+        film.done(FilmTake.Kind.CHARACTER, film.girl.id());
+        film.done(FilmTake.Kind.PLACE, film.yard.id());
+        film.done(FilmTake.Kind.LINE, film.line.id());
+        film.done(FilmTake.Kind.LINE, film.told.id());
+        film.done(FilmTake.Kind.PICTURE, film.second.id());
+        film.failed(FilmTake.Kind.PICTURE, film.first.id(), 1, "provider_timeout", true, false);
+        read();
+        when(prices.remaining(any(), eq(false), anyBoolean())).thenReturn(0L);
+
+        assertCode(() -> actions.look(film.owner, film.id, null, "at dusk", null, 14L), "FILM_ITEM_RUNNING");
+
+        verify(store, never()).change(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void aSceneIsNotShotAgainWhileItsPictureIsReplaced() {
+        film.storyboard();
+        film.shootAgreed = 1000L;
+        film.failed(FilmTake.Kind.CLIP, film.first.id(), 1, "provider_timeout", true, false);
+        film.take(FilmTake.Kind.PICTURE, film.first.id(), 2, FilmTake.Status.RUNNING, null, null);
+        read();
+
+        assertCode(() -> actions.reshoot(film.owner, film.id, List.of(film.first.id()), 200L), "FILM_ITEM_RUNNING");
+
+        verify(store, never()).askAgain(any(), anyBoolean(), any(), any(), any());
+    }
+
+    @Test
+    void theSameLookAgainChangesNothing() {
+        film.storyboard();
+        film.with(result(FilmTake.Kind.CHARACTER, film.girl.id()), new FilmTake.With(null, null, "A red dress"),
+                false, null);
+        read();
+        when(prices.remaining(any(), eq(false), anyBoolean())).thenReturn(0L);
+
+        assertLook("a  red DRESS", "FILM_LOOK_UNCHANGED");
+
+        film.with(result(FilmTake.Kind.PICTURE, film.first.id()), new FilmTake.With(null, null, null, "at dusk", null),
+                false, null);
+        FilmTake second = result(FilmTake.Kind.PICTURE, film.second.id());
+        read();
+        actions.look(film.owner, film.id, null, "at dusk", null, 7L);
+        verify(store).change(eq(film.id), eq(67L), eq(Films.NOW), eq(List.of(again(second, null, "at dusk"))), any());
+
+        film.with(second, new FilmTake.With(null, null, null, "at dusk", null), false, null);
+        read();
+        assertThatThrownBy(() -> actions.look(film.owner, film.id, null, "At Dusk", null, 0L))
+                .isInstanceOfSatisfying(UnprocessableEntityException.class,
+                        refused -> assertThat(refused.getCode()).isEqualTo("FILM_LOOK_UNCHANGED"));
+    }
+
+    @Test
+    void aLaterRedoKeepsTheChangeForAllScenesAndASubjectIsRedrawnAloneButNotBesideItsPictures() {
+        film.storyboard();
+        FilmTake picture = film.with(result(FilmTake.Kind.PICTURE, film.first.id()),
+                new FilmTake.With(null, null, "add a moon", "at dusk", List.of()), false, null);
+        FilmTake place = result(FilmTake.Kind.PLACE, film.yard.id());
+        read();
+        when(prices.remaining(any(), eq(false), anyBoolean())).thenReturn(0L);
+
+        redo(film.first.id(), FilmActions.Redone.PICTURE, "", 1, 7L);
+        verify(store).change(eq(film.id), eq(67L), eq(Films.NOW), eq(List.of(again(picture, null, "at dusk"))), any());
+        redo(film.yard.id(), FilmActions.Redone.PLACE, "in the rain", 1, 7L);
+        verify(store).change(eq(film.id), eq(67L), eq(Films.NOW), eq(List.of(again(place, "in the rain", null))),
+                any());
+
+        film.take(FilmTake.Kind.PICTURE, film.first.id(), 2, FilmTake.Status.RUNNING, null, null);
+        read();
+        assertCode(() -> redo(film.yard.id(), FilmActions.Redone.PLACE, null, 1, 7L), "FILM_ITEM_RUNNING");
+        assertCode(() -> actions.look(film.owner, film.id, film.girl.id(), "older", 1, 21L), "FILM_ITEM_RUNNING");
+    }
+
+    @Test
+    void afterTheShootAPictureWithoutAClipIsAskedForAgainAndTheShootStaysAsItIs() {
+        film.storyboard();
+        film.shootAgreed = 1000L;
+        film.take(FilmTake.Kind.CLIP, film.first.id(), 1, FilmTake.Status.FAILED, 0L, null);
+        film.done(FilmTake.Kind.CLIP, film.second.id());
+        FilmTake picture = result(FilmTake.Kind.PICTURE, film.first.id());
+        read();
+        when(prices.remaining(any(), eq(false), anyBoolean())).thenReturn(0L);
+        when(store.changeShot(any(), any(), any(), any(), any())).thenReturn(true);
+
+        redo(film.first.id(), FilmActions.Redone.PICTURE, null, 1, 7L);
+
+        verify(store).changeShot(eq(film.id), eq(67L), eq(Films.NOW), eq(List.of(again(picture, null, null))), any());
+        assertCode(() -> redo(film.second.id(), FilmActions.Redone.PICTURE, null, 1, 7L), "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> redo(film.girl.id(), FilmActions.Redone.CHARACTER, null, 1, 7L), "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> actions.look(film.owner, film.id, null, "at dusk", null, 7L), "FILM_ACTION_NOT_OFFERED");
+        verify(store, never()).change(any(), any(), any(), any(), any());
+        verify(store, never()).agree(any(), anyBoolean(), anyLong(), any());
+    }
+
     @Test
     void resumeOfAFailedScriptCostsNothingAndOfAFinishedFilmIsNotOffered() {
         film.scriptState = Film.ScriptState.FAILED;

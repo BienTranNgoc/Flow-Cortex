@@ -105,6 +105,83 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
         return newest.filter(take -> !repeatsByItself(take)).isPresent() ? ItemState.FAILED : ItemState.PENDING;
     }
 
+    /**
+     * What an item is made from: for a scene picture its sheets, in the scene's order, then its place; for a clip
+     * its picture. Empty for every other item.
+     */
+    public static List<Item> sources(Film.Content content, Item item) {
+        return switch (item.kind()) {
+            case PICTURE -> content.scenes().stream()
+                    .filter(scene -> scene.id().equals(item.id()))
+                    .flatMap(scene -> Stream.concat(
+                            scene.characterIds().stream().distinct()
+                                    .map(id -> new Item(FilmTake.Kind.CHARACTER, id)),
+                            Stream.of(new Item(FilmTake.Kind.PLACE, scene.placeId()))))
+                    .toList();
+            case CLIP -> List.of(new Item(FilmTake.Kind.PICTURE, item.id()));
+            default -> List.of();
+        };
+    }
+
+    /** The scene pictures that show a character or a place. */
+    public static List<Item> showing(Film.Content content, Item subject) {
+        return content.scenes().stream()
+                .map(scene -> new Item(FilmTake.Kind.PICTURE, scene.id()))
+                .filter(picture -> sources(content, picture).contains(subject))
+                .toList();
+    }
+
+    /** Whether the item is being made or a press wishes it to be made again. */
+    public static boolean changing(Film.Content content, Item item) {
+        return newest(content, item).filter(take -> open(take) || take.again()).isPresent();
+    }
+
+    /**
+     * Whether a change of the item now would mix old and new: a source of this picture is changing, or a picture that
+     * shows this character or place is.
+     */
+    public static boolean mixed(Film.Content content, Item item) {
+        List<Item> others = switch (item.kind()) {
+            case CHARACTER, PLACE -> showing(content, item);
+            case PICTURE -> sources(content, item);
+            default -> List.of();
+        };
+        return others.stream().anyMatch(other -> changing(content, other));
+    }
+
+    /**
+     * Whether a scene picture at rest was drawn from another sheet or place picture than the one in use now; one with
+     * no record of its sources was drawn from the first of each. Never once the scene has its clip.
+     */
+    public static boolean behind(Film.Content content, Item item) {
+        if (item.kind() != FilmTake.Kind.PICTURE || state(content, item) != ItemState.DONE
+                || made(content, FilmTake.Kind.CLIP, item.id())) {
+            return false;
+        }
+        List<UUID> drawnFrom = result(content, item)
+                .map(FilmTake::madeWith)
+                .map(FilmTake.With::sources)
+                .orElse(null);
+        return sources(content, item).stream().anyMatch(source -> result(content, source)
+                .filter(now -> drawnFrom != null ? !drawnFrom.contains(now.id())
+                        : tries(content, source).stream()
+                                .filter(take -> take.status() == FilmTake.Status.SUCCEEDED)
+                                .anyMatch(take -> take.tryNumber() < now.tryNumber()))
+                .isPresent());
+    }
+
+    /** What the next try of the item is made with, its sources as they are in this reading. */
+    public static FilmTake.With toMake(Film.Content content, Item item) {
+        FilmTake.With with = with(content, item);
+        if (item.kind() != FilmTake.Kind.PICTURE) {
+            return with;
+        }
+        return new FilmTake.With(with.words(), with.voice(), with.note(), with.all(), sources(content, item).stream()
+                .flatMap(source -> result(content, source).stream())
+                .map(FilmTake::id)
+                .toList());
+    }
+
     /** What the item's own rows say: how it is made before any change. */
     public static FilmTake.With row(Film.Content content, Item item) {
         if (item.kind() != FilmTake.Kind.LINE) {
@@ -178,16 +255,12 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
         };
     }
 
-    /** Whether everything the item is made from is made. */
+    /** Whether everything the item is made from is made, and none of it is being replaced. */
     private static boolean sourcesMade(Film.Content content, Item item) {
         return switch (item.kind()) {
             case CHARACTER, PLACE, LINE -> true;
-            case PICTURE -> content.scenes().stream()
-                    .filter(scene -> scene.id().equals(item.id()))
-                    .allMatch(scene -> made(content, FilmTake.Kind.PLACE, scene.placeId())
-                            && scene.characterIds().stream()
-                                    .allMatch(id -> made(content, FilmTake.Kind.CHARACTER, id)));
-            case CLIP -> made(content, FilmTake.Kind.PICTURE, item.id());
+            case PICTURE, CLIP -> sources(content, item).stream()
+                    .allMatch(source -> result(content, source).isPresent() && !changing(content, source));
             case TRACK -> content.scenes().stream()
                     .allMatch(scene -> made(content, FilmTake.Kind.CLIP, scene.id()));
             case CUT -> made(content, FilmTake.Kind.TRACK, item.id());
@@ -233,15 +306,51 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
     }
 
     /**
-     * Whether a storyboard item can be made again, or its failed try made again, on its own: before the shoot, at
-     * rest, with nothing stopped and with what is left of the storyboard within the agreed total.
+     * Whether a storyboard item can be made again, or its failed try made again, on its own: at rest, mixing nothing,
+     * with the storyboard open to changes and, once the shoot began, only what the shoot has not used yet while the
+     * shoot itself rests.
      */
-    public static boolean redoable(Film.Content content, Item item, Long storyboardPrice) {
+    public static boolean redoable(Film.Content content, Item item, Long storyboardPrice, Long shootPrice) {
         ItemState state = state(content, item);
-        return content.film().shootStartedAt() == null
-                && (state == ItemState.DONE || state == ItemState.FAILED)
-                && !stopped(content, storyboardItems(content))
-                && covered(content, false, storyboardPrice);
+        return (state == ItemState.DONE || state == ItemState.FAILED)
+                && boardOpen(content, storyboardPrice)
+                && !mixed(content, item)
+                && (content.film().shootStartedAt() == null
+                        || unused(content, item) && !shootAtWork(content, shootPrice));
+    }
+
+    /** Whether nothing stopped the storyboard and what is left of it fits the agreed total. */
+    public static boolean boardOpen(Film.Content content, Long storyboardPrice) {
+        return !stopped(content, storyboardItems(content)) && covered(content, false, storyboardPrice);
+    }
+
+    /** A picture whose scene has no clip yet, or a line while the voice track is not made. */
+    private static boolean unused(Film.Content content, Item item) {
+        return switch (item.kind()) {
+            case PICTURE -> !made(content, FilmTake.Kind.CLIP, item.id());
+            case LINE -> !made(content, FilmTake.Kind.TRACK, content.film().id());
+            default -> false;
+        };
+    }
+
+    /** Whether a clip or finishing run of a shot film is under way or about to start. */
+    public static boolean shootAtWork(Film.Content content, Long shootPrice) {
+        return content.takes().stream().anyMatch(take -> take.kind().ofShoot() && open(take))
+                || !next(content, true, shootItems(content), shootPrice).isEmpty();
+    }
+
+    /** The items that may start now within the price of their stage. */
+    private static List<Item> next(Film.Content content, boolean shoot, List<Item> items, Long price) {
+        List<Item> startable = startable(content, items);
+        // A made item asked for again starts also above the agreed total: its start then ends it without a charge
+        // and leaves the earlier result, so that it holds the film for nothing.
+        return covered(content, shoot, price) ? startable : price == null ? List.of()
+                : startable.stream().filter(item -> result(content, item).isPresent()).toList();
+    }
+
+    /** Whether a storyboard item is being made or waits to be made again. */
+    public static boolean boardAtWork(Film.Content content) {
+        return storyboardItems(content).stream().anyMatch(item -> changing(content, item));
     }
 
     public static FilmSituation of(Film.Content content, Long storyboardPrice, Long shootPrice) {
@@ -253,19 +362,17 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
             return new FilmSituation(Status.FAILED, Move.REST, List.of(), List.of(new Offer(Action.RESUME, 0L)),
                     storyboardPrice, shootPrice);
         }
-        boolean shoot = film.shootStartedAt() != null;
+        boolean shot = film.shootStartedAt() != null;
+        // Changes of the storyboard of a shot film come first: no clip starts until they are done.
+        boolean shoot = shot && !boardAtWork(content);
         List<Item> items = shoot ? shootItems(content) : storyboardItems(content);
         Long price = shoot ? shootPrice : storyboardPrice;
         boolean clipsMade = shoot && items.stream().filter(item -> item.kind() == FilmTake.Kind.CLIP)
                 .allMatch(item -> state(content, item) == ItemState.DONE);
         Status stopped = clipsMade ? Status.FAILED : Status.STORYBOARD;
-        List<Item> startable = startable(content, items);
-        // A made item asked for again starts also above the agreed total: its start then ends it without a charge
-        // and leaves the earlier result, so that it holds the film for nothing.
-        List<Item> next = covered(content, shoot, price) ? startable : price == null ? List.of()
-                : startable.stream().filter(item -> result(content, item).isPresent()).toList();
+        List<Item> next = next(content, shoot, items, price);
         // The board stays while only items that already have a result are made again.
-        boolean drafting = !shoot && items.stream().anyMatch(item -> result(content, item).isEmpty()
+        boolean drafting = !shot && items.stream().anyMatch(item -> result(content, item).isEmpty()
                 && (state(content, item) == ItemState.RUNNING || next.contains(item)));
         Status working = shoot ? clipsMade ? Status.FINISHING : Status.SHOOTING
                 : drafting ? Status.DRAFTING : Status.STORYBOARD;
@@ -278,6 +385,9 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
         } else if (content.takes().stream().anyMatch(FilmSituation::open)) {
             status = working;
             move = Move.WAIT;
+        } else if (shot && !shoot) {
+            // A change of a shot film that cannot start right now: nothing of the shoot is offered over it.
+            status = working;
         } else if (items.stream().anyMatch(item -> state(content, item) == ItemState.FAILED)) {
             status = stopped;
             offer = new Offer(Action.RESUME, price);

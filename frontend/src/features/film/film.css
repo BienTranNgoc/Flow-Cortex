@@ -480,6 +480,22 @@
   width: 100%;
 }
 
+.film-change > summary {
+  min-height: var(--hit-min);
+  align-content: center;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.film-change > .film-redo + .film-redo {
+  margin-top: var(--sp-4);
+}
+
+/* Nothing of this character or place can be changed now. */
+.film-change:not(:has(> .film-redo)) {
+  display: none;
+}
+
 .film-redo--row {
   display: flex;
   flex-wrap: wrap;

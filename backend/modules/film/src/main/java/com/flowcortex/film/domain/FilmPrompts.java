@@ -10,24 +10,33 @@ public final class FilmPrompts {
     private FilmPrompts() {
     }
 
-    public static String characterSheet(FilmStyle style, Film.Cast character) {
+    /** {@code note} is the look the member asked for, or {@code null}; the rules come after it. */
+    public static String characterSheet(FilmStyle style, Film.Cast character, String note) {
         return style.drawing() + ". Character reference sheet of one single character on a plain light background: on "
                 + "the left the whole figure from head to feet, standing and facing forward; on the right a large view "
-                + "of the face. " + character.look() + NO_TEXT;
+                + "of the face. " + character.look() + asked("Change asked for this picture", note) + NO_TEXT;
     }
 
-    public static String place(FilmStyle style, Film.Place place) {
+    public static String place(FilmStyle style, Film.Place place, String note) {
         return style.drawing() + ". A wide view of an empty setting. No people and no animals. " + place.look()
-                + NO_TEXT;
+                + asked("Change asked for this picture", note) + NO_TEXT;
+    }
+
+    /** The look asked for a character or place a picture shows. */
+    public record Look(String name, String note) {
     }
 
     /**
      * The opening picture of a scene. Its reference pictures are the sheets of the scene's characters, in the order
      * of {@link Film.Scene#characterIds}, then the picture of its place. {@code note} is the change the member asked
-     * for, or {@code null}; the rules come after it.
+     * of this picture and {@code all} the one asked of all scenes, each or {@code null}; {@code looks} are those of
+     * the sources in use. The rules come after all of them.
      */
-    public static String scene(FilmStyle style, Film.Scene scene, List<Film.Cast> characters, String note) {
-        String asked = note == null ? "" : " Change asked for this picture: <<<" + note + ">>>.";
+    public static String scene(FilmStyle style, Film.Scene scene, List<Film.Cast> characters, String note,
+            String all, List<Look> looks) {
+        StringBuilder asked = new StringBuilder(asked("Change asked for this picture", note))
+                .append(asked("Change asked for every picture", all));
+        looks.forEach(look -> asked.append(asked(look.name() + " now", look.note())));
         String names = String.join(", ", scene.characterIds().stream()
                 .flatMap(id -> characters.stream().filter(character -> character.id().equals(id)))
                 .map(Film.Cast::name)
@@ -36,6 +45,11 @@ public final class FilmPrompts {
                 + asked + " The reference pictures show, in this order, the character sheets of " + names
                 + " and last the place. Draw these characters only, each once and exactly as on its sheet, in that "
                 + "place." + NO_TEXT;
+    }
+
+    /** A member's text, marked off as such. */
+    private static String asked(String what, String text) {
+        return text == null ? "" : " " + what + ": <<<" + text + ">>>.";
     }
 
     public static String clip(Film.Scene scene) {

@@ -9,6 +9,7 @@ import com.flowcortex.film.domain.FilmSituation.Move;
 import com.flowcortex.film.domain.FilmSituation.Offer;
 import com.flowcortex.film.domain.FilmSituation.Status;
 import com.flowcortex.film.domain.FilmTake.Kind;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /** What may start next, what a film's status is and what a member may press. */
@@ -260,6 +261,86 @@ class FilmSituationTest {
 
         film.takes.removeIf(take -> take.kind() == Kind.PICTURE);
         assertThat(now().move()).isEqualTo(Move.REST);
+    }
+
+    private FilmTake newest(Item item) {
+        return FilmSituation.newest(film.content(), item).orElseThrow();
+    }
+
+    @Test
+    void aPictureWaitsWhileOneOfItsSheetsIsBeingReplaced() {
+        film.done(Kind.CHARACTER, film.girl.id());
+        film.done(Kind.PLACE, film.yard.id());
+        film.with(newest(sheet()), null, true, null);
+
+        assertThat(now().next()).containsExactly(sheet(), line(film.line), line(film.told));
+
+        film.take(Kind.CHARACTER, film.girl.id(), 2, FilmTake.Status.RUNNING, null, null);
+        assertThat(now().next()).containsExactly(line(film.line), line(film.told));
+    }
+
+    @Test
+    void nothingIsChangedThatWouldMixAnOldSheetWithANewPicture() {
+        film.storyboard();
+        film.take(Kind.PICTURE, film.first.id(), 2, FilmTake.Status.RUNNING, null, null);
+
+        assertThat(FilmSituation.redoable(film.content(), sheet(), 100L, 500L)).isFalse();
+        assertThat(FilmSituation.redoable(film.content(), picture(film.second), 100L, 500L)).isTrue();
+
+        film.takes.removeIf(take -> take.status() == FilmTake.Status.RUNNING);
+        film.take(Kind.PLACE, film.yard.id(), 2, FilmTake.Status.RUNNING, null, null);
+        assertThat(FilmSituation.redoable(film.content(), picture(film.second), 100L, 500L)).isFalse();
+        assertThat(FilmSituation.redoable(film.content(), line(film.line), 100L, 500L)).isTrue();
+    }
+
+    @Test
+    void aPictureIsBehindOnceAnotherPictureOfASourceIsInUse() {
+        film.storyboard();
+        FilmTake place = newest(place());
+        assertThat(FilmSituation.behind(film.content(), picture(film.first))).isFalse();
+        FilmTake old = newest(sheet());
+
+        // With no record of its sources the picture was drawn from the first of each.
+        FilmTake redrawn = film.take(Kind.CHARACTER, film.girl.id(), 2, FilmTake.Status.SUCCEEDED, 10L, null);
+        assertThat(FilmSituation.behind(film.content(), picture(film.first))).isTrue();
+
+        FilmTake made = film.with(newest(picture(film.first)),
+                new FilmTake.With(null, null, null, null, List.of(redrawn.id(), place.id())), false, null);
+        assertThat(FilmSituation.behind(film.content(), picture(film.first))).isFalse();
+        film.with(made, new FilmTake.With(null, null, null, null, List.of(old.id(), place.id())), false, null);
+        assertThat(FilmSituation.behind(film.content(), picture(film.first))).isTrue();
+
+        film.shootAgreed = 1000L;
+        film.done(Kind.CLIP, film.first.id());
+        assertThat(FilmSituation.behind(film.content(), picture(film.first))).isFalse();
+    }
+
+    @Test
+    void afterTheShootOnlyWhatItHasNotUsedIsChangedAndTheChangeGoesBeforeAnyClip() {
+        film.storyboard();
+        film.shootAgreed = 1000L;
+        film.take(Kind.CLIP, film.first.id(), 1, FilmTake.Status.FAILED, 0L, null);
+        FilmTake running = film.take(Kind.CLIP, film.second.id(), 1, FilmTake.Status.RUNNING, null, null);
+
+        assertThat(FilmSituation.redoable(film.content(), picture(film.first), 100L, 500L)).isFalse();
+
+        film.takes.remove(running);
+        film.done(Kind.CLIP, film.second.id());
+        assertThat(FilmSituation.redoable(film.content(), picture(film.first), 100L, 500L)).isTrue();
+        assertThat(FilmSituation.redoable(film.content(), line(film.line), 100L, 500L)).isTrue();
+        assertThat(FilmSituation.redoable(film.content(), picture(film.second), 100L, 500L)).isFalse();
+        assertThat(FilmSituation.redoable(film.content(), sheet(), 100L, 500L)).isFalse();
+        assertThat(FilmSituation.redoable(film.content(), place(), 100L, 500L)).isFalse();
+
+        // Asked for again: the picture alone starts, and the board shows while it is made.
+        film.with(newest(picture(film.first)), null, true, null);
+        assertThat(now().next()).containsExactly(picture(film.first));
+        assertThat(now().status()).isEqualTo(Status.STORYBOARD);
+        assertThat(now().offers()).isEmpty();
+
+        film.take(Kind.PICTURE, film.first.id(), 2, FilmTake.Status.SUCCEEDED, 10L, null);
+        assertThat(now().next()).isEmpty();
+        assertThat(now().offers()).containsExactly(new Offer(Action.RESUME, 500L));
     }
 
     @Test

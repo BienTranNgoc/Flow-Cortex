@@ -322,8 +322,8 @@ describe('FilmPage re-shoot of one scene', () => {
   const RESHOOT = `POST ${FILM_PATH}/scenes/reshoot`;
   const reshooting = shootingWithAFailure({
     scenes: [
-      scene(1, { clip: { state: 'PENDING', tries: 1 } }),
-      scene(2, { clip: { state: 'RUNNING', tries: 1 } }),
+      scene(1, { clip: { state: 'PENDING', tries: 1, behind: false } }),
+      scene(2, { clip: { state: 'RUNNING', tries: 1, behind: false } }),
     ],
   });
   const again = () => screen.findByRole('button', { name: /Shoot scene 1 again/ });
@@ -446,7 +446,7 @@ describe('FilmPage redo of one item', () => {
     offers: [],
     scenes: [
       redoableScene(1, {
-        picture: { state: 'RUNNING', url: 'https://files.test/s1.png', tries: 2 },
+        picture: { state: 'RUNNING', url: 'https://files.test/s1.png', tries: 2, behind: false },
       }),
       redoableScene(2),
     ],
@@ -454,7 +454,13 @@ describe('FilmPage redo of one item', () => {
   const redrawn = redoableFilm({
     scenes: [
       redoableScene(1, {
-        picture: { state: 'DONE', url: 'https://files.test/s1b.png', tries: 2, retryCredits: 12 },
+        picture: {
+          state: 'DONE',
+          url: 'https://files.test/s1b.png',
+          tries: 2,
+          retryCredits: 12,
+          behind: false,
+        },
       }),
       redoableScene(2),
     ],

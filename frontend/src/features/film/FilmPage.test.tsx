@@ -16,8 +16,10 @@ function open(read: Handler) {
 }
 
 const clips = (first: 'DONE' | 'RUNNING', second: 'DONE' | 'RUNNING') => [
-  scene(1, { clip: { state: first, url: 'https://files.test/scene-1.mp4?sig=1', tries: 1 } }),
-  scene(2, { clip: { state: second, tries: 1 } }),
+  scene(1, {
+    clip: { state: first, url: 'https://files.test/scene-1.mp4?sig=1', tries: 1, behind: false },
+  }),
+  scene(2, { clip: { state: second, tries: 1, behind: false } }),
 ];
 
 describe('FilmPage', () => {
@@ -159,8 +161,8 @@ describe('FilmPage', () => {
           status: 'SHOOTING',
           offers: [],
           scenes: [
-            scene(1, { clip: { state: 'RUNNING', heardAt, tries: 1 } }),
-            scene(2, { clip: { state: 'RUNNING', tries: 1 } }),
+            scene(1, { clip: { state: 'RUNNING', heardAt, tries: 1, behind: false } }),
+            scene(2, { clip: { state: 'RUNNING', tries: 1, behind: false } }),
           ],
         }),
       ),
@@ -182,7 +184,13 @@ describe('FilmPage', () => {
           failureCode: 'lease_expired',
           scenes: [
             scene(1, {
-              clip: { state: 'FAILED', failureCode: 'lease_expired', heardAt, tries: 1 },
+              clip: {
+                state: 'FAILED',
+                failureCode: 'lease_expired',
+                heardAt,
+                tries: 1,
+                behind: false,
+              },
             }),
             scene(2),
           ],
@@ -210,7 +218,9 @@ describe('FilmPage while something of the storyboard is made again', () => {
   const redrawing = film({
     offers: [],
     scenes: [
-      scene(1, { picture: { state: 'RUNNING', url: 'https://files.test/s1.png', tries: 2 } }),
+      scene(1, {
+        picture: { state: 'RUNNING', url: 'https://files.test/s1.png', tries: 2, behind: false },
+      }),
       scene(2),
     ],
   });
@@ -238,7 +248,7 @@ describe('FilmPage while something of the storyboard is made again', () => {
   });
 
   it('does not say that an item is made while the film waits for the member', async () => {
-    const waiting = { state: 'PENDING', tries: 1 } as const;
+    const waiting = { state: 'PENDING', tries: 1, behind: false } as const;
     const stopped = film({
       offers: [{ action: 'RESUME', credits: 40 }],
       scenes: [scene(1, { picture: waiting })],
@@ -255,7 +265,8 @@ describe('FilmPage while something of the storyboard is made again', () => {
     ['picture_unfit', /The new picture cannot be used for the shoot\./],
     ['image_refused', /The AI service refused this content\./],
   ])('says at the item that a redo failed with %s', async (failureCode, reason) => {
-    const picture = { state: 'DONE', url: 'https://files.test/s1.png', tries: 2 } as const;
+    const url = 'https://files.test/s1.png';
+    const picture = { state: 'DONE', url, tries: 2, behind: false } as const;
     open(ok(film({ scenes: [scene(1, { picture: { ...picture, failureCode } })] })));
 
     const note = await screen.findByText(/the earlier one is still used/);

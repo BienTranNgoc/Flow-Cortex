@@ -13,6 +13,7 @@ const line = (id: string, words: string, durationMs: number) => ({
     url: `https://files.test/${id}.mp3`,
     failureCode: NONE,
     tries: 1,
+    behind: false,
   } as const,
 });
 

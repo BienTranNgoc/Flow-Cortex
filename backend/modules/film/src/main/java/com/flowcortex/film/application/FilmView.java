@@ -64,11 +64,13 @@ public record FilmView(
      * A thing to be made: its state and, once made, the address of its file.
      *
      * @param failureCode  why the item failed; on an item that is done, why its newest try failed
-     * @param retryCredits the price of making this item again on its own, a failed clip, a scene picture or a line's
-     *                     sound, {@code null} when not offered
+     * @param retryCredits the price of making this item again on its own, a failed clip, a sheet, a place, a scene
+     *                     picture or a line's sound, {@code null} when not offered
      * @param heardAt      when a clip under way was last heard from, or a silent one was given up
      * @param tries        the number of the newest try, 0 when never tried; a change of the item names it
-     * @param note         the change asked of a scene picture, or {@code null}
+     * @param note         the change asked of a sheet, a place or a scene picture, or {@code null}
+     * @param behind       a scene picture drawn from another sheet or place picture than the one in use now
+     * @param allScenes    the change asked of all scenes that this scene picture carries, or {@code null}
      */
     @Schema(name = "FilmItem")
     public record Item(
@@ -78,7 +80,9 @@ public record FilmView(
             Long retryCredits,
             Instant heardAt,
             @Schema(requiredMode = RequiredMode.REQUIRED) int tries,
-            String note) {
+            String note,
+            @Schema(requiredMode = RequiredMode.REQUIRED) boolean behind,
+            String allScenes) {
     }
 
     /** {@code lineFit} is {@code null} until every line of the scene has its sound. */

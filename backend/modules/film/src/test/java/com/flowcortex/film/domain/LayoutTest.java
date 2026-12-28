@@ -2,6 +2,7 @@ package com.flowcortex.film.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class LayoutTest {
@@ -31,11 +32,17 @@ class LayoutTest {
     void picturesCarryTheStyleAndNoRuleOfTheWriter() {
         Layout layout = layout();
 
-        String sheet = FilmPrompts.characterSheet(FilmStyle.THREE_D, layout.characters().get(0));
-        String place = FilmPrompts.place(FilmStyle.THREE_D, layout.places().get(0));
-        String picture = FilmPrompts.scene(FilmStyle.THREE_D, layout.scenes().get(0), layout.characters(), null);
+        String sheet = FilmPrompts.characterSheet(FilmStyle.THREE_D, layout.characters().get(0), null);
+        String place = FilmPrompts.place(FilmStyle.THREE_D, layout.places().get(0), null);
+        String picture = FilmPrompts.scene(FilmStyle.THREE_D, layout.scenes().get(0), layout.characters(), null,
+                null, List.of());
         String noted = FilmPrompts.scene(FilmStyle.THREE_D, layout.scenes().get(0), layout.characters(),
-                "add a moon");
+                "add a moon", null, List.of());
+
+        assertThat(FilmPrompts.characterSheet(FilmStyle.THREE_D, layout.characters().get(0), "a red dress"))
+                .containsSubsequence("yellow dress", "<<<a red dress>>>", "No text");
+        assertThat(FilmPrompts.place(FilmStyle.THREE_D, layout.places().get(0), "in the rain"))
+                .containsSubsequence("<<<in the rain>>>", "No text");
 
         // The note comes after the first description and before the rules; without one the description is the first.
         assertThat(noted).containsSubsequence(layout.scenes().get(0).picture(), "<<<add a moon>>>",

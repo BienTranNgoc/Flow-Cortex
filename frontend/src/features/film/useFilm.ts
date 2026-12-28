@@ -1,6 +1,7 @@
 import {
   ApiError,
   authHeaders,
+  changeFilmLook,
   changeFilmVoice,
   getFilm,
   redoFilmItem,
@@ -19,7 +20,7 @@ import { useTranslation } from 'react-i18next';
 import { activeLocale } from '../../lib/i18n';
 import { invalidateBalance } from '../credits/useBalance';
 import { startProblem } from '../workflow/startProblem';
-import { isMaking, keyItems, POLL_MS, pollInterval } from './filmModel';
+import { isMaking, keyItems, newsItems, POLL_MS, pollInterval } from './filmModel';
 
 const READ_LIMIT_MS = 30_000;
 const filmKey = (id: string) => ['films', id] as const;
@@ -48,20 +49,22 @@ const PRESS = {
   RESUME: resumeFilm,
 } as const;
 
-/** A paid press on one item, or on all lines of one speaker. */
+/** A paid press on one item, on all lines of one speaker or on the pictures a change reaches. */
 export type ItemPress =
   | { action: 'RESHOOT'; credits: number; sceneId: string }
   | {
       action: 'REDO';
       credits: number;
-      kind: 'PICTURE' | 'LINE';
+      kind: 'PICTURE' | 'LINE' | 'CHARACTER' | 'PLACE';
       itemId: string;
       /** The number of tries the member saw. */
       after: number;
       note?: string;
     }
   | { action: 'WORDS'; credits: number; itemId: string; after: number; words: string }
-  | { action: 'VOICE'; credits: number; who: string; voice: string };
+  | { action: 'VOICE'; credits: number; who: string; voice: string }
+  /** The look of a subject, or without one a change for all scenes. */
+  | { action: 'LOOK'; credits: number; change: string; subjectId?: string; after?: number };
 
 /** A paid press: the film's own offer, or one of an item. */
 export type Press = FilmOffer | ItemPress;
@@ -71,8 +74,13 @@ function pressKey(press: Press): string | undefined {
   switch (press.action) {
     case 'RESHOOT':
       return `clip:${press.sceneId}`;
-    case 'REDO':
-      return `${press.kind === 'PICTURE' ? 'picture' : 'line'}:${press.itemId}`;
+    case 'REDO': {
+      const { kind, itemId } = press;
+      if (kind === 'PICTURE' || kind === 'LINE') return `${kind.toLowerCase()}:${itemId}`;
+      return `sheet:${itemId}`;
+    }
+    case 'LOOK':
+      return press.subjectId ? `look:${press.subjectId}` : 'all';
     case 'WORDS':
       return `line:${press.itemId}`;
     case 'VOICE':
@@ -94,6 +102,11 @@ function send(id: string, press: Press, credits: number, options: RequestInit) {
     case 'WORDS': {
       const body = { words: press.words, after: press.after, credits };
       return rewriteFilmLine(id, press.itemId, body, options);
+    }
+    case 'LOOK': {
+      const { change, subjectId, after } = press;
+      const body = { change, ...(subjectId !== undefined && { subjectId, after }), credits };
+      return changeFilmLook(id, body, options);
     }
     case 'VOICE':
       return changeFilmVoice(id, press.who, { voice: press.voice, credits }, options);
@@ -196,10 +209,14 @@ export function useFilmPress(film: Film) {
 
   useEffect(() => {
     for (const [key, before] of watched.current) {
-      const items = keyItems(film, key);
+      const items = newsItems(film, key);
       const tried = items.filter((item, index) => item.tries > (before[index] ?? 0));
-      if (tried.length === 0 || items.some(isMaking)) continue;
+      // A picture never tried is drawn anyway, after its sources.
+      const making = items.some((item) => item.tries > 0 && isMaking(item));
+      if (tried.length === 0 || making) continue;
       watched.current.delete(key);
+      // Its button must not name this press while a later change of another kind is made.
+      setStarted((held) => new Set([...held].filter((it) => it !== key)));
       const failed = tried.some((item) => item.failureCode);
       setNews((last) => ({ id: (last?.id ?? 0) + 1, key, failed }));
     }
@@ -295,7 +312,7 @@ export function useFilmPress(film: Film) {
     if (key) setStarted((held) => new Set(held).add(key));
     // A clip shot again is not announced.
     if (key && offer.action !== 'RESHOOT') {
-      const tries = keyItems(film, key).map((item) => item.tries);
+      const tries = newsItems(film, key).map((item) => item.tries);
       watched.current.set(key, tries);
     }
     setProblem(null);
