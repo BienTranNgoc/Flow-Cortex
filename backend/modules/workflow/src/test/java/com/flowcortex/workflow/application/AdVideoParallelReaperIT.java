@@ -15,35 +15,14 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
-import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
-@DataJpaTest
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@TestPropertySource(properties = {
-        "spring.flyway.locations=filesystem:${flowcortex.migrations.dir}",
-        "spring.flyway.postgresql.transactional-lock=false",
-        "spring.jpa.hibernate.ddl-auto=validate"
-})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Testcontainers
-class AdVideoParallelReaperIT {
+class AdVideoParallelReaperIT extends AbstractWorkflowDataJpaIT {
 
     private static final Instant NOW = Instant.now().truncatedTo(ChronoUnit.MICROS);
-
-    @ServiceConnection
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine");
-
-    static {
-        POSTGRES.start();
-    }
 
     @Autowired
     private WorkflowRunRepository runRepository;
@@ -61,8 +40,8 @@ class AdVideoParallelReaperIT {
         UUID nonMatchingRefId = seedAdVideoRun(true, false, "{step:3}", "{step:2}");
         UUID otherWorkflowId = seedOtherWorkflowRun();
 
-        List<UUID> standard = runRepository.findStalledRunIds(PageRequest.of(0, 100));
-        List<UUID> parallel = runRepository.findStalledRunIdsWithParallelClips(PageRequest.of(0, 100));
+        List<UUID> standard = runRepository.findStalledRunIds(PageRequest.of(0, 10_000));
+        List<UUID> parallel = runRepository.findStalledRunIdsWithParallelClips(PageRequest.of(0, 10_000));
 
         assertThat(standard).doesNotContain(halfDispatchedId, bothRunningId, nonMatchingRefId, otherWorkflowId);
         assertThat(parallel).contains(halfDispatchedId);

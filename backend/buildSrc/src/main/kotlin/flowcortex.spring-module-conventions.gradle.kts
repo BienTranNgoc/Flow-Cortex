@@ -1,3 +1,5 @@
+import flowcortex.jacoco.FlowCortexJacoco
+
 // Convention plugin for a Spring Modulith library module: toolchain, -parameters, BOMs,
 // Checkstyle/JaCoCo gates, persistence (JPA/Postgres/Flyway), Jakarta Bean Validation.
 plugins {
@@ -76,13 +78,7 @@ tasks.named("check") {
     dependsOn(tasks.withType<Checkstyle>())
 }
 
-// JaCoCo exclusions: generated/boilerplate not meaningfully unit-tested.
-val jacocoExclusions = listOf(
-    "**/*Application*",
-    "**/config/**",
-    "**/*Config*",
-    "**/package-info*",
-)
+FlowCortexJacoco.registerJacocoManifestTask(project, tasks.test)
 
 tasks.jacocoTestReport {
     dependsOn(tasks.test)
@@ -90,11 +86,7 @@ tasks.jacocoTestReport {
         xml.required.set(true)
         html.required.set(true)
     }
-    classDirectories.setFrom(
-        files(classDirectories.files.map { dir ->
-            fileTree(dir) { exclude(jacocoExclusions) }
-        }),
-    )
+    classDirectories.setFrom(FlowCortexJacoco.filteredMainClassTrees(project))
 }
 
 tasks.test {
@@ -102,18 +94,13 @@ tasks.test {
 }
 
 tasks.jacocoTestCoverageVerification {
-    classDirectories.setFrom(
-        files(classDirectories.files.map { dir ->
-            fileTree(dir) { exclude(jacocoExclusions) }
-        }),
-    )
+    classDirectories.setFrom(FlowCortexJacoco.filteredMainClassTrees(project))
     violationRules {
         rule {
             limit {
                 counter = "LINE"
                 value = "COVEREDRATIO"
-                // Greenfield + small codebase: 0.50 is reachable from the first slice.
-                minimum = "0.50".toBigDecimal()
+                minimum = FlowCortexJacoco.DEFAULT_LINE_MINIMUM
             }
         }
     }

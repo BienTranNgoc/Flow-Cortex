@@ -1,3 +1,6 @@
+import flowcortex.jacoco.FlowCortexJacoco
+import java.io.File
+
 plugins {
     id("flowcortex.spring-boot-app-conventions")
 }
@@ -141,6 +144,9 @@ tasks.test {
     if (testShardTotal != null && testShardIndex != null) {
         inputs.property("testShardIndex", testShardIndex)
         inputs.property("testShardTotal", testShardTotal)
+        extensions.extraProperties.set(FlowCortexJacoco.EXTRA_SHARD_INDEX, testShardIndex)
+        extensions.extraProperties.set(FlowCortexJacoco.EXTRA_SHARD_TOTAL, testShardTotal)
+        extensions.extraProperties.set(FlowCortexJacoco.EXTRA_OPENAPI_EXCLUDED, true)
         val testSourceRoot = file("src/test/java")
         val allTestSources = fileTree(testSourceRoot) { include("**/*.java") }
             .files
@@ -167,6 +173,24 @@ val multiInstanceTest by tasks.registering(Test::class) {
         includeTags("multi-instance")
     }
     shouldRunAfter(tasks.test)
+}
+
+FlowCortexJacoco.registerJacocoManifestTask(project, multiInstanceTest)
+
+val appTestExec = layout.buildDirectory.asFile.map { File(it, "jacoco/test.exec") }
+val appMultiExec = layout.buildDirectory.asFile.map { File(it, "jacoco/multiInstanceTest.exec") }
+val localAppExecFiles = files(
+    provider { listOf(appTestExec.get(), appMultiExec.get()).filter { it.isFile } },
+)
+
+tasks.jacocoTestReport {
+    mustRunAfter(multiInstanceTest)
+    executionData.setFrom(localAppExecFiles)
+}
+
+tasks.jacocoTestCoverageVerification {
+    dependsOn(tasks.test, multiInstanceTest)
+    executionData.setFrom(localAppExecFiles)
 }
 
 tasks.check {

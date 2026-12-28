@@ -20,39 +20,18 @@ import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
-import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * The step's stored vendor wait state against a real Postgres: written for the current attempt and
  * delivery of a running step only, signalled to the run page only when it changes, cleared by a pickup.
  */
-@DataJpaTest
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@TestPropertySource(properties = {
-        "spring.flyway.locations=filesystem:${flowcortex.migrations.dir}",
-        "spring.flyway.postgresql.transactional-lock=false",
-        "spring.jpa.hibernate.ddl-auto=validate"
-})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Import(RunStepTransactions.class)
-@Testcontainers
-class RunStepVendorWaitIT {
-
-    @ServiceConnection
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine");
-
-    static {
-        POSTGRES.start();
-    }
+class RunStepVendorWaitIT extends AbstractWorkflowDataJpaIT {
 
     private static final Instant NOW = Instant.now().truncatedTo(ChronoUnit.MICROS);
     private static final VendorWait COLD_START = new VendorWait(VendorWait.Phase.STARTING_MACHINE, null, 420, 660);

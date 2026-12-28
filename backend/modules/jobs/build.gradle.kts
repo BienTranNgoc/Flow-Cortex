@@ -11,15 +11,3 @@ dependencies {
     // The resubmitter counts every publication it gives up on.
     implementation("io.micrometer:micrometer-core")
 }
-
-tasks.jacocoTestCoverageVerification {
-    violationRules {
-        rule {
-            limit {
-                counter = "LINE"
-                value = "COVEREDRATIO"
-                minimum = "0.90".toBigDecimal()
-            }
-        }
-    }
-}

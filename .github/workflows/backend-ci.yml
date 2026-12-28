@@ -36,8 +36,22 @@ jobs:
           -x :boot:app:multiInstanceTest
           -x :boot:app:jacocoTestReport
           -x :boot:app:jacocoTestCoverageVerification
+          -x :modules:content:jacocoTestReport
           -x :modules:content:jacocoTestCoverageVerification
+          -x :modules:trash:jacocoTestReport
           -x :modules:trash:jacocoTestCoverageVerification
+
+      - name: Upload module coverage data
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: backend-module-coverage
+          path: |
+            backend/modules/*/build/jacoco/test.exec
+            backend/modules/*/build/jacoco/test.manifest.properties
+            backend/shared/*/build/jacoco/test.exec
+            backend/shared/*/build/jacoco/test.manifest.properties
+          retention-days: 30
+          if-no-files-found: error
 
       - name: Test migration version guard
         working-directory: .
@@ -81,7 +95,9 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: backend-jacoco-exec-shard-${{ matrix.shard }}
-          path: backend/boot/app/build/jacoco/test.exec
+          path: |
+            backend/boot/app/build/jacoco/test.exec
+            backend/boot/app/build/jacoco/test.manifest.properties
           retention-days: 30
           if-no-files-found: error
 
@@ -118,12 +134,14 @@ jobs:
           name: backend-jacoco-exec-multi
           path: |
             backend/boot/app/build/jacoco/multiInstanceTest.exec
+            backend/boot/app/build/jacoco/multiInstanceTest.manifest.properties
             backend/boot/app/build/jacoco/test.exec
+            backend/boot/app/build/jacoco/test.manifest.properties
           retention-days: 30
           if-no-files-found: error
 
   jacoco-verify:
-    needs: [app-it, app-multi-instance-and-openapi]
+    needs: [modules-check, app-it, app-multi-instance-and-openapi]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -137,43 +155,73 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
-      - name: Download sharded coverage data
+      - name: Download module coverage data
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: backend-module-coverage
+          path: backend/build/jacoco-merged-all
+
+      - name: Download sharded app coverage data
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: backend-jacoco-exec-*
           path: backend/boot/app/build/jacoco-merged
           merge-multiple: false
 
-      - name: Verify all expected coverage files are present
+      - name: Verify all expected app coverage artifacts are present
         working-directory: .
         run: |
           for f in \
             backend/boot/app/build/jacoco-merged/backend-jacoco-exec-shard-0/test.exec \
+            backend/boot/app/build/jacoco-merged/backend-jacoco-exec-shard-0/test.manifest.properties \
             backend/boot/app/build/jacoco-merged/backend-jacoco-exec-shard-1/test.exec \
+            backend/boot/app/build/jacoco-merged/backend-jacoco-exec-shard-1/test.manifest.properties \
             backend/boot/app/build/jacoco-merged/backend-jacoco-exec-shard-2/test.exec \
+            backend/boot/app/build/jacoco-merged/backend-jacoco-exec-shard-2/test.manifest.properties \
             backend/boot/app/build/jacoco-merged/backend-jacoco-exec-shard-3/test.exec \
+            backend/boot/app/build/jacoco-merged/backend-jacoco-exec-shard-3/test.manifest.properties \
             backend/boot/app/build/jacoco-merged/backend-jacoco-exec-multi/multiInstanceTest.exec \
-            backend/boot/app/build/jacoco-merged/backend-jacoco-exec-multi/test.exec; do
+            backend/boot/app/build/jacoco-merged/backend-jacoco-exec-multi/multiInstanceTest.manifest.properties \
+            backend/boot/app/build/jacoco-merged/backend-jacoco-exec-multi/test.exec \
+            backend/boot/app/build/jacoco-merged/backend-jacoco-exec-multi/test.manifest.properties; do
             if [ ! -s "$f" ]; then
-              echo "::error::missing or empty JaCoCo execution data file: $f"
+              echo "::error::missing or empty JaCoCo artifact file: $f"
               exit 1
             fi
           done
 
-      - name: Verify merged coverage floor (ADR-0004)
+      - name: Verify FULL coverage manifests, merged floors and aggregated report
         run: >-
-          ./gradlew --no-daemon -PjacocoMerged=true
+          ./gradlew --no-daemon -PjacocoMerged=true -PjacocoRequireFull=true
+          :jacocoAggregatedReport
           :boot:app:jacocoMergedReport
           :boot:app:jacocoMergedCoverageVerification
-          :modules:content:test
-          :modules:trash:test
+          :modules:content:jacocoTestReport
           :modules:content:jacocoTestCoverageVerification
+          :modules:trash:jacocoTestReport
           :modules:trash:jacocoTestCoverageVerification
+
+      - name: Publish coverage summary
+        if: always()
+        working-directory: .
+        run: |
+          summary="backend/build/reports/jacoco/aggregated/summary.md"
+          if [ -s "$summary" ]; then
+            cat "$summary" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "## Backend JaCoCo Coverage Summary" >> "$GITHUB_STEP_SUMMARY"
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "Coverage summary was not generated (verification failed before report output)." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Upload coverage report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: backend-jacoco
-          path: backend/boot/app/build/reports/jacoco/test/html
+          name: backend-jacoco-aggregated
+          path: |
+            backend/build/reports/jacoco/aggregated
+            backend/boot/app/build/reports/jacoco/test
+            backend/modules/content/build/reports/jacoco/test
+            backend/modules/trash/build/reports/jacoco/test
           if-no-files-found: ignore

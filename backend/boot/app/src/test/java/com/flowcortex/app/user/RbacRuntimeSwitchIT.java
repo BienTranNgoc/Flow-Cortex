@@ -35,7 +35,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @AutoConfigureTestRestTemplate
 class RbacRuntimeSwitchIT extends AbstractUserModuleIT {
 
-    private static final String PASSWORD = "correct-password-1";
+    private static final String PASSWORD = "Correct-password-1";
     private static final String KEY = "user.rbac.mutations_enabled";
     private static final String RUNTIME = "/api/v1/admin/rbac/runtime";
     private static final String ROLES = "/api/v1/admin/roles";

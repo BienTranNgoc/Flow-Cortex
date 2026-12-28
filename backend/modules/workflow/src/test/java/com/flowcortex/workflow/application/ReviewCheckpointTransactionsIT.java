@@ -23,45 +23,24 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
-import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * Pausing at an approval checkpoint against a stop, on a real Postgres so the run's row lock is
  * real. The advancer hands {@code pause} the run and step it read earlier; a stop that lands in
  * between must win. Not wrapped in a test transaction, so each REQUIRES_NEW really commits.
  */
-@DataJpaTest
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@TestPropertySource(properties = {
-        "spring.flyway.locations=filesystem:${flowcortex.migrations.dir}",
-        "spring.flyway.postgresql.transactional-lock=false",
-        "spring.jpa.hibernate.ddl-auto=validate"
-})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Import(ReviewCheckpointTransactions.class)
 @RecordApplicationEvents
-@Testcontainers
-class ReviewCheckpointTransactionsIT {
-
-    @ServiceConnection
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine");
-
-    static {
-        POSTGRES.start();
-    }
+class ReviewCheckpointTransactionsIT extends AbstractWorkflowDataJpaIT {
 
     private static final Instant NOW = Instant.now().truncatedTo(ChronoUnit.MICROS);
 

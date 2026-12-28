@@ -1,3 +1,9 @@
+import flowcortex.jacoco.configureJacocoAggregation
+
+plugins {
+    jacoco
+}
+
 // Root of the multi-module build. Per-project build logic lives in the
 // buildSrc convention plugins (flowcortex.spring-module-conventions,
 // flowcortex.spring-boot-app-conventions), not here.
@@ -10,3 +16,5 @@ allprojects {
         mavenCentral()
     }
 }
+
+configureJacocoAggregation()

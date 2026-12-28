@@ -12,15 +12,3 @@ dependencies {
 
     testFixturesImplementation("com.bucket4j:bucket4j_jdk17-core:$bucket4jVersion")
 }
-
-tasks.jacocoTestCoverageVerification {
-    violationRules {
-        rule {
-            limit {
-                counter = "LINE"
-                value = "COVEREDRATIO"
-                minimum = "0.90".toBigDecimal()
-            }
-        }
-    }
-}
