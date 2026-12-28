@@ -47,6 +47,18 @@ class FilmController {
             @Schema(requiredMode = RequiredMode.REQUIRED) Long credits) {
     }
 
+    /** A change to try on the picture of a shot scene; {@code after} is the number of tries the page shows for it. */
+    record FilmSceneChange(@Schema(requiredMode = RequiredMode.REQUIRED) String change,
+            @Schema(requiredMode = RequiredMode.REQUIRED) Integer after,
+            @Schema(requiredMode = RequiredMode.REQUIRED) Long credits) {
+
+        /** Without the member's words, so that no log line holds them. */
+        @Override
+        public String toString() {
+            return "FilmSceneChange[after=" + after + ", credits=" + credits + "]";
+        }
+    }
+
     /** The made clip of the scene to put in use. */
     record FilmTakeChoice(@Schema(requiredMode = RequiredMode.REQUIRED) UUID takeId) {
     }
@@ -174,6 +186,15 @@ class FilmController {
     @Operation(operationId = "reshootFilmScenes")
     FilmView reshoot(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @RequestBody FilmReshoot reshoot) {
         actions.reshoot(owner(jwt), id, reshoot.scenes(), reshoot.credits());
+        return view(owner(jwt), id);
+    }
+
+    @PostMapping("/{id}/scenes/{sceneId}/change")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @Operation(operationId = "previewFilmChange")
+    FilmView preview(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @PathVariable UUID sceneId,
+            @RequestBody FilmSceneChange change) {
+        actions.preview(owner(jwt), id, sceneId, change.change(), change.after(), change.credits());
         return view(owner(jwt), id);
     }
 

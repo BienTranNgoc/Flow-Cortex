@@ -10,8 +10,12 @@ const CLIP_STATES = { RUNNING: 'shooting', DONE: 'shot', FAILED: 'shootFailed' }
 function stateKey(film: Film, scene: FilmScene) {
   if (scene.takes.length > 0) {
     if (isMaking(scene.clip)) return clipWaits(scene) ? 'waitingAgain' : 'shootingAgain';
+    const tried = scene.preview?.drawing;
+    if (tried && isMaking(tried)) return 'trying';
     // The last try failed and the earlier clip stays in use.
-    return scene.clip.failureCode ? 'againFailed' : 'shot';
+    if (scene.clip.failureCode) return 'againFailed';
+    if (!tried) return 'shot';
+    return tried.failureCode ? 'tryFailed' : 'tried';
   }
   // A clip nothing was heard of yet waits in the queue.
   if (scene.clip.state === 'RUNNING' && !scene.clip.heardAt) return 'queued';
@@ -25,6 +29,7 @@ function stateKey(film: Film, scene: FilmScene) {
 
 const FAILED_STATES: ReadonlySet<string> = new Set([
   'againFailed',
+  'tryFailed',
   'shootFailed',
   'drawFailed',
   'lineFailed',

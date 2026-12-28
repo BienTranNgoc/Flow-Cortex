@@ -24,9 +24,15 @@ export function filmItems(film: Film): FilmItem[] {
     ...film.scenes.flatMap((scene) => [
       scene.picture,
       scene.clip,
+      ...(scene.preview ? [scene.preview.drawing] : []),
       ...scene.lines.map((line) => line.sound),
     ]),
   ];
+}
+
+/** The picture drawn last for a scene: the change being tried on it, or its own picture. */
+export function drawingOf(scene: FilmScene): FilmItem {
+  return scene.preview?.drawing ?? scene.picture;
 }
 
 /** Every 4 s until the film is done or failed with nothing still being made. */
@@ -72,9 +78,10 @@ export function showing(film: Film, id: string) {
 }
 
 /**
- * The items a press is judged by: `picture:` or `clip:` with a scene's id, `line:`, `voice:`,
- * `sheet:` or `look:` with a subject's id, or `all` for the scene pictures already tried. The
- * choice of a take, `take:`, is judged by `takeInUse`.
+ * The items a press is judged by: `picture:`, `clip:`, `try:` for a change tried or `apply:` for a
+ * clip shot from it with a scene's id, `line:`, `voice:`, `sheet:` or `look:` with a subject's id,
+ * or `all` for the scene pictures already tried. The choice of a take, `take:`, is judged by
+ * `takeInUse`.
  */
 export function keyItems(film: Film, key: string): FilmItem[] {
   const [kind, id = ''] = key.split(':');
@@ -90,9 +97,9 @@ export function keyItems(film: Film, key: string): FilmItem[] {
     const lines = film.scenes.flatMap((scene) => scene.lines);
     return lines.filter((line) => line.id === id).map((line) => line.sound);
   }
-  return film.scenes
-    .filter((scene) => scene.id === id)
-    .map((scene) => (kind === 'clip' ? scene.clip : scene.picture));
+  const scenes = film.scenes.filter((scene) => scene.id === id);
+  if (kind === 'try') return scenes.map(drawingOf);
+  return scenes.map((scene) => (kind === 'clip' || kind === 'apply' ? scene.clip : scene.picture));
 }
 
 export function takeInUse(film: Film, sceneId: string): string | undefined {
@@ -103,7 +110,7 @@ export function takeInUse(film: Film, sceneId: string): string | undefined {
 export function newsItems(film: Film, key: string): FilmItem[] {
   const [kind, id = ''] = key.split(':');
   if (kind !== 'look') return keyItems(film, key);
-  return [...keyItems(film, key), ...showing(film, id).map((scene) => scene.picture)];
+  return [...keyItems(film, key), ...showing(film, id).map(drawingOf)];
 }
 
 function boardItems(film: Film): FilmItem[] {

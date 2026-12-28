@@ -29,6 +29,7 @@ import com.flowcortex.shared.web.UnprocessableEntityException;
 import com.flowcortex.workflow.api.ClipRegionBlockedException;
 import com.flowcortex.workflow.api.SystemRuns;
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -719,6 +720,156 @@ class FilmActionsTest {
         read();
         assertCode(() -> reshoot(200, new FilmActions.Retake(film.second.id(), 1, null)),
                 "FILM_ACTION_NOT_OFFERED");
+    }
+
+    private void preview(UUID scene, String change, Integer after, long agreed) {
+        actions.preview(film.owner, film.id, scene, change, after, agreed);
+    }
+
+    private void assertChangeMissing(Runnable press) {
+        assertThatThrownBy(press::run).isInstanceOfSatisfying(UnprocessableEntityException.class,
+                refused -> assertThat(refused.getCode()).isEqualTo("FILM_LOOK_MISSING"));
+    }
+
+    @Test
+    void aChangeOfAShotSceneAsksForOnePreviewAtThePriceOfAPictureAndForNoClip() {
+        finished();
+        FilmTake picture = result(FilmTake.Kind.PICTURE, film.first.id());
+        read();
+
+        assertCode(() -> preview(film.first.id(), "a red coat", 1, 8L), "FILM_PRICE_CHANGED");
+        assertCode(() -> preview(film.first.id(), "a red coat", 0, 7L), "FILM_ACTION_NOT_OFFERED");
+        when(credits.balance(film.owner)).thenReturn(6L);
+        assertThatThrownBy(() -> preview(film.first.id(), "a red coat", 1, 7L))
+                .isInstanceOf(InsufficientCreditsException.class);
+        when(credits.balance(film.owner)).thenReturn(7L);
+        verify(store, never()).changeShot(any(), any(), any(), any(), any());
+
+        preview(film.first.id(), "  [x] a red   coat ", 1, 7L);
+        preview(film.first.id(), "a".repeat(301), 1, 7L);
+
+        // Sixty were spent on the storyboard.
+        verify(store).changeShot(eq(film.id), eq(67L), eq(Films.NOW), eq(List.of(new FilmStore.Wish(picture.id(),
+                FilmTake.Status.SUCCEEDED, Films.tried("a red coat")))), any());
+        verify(store).changeShot(eq(film.id), eq(67L), eq(Films.NOW), eq(List.of(new FilmStore.Wish(picture.id(),
+                FilmTake.Status.SUCCEEDED, Films.tried("a".repeat(300))))), any());
+        verify(store, never()).changeShoot(any(), anyLong(), any(), any(), any());
+        verifyNoInteractions(runs);
+    }
+
+    @Test
+    void aChangeIsRefusedWithoutWordsForAnUnknownSceneAndWhileTheSceneOrTheFilmIsMade() {
+        film.storyboard();
+        read();
+        assertCode(() -> preview(film.first.id(), "a red coat", 1, 7L), "FILM_ACTION_NOT_OFFERED");
+        film.takes.clear();
+        finished();
+        read();
+        assertCode(() -> preview(UUID.randomUUID(), "a red coat", 1, 7L), "FILM_ACTION_NOT_OFFERED");
+        assertChangeMissing(() -> preview(film.first.id(), " [x] ", 1, 7L));
+        assertChangeMissing(() -> preview(film.first.id(), null, 1, 7L));
+
+        FilmTake clip = film.take(FilmTake.Kind.CLIP, film.first.id(), 2, FilmTake.Status.RUNNING, null, null);
+        read();
+        assertCode(() -> preview(film.first.id(), "a red coat", 1, 7L), "FILM_ITEM_RUNNING");
+        film.takes.remove(clip);
+        FilmTake drawing = film.with(
+                film.take(FilmTake.Kind.PICTURE, film.first.id(), 2, FilmTake.Status.RUNNING, null, null),
+                Films.tried("a red coat"), false, null);
+        read();
+        assertCode(() -> preview(film.first.id(), "a hat", 2, 7L), "FILM_ITEM_RUNNING");
+        film.takes.remove(drawing);
+        film.wished(FilmTake.Kind.CUT, film.id);
+        read();
+        assertCode(() -> preview(film.first.id(), "a red coat", 1, 7L), "FILM_ACTION_NOT_OFFERED");
+
+        verify(store, never()).changeShot(any(), any(), any(), any(), any());
+        verifyNoInteractions(runner);
+    }
+
+    @Test
+    void ofTwoChangesDecidedOnOneReadingTheSecondFindsThePictureBeingDrawn() {
+        finished();
+        Film.Content before = film.content();
+        film.with(result(FilmTake.Kind.PICTURE, film.first.id()), null, true, Films.tried("a red coat"));
+        when(films.get(film.owner, film.id)).thenReturn(before, film.content());
+        when(store.changeShot(any(), any(), any(), any(), any())).thenReturn(false);
+
+        assertCode(() -> preview(film.first.id(), "a red coat", 1, 7L), "FILM_ITEM_RUNNING");
+
+        verify(store, times(1)).changeShot(any(), any(), any(), any(), any());
+        verifyNoInteractions(runner);
+    }
+
+    private static FilmActions.Retake from(Film.Scene scene, int after, UUID preview) {
+        return new FilmActions.Retake(scene.id(), after, null, preview);
+    }
+
+    @Test
+    void aSceneIsShotFromItsPresentPreviewOnlyAndAPlainOneKeepsThePictureInUse() {
+        finished();
+        when(prices.clip(any(), anyBoolean())).thenReturn(200L);
+        FilmTake opened = result(FilmTake.Kind.PICTURE, film.first.id());
+        FilmTake clip = result(FilmTake.Kind.CLIP, film.first.id());
+        FilmTake replaced = film.preview(film.first, "a red coat");
+        FilmTake present = film.preview(film.first, "a green coat");
+        read();
+
+        assertCode(() -> reshoot(200, from(film.first, 1, replaced.id())), "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> reshoot(200, from(film.first, 1, opened.id())), "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> reshoot(200, from(film.second, 1, present.id())), "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> reshoot(200, from(film.first, 0, present.id())), "FILM_ACTION_NOT_OFFERED");
+        verify(store, never()).changeShoot(any(), anyLong(), any(), any(), any());
+        reshoot(200, from(film.first, 1, present.id()));
+        reshoot(200, new FilmActions.Retake(film.first.id(), 1, null));
+
+        // Two clips at ten and four steps at fifty were spent on the shoot.
+        verify(store).changeShoot(eq(film.id), eq(420L), eq(Films.NOW),
+                eq(List.of(clipWish(clip, null, present))), any());
+        verify(store).changeShoot(eq(film.id), eq(420L), eq(Films.NOW),
+                eq(List.of(clipWish(clip, null, opened))), any());
+
+        film.with(film.take(FilmTake.Kind.PICTURE, film.first.id(), 4, FilmTake.Status.RUNNING, null, null),
+                Films.tried("a hat"), false, null);
+        read();
+        assertCode(() -> reshoot(200, from(film.first, 1, present.id())), "FILM_ITEM_RUNNING");
+    }
+
+    @Test
+    void aLookAfterTheShootAsksForTheSheetAndOnePreviewOfEachSceneAtOnePriceAndForNoClip() {
+        finished();
+        for (int scene = 0; scene < 3; scene++) {
+            Film.Scene more = film.scene(5);
+            film.done(FilmTake.Kind.PICTURE, more.id());
+            film.done(FilmTake.Kind.CLIP, more.id());
+        }
+        read();
+        List<FilmStore.Wish> wishes = new ArrayList<>(
+                List.of(new FilmStore.Wish(result(FilmTake.Kind.CHARACTER, film.girl.id()).id(),
+                        FilmTake.Status.SUCCEEDED, new FilmTake.With(null, null, "a red dress"))));
+        film.content().scenes().forEach(scene -> wishes.add(new FilmStore.Wish(
+                result(FilmTake.Kind.PICTURE, scene.id()).id(), FilmTake.Status.SUCCEEDED,
+                Films.tried("a red dress"))));
+        assertThat(wishes).hasSize(6);
+
+        assertCode(() -> look("a red dress", 1, 41L), "FILM_PRICE_CHANGED");
+        assertChangeMissing(() -> look(" ", 1, 42L));
+        assertCode(() -> look("a red dress", 0, 42L), "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> actions.look(film.owner, film.id, null, "at dusk", null, 35L), "FILM_ACTION_NOT_OFFERED");
+        look("a red dress", 1, 42L);
+
+        // Ninety were spent on the storyboard.
+        verify(store).changeShot(eq(film.id), eq(132L), eq(Films.NOW), eq(wishes), any());
+        verify(store, never()).changeShoot(any(), anyLong(), any(), any(), any());
+        verifyNoInteractions(runs);
+
+        film.take(FilmTake.Kind.CLIP, film.second.id(), 2, FilmTake.Status.RUNNING, null, null);
+        read();
+        assertCode(() -> look("a red dress", 1, 42L), "FILM_ITEM_RUNNING");
+    }
+
+    private void look(String change, int after, long agreed) {
+        actions.look(film.owner, film.id, film.girl.id(), change, after, agreed);
     }
 
     @Test

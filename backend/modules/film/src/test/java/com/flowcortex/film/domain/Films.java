@@ -172,6 +172,23 @@ public final class Films {
                 FilmTake.Status.SUCCEEDED, 10L, null), with, false, null);
     }
 
+    /** What a press for a change tried on the picture of a scene asks for. */
+    public static FilmTake.With tried(String change) {
+        return new FilmTake.With(null, null, change, null, null, true);
+    }
+
+    /** The next try of the scene's picture with this change, made from what the driver would take it with. */
+    public FilmTake preview(Film.Scene scene, String change) {
+        FilmSituation.Item picture = new FilmSituation.Item(FilmTake.Kind.PICTURE, scene.id());
+        FilmTake newest = FilmSituation.newest(content(), picture).orElseThrow();
+        FilmTake wished = with(newest, newest.madeWith(), true, tried(change));
+        FilmTake.With with = FilmSituation.toMake(content(), picture);
+        with(wished, newest.madeWith(), false, null);
+        now = now.plusSeconds(60);
+        return with(take(FilmTake.Kind.PICTURE, scene.id(), next(FilmTake.Kind.PICTURE, scene.id()),
+                FilmTake.Status.SUCCEEDED, 40L, null), with, false, null);
+    }
+
     /** The owner puts this take in use, as the store records it. */
     public void choose(FilmTake chosen) {
         FilmTake newest = FilmSituation.newest(content(), new FilmSituation.Item(chosen.kind(), chosen.itemId()))

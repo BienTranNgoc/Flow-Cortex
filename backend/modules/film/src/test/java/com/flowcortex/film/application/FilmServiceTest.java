@@ -336,5 +336,7 @@ class FilmServiceTest {
         assertThatThrownBy(
                 () -> new FilmProperties(true, "imagen-4", "clip", "720p", "voice", List.of(), 3, 4, 2, 2, 20))
                 .isInstanceOf(IllegalArgumentException.class);
+        assertThat(FilmProperties.REFERENCE_PICTURES)
+                .as("a full cast, the place and the picture a change is tried on").isEqualTo(8);
     }
 }

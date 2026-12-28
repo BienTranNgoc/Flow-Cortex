@@ -82,8 +82,26 @@ class FilmSamplesTest {
         film.with(film.shotAgain(film.first), new FilmTake.With(null, null, "slowly"), false, null);
 
         assertThat(samples.get(film.id)).isEqualTo(before);
+        film.preview(film.first, "a red coat");
+        assertThat(samples.get(film.id)).isEqualTo(before);
+        assertThat(samples.get(film.id).toString()).doesNotContain("red coat");
         assertThat(Stream.of(FilmSamples.Scene.class.getRecordComponents()).map(RecordComponent::getName))
                 .containsExactly("position", "seconds", "summary", "pictureUrl", "lines");
+    }
+
+    @Test
+    void aSampleShowsItsCastAndPlacesAsTheyArePlayedAndNoLookOnlyTried() {
+        Films film = finished();
+        FilmViews views = mock(FilmViews.class);
+        when(views.playedPicture(any(), any(), any())).thenReturn("played");
+        when(views.shown(any(Film.Content.class), any(), any())).thenReturn("newest");
+        when(store.readSample(film.id))
+                .thenReturn(Optional.of(new FilmStore.Sample("Marked", film.content())));
+
+        FilmSamples.Sample shown = new FilmSamples(mock(FilmService.class), store, views, clock).get(film.id);
+
+        assertThat(Stream.concat(shown.characters().stream(), shown.places().stream()))
+                .extracting(FilmSamples.Entry::pictureUrl).containsExactly("played", "played");
     }
 
     @Test

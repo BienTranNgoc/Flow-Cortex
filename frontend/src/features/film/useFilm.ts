@@ -5,6 +5,7 @@ import {
   changeFilmVoice,
   chooseFilmTake,
   getFilm,
+  previewFilmChange,
   rebuildFilm,
   redoFilmItem,
   reshootFilmScenes,
@@ -61,7 +62,11 @@ export type ItemPress =
       after: number;
       /** The direction of the new clip of a shot scene. */
       note?: string;
+      /** The preview the new clip opens on. */
+      preview?: string;
     }
+  /** A change tried on the picture of a shot scene; `after` counts the tries of that picture. */
+  | { action: 'TRY'; credits: number; sceneId: string; after: number; change: string }
   /** A made clip put in use, for nothing. */
   | { action: 'USE'; credits: 0; sceneId: string; takeId: string }
   | {
@@ -87,7 +92,9 @@ const TAKE_KEY = 'take:';
 function pressKey(press: Press): string | undefined {
   switch (press.action) {
     case 'RESHOOT':
-      return `clip:${press.sceneId}`;
+      return `${press.preview ? 'apply' : 'clip'}:${press.sceneId}`;
+    case 'TRY':
+      return `try:${press.sceneId}`;
     case 'USE':
       return `${TAKE_KEY}${press.sceneId}`;
     case 'REDO': {
@@ -112,9 +119,13 @@ async function send(film: Film, press: Press, credits: number, options: RequestI
     case 'REBUILD':
       return rebuildFilm(id, { after: film.rebuild?.after ?? 0, credits }, options);
     case 'RESHOOT': {
-      const { sceneId, after, note } = press;
-      const scenes = [{ sceneId, after, ...(note !== undefined && { note }) }];
-      return reshootFilmScenes(id, { scenes, credits }, options);
+      const { sceneId, after, note, preview } = press;
+      const more = { ...(note !== undefined && { note }), ...(preview && { preview }) };
+      return reshootFilmScenes(id, { scenes: [{ sceneId, after, ...more }], credits }, options);
+    }
+    case 'TRY': {
+      const { sceneId, change, after } = press;
+      return previewFilmChange(id, sceneId, { change, after, credits }, options);
     }
     case 'USE':
       return chooseFilmTake(id, press.sceneId, { takeId: press.takeId }, options);
@@ -340,8 +351,10 @@ export function useFilmPress(film: Film) {
 
   /** `true` once the server took the press. */
   const press = async (offer: Press): Promise<boolean> => {
+    // An answer is stored a moment before the page shows it: a press in between was decided on the film before.
+    const outdated = queryClient.getQueryData(filmKey(id)) !== film;
     // `== null`: the server sends null for an unknown price.
-    if (busy.current || offer.credits == null) return false;
+    if (busy.current || outdated || offer.credits == null) return false;
     busy.current = true;
     setSending(offer);
     const key = pressKey(offer);

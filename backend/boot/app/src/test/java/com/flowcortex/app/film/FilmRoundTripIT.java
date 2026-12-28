@@ -788,6 +788,7 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
                 "/scenes/reshoot", Map.of("scenes", List.of(Map.of("sceneId", picture, "after", 1)), "credits",
                         credits),
                 "/items/" + picture + "/redo", Map.of("kind", "PICTURE", "after", 1, "credits", credits),
+                "/scenes/" + picture + "/change", Map.of("change", "Áo đỏ", "after", 1, "credits", credits),
                 "/looks", Map.of("change", "Áo đỏ", "credits", credits));
         presses.forEach((path, body) -> assertThat(call(HttpMethod.POST, root + path, token, body)).as(path)
                 .isEqualTo(HttpStatus.NOT_FOUND));
@@ -1362,6 +1363,182 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
                 + "WHERE film_id = ? AND item_kind = 'clip' AND item_id = ?", Long.class, UUID.fromString(id),
                 UUID.fromString(firstScene(done).path("id").asString()))).as("each opened on the same picture")
                 .isEqualTo(1);
+    }
+
+    /** The press for a change tried on the first scene as {@code film} shows it. */
+    private HttpStatusCode preview(String token, JsonNode film, String change) {
+        JsonNode scene = firstScene(film);
+        return call(HttpMethod.POST, "/api/v1/films/" + film.path("id").asString() + "/scenes/"
+                + scene.path("id").asString() + "/change", token, Map.of("change", change, "after",
+                scene.path("picture").path("tries").asInt(), "credits", scene.path("changeCredits").asLong(0)));
+    }
+
+    /** The press for a clip of the first scene shot from the preview {@code film} shows. */
+    private HttpStatusCode shootPreview(String token, JsonNode film) {
+        JsonNode scene = firstScene(film);
+        return call(HttpMethod.POST, "/api/v1/films/" + film.path("id").asString() + "/scenes/reshoot", token,
+                Map.of("scenes", List.of(Map.of("sceneId", scene.path("id").asString(),
+                        "after", scene.path("clip").path("tries").asInt(),
+                        "preview", scene.path("preview").path("id").asString())),
+                        "credits", scene.path("clip").path("retryCredits").asLong()));
+    }
+
+    private static boolean previewed(JsonNode film) {
+        return firstScene(film).path("preview").path("id").isString()
+                && "DONE".equals(firstScene(film).path("preview").path("drawing").path("state").asString());
+    }
+
+    /** The bytes the newest clip job opens on. */
+    private byte[] firstFrame() {
+        JsonNode clip = received.stream().filter(job -> "generate_video".equals(job.path("capability").asString()))
+                .reduce((older, newer) -> newer).orElseThrow();
+        return bytes(clip.path("inputs").get(0).path("objectKey").asString());
+    }
+
+    /** From here each picture drawn is this wide, so that its bytes tell it from the others. */
+    private void drawsWide(int width) {
+        when(images.generate(anyString(), any())).thenReturn(new ImageOutcome.Generated(
+                List.of(new GeneratedImage(picture(width), "image/png"))));
+    }
+
+    @Test
+    void aChangeIsDrawnOnceWithoutAClipAndTheClipShotFromItOpensOnItAndKeepsIt() throws Exception {
+        UserView owner = fundedMember("film-preview", 100_000);
+        String token = loginAs(owner);
+        JsonNode board = storyboard(token);
+        assertThat(preview(token, board, "áo đỏ")).as("not finished").isEqualTo(HttpStatus.CONFLICT);
+        JsonNode done = shot(token, board);
+        String id = done.path("id").asString();
+        long picture = firstScene(done).path("changeCredits").asLong();
+        long clip = firstScene(done).path("clip").path("retryCredits").asLong();
+        long drawnBefore = runsLike(owner, "film:%:PICTURE:%");
+        assertThat(picture).isPositive();
+        assertThat(preview(token, done, " ")).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        drawsWide(128);
+        received.clear();
+
+        List<CompletableFuture<HttpStatusCode>> presses = IntStream.range(0, 2)
+                .mapToObj(i -> CompletableFuture.supplyAsync(() -> preview(token, done, "áo đỏ")))
+                .toList();
+        assertThat(presses).extracting(CompletableFuture::join)
+                .containsExactlyInAnyOrder(HttpStatus.ACCEPTED, HttpStatus.CONFLICT);
+        JsonNode tried = work(token, id, FilmRoundTripIT::previewed);
+
+        assertThat(runsLike(owner, "film:%:PICTURE:%")).isEqualTo(drawnBefore + 1);
+        assertThat(received).as("no clip and no step").isEmpty();
+        assertThat(tried.path("spentCredits").asLong()).isEqualTo(done.path("spentCredits").asLong() + picture);
+        assertThat(ledger(owner)).isEqualTo(tried.path("spentCredits").asLong());
+        assertThat(upToDate(tried)).isTrue();
+        assertThat(firstScene(tried).path("picture").path("url").asString().split("\\?")[0])
+                .isEqualTo(firstScene(done).path("picture").path("url").asString().split("\\?")[0]);
+
+        List<CompletableFuture<HttpStatusCode>> applied = IntStream.range(0, 2)
+                .mapToObj(i -> CompletableFuture.supplyAsync(() -> shootPreview(token, tried)))
+                .toList();
+        assertThat(applied).extracting(CompletableFuture::join)
+                .containsExactlyInAnyOrder(HttpStatus.ACCEPTED, HttpStatus.CONFLICT);
+        JsonNode changed = work(token, id, film -> offers(film, "REBUILD"));
+        assertThat(firstFrame()).isEqualTo(picture(128));
+        assertThat(firstScene(changed).path("takes").size()).isEqualTo(2);
+        assertThat(firstScene(changed).path("takes").get(1).path("change").asString()).isEqualTo("áo đỏ");
+        assertThat(firstScene(changed).path("preview").isObject()).isFalse();
+        assertThat(ledger(owner)).isEqualTo(changed.path("spentCredits").asLong())
+                .isEqualTo(tried.path("spentCredits").asLong() + clip);
+        assertThat(shootPreview(token, tried)).as("the first press once more").isEqualTo(HttpStatus.CONFLICT);
+
+        assertThat(reshoot(token, changed, firstScene(changed), null)).isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode third = work(token, id, film -> firstScene(film).path("takes").size() == 3);
+        assertThat(firstFrame()).as("a later clip keeps the change").isEqualTo(picture(128));
+
+        assertThat(choose(token, third, firstScene(third), firstScene(third).path("takes").get(0)))
+                .isEqualTo(HttpStatus.OK);
+        JsonNode back = read(get("/api/v1/films/" + id, token, String.class));
+        assertThat(reshoot(token, back, firstScene(back), null)).isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode fourth = work(token, id, film -> firstScene(film).path("takes").size() == 4);
+        assertThat(firstFrame()).as("back at the first clip").isEqualTo(picture());
+        assertThat(ledger(owner)).isEqualTo(fourth.path("spentCredits").asLong());
+    }
+
+    @Test
+    void aPreviewThatCannotBeUsedIsGivenBackAndTheEarlierOneStaysWithTheReason() throws Exception {
+        UserView owner = fundedMember("film-preview-failed", 100_000);
+        String token = loginAs(owner);
+        JsonNode done = shot(token, storyboard(token));
+        String id = done.path("id").asString();
+        assertThat(preview(token, done, "áo đỏ")).isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode tried = work(token, id, FilmRoundTripIT::previewed);
+        when(images.generate(anyString(), any())).thenReturn(new ImageOutcome.Generated(
+                List.of(new GeneratedImage(ImageFixtures.png(36, 64), "image/png"))));
+
+        assertThat(preview(token, tried, "trời mưa")).isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode failed = work(token, id,
+                film -> firstScene(film).path("preview").path("drawing").path("failureCode").isString());
+
+        JsonNode kept = firstScene(failed).path("preview");
+        assertThat(kept.path("id").asString()).isEqualTo(firstScene(tried).path("preview").path("id").asString());
+        assertThat(kept.path("drawing").path("failureCode").asString()).isEqualTo("picture_unfit");
+        assertThat(failed.path("status").asString()).isEqualTo("DONE");
+        assertThat(failed.path("spentCredits").asLong()).isEqualTo(tried.path("spentCredits").asLong());
+        assertThat(ledger(owner)).isEqualTo(failed.path("spentCredits").asLong());
+
+        // Deleted and restored it is still there, and nothing starts.
+        assertThat(call(HttpMethod.DELETE, "/api/v1/films/" + id, token, null)).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(trash.restore(owner.id(), new ItemRef("film", id)).status())
+                .isEqualTo(TrashItemActions.Status.SUCCEEDED);
+        JsonNode back = read(get("/api/v1/films/" + id, token, String.class));
+        assertThat(firstScene(back).path("preview").path("id").asString()).isEqualTo(kept.path("id").asString());
+        assertThat(shootPreview(token, back)).isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode changed = work(token, id, film -> offers(film, "REBUILD"));
+        assertThat(ledger(owner)).isEqualTo(changed.path("spentCredits").asLong());
+    }
+
+    private static JsonNode girl(JsonNode film) {
+        return StreamSupport.stream(film.path("characters").spliterator(), false)
+                .filter(it -> "Bé Na".equals(it.path("name").asString()))
+                .findFirst().orElseThrow();
+    }
+
+    private HttpStatusCode lookOfTheGirl(String token, JsonNode film, String change) {
+        return call(HttpMethod.POST, "/api/v1/films/" + film.path("id").asString() + "/looks", token,
+                Map.of("subjectId", girl(film).path("id").asString(), "change", change, "after",
+                        girl(film).path("picture").path("tries").asInt(), "credits",
+                        girl(film).path("lookCredits").asLong()));
+    }
+
+    @Test
+    void aLookAfterTheShootDrawsNothingAfterAFailedSheetAndElseOnePreviewForEachScene() throws Exception {
+        UserView owner = fundedMember("film-look-shot", 100_000);
+        String token = loginAs(owner);
+        JsonNode done = shot(token, storyboard(token));
+        String id = done.path("id").asString();
+        long pictures = runsLike(owner, "film:%:PICTURE:%");
+        long price = girl(done).path("lookCredits").asLong();
+        assertThat(price).as("a sheet and two scenes")
+                .isEqualTo(3 * firstScene(done).path("changeCredits").asLong());
+        received.clear();
+        when(images.generate(anyString(), any()))
+                .thenReturn(new ImageOutcome.Failed(ImageOutcome.Reason.CONTENT_REFUSED, null, "no"));
+
+        assertThat(lookOfTheGirl(token, done, "a red dress")).isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode failed = work(token, id, film -> girl(film).path("picture").path("failureCode").isString());
+
+        assertThat(runsLike(owner, "film:%:PICTURE:%")).isEqualTo(pictures);
+        assertThat(failed.path("scenes")).noneMatch(scene -> scene.path("preview").isObject());
+        assertThat(failed.path("spentCredits").asLong()).isEqualTo(done.path("spentCredits").asLong());
+        assertThat(ledger(owner)).isEqualTo(done.path("spentCredits").asLong());
+
+        drawsWide(128);
+        assertThat(lookOfTheGirl(token, failed, "a red dress")).isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode drawn = work(token, id, film -> previewed(film)
+                && "DONE".equals(film.path("scenes").get(2).path("preview").path("drawing").path("state")
+                        .asString("")));
+
+        assertThat(runsLike(owner, "film:%:PICTURE:%")).isEqualTo(pictures + 2);
+        assertThat(drawn.path("scenes").get(1).path("preview").isObject()).isFalse();
+        assertThat(received).as("no clip").isEmpty();
+        assertThat(upToDate(drawn)).isTrue();
+        assertThat(drawn.path("spentCredits").asLong()).isEqualTo(done.path("spentCredits").asLong() + price);
+        assertThat(ledger(owner)).isEqualTo(drawn.path("spentCredits").asLong());
     }
 
     @Test

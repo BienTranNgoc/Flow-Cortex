@@ -1,5 +1,6 @@
 package com.flowcortex.film.domain;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -30,12 +31,30 @@ public record FilmTake(UUID id, Kind kind, UUID itemId, int tryNumber, Status st
                 createdAt, finishedAt, again, madeWith, asked, null);
     }
 
+    /** Whether this is a picture that only tries a change: it never comes into use by itself. */
+    public boolean preview() {
+        return previews(madeWith);
+    }
+
+    public static boolean previews(With with) {
+        return with != null && Boolean.TRUE.equals(with.preview());
+    }
+
     /**
      * What a try is made with: the words and voice of a line, the note of a sheet, place or scene picture, the
      * direction of a clip, for a scene picture the change asked of all scenes, and for a scene picture, a clip and
      * each step of the finishing the tries of its sources. A part that does not belong to the item is {@code null}.
+     *
+     * @param preview {@code true} for a change tried on the picture of a shot scene, which {@code note} then tells;
+     *                else {@code null} and not stored, so that a server that does not know it reads every film
+     *                without one
      */
-    public record With(String words, String voice, String note, String all, List<UUID> sources) {
+    public record With(String words, String voice, String note, String all, List<UUID> sources,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Boolean preview) {
+
+        public With(String words, String voice, String note, String all, List<UUID> sources) {
+            this(words, voice, note, all, sources, null);
+        }
 
         public With(String words, String voice, String note) {
             this(words, voice, note, null, null);

@@ -57,7 +57,8 @@ function RedoAnnouncement({ film, news }: Readonly<{ film: Film; news: RedoNews 
     const scene = film.scenes.find((it) => it.id === id || it.lines.some((line) => line.id === id));
     const speaker = kind === 'voice' ? id : scene?.lines.find((line) => line.id === id)?.speakerId;
     const subject = [...film.characters, ...film.places].find((it) => it.id === id);
-    text = t(`film.redo.${news.failed ? 'notDone' : 'done'}.${kind}`, {
+    const what = kind === 'look' && film.film ? 'tryLook' : kind;
+    text = t(`film.redo.${news.failed ? 'notDone' : 'done'}.${what}`, {
       n: scene?.position,
       who: subject?.name ?? speakerName(film, speaker) ?? t('film.panel.narrator'),
     });

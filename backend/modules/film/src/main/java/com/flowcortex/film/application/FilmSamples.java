@@ -165,7 +165,8 @@ public class FilmSamples {
 
     private Card card(FilmStore.Sample sample) {
         Film.Content content = sample.content();
-        String picture = content.scenes().isEmpty() ? null : scenePicture(content, content.scenes().getFirst());
+        String picture = content.scenes().isEmpty() ? null
+                : views.scenePicture(content, content.scenes().getFirst());
         return new Card(content.film().id(), sample.name(), content.film().style(),
                 content.scenes().stream().mapToInt(Film.Scene::seconds).sum(), picture);
     }
@@ -179,26 +180,22 @@ public class FilmSamples {
                 FilmSituation.with(content, new Item(FilmTake.Kind.LINE, it.id())).words());
         return new Sample(film.id(), sample.name(), film.input().story(), film.style(), film.frame(),
                 content.characters().stream()
-                        .map(it -> new Entry(it.id(), it.name(), views.shown(content,
+                        .map(it -> new Entry(it.id(), it.name(), views.playedPicture(content,
                                 new Item(FilmTake.Kind.CHARACTER, it.id()), it.name())))
                         .toList(),
                 content.places().stream()
-                        .map(it -> new Entry(it.id(), it.name(), views.shown(content,
+                        .map(it -> new Entry(it.id(), it.name(), views.playedPicture(content,
                                 new Item(FilmTake.Kind.PLACE, it.id()), it.name())))
                         .toList(),
                 content.scenes().stream()
                         .map(scene -> new Scene(scene.position(), scene.seconds(), scene.summary(),
-                                scenePicture(content, scene),
+                                views.scenePicture(content, scene),
                                 content.lines().stream()
                                         .filter(it -> it.sceneId().equals(scene.id()))
                                         .map(line)
                                         .toList()))
                         .toList(),
                 video(content, sample.name()));
-    }
-
-    private String scenePicture(Film.Content content, Film.Scene scene) {
-        return views.shown(content, new Item(FilmTake.Kind.PICTURE, scene.id()), "scene-" + scene.position());
     }
 
     private Video video(Film.Content content, String name) {

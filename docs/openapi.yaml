@@ -6310,6 +6310,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Film"
+  /api/v1/films/{id}/scenes/{sceneId}/change:
+    post:
+      tags:
+      - film-controller
+      operationId: previewFilmChange
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sceneId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilmSceneChange"
+        required: true
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Film"
   /api/v1/films/{id}/scenes/reshoot:
     post:
       tags:
@@ -18978,6 +19009,9 @@ components:
           type: string
         picture:
           $ref: "#/components/schemas/FilmItem"
+        lookCredits:
+          type: integer
+          format: int64
       required:
       - id
       - name
@@ -19065,6 +19099,18 @@ components:
           format: int64
       required:
       - action
+    FilmPreview:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        drawing:
+          $ref: "#/components/schemas/FilmItem"
+        failedChange:
+          type: string
+      required:
+      - drawing
     FilmProgress:
       type: object
       properties:
@@ -19130,6 +19176,16 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/FilmTake"
+        preview:
+          $ref: "#/components/schemas/FilmPreview"
+        changeCredits:
+          type: integer
+          format: int64
+        newLooks:
+          type: array
+          items:
+            type: string
+            format: uuid
         lines:
           type: array
           items:
@@ -19145,6 +19201,7 @@ components:
       - clip
       - id
       - lines
+      - newLooks
       - picture
       - placeId
       - position
@@ -19167,6 +19224,10 @@ components:
           type: string
         inUse:
           type: boolean
+        pictureUrl:
+          type: string
+        change:
+          type: string
       required:
       - id
       - inUse
@@ -23352,6 +23413,21 @@ components:
           format: int64
       required:
       - credits
+    FilmSceneChange:
+      type: object
+      properties:
+        change:
+          type: string
+        after:
+          type: integer
+          format: int32
+        credits:
+          type: integer
+          format: int64
+      required:
+      - after
+      - change
+      - credits
     FilmReshoot:
       type: object
       properties:
@@ -23376,6 +23452,9 @@ components:
           format: int32
         note:
           type: string
+        preview:
+          type: string
+          format: uuid
       required:
       - after
       - sceneId

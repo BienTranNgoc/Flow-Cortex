@@ -289,10 +289,148 @@ class SceneTakesTest {
                 .containsExactly(finishing(Kind.JOIN), finishing(Kind.MIX), finishing(Kind.CUT));
     }
 
+    private Item picture(Film.Scene scene) {
+        return new Item(Kind.PICTURE, scene.id());
+    }
+
+    /** The next clip of the first scene, shot from this picture because the press named it. */
+    private FilmTake shotFrom(FilmTake picture) {
+        FilmTake newest = newest(clip(film.first));
+        FilmTake wished = film.with(newest, newest.madeWith(), true,
+                new FilmTake.With(null, null, null, null, List.of(picture.id())));
+        FilmTake.With with = FilmSituation.toMake(film.content(), clip(film.first));
+        film.with(wished, newest.madeWith(), false, null);
+        return film.with(film.shotAgain(film.first), with, false, null);
+    }
+
+    private List<UUID> nextOpensOn() {
+        return FilmSituation.toMake(film.content(), clip(film.first)).sources();
+    }
+
+    private UUID shown() {
+        return SceneTakes.shown(film.content(), film.first.id()).orElseThrow().id();
+    }
+
+    private UUID presentPreview() {
+        return SceneTakes.preview(film.content(), film.first.id()).map(FilmTake::id).orElse(null);
+    }
+
+    @Test
+    void aMadePreviewIsNotTheScenesPictureAndMakesNothingOutOfDate() {
+        captioned();
+        UUID drawn = newest(picture(film.first)).id();
+
+        FilmTake preview = film.preview(film.first, "a red coat");
+
+        assertThat(FilmSituation.result(film.content(), picture(film.first)).orElseThrow().id()).isEqualTo(drawn);
+        assertThat(shown()).isEqualTo(drawn);
+        assertThat(presentPreview()).isEqualTo(preview.id());
+        assertThat(nextOpensOn()).as("no press named it").containsExactly(drawn);
+        assertThat(FilmSituation.toBuild(film.content())).isEmpty();
+        assertThat(now().offers()).isEmpty();
+        assertThat(now().status()).isEqualTo(Status.DONE);
+        assertThat(FilmSituation.toMake(film.content(), finishing(Kind.JOIN)).sources())
+                .doesNotContain(preview.id());
+    }
+
+    @Test
+    void aClipShotFromThePreviewKeepsItsPictureForTheNextOneAndGoingBackShowsTheEarlierPicture() {
+        captioned();
+        UUID drawn = newest(picture(film.first)).id();
+        FilmTake preview = film.preview(film.first, "a red coat");
+
+        FilmTake shot = shotFrom(preview);
+
+        assertThat(shot.madeWith().sources()).containsExactly(preview.id());
+        assertThat(presentPreview()).as("it was used").isNull();
+        assertThat(shown()).isEqualTo(preview.id());
+        assertThat(nextOpensOn()).containsExactly(preview.id());
+
+        film.choose(take(1));
+        assertThat(shown()).isEqualTo(drawn);
+        assertThat(nextOpensOn()).containsExactly(drawn);
+    }
+
+    @Test
+    void anotherChangeReplacesThePreviewAndNeitherAFailedOneNorAFailedClipTakesItAway() {
+        captioned();
+        UUID drawn = newest(picture(film.first)).id();
+        film.preview(film.first, "a red coat");
+        FilmTake second = film.preview(film.first, "a green coat");
+        assertThat(presentPreview()).isEqualTo(second.id());
+
+        film.with(film.failed(Kind.PICTURE, film.first.id(), 4, "image_refused", true, false),
+                Films.tried("a hat"), false, null);
+        assertThat(presentPreview()).isEqualTo(second.id());
+
+        film.with(film.failed(Kind.CLIP, film.first.id(), 2, "run_timeout", true, false),
+                new FilmTake.With(null, null, null, null, List.of(second.id())), false, null);
+        assertThat(presentPreview()).isEqualTo(second.id());
+        assertThat(nextOpensOn()).as("not on the picture of the failed try").containsExactly(drawn);
+    }
+
+    @Test
+    void aPreviewIsDrawnFromThePictureInUseAndOnlyTheSheetsThatPictureNeverSaw() {
+        captioned();
+        UUID drawn = newest(picture(film.first)).id();
+        assertThat(film.preview(film.first, "rain").madeWith().sources()).containsExactly(drawn);
+        Item girl = new Item(Kind.CHARACTER, film.girl.id());
+        FilmTake before = newest(girl);
+
+        FilmTake sheet = film.with(
+                film.take(Kind.CHARACTER, film.girl.id(), 2, FilmTake.Status.SUCCEEDED, 40L, null),
+                new FilmTake.With(null, null, "a red coat"), false, null);
+        assertThat(SceneTakes.unseen(film.content(), film.first.id())).containsExactly(sheet);
+        assertThat(SceneTakes.played(film.content(), girl)).as("no clip shows it yet").contains(before);
+        FilmTake dressed = film.preview(film.first, "a red coat");
+        assertThat(dressed.madeWith().sources()).as("not from the preview nobody shot")
+                .containsExactly(drawn, sheet.id());
+
+        assertThat(SceneTakes.played(film.content(), girl)).as("only tried").contains(before);
+        shotFrom(dressed);
+        assertThat(SceneTakes.unseen(film.content(), film.first.id())).isEmpty();
+        assertThat(SceneTakes.unseen(film.content(), film.second.id())).containsExactly(sheet);
+        assertThat(SceneTakes.played(film.content(), girl)).contains(sheet);
+        FilmTake again = film.preview(film.first, "a moon");
+        assertThat(again.madeWith().sources()).containsExactly(dressed.id());
+        shotFrom(again);
+        assertThat(film.preview(film.first, "stars").madeWith().sources())
+                .as("the sheet came in two pictures before").containsExactly(again.id());
+    }
+
+    @Test
+    void aSceneWaitsForItsPreviewAndTheOtherScenesDoNot() {
+        captioned();
+        film.with(newest(picture(film.first)), null, true, Films.tried("a red coat"));
+
+        assertThat(SceneTakes.drawing(film.content(), film.first.id())).isTrue();
+        assertThat(SceneTakes.changing(film.content(), film.first.id())).isTrue();
+        assertThat(SceneTakes.changing(film.content(), film.second.id())).isFalse();
+        assertThat(now().next()).containsExactly(picture(film.first));
+
+        film.with(film.take(Kind.PICTURE, film.first.id(), 2, FilmTake.Status.RUNNING, null, null),
+                Films.tried("a red coat"), false, null);
+        assertThat(SceneTakes.drawing(film.content(), film.first.id())).isTrue();
+        assertThat(now().status()).isEqualTo(Status.DONE);
+        assertThat(now().move()).isEqualTo(Move.WAIT);
+    }
+
+    @Test
+    void aChangeIsTriedOnlyInAFinishedFilmThatIsNotPutTogetherAgain() {
+        film.storyboard();
+        assertThat(SceneTakes.previewable(film.content(), 0L)).isFalse();
+        film.takes.clear();
+        captioned();
+        assertThat(SceneTakes.previewable(film.content(), 0L)).isTrue();
+        film.wished(Kind.CUT, film.id);
+        assertThat(SceneTakes.previewable(film.content(), 0L)).isFalse();
+    }
+
     @Test
     void theWordsOfAMemberAreInNoText() {
         FilmTake.With with = new FilmTake.With("spoken", null, "my direction", "for all", List.of(new UUID(0, 1)));
 
         assertThat(with.toString()).doesNotContain("spoken", "my direction", "for all");
+        assertThat(Films.tried("a red coat").toString()).doesNotContain("red");
     }
 }

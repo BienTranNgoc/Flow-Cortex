@@ -240,6 +240,9 @@
     "shootingAgain": "Đang quay lại",
     "waitingAgain": "Chờ quay lại",
     "againFailed": "Chưa quay lại được",
+    "trying": "Đang vẽ thử",
+    "tried": "Có hình vẽ thử",
+    "tryFailed": "Chưa vẽ thử được",
     "queued": "Đang chờ máy",
     "heard": "Tín hiệu lần cuối: {{time}}"
   },
@@ -303,7 +306,34 @@
     "direction": "Chỉ dẫn cho lần quay mới, không bắt buộc",
     "example": "Ví dụ: máy quay lùi chậm hơn",
     "keeps": "Lần quay mới được dùng ngay khi xong. Các lần trước vẫn còn.",
-    "again": "Quay thêm một lần"
+    "again": "Quay thêm một lần",
+    "change": "Thay đổi:",
+    "trying": "Đang vẽ thử cảnh này, xong rồi mới quay thêm được."
+  },
+  "try": {
+    "title": "Thử một thay đổi",
+    "help": "Xem thay đổi trên hình trước, ưng rồi mới quay lại.",
+    "label": "Thay đổi muốn thử ở cảnh {{n}}",
+    "example": "Ví dụ: ngọn đèn màu đỏ",
+    "draw": "Vẽ thử lên hình",
+    "drawAgain": "Vẽ thử lại",
+    "drawingNow": "Đang vẽ thử",
+    "drawing": "Đang vẽ thử cảnh này.",
+    "shooting": "Cảnh này đang được quay, xong rồi mới vẽ thử được.",
+    "building": "Chờ phim ghép xong rồi mới vẽ thử được.",
+    "empty": "Hãy ghi thay đổi muốn thử.",
+    "failed": "Chưa vẽ thử được, điểm của lần này đã được hoàn lại.",
+    "preview": "Vẽ thử",
+    "into": "Đưa thay đổi vào phim:",
+    "shoot": "Quay lại từ hình mới",
+    "shootHelp": "Clip mới mở đầu bằng hình vẽ thử. Các lần quay trước vẫn còn.",
+    "look": "Vẽ thử ở {{count, number}} cảnh",
+    "lookHelp": "Vẽ 1 ảnh mẫu và {{count, number}} hình cảnh. Chưa quay lại clip nào.",
+    "lookDrawing": "Đang vẽ thử ở các cảnh này.",
+    "lookShooting": "Có cảnh trong số này đang được quay, xong rồi mới vẽ thử được.",
+    "withLooks": "Hình vẽ thử cũng theo diện mạo mới của {{who}}.",
+    "lookReplaces": "Hình vẽ thử đang có ở các cảnh này sẽ được thay.",
+    "lookLacking": "Chưa theo diện mạo đang dùng: cảnh {{list}}. Muốn vẽ thử, mở cảnh đó và ghi thay đổi."
   },
   "look": {
     "open": "Thay đổi {{who}}",
@@ -375,7 +405,10 @@
       "line": "Đã đọc lại câu của {{who}}, cảnh {{n}}.",
       "voice": "Đã đổi giọng của {{who}}.",
       "clip": "Đã quay lại xong cảnh {{n}}.",
-      "take": "Đã đổi lần quay đang dùng của cảnh {{n}}."
+      "take": "Đã đổi lần quay đang dùng của cảnh {{n}}.",
+      "try": "Đã vẽ thử xong cảnh {{n}}.",
+      "apply": "Đã quay lại cảnh {{n}} từ hình mới.",
+      "tryLook": "Đã vẽ thử diện mạo mới của {{who}} ở các cảnh."
     },
     "notDone": {
       "sheet": "Chưa vẽ lại được ảnh mẫu của {{who}}.",
@@ -384,7 +417,10 @@
       "picture": "Chưa vẽ lại được hình cảnh {{n}}.",
       "line": "Chưa đọc lại được câu của {{who}}, cảnh {{n}}.",
       "voice": "Chưa đổi được giọng của {{who}}.",
-      "clip": "Chưa quay lại được cảnh {{n}}."
+      "clip": "Chưa quay lại được cảnh {{n}}.",
+      "try": "Chưa vẽ thử được cảnh {{n}}.",
+      "apply": "Chưa quay lại được cảnh {{n}} từ hình mới.",
+      "tryLook": "Chưa vẽ thử xong diện mạo mới của {{who}}."
     }
   },
   "failure": {

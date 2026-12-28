@@ -111,7 +111,7 @@ describe('the takes of a shot scene', () => {
     const first = shotScene(1, 2, 2, { retryCredits: NONE });
     const { sent, user } = open(() => withFirst(first, { status: 'FINISHING', choosable: false }));
 
-    expect(await screen.findByText(/Wait until the film is put together/)).toBeInTheDocument();
+    expect(await screen.findByText(/put together before shooting again/)).toBeInTheDocument();
     const use = screen.getByRole('button', { name: /^Use take 1/ });
     expect(use).toHaveAttribute('aria-disabled', 'true');
     await user.click(use);

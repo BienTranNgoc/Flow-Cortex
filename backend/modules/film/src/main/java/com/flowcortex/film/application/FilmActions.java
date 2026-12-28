@@ -50,13 +50,19 @@ public class FilmActions {
 
     /**
      * A scene to shoot again; {@code after} is the number of tries the page shows for its clip. {@code note} is the
-     * direction of the new clip: {@code null} keeps that of the clip in use, an empty one removes it.
+     * direction of the new clip: {@code null} keeps that of the clip in use, an empty one removes it. {@code preview}
+     * is the scene's present preview to open the clip on; {@code null} opens it on the picture of the clip in use.
      */
     @Schema(name = "FilmRetake")
     public record Retake(
             @Schema(requiredMode = RequiredMode.REQUIRED) UUID sceneId,
             @Schema(requiredMode = RequiredMode.REQUIRED) Integer after,
-            String note) {
+            String note,
+            UUID preview) {
+
+        Retake(UUID sceneId, Integer after, String note) {
+            this(sceneId, after, note, null);
+        }
 
         /** Without the member's words, so that no log line holds them. */
         @Override
@@ -257,7 +263,7 @@ public class FilmActions {
             if (SceneTakes.begun(content)) {
                 return shootMore(content, scenes, agreedCredits);
             }
-            if (scenes.stream().anyMatch(asked -> asked.note() != null)) {
+            if (scenes.stream().anyMatch(asked -> asked.note() != null || asked.preview() != null)) {
                 throw notOffered();
             }
             shootFailed(content, scenes, agreedCredits);
@@ -267,7 +273,8 @@ public class FilmActions {
 
     /**
      * One more clip of each scene: offered, at rest, seen, price, balance, clip region, then the wishes. The next clip
-     * opens on the picture the one in use opened on. False when the film changed meanwhile.
+     * opens on the picture the one in use opened on, or on the preview the press names, which must be the scene's
+     * present one. False when the film changed meanwhile.
      */
     private boolean shootMore(Film.Content content, List<Retake> scenes, Long agreedCredits) {
         FilmSituation now = views.situation(content, true);
@@ -282,7 +289,9 @@ public class FilmActions {
             }
             Item clip = new Item(FilmTake.Kind.CLIP, asked.sceneId());
             requireSeen(content, clip, asked.after());
-            UUID picture = FilmSituation.result(content, clip).flatMap(used -> SceneTakes.openedOn(content, used))
+            UUID picture = (asked.preview() == null ? SceneTakes.shown(content, asked.sceneId())
+                    : SceneTakes.preview(content, asked.sceneId())
+                            .filter(preview -> preview.id().equals(asked.preview())))
                     .orElseThrow(FilmActions::notOffered).id();
             wishes.add(wish(content, clip, new FilmTake.With(null, null,
                     note(asked.note(), FilmSituation.with(content, clip).note()), null, List.of(picture))));
@@ -417,14 +426,60 @@ public class FilmActions {
     }
 
     /**
+     * Tries a change on the picture of a scene of a finished film: one picture is drawn and no clip is made. It takes
+     * the place of an earlier preview once it is drawn. {@code after} is the number of tries the member saw of the
+     * picture, so that a repeated press draws nothing more.
+     */
+    public void preview(UUID ownerId, UUID filmId, UUID sceneId, String change, Integer after, Long agreedCredits) {
+        decide(() -> {
+            Film.Content content = films.get(ownerId, filmId);
+            Item picture = new Item(FilmTake.Kind.PICTURE,
+                    require(content.scenes().stream().map(Film.Scene::id), sceneId));
+            FilmSituation now = views.situation(content, true);
+            if (!FilmSituation.finished(content)) {
+                throw notOffered();
+            }
+            String typed = typedChange(change);
+            requireSceneAtRest(content, picture);
+            requireSeen(content, picture, after);
+            if (!SceneTakes.previewable(content, now.storyboardPrice())) {
+                throw notOffered();
+            }
+            return change(content, now, List.of(new Change(picture, tried(typed))), agreedCredits);
+        });
+    }
+
+    private static FilmTake.With tried(String change) {
+        return new FilmTake.With(null, null, change, null, null, true);
+    }
+
+    /** Neither the picture nor the clip of a shot scene is being made or waits to be. */
+    private static void requireSceneAtRest(Film.Content content, Item picture) {
+        if (SceneTakes.changing(content, picture.id())) {
+            throw running();
+        }
+        requireAtRest(content, picture);
+    }
+
+    private static String typedChange(String change) {
+        String typed = ScriptCheck.typed(Objects.requireNonNullElse(change, ""), MAX_NOTE);
+        if (typed.isEmpty()) {
+            throw unprocessable(new LocalizedMessage("film.look.missing"), "FILM_LOOK_MISSING");
+        }
+        return typed;
+    }
+
+    /**
      * Changes how a character or place looks, or, with no {@code subjectId}, gives one change to every scene, in one
      * press for one price. The subject is drawn first, then each scene picture that shows it and has been tried.
-     * {@code after} is the number of tries the member saw of the subject. Not once the shoot began.
+     * {@code after} is the number of tries the member saw of the subject. Once the film is finished only a subject
+     * can be changed, and the pictures drawn are previews; between the start of the shoot and then nothing can.
      */
     public void look(UUID ownerId, UUID filmId, UUID subjectId, String change, Integer after, Long agreedCredits) {
         decide(() -> {
             Film.Content content = films.get(ownerId, filmId);
-            if (content.film().shootStartedAt() != null) {
+            boolean finished = FilmSituation.finished(content);
+            if (content.film().shootStartedAt() != null && (!finished || subjectId == null)) {
                 throw notOffered();
             }
             Item subject = subjectId == null ? null : subject(content, subjectId);
@@ -433,13 +488,11 @@ public class FilmActions {
                 requireAtRest(content, subject);
                 requireSeen(content, subject, after);
             }
-            if (!FilmSituation.boardOpen(content, now.storyboardPrice())) {
+            if (finished ? !SceneTakes.previewable(content, now.storyboardPrice())
+                    : !FilmSituation.boardOpen(content, now.storyboardPrice())) {
                 throw notOffered();
             }
-            String typed = ScriptCheck.typed(Objects.requireNonNullElse(change, ""), MAX_NOTE);
-            if (typed.isEmpty()) {
-                throw unprocessable(new LocalizedMessage("film.look.missing"), "FILM_LOOK_MISSING");
-            }
+            String typed = typedChange(change);
             Stream<Item> tried = (subject != null ? FilmSituation.showing(content, subject)
                     : content.scenes().stream().map(scene -> new Item(FilmTake.Kind.PICTURE, scene.id())).toList())
                     .stream().filter(picture -> FilmSituation.newest(content, picture).isPresent());
@@ -448,13 +501,20 @@ public class FilmActions {
                 if (typed.equalsIgnoreCase(FilmSituation.with(content, subject).note())) {
                     throw unchangedLook();
                 }
-                requireRedoable(content, now, List.of(subject));
                 changes.add(new Change(subject, new FilmTake.With(null, null, typed)));
-                tried.forEach(picture -> {
-                    FilmTake.With with = FilmSituation.with(content, picture);
-                    changes.add(new Change(picture,
-                            new FilmTake.With(null, null, with.note(), with.all(), null)));
-                });
+                if (finished) {
+                    tried.forEach(picture -> {
+                        requireSceneAtRest(content, picture);
+                        changes.add(new Change(picture, tried(typed)));
+                    });
+                } else {
+                    requireRedoable(content, now, List.of(subject));
+                    tried.forEach(picture -> {
+                        FilmTake.With with = FilmSituation.with(content, picture);
+                        changes.add(new Change(picture,
+                                new FilmTake.With(null, null, with.note(), with.all(), null)));
+                    });
+                }
             } else {
                 tried.filter(picture -> !typed.equalsIgnoreCase(FilmSituation.with(content, picture).all()))
                         .forEach(picture -> changes.add(new Change(picture, new FilmTake.With(null, null,

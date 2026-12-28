@@ -781,6 +781,75 @@ class FilmStoreIT extends AbstractPostgresBootTest {
                 .isPresent();
     }
 
+    private static final FilmTake.With TRIED = new FilmTake.With(null, null, "a red coat", null, null, true);
+
+    @Test
+    void aPreviewIsStoredAsOneAndEveryOtherTryWithoutTheKeyAnOlderServerCannotRead() {
+        TwoScenes scenes = twoScenes();
+        Film.New film = scenes.film();
+        UUID picture = madeImage(film, FilmTake.Kind.PICTURE, scenes.first());
+        store.markShootStarted(film.ownerId(), film.id(), 9, seen(film), NOW.plusSeconds(1));
+
+        assertThat(store.changeShot(film.id(), 70L, seen(film),
+                List.of(after(picture, FilmTake.Status.SUCCEEDED, TRIED)), NOW.plusSeconds(2))).isTrue();
+        assertThat(found(film, picture).asked()).isEqualTo(TRIED);
+        UUID preview = store.startTake(film.id(), FilmTake.Kind.PICTURE, scenes.first(), 2,
+                new FilmTake.With(null, null, "a red coat", null, List.of(picture), true), NOW.plusSeconds(3))
+                .orElseThrow();
+        UUID line = store.startTake(film.id(), FilmTake.Kind.LINE, UUID.randomUUID(), 1,
+                new FilmTake.With("Vâng ạ.", "v1", null), NOW.plusSeconds(4)).orElseThrow();
+
+        assertThat(found(film, preview).preview()).isTrue();
+        assertThat(found(film, line).preview()).isFalse();
+        assertThat(jdbc.queryForObject("SELECT made_with::text FROM film_take WHERE id = ?", String.class, line))
+                .doesNotContain("preview");
+    }
+
+    @Test
+    void twoChangesOfOneSceneDecidedOnOneReadingAskForOnePreview() throws Exception {
+        TwoScenes scenes = twoScenes();
+        Film.New film = scenes.film();
+        UUID picture = madeImage(film, FilmTake.Kind.PICTURE, scenes.first());
+        store.markShootStarted(film.ownerId(), film.id(), 9, seen(film), NOW.plusSeconds(1));
+        Instant read = seen(film);
+
+        List<Boolean> won = atOnce(2, i -> store.changeShot(film.id(), 70L, read,
+                List.of(after(picture, FilmTake.Status.SUCCEEDED, TRIED)), NOW.plusSeconds(5 + i)));
+        assertThat(won).containsExactlyInAnyOrder(true, false);
+        List<Optional<UUID>> taken = atOnce(2, i -> store.startTake(film.id(), FilmTake.Kind.PICTURE,
+                scenes.first(), 2, TRIED, NOW.plusSeconds(8)));
+
+        assertThat(taken).filteredOn(Optional::isPresent).hasSize(1);
+        assertThat(takes(film)).filteredOn(take -> take.kind() == FilmTake.Kind.PICTURE).hasSize(2);
+    }
+
+    @Test
+    void aFailedSheetOfALookAfterTheShootTakesItsPreviewsWithItAndADeletionTheRest() {
+        TwoScenes scenes = twoScenes();
+        Film.New film = scenes.film();
+        UUID sheet = madeImage(film, FilmTake.Kind.CHARACTER, scenes.girl());
+        UUID first = madeImage(film, FilmTake.Kind.PICTURE, scenes.first());
+        UUID second = madeImage(film, FilmTake.Kind.PICTURE, scenes.second());
+        store.markShootStarted(film.ownerId(), film.id(), 9, seen(film), NOW.plusSeconds(1));
+        assertThat(store.changeShot(film.id(), 60L, seen(film), List.of(
+                after(sheet, FilmTake.Status.SUCCEEDED, new FilmTake.With(null, null, "a red coat")),
+                after(first, FilmTake.Status.SUCCEEDED, TRIED), after(second, FilmTake.Status.SUCCEEDED, TRIED)),
+                NOW.plusSeconds(2))).isTrue();
+        assertThat(store.startTake(film.id(), FilmTake.Kind.PICTURE, scenes.first(), 2, TRIED, NOW.plusSeconds(3)))
+                .as("the sheet comes first").isEmpty();
+        UUID again = store.startTake(film.id(), FilmTake.Kind.CHARACTER, scenes.girl(), 2, null, NOW.plusSeconds(3))
+                .orElseThrow();
+
+        store.failStart(again, "image_refused", NOW.plusSeconds(4));
+
+        assertThat(found(film, first).again()).isFalse();
+        assertThat(found(film, first).asked()).isNull();
+        assertThat(found(film, second).again()).as("another scene keeps its own").isTrue();
+        store.trash(film.ownerId(), film.id(), NOW.plusSeconds(5));
+        assertThat(store.restore(film.ownerId(), film.id(), NOW.plusSeconds(6))).isTrue();
+        assertThat(takes(film)).noneMatch(FilmTake::again).allMatch(take -> take.asked() == null);
+    }
+
     private UUID madeStep(Film.New film, FilmTake.Kind kind) {
         UUID take = store.startTake(film.id(), kind, film.id(), 1, null, NOW).orElseThrow();
         store.takeRunning(take, UUID.randomUUID(), NOW);
