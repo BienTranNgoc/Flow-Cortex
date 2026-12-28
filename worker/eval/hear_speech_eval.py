@@ -16,7 +16,7 @@ line that is GOOD unchanged: another one was heard too badly to say) or ended as
 and peak memory of the recogniser, and how far the captions' equal shares lie from the heard
 times; then how much two sounds of the same words differ. It prints words of the given files only.
 
-The comparison (`compare`) is a DRAFT: the backend's own one will be measured against it.
+The comparison (`compare`) follows the backend's `LineCheck`: change both together.
 """
 
 from __future__ import annotations
@@ -70,7 +70,7 @@ FOREIGN = {"vi": "xuyên góc", "en": "purple window"}
 
 @dataclass(frozen=True)
 class Mark:
-    """One compared word, or a whole number, and the place in the text of the word it starts in."""
+    """One compared word, or a number, and the place in the text of the word it starts in."""
 
     text: str
     source: int
@@ -111,29 +111,41 @@ def marks(words: Sequence[str], language: str) -> list[Mark]:
         text = unicodedata.normalize("NFC", word).lower().replace("%", PERCENT[language])
         text = re.sub(r"(?<=\w)['\u2019](?=\w)", "", text)
         pieces += [Mark(piece, index) for piece in re.findall(r"\d+|[^\W\d_]+", text)]
+    return numbers(pieces, language)
+
+
+def numbers(pieces: Sequence[Mark], language: str, every: bool = False) -> list[Mark]:
+    """The pieces with each number as one mark: every number, or only one with a digit in it.
+
+    Number words are everyday words too ("không", "ba", "năm"), so between two texts without digits
+    they are compared as words.
+    """
 
     def is_number(at: int) -> bool:
         return at < len(pieces) and (
-            pieces[at].text.isdigit() or pieces[at].text in NUMBER_WORDS[language]
+            pieces[at].text == NUMBER
+            or pieces[at].text.isdecimal()
+            or pieces[at].text in NUMBER_WORDS[language]
         )
 
     found: list[Mark] = []
     at = 0
     while at < len(pieces):
-        if not is_number(at):
-            found.append(pieces[at])
-            at += 1
-            continue
-        found.append(Mark(NUMBER, pieces[at].source))
-        at += 1
-        while is_number(at) or (
-            at < len(pieces)
+        end = at
+        while is_number(end) or (
+            at < end < len(pieces)
             and (
-                pieces[at].text in ENDINGS[language]
-                or (pieces[at].text in JOINERS[language] and is_number(at + 1))
+                pieces[end].text in ENDINGS[language]
+                or (pieces[end].text in JOINERS[language] and is_number(end + 1))
             )
         ):
-            at += 1
+            end += 1
+        if end > at and (every or any(piece.text.isdecimal() for piece in pieces[at:end])):
+            found.append(Mark(NUMBER, pieces[at].source))
+        else:
+            end = max(end, at + 1)
+            found += pieces[at:end]
+        at = end
     return found
 
 
@@ -141,6 +153,10 @@ def plain(stretch: Sequence[Mark]) -> str:
     """The letters of a stretch, joined, without accents."""
     letters = unicodedata.normalize("NFD", "".join(mark.text for mark in stretch))
     return "".join(c for c in letters if not unicodedata.combining(c)).replace("đ", "d")
+
+
+def alike(said: Sequence[Mark], got: Sequence[Mark]) -> bool:
+    return SequenceMatcher(None, plain(said), plain(got), autojunk=False).ratio() >= ALIKE
 
 
 def aligned(
@@ -153,10 +169,23 @@ def aligned(
         yield tag, written[a:b], heard[c:d]
 
 
+def matched(
+    written: Sequence[Mark], heard: Sequence[Mark], language: str
+) -> tuple[list[Mark], list[Mark]]:
+    """Both lists; a number one side holds in digits is one mark on the other side as well."""
+    said: list[Mark] = []
+    got: list[Mark] = []
+    for tag, left, right in aligned(written, heard):
+        digits = tag != "equal" and any(mark.text == NUMBER for mark in (*left, *right))
+        said += numbers(left, language, True) if digits else left
+        got += numbers(right, language, True) if digits else right
+    return said, got
+
+
 def compare_marks(written: Sequence[Mark], heard: Sequence[Mark]) -> Comparison:
     added = left_out = found = 0
     for tag, said, got in aligned(written, heard):
-        if tag == "equal" or SequenceMatcher(None, plain(said), plain(got)).ratio() >= ALIKE:
+        if tag == "equal" or alike(said, got):
             found += len(said)
         else:
             added += max(len(got) - len(said), 0)
@@ -177,7 +206,8 @@ def compare_marks(written: Sequence[Mark], heard: Sequence[Mark]) -> Comparison:
 
 
 def compare(written: str, heard: str, language: str) -> Comparison:
-    return compare_marks(marks(written.split(), language), marks(heard.split(), language))
+    said, got = marks(written.split(), language), marks(heard.split(), language)
+    return compare_marks(*matched(said, got, language))
 
 
 def changed_texts(text: str, language: str) -> list[str]:
@@ -210,8 +240,9 @@ def caption_offsets(
         return []
     share = sound_ms / len(captions)
     offsets: dict[int, int] = {}
-    said = marks(captions, language)
-    got = marks([word["word"] for word in heard], language)
+    said, got = matched(
+        marks(captions, language), marks([word["word"] for word in heard], language), language
+    )
     for tag, left, right in aligned(said, got):
         if tag == "equal":
             for a, b in zip(left, right, strict=True):

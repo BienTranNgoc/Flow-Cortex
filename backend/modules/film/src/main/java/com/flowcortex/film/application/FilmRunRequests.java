@@ -8,6 +8,7 @@ import com.flowcortex.film.domain.FilmSituation;
 import com.flowcortex.film.domain.FilmSituation.Item;
 import com.flowcortex.film.domain.FilmStyle;
 import com.flowcortex.film.domain.FilmTake;
+import com.flowcortex.film.domain.LineHearing;
 import com.flowcortex.film.domain.LineTrack;
 import com.flowcortex.film.domain.Voice;
 import com.flowcortex.workflow.api.SystemRunRequest;
@@ -139,6 +140,13 @@ final class FilmRunRequests {
     /** The member's picture a sheet or a place is drawn from, the same one at every try. */
     private static List<Source> reference(UUID pictureId) {
         return pictureId == null ? List.of() : List.of(Source.filmPicture("reference", pictureId));
+    }
+
+    /** The run that hears the words in the sound of a line. The words it was read with stay out of the request. */
+    static SystemRunRequest hearing(Film.Content content, FilmTake sound) {
+        String config = json("language", LineHearing.language(content).code(),
+                "runInput", List.of(Map.of("source", "line", "as", "audio")));
+        return run(content.film(), new Step("hear", "hear_speech", config), null, List.of(output("line", sound)));
     }
 
     /** What the try was taken to be made with. */

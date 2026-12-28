@@ -19079,6 +19079,13 @@ components:
         durationMs:
           type: integer
           format: int32
+        check:
+          type: string
+          enum:
+          - HEARING
+          - GOOD
+          - BAD
+          - UNKNOWN
       required:
       - id
       - sound

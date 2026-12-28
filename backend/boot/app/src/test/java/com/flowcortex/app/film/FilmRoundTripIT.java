@@ -49,6 +49,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import javax.imageio.ImageIO;
 import javax.sound.sampled.AudioFileFormat;
@@ -99,7 +100,7 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
     private static final Duration WAIT = Duration.ofSeconds(90);
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final List<String> QUEUES = List.of("provider.jobs", "provider.video.jobs", "media.jobs",
-            "media.render.jobs");
+            "media.render.jobs", "media.audio.jobs");
     private static final List<Integer> SECONDS = List.of(6, 5, 4, 8);
     private static final String SCRIPT = """
             {"title":"Chiếc đèn lồng của bà","narratorVoice":"v3","leftOut":[],
@@ -147,6 +148,12 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
     private String failOnce;
     private boolean holdClips;
     private final List<JsonNode> held = new ArrayList<>();
+    /** Lines are heard beside everything else, so their jobs are not among the {@code received} ones. */
+    private boolean answerHearings = true;
+    /** The owner of whose films one hearing fails. */
+    private UUID failHearingOf;
+    /** What the voice adds to every line. */
+    private String heardToo = "";
     private Object properties;
 
     @Autowired
@@ -246,7 +253,7 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         assertThat(post("/api/v1/films/" + id + "/resume", token, Map.of("credits", left), String.class)
                 .getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
         ReflectionTestUtils.setField(films, "properties", new FilmProperties(false, "nano-banana-2-lite",
-                "vertical_ad_clip_v2", "720p", "vi_voice_v1", List.of(), 3, 4, 2, 2, 20));
+                "vertical_ad_clip_v2", "720p", "vi_voice_v1", List.of(), 3, 4, 2, 2, 20, true));
         assertThat(get("/api/v1/films/" + id, token, String.class).getStatusCode())
                 .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
         assertThat(post("/api/v1/films", token, Map.of("requestKey", "off", "story", "s"), String.class)
@@ -1121,6 +1128,83 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         assertThat(ledger(owner)).isEqualTo(read.path("spentCredits").asLong());
     }
 
+    /** The {@code check} of every line in film order, "" for a line that says nothing. */
+    private static List<String> checks(JsonNode film) {
+        List<String> checks = new ArrayList<>();
+        film.path("scenes").forEach(scene -> scene.path("lines")
+                .forEach(line -> checks.add(line.path("check").asString(""))));
+        return checks;
+    }
+
+    private long hearingLedgerRows(UserView owner) {
+        return count("SELECT count(*) FROM credit_ledger l JOIN workflow_run r ON r.id = l.run_id "
+                + "WHERE r.owner_id = ? AND r.request_key LIKE 'film:%:HEARING:%'", owner.id());
+    }
+
+    @Test
+    void everyLineIsHeardOnceForNothingAndABadOneIsOnlyMarkedUntilItIsReadAgain() throws Exception {
+        UserView owner = fundedMember("film-heard", 100_000);
+        String token = loginAs(owner);
+        failHearingOf = owner.id();
+        heardToo = " xin mời";
+        String id = storyboard(token).path("id").asString();
+
+        JsonNode board = work(token, id, film -> !checks(film).contains("HEARING") && !checks(film).contains(""));
+
+        assertThat(checks(board)).containsExactlyInAnyOrder("UNKNOWN", "BAD", "BAD", "BAD");
+        assertThat(offers(board, "SHOOT")).isTrue();
+        assertThat(runsLike(owner, "film:%:HEARING:%")).isEqualTo(4);
+        assertThat(hearingLedgerRows(owner)).isZero();
+        assertThat(ledger(owner)).isEqualTo(board.path("spentCredits").asLong());
+        assertThat(runsLike(owner, "film:%:LINE:%")).as("nothing is read again by itself").isEqualTo(4);
+
+        heardToo = "";
+        JsonNode line = firstLine(board);
+        long price = line.path("sound").path("retryCredits").asLong();
+        assertThat(call(HttpMethod.POST, "/api/v1/films/" + id + "/items/" + line.path("id").asString() + "/redo",
+                token, Map.of("kind", "LINE", "after", 1, "credits", price))).isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode pressed = read(get("/api/v1/films/" + id, token, String.class));
+        assertThat(checks(pressed).getFirst()).as("no worker has read it yet").isEmpty();
+        JsonNode read = work(token, id, film -> "GOOD".equals(checks(film).getFirst()));
+
+        assertThat(checks(read).subList(1, 4)).isEqualTo(checks(board).subList(1, 4));
+        assertThat(runsLike(owner, "film:%:HEARING:%")).isEqualTo(5);
+        assertThat(read.path("spentCredits").asLong()).isEqualTo(board.path("spentCredits").asLong() + price);
+        assertThat(hearingLedgerRows(owner)).isZero();
+        assertThat(ledger(owner)).isEqualTo(read.path("spentCredits").asLong());
+    }
+
+    @Test
+    void hearingsNobodyAnswersHoldNothingAndEndAfterTenMinutes() throws Exception {
+        UserView owner = fundedMember("film-unheard", 100_000);
+        String token = loginAs(owner);
+        answerHearings = false;
+
+        JsonNode done = shot(token, storyboard(token));
+
+        assertThat(checks(done)).contains("HEARING").doesNotContain("GOOD", "BAD", "UNKNOWN");
+        assertThat(runsLike(owner, "film:%:HEARING:%")).as("no more than three at once").isEqualTo(3);
+        assertThat(ledger(owner)).isEqualTo(done.path("spentCredits").asLong());
+
+        UUID filmId = UUID.fromString(done.path("id").asString());
+        jdbc.update("UPDATE film_line_hearing SET started_at = started_at - interval '11 minutes' WHERE film_id = ?",
+                filmId);
+        jdbc.update("UPDATE film_take SET finished_at = finished_at - interval '11 minutes' WHERE film_id = ? "
+                + "AND item_kind = 'line'", filmId);
+        assertThat(checks(read(get("/api/v1/films/" + filmId, token, String.class))))
+                .as("also before a pass has ended them, and the one that waited")
+                .hasSize(4).containsOnly("UNKNOWN");
+        workUntil(() -> count("SELECT count(*) FROM film_line_hearing h JOIN film f ON f.id = h.film_id "
+                + "WHERE f.owner_id = ? AND h.ended_at IS NULL", owner.id()) == 0);
+        JsonNode given = read(get("/api/v1/films/" + filmId, token, String.class));
+
+        assertThat(checks(given)).hasSize(4).containsOnly("UNKNOWN");
+        assertThat(runsLike(owner, "film:%:HEARING:%")).as("no second round").isEqualTo(3);
+        assertThat(upToDate(given)).isTrue();
+        assertThat(playedFile(given)).isEqualTo(playedFile(done));
+        assertThat(given.path("spentCredits")).isEqualTo(done.path("spentCredits"));
+    }
+
     @Test
     void creditsForOneOfTwoLinesMakeOneNewSoundAndLeaveTheShootOffered() throws Exception {
         UserView owner = fundedMember("film-half-voice", 100_000);
@@ -1862,9 +1946,35 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         }
     }
 
+    /** Hears the words the line was read with, and what the voice adds. */
+    private void hear(JsonNode job) {
+        if (!answerHearings) {
+            return;
+        }
+        UUID run = UUID.fromString(job.path("runId").asString());
+        if (failHearingOf != null && failHearingOf.equals(
+                jdbc.queryForObject("SELECT owner_id FROM workflow_run WHERE id = ?", UUID.class, run))) {
+            failHearingOf = null;
+            publish("media", job, "error",
+                    "\"error\":{\"code\":\"input_rejected\",\"message\":\"no\",\"retryable\":false}");
+            return;
+        }
+        String spoken = jdbc.queryForObject("SELECT t.made_with ->> 'words' FROM workflow_run r JOIN film_take t "
+                + "ON r.request_key = 'film:' || t.film_id || ':HEARING:' || t.id || ':1' WHERE r.id = ?",
+                String.class, run);
+        List<Map<String, Object>> words = Stream.of((spoken + heardToo).split(" "))
+                .map(word -> Map.<String, Object>of("word", word, "startMs", 0, "endMs", 100))
+                .toList();
+        publish("media", job, "completed", "\"outputs\":[],\"data\":" + JSON.writeValueAsString(Map.of("words", words)));
+    }
+
     private void answer(JsonNode job) {
-        received.add(job);
         String capability = job.path("capability").asString();
+        if (capability.equals("hear_speech")) {
+            hear(job);
+            return;
+        }
+        received.add(job);
         String source = job.path("params").path("payload").path("sourceRevisionId").asString("");
         if (capability.equals(failOnce)) {
             failOnce = null;
