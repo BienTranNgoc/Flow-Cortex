@@ -18,6 +18,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -34,6 +35,21 @@ class FilmController {
 
     /** The failed scenes to shoot again and the price of their clips. */
     record FilmReshoot(@Schema(requiredMode = RequiredMode.REQUIRED) List<UUID> sceneIds,
+            @Schema(requiredMode = RequiredMode.REQUIRED) Long credits) {
+    }
+
+    /** Make one picture or line again; {@code after} is the number of tries the page shows for it. */
+    record FilmRedo(@Schema(requiredMode = RequiredMode.REQUIRED) FilmActions.Redone kind, String note,
+            @Schema(requiredMode = RequiredMode.REQUIRED) Integer after,
+            @Schema(requiredMode = RequiredMode.REQUIRED) Long credits) {
+    }
+
+    record FilmWords(@Schema(requiredMode = RequiredMode.REQUIRED) String words,
+            @Schema(requiredMode = RequiredMode.REQUIRED) Integer after,
+            @Schema(requiredMode = RequiredMode.REQUIRED) Long credits) {
+    }
+
+    record FilmVoiceChange(@Schema(requiredMode = RequiredMode.REQUIRED) String voice,
             @Schema(requiredMode = RequiredMode.REQUIRED) Long credits) {
     }
 
@@ -99,6 +115,33 @@ class FilmController {
     @Operation(operationId = "reshootFilmScenes")
     FilmView reshoot(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @RequestBody FilmReshoot reshoot) {
         actions.reshoot(owner(jwt), id, reshoot.sceneIds(), reshoot.credits());
+        return view(owner(jwt), id);
+    }
+
+    @PostMapping("/{id}/items/{itemId}/redo")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @Operation(operationId = "redoFilmItem")
+    FilmView redo(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @PathVariable UUID itemId,
+            @RequestBody FilmRedo redo) {
+        actions.redo(owner(jwt), id, itemId, redo.kind(), redo.note(), redo.after(), redo.credits());
+        return view(owner(jwt), id);
+    }
+
+    @PutMapping("/{id}/lines/{lineId}")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @Operation(operationId = "rewriteFilmLine")
+    FilmView rewrite(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @PathVariable UUID lineId,
+            @RequestBody FilmWords words) {
+        actions.rewrite(owner(jwt), id, lineId, words.words(), words.after(), words.credits());
+        return view(owner(jwt), id);
+    }
+
+    @PutMapping("/{id}/speakers/{who}/voice")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @Operation(operationId = "changeFilmVoice")
+    FilmView voice(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @PathVariable String who,
+            @RequestBody FilmVoiceChange change) {
+        actions.voice(owner(jwt), id, who, change.voice(), change.credits());
         return view(owner(jwt), id);
     }
 

@@ -8,7 +8,12 @@ const line = (id: string, words: string, durationMs: number) => ({
   voice: 'Trúc Ly',
   words,
   durationMs,
-  sound: { state: 'DONE', url: `https://files.test/${id}.mp3`, failureCode: NONE } as const,
+  sound: {
+    state: 'DONE',
+    url: `https://files.test/${id}.mp3`,
+    failureCode: NONE,
+    tries: 1,
+  } as const,
 });
 
 /** Lines of 3 s and 3.95 s need 7.4 s with the lead and the gap, more than the scene's 6. */

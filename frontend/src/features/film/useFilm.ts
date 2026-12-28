@@ -1,15 +1,17 @@
 import {
   ApiError,
   authHeaders,
+  changeFilmVoice,
   getFilm,
+  redoFilmItem,
   reshootFilmScenes,
   resumeFilm,
+  rewriteFilmLine,
   shootFilm,
   startFilmStoryboard,
   unwrap,
   type Film,
   type FilmOffer,
-  type FilmScene,
 } from '@flow-cortex/api-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -17,7 +19,7 @@ import { useTranslation } from 'react-i18next';
 import { activeLocale } from '../../lib/i18n';
 import { invalidateBalance } from '../credits/useBalance';
 import { startProblem } from '../workflow/startProblem';
-import { POLL_MS, pollInterval } from './filmModel';
+import { isMaking, keyItems, POLL_MS, pollInterval } from './filmModel';
 
 const READ_LIMIT_MS = 30_000;
 const filmKey = (id: string) => ['films', id] as const;
@@ -46,18 +48,63 @@ const PRESS = {
   RESUME: resumeFilm,
 } as const;
 
-/** A paid press: the film's own offer, or the re-shoot of one failed scene. */
-export type Press = FilmOffer | { action: 'RESHOOT'; credits: number; sceneId: string };
+/** A paid press on one item, or on all lines of one speaker. */
+export type ItemPress =
+  | { action: 'RESHOOT'; credits: number; sceneId: string }
+  | {
+      action: 'REDO';
+      credits: number;
+      kind: 'PICTURE' | 'LINE';
+      itemId: string;
+      /** The number of tries the member saw. */
+      after: number;
+      note?: string;
+    }
+  | { action: 'WORDS'; credits: number; itemId: string; after: number; words: string }
+  | { action: 'VOICE'; credits: number; who: string; voice: string };
+
+/** A paid press: the film's own offer, or one of an item. */
+export type Press = FilmOffer | ItemPress;
+
+/** What a press works on, as `keyItems` reads it; `undefined` for the film's own offer. */
+function pressKey(press: Press): string | undefined {
+  switch (press.action) {
+    case 'RESHOOT':
+      return `clip:${press.sceneId}`;
+    case 'REDO':
+      return `${press.kind === 'PICTURE' ? 'picture' : 'line'}:${press.itemId}`;
+    case 'WORDS':
+      return `line:${press.itemId}`;
+    case 'VOICE':
+      return `voice:${press.who}`;
+    default:
+      return undefined;
+  }
+}
 
 function send(id: string, press: Press, credits: number, options: RequestInit) {
-  return press.action === 'RESHOOT'
-    ? reshootFilmScenes(id, { sceneIds: [press.sceneId], credits }, options)
-    : PRESS[press.action](id, { credits }, options);
+  switch (press.action) {
+    case 'RESHOOT':
+      return reshootFilmScenes(id, { sceneIds: [press.sceneId], credits }, options);
+    case 'REDO': {
+      const { itemId, kind, note, after } = press;
+      const body = { kind, ...(note !== undefined && { note }), after, credits };
+      return redoFilmItem(id, itemId, body, options);
+    }
+    case 'WORDS': {
+      const body = { words: press.words, after: press.after, credits };
+      return rewriteFilmLine(id, press.itemId, body, options);
+    }
+    case 'VOICE':
+      return changeFilmVoice(id, press.who, { voice: press.voice, credits }, options);
+    default:
+      return PRESS[press.action](id, { credits }, options);
+  }
 }
 
 export interface PressProblem {
-  /** Set when the press was a re-shoot of one scene. */
-  readonly sceneId?: string | undefined;
+  /** Set when the press was of one item. */
+  readonly key?: string | undefined;
   readonly message: string;
   readonly credits?: boolean;
   /** Set for a lost answer to the film's stamp before the press: the message goes once it changed. */
@@ -72,8 +119,8 @@ const REFUSED_PRICE_MS = 60_000;
 
 /** The price a press was refused with. */
 interface Refusal {
-  /** Set when the press was a re-shoot of one scene. */
-  readonly sceneId?: string | undefined;
+  /** Set when the press was of one item. */
+  readonly key?: string | undefined;
   /** The prices agreed to and refused. */
   readonly stale: readonly number[];
   /** `null` when the server does not know the price. */
@@ -84,21 +131,31 @@ interface Refusal {
 
 /**
  * Changes when what was pressed did; prices are left out, as servers may still differ on them. A
- * re-shoot looks at its own clip only: other scenes move on while it is sent.
+ * press of an item looks at that item only: others move on while it is sent.
  */
-function stamp({ status, spentCredits, progress, offers, scenes }: Film, sceneId?: string): string {
-  if (sceneId) {
-    const clip = scenes.find((scene) => scene.id === sceneId)?.clip;
-    return [clip?.state, clip?.failureCode, clip?.retryCredits == null].join();
+function stamp(film: Film, key?: string): string {
+  if (key) {
+    return keyItems(film, key)
+      .map((item) => [item.state, item.tries, item.failureCode, item.retryCredits == null].join())
+      .join(';');
   }
+  const { status, spentCredits, progress, offers } = film;
   const { storyboardDone, clipsDone } = progress;
   return [status, spentCredits, storyboardDone, clipsDone, offers[0]?.action].join();
 }
 
+/** Whether the items of `key` in `fresh` show a try that `before` did not have, or one to come. */
+function wasTaken(before: Film, fresh: Film, key: string): boolean {
+  const tries = keyItems(before, key).map((item) => item.tries);
+  return keyItems(fresh, key).some(
+    (item, index) => isMaking(item) || item.tries > (tries[index] ?? 0),
+  );
+}
+
 function withRefusedPrice(film: Film, refusal: Refusal | null): Film {
   const [offer, ...rest] = film.offers;
-  // A scene's refusal holds that scene's price, not the film's.
-  if (!refusal || refusal.sceneId || offer?.credits == null) return film;
+  // An item's refusal holds that item's price, not the film's.
+  if (!refusal || refusal.key || offer?.credits == null) return film;
   if (!refusal.stale.includes(offer.credits)) return film;
   return {
     ...film,
@@ -110,6 +167,14 @@ function withRefusedPrice(film: Film, refusal: Refusal | null): Film {
   };
 }
 
+/** A redo started on this page that has finished. */
+export interface RedoNews {
+  /** Grows, so that two equal ones are both announced. */
+  readonly id: number;
+  readonly key: string;
+  readonly failed: boolean;
+}
+
 /** Sends a paid press once. After a lost answer the film is read before anything is called failed. */
 export function useFilmPress(film: Film) {
   const { id } = film;
@@ -117,14 +182,28 @@ export function useFilmPress(film: Film) {
   const queryClient = useQueryClient();
   const busy = useRef(false);
   const [sending, setSending] = useState<Press | null>(null);
-  /** The scenes re-shot from this page: their button stays while the clip is made. */
-  const [reshot, setReshot] = useState<ReadonlySet<string>>(new Set());
+  /** The items pressed from this page: their button stays while they are made. */
+  const [started, setStarted] = useState<ReadonlySet<string>>(new Set());
+  /** The redos to announce once finished, with the tries of their items before the press. */
+  const watched = useRef(new Map<string, number[]>());
+  const [news, setNews] = useState<RedoNews>();
   const [problem, setProblem] = useState<PressProblem | null>(null);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const lost = problem?.lost;
-  if (lost && lost !== stamp(film, problem.sceneId)) setProblem(null);
-  if (refusal && refusal.film !== stamp(film, refusal.sceneId)) setRefusal(null);
+  if (lost && lost !== stamp(film, problem.key)) setProblem(null);
+  if (refusal && refusal.film !== stamp(film, refusal.key)) setRefusal(null);
   const awaited = lost !== undefined || problem?.unpriced === true;
+
+  useEffect(() => {
+    for (const [key, before] of watched.current) {
+      const items = keyItems(film, key);
+      const tried = items.filter((item, index) => item.tries > (before[index] ?? 0));
+      if (tried.length === 0 || items.some(isMaking)) continue;
+      watched.current.delete(key);
+      const failed = tried.some((item) => item.failureCode);
+      setNews((last) => ({ id: (last?.id ?? 0) + 1, key, failed }));
+    }
+  }, [film]);
 
   // A film at rest is not read by itself, but these messages and a held price wait for a read.
   useEffect(() => {
@@ -149,28 +228,34 @@ export function useFilmPress(film: Film) {
     return reads() > before ? queryClient.getQueryData<Film>(filmKey(id)) : undefined;
   };
 
-  const explain = async (error: unknown, offer: Press) => {
-    const sceneId = offer.action === 'RESHOOT' ? offer.sceneId : undefined;
+  /** Says why a press got no film back; `true` when the server took it all the same. */
+  const explain = async (error: unknown, offer: Press): Promise<boolean> => {
+    const key = pressKey(offer);
+    const forget = () => {
+      if (key) watched.current.delete(key);
+    };
     const api = error instanceof ApiError ? error : undefined;
     const shown = startProblem(error, undefined, t, activeLocale());
     if (shown.kind === 'credits') {
-      setProblem({ sceneId, message: shown.message, credits: true });
-      return;
+      forget();
+      setProblem({ key, message: shown.message, credits: true });
+      return false;
     }
     if (api && api.status < 500) {
+      forget();
       const refused = api.problem as { code?: unknown; credits?: unknown } | undefined;
       let message = api.problem?.detail ?? t('film.action.failed');
       if (refused?.code === 'FILM_PRICE_CHANGED') {
         const { credits } = refused;
         if (typeof credits === 'number' || credits === null) {
           setRefusal((held) => ({
-            sceneId,
+            key,
             stale: [
-              ...(held && held.sceneId === sceneId ? held.stale : []),
+              ...(held && held.key === key ? held.stale : []),
               offer.credits as number,
             ].filter((it) => it !== credits),
             credits,
-            film: stamp(film, sceneId),
+            film: stamp(film, key),
             until: Date.now() + REFUSED_PRICE_MS,
           }));
         }
@@ -178,27 +263,41 @@ export function useFilmPress(film: Film) {
           credits === null ? 'film.action.priceChangedUnknown' : 'film.action.priceChanged',
         );
       }
-      setProblem({ sceneId, message, unpriced: refused?.credits === null });
+      setProblem({ key, message, unpriced: refused?.credits === null });
       await read();
-      return;
+      return false;
     }
     // A film that changed shows what the press did, also when its item failed again.
-    const before = stamp(film, sceneId);
+    const before = stamp(film, key);
     const fresh = await read();
     if (!fresh) {
-      setProblem({ sceneId, message: t('film.action.unknown'), lost: before });
-    } else if (stamp(fresh, sceneId) === before) {
-      const message = api?.problem?.detail ?? t('film.action.failed');
-      setProblem({ sceneId, message, lost: before });
+      setProblem({ key, message: t('film.action.unknown'), lost: before });
+      return false;
     }
+    if (stamp(fresh, key) === before) {
+      forget();
+      const message = api?.problem?.detail ?? t('film.action.failed');
+      setProblem({ key, message, lost: before });
+      return false;
+    }
+    const taken = key !== undefined && wasTaken(film, fresh, key);
+    if (!taken) forget();
+    return taken;
   };
 
-  const press = async (offer: Press) => {
+  /** `true` once the server took the press. */
+  const press = async (offer: Press): Promise<boolean> => {
     // `== null`: the server sends null for an unknown price.
-    if (busy.current || offer.credits == null) return;
+    if (busy.current || offer.credits == null) return false;
     busy.current = true;
     setSending(offer);
-    if (offer.action === 'RESHOOT') setReshot((held) => new Set(held).add(offer.sceneId));
+    const key = pressKey(offer);
+    if (key) setStarted((held) => new Set(held).add(key));
+    // A clip shot again is not announced.
+    if (key && offer.action !== 'RESHOOT') {
+      const tries = keyItems(film, key).map((item) => item.tries);
+      watched.current.set(key, tries);
+    }
     setProblem(null);
     try {
       await queryClient.cancelQueries({ queryKey: filmKey(id) });
@@ -211,8 +310,9 @@ export function useFilmPress(film: Film) {
       // A read that began before the answer must not bring the older state back.
       await queryClient.cancelQueries({ queryKey: filmKey(id) });
       queryClient.setQueryData(filmKey(id), answer);
+      return true;
     } catch (error) {
-      await explain(error, offer);
+      return await explain(error, offer);
     } finally {
       busy.current = false;
       setSending(null);
@@ -220,19 +320,20 @@ export function useFilmPress(film: Film) {
     }
   };
 
-  /** The price of a scene's own re-shoot: `undefined` when not offered, `null` when unknown. */
-  const reshootPrice = ({ id: sceneId, clip }: FilmScene): number | null | undefined => {
-    if (clip.retryCredits == null) return undefined;
-    const refused = refusal?.sceneId === sceneId && refusal.stale.includes(clip.retryCredits);
-    return refused ? refusal.credits : clip.retryCredits;
+  /** The price on an item's button: `undefined` when not offered, `null` when unknown. */
+  const itemPrice = (key: string, price: number | null | undefined): number | null | undefined => {
+    if (price == null) return undefined;
+    const refused = refusal?.key === key && refusal.stale.includes(price);
+    return refused ? refusal.credits : price;
   };
 
   return {
     press,
     sending: sending !== null,
-    sendingScene: sending?.action === 'RESHOOT' ? sending.sceneId : undefined,
-    reshot,
-    reshootPrice,
+    sendingKey: sending ? pressKey(sending) : undefined,
+    started,
+    itemPrice,
+    news,
     problem,
     film: withRefusedPrice(film, refusal),
   };

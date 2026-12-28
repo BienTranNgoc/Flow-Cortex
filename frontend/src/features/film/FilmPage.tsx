@@ -10,12 +10,12 @@ import { invalidateBalance } from '../credits/useBalance';
 import { FilmCost } from './FilmCost';
 import { FilmDraftingCard } from './FilmDraftingCard';
 import { FilmHeader } from './FilmHeader';
-import { failedScene, failureText, filmLang, statusText } from './filmModel';
+import { failedScene, failureText, filmLang, redoing, speakerName, statusText } from './filmModel';
 import { FilmPanel } from './FilmPanel';
 import { FilmPlayer } from './FilmPlayer';
 import { FilmStopNotes } from './FilmStopNotes';
 import { FilmStrip } from './FilmStrip';
-import { isGone, useFilmPress, useFilmQuery } from './useFilm';
+import { isGone, useFilmPress, useFilmQuery, type Press, type RedoNews } from './useFilm';
 import './film.css';
 
 /** Starting one video or line stops the others; a muted one neither stops nor is stopped. */
@@ -37,6 +37,26 @@ function useAnnouncement(film: Film) {
   const [said, setSaid] = useState({ now, text: '' });
   if (said.now !== now) setSaid({ now, text: now });
   return said.text;
+}
+
+/** A redo of this page that finished; a new node each time, so that it is read out again. */
+function RedoAnnouncement({ film, news }: Readonly<{ film: Film; news: RedoNews | undefined }>) {
+  const { t } = useTranslation();
+  let text = '';
+  if (news) {
+    const [kind, id = ''] = news.key.split(':');
+    const scene = film.scenes.find((it) => it.id === id || it.lines.some((line) => line.id === id));
+    const speaker = kind === 'voice' ? id : scene?.lines.find((line) => line.id === id)?.speakerId;
+    text = t(`film.redo.${news.failed ? 'notDone' : 'done'}.${kind}`, {
+      n: scene?.position,
+      who: speakerName(film, speaker) ?? t('film.panel.narrator'),
+    });
+  }
+  return (
+    <div className="visually-hidden" role="status">
+      {news && <span key={news.id}>{text}</span>}
+    </div>
+  );
 }
 
 function FilmView({ film, read }: Readonly<{ film: Film; read: () => Promise<Film | undefined> }>) {
@@ -84,17 +104,39 @@ function FilmView({ film, read }: Readonly<{ film: Film; read: () => Promise<Fil
     void pressing.press({ action: 'RESHOOT', sceneId, credits });
   };
 
-  const board = film.status !== 'DRAFTING' && film.scenes.length > 0;
+  // Once shown, the board stays while a failed item of it is made again.
+  const [opened, setOpened] = useState(false);
+  const ready = film.status !== 'DRAFTING' && film.scenes.length > 0;
+  if (ready && !opened) setOpened(true);
+  const board = ready || (opened && film.scenes.length > 0);
+  const waiting = board && redoing(film);
+
+  // The scene stays chosen, although the film may then no longer rest on it.
+  const panelPressing = {
+    ...pressing,
+    press: (press: Press) => {
+      setChoice((held) => (held === undefined ? picked : held));
+      return pressing.press(press);
+    },
+  };
+
   return (
     <div
       className="film-page"
       onPlayCapture={onlyOneSounds}
       onFocus={(event) => (focused.current = event.target)}
     >
-      <FilmHeader film={priced} titleRef={title} pressing={pressing} onRead={read} />
+      <FilmHeader
+        film={priced}
+        titleRef={title}
+        pressing={pressing}
+        waiting={waiting}
+        onRead={read}
+      />
       <p className="visually-hidden" role="status">
         {announcement}
       </p>
+      <RedoAnnouncement film={film} news={pressing.news} />
       {pressing.problem && (
         <div role="alert" className="film-note film-note--bad">
           <p>{pressing.problem.message}</p>
@@ -112,7 +154,7 @@ function FilmView({ film, read }: Readonly<{ film: Film; read: () => Promise<Fil
           </p>
         </div>
       )}
-      {film.status === 'DRAFTING' ? (
+      {film.status === 'DRAFTING' && !board ? (
         <FilmDraftingCard film={film} />
       ) : (
         <FilmStopNotes film={priced} />
@@ -129,11 +171,11 @@ function FilmView({ film, read }: Readonly<{ film: Film; read: () => Promise<Fil
               />
             </div>
             <FilmStrip film={film} selected={picked} onPick={pick} onExpired={onExpired} />
-            <FilmCost film={priced} />
+            <FilmCost film={priced} waiting={waiting} />
           </div>
           <FilmPanel
             film={film}
-            pressing={pressing}
+            pressing={panelPressing}
             onReshoot={reshoot}
             selected={picked ?? 0}
             onOpen={pick}

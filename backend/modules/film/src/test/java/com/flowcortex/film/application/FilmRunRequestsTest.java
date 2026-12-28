@@ -33,6 +33,19 @@ class FilmRunRequestsTest {
     }
 
     @Test
+    void aLineIsReadWithTheWordsAndVoiceOfItsTry() {
+        FilmTake take = film.with(
+                film.take(FilmTake.Kind.LINE, film.line.id(), 2, FilmTake.Status.STARTING, null, null),
+                new FilmTake.With("Vâng ạ.", "v2", null), false, null);
+
+        JsonNode input = JSON.readTree(FilmRunRequests.of(film.content(),
+                new Item(FilmTake.Kind.LINE, film.line.id()), take.id(), List.of()).input());
+
+        assertThat(input.path("script").asString()).isEqualTo("Vâng ạ.");
+        assertThat(input.path("voice").asString()).isEqualTo("v2");
+    }
+
+    @Test
     void theVoiceTrackIsARunOfItsOwnThatTheJoinReadsAsNarration() {
         film.storyboard();
         film.done(FilmTake.Kind.CLIP, film.first.id());

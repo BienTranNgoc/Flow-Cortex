@@ -217,6 +217,52 @@ class FilmSituationTest {
     }
 
     @Test
+    void aMadeLineAskedForAgainStartsAndAFailedChangeLeavesItsOldWordsAndVoice() {
+        film.storyboard();
+        FilmTake.With first = new FilmTake.With("Dạ.", "v1", null);
+        FilmTake made = FilmSituation.newest(film.content(), line(film.line)).orElseThrow();
+        film.with(made, first, true, new FilmTake.With("Vâng ạ.", "v2", null));
+
+        assertThat(FilmSituation.state(film.content(), line(film.line))).isEqualTo(ItemState.PENDING);
+        assertThat(FilmSituation.with(film.content(), line(film.line)).words()).isEqualTo("Vâng ạ.");
+        assertThat(now().next()).containsExactly(line(film.line));
+        assertThat(now().status()).isEqualTo(Status.STORYBOARD);
+        assertThat(now().offers()).isEmpty();
+
+        film.with(film.failed(Kind.LINE, film.line.id(), 2, "run_timeout", true, false),
+                new FilmTake.With("Vâng ạ.", "v2", null), false, null);
+
+        assertThat(FilmSituation.state(film.content(), line(film.line))).isEqualTo(ItemState.DONE);
+        assertThat(FilmSituation.with(film.content(), line(film.line))).isEqualTo(first);
+        assertThat(now().offers()).containsExactly(new Offer(Action.SHOOT, 500L));
+    }
+
+    @Test
+    void aBoardStaysWhileAMadePictureIsDrawnAgainAndTheShootIsNotOffered() {
+        film.storyboard();
+        film.take(Kind.PICTURE, film.first.id(), 2, FilmTake.Status.RUNNING, null, null);
+
+        assertThat(now().status()).isEqualTo(Status.STORYBOARD);
+        assertThat(now().move()).isEqualTo(Move.WAIT);
+        assertThat(now().offers()).isEmpty();
+    }
+
+    @Test
+    void aMadeItemAboveTheAgreedPriceStartsSoThatItEndsAndAnUnmadeOneDoesNot() {
+        film.storyboard();
+        film.ceiling = 60L;
+        FilmTake made = FilmSituation.newest(film.content(), picture(film.first)).orElseThrow();
+        film.with(made, null, true, null);
+
+        assertThat(now().move()).isEqualTo(Move.START);
+        assertThat(now().next()).containsExactly(picture(film.first));
+        assertThat(FilmSituation.of(film.content(), null, null).move()).isEqualTo(Move.REST);
+
+        film.takes.removeIf(take -> take.kind() == Kind.PICTURE);
+        assertThat(now().move()).isEqualTo(Move.REST);
+    }
+
+    @Test
     void anUnknownPriceStartsNothing() {
         FilmSituation unknown = FilmSituation.of(film.content(), null, null);
 

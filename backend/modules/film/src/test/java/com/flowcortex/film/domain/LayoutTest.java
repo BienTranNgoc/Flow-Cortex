@@ -33,7 +33,14 @@ class LayoutTest {
 
         String sheet = FilmPrompts.characterSheet(FilmStyle.THREE_D, layout.characters().get(0));
         String place = FilmPrompts.place(FilmStyle.THREE_D, layout.places().get(0));
-        String picture = FilmPrompts.scene(FilmStyle.THREE_D, layout.scenes().get(0), layout.characters());
+        String picture = FilmPrompts.scene(FilmStyle.THREE_D, layout.scenes().get(0), layout.characters(), null);
+        String noted = FilmPrompts.scene(FilmStyle.THREE_D, layout.scenes().get(0), layout.characters(),
+                "add a moon");
+
+        // The note comes after the first description and before the rules; without one the description is the first.
+        assertThat(noted).containsSubsequence(layout.scenes().get(0).picture(), "<<<add a moon>>>",
+                "these characters only", "No text");
+        assertThat(picture).doesNotContain("<<<");
 
         assertThat(sheet).startsWith(FilmStyle.THREE_D.drawing()).contains("yellow dress", "whole figure", "No text");
         assertThat(place).startsWith(FilmStyle.THREE_D.drawing()).contains("No people", "No text");

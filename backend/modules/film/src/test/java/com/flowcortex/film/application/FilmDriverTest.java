@@ -43,6 +43,9 @@ import org.mockito.invocation.InvocationOnMock;
 
 class FilmDriverTest {
 
+    private static final FilmTake.With NOTHING = new FilmTake.With(null, null, null);
+    private static final FilmTake.With SAID = new FilmTake.With("Dạ.", "v1", null);
+
     private final Films film = new Films();
     private final FilmStore store = mock(FilmStore.class);
     private final SystemRuns runs = mock(SystemRuns.class);
@@ -53,8 +56,7 @@ class FilmDriverTest {
 
     @BeforeEach
     void stored() {
-        when(store.find(film.id)).thenAnswer(call -> Optional.of(film.content().film()));
-        when(store.content(any())).thenAnswer(call -> film.content());
+        when(store.read(film.id)).thenAnswer(call -> Optional.of(film.content()));
         when(prices.remaining(any(), anyBoolean(), anyBoolean())).thenReturn(100L);
         when(runs.quote(eq(film.owner), any())).thenReturn(new WorkflowEstimateView(7, true, List.of()));
     }
@@ -98,8 +100,24 @@ class FilmDriverTest {
     }
 
     private void storeTakes() {
-        when(store.takeTurn(any(), any(), any(), anyInt(), anyInt(), any())).thenAnswer(this::taken);
-        when(store.startTake(any(), any(), any(), anyInt(), any())).thenAnswer(this::taken);
+        when(store.takeTurn(any(), any(), any(), anyInt(), any(), anyInt(), any())).thenAnswer(this::taken);
+        when(store.startTake(any(), any(), any(), anyInt(), any(), any())).thenAnswer(this::taken);
+    }
+
+    @Test
+    void aTotalAgreedBetweenTheReadingAndTheTakeCoversTheStart() {
+        film.ceiling = 100L;
+        when(prices.remaining(any(), anyBoolean(), eq(false))).thenReturn(150L);
+        when(store.takeTurn(any(), any(), any(), anyInt(), any(), anyInt(), any())).thenAnswer(call -> {
+            film.ceiling = 200L;
+            return taken(call);
+        });
+        RunView started = run(UUID.randomUUID());
+        when(runs.start(eq(film.owner), any(), anyLong(), anyString())).thenReturn(started);
+
+        driver.advance(film.id);
+
+        verify(runs).start(eq(film.owner), any(), eq(7L), eq("film:" + film.id + ":CHARACTER:" + film.girl.id() + ":1"));
     }
 
     @Test
@@ -115,8 +133,8 @@ class FilmDriverTest {
         verify(runs, times(4)).start(eq(film.owner), any(), eq(7L), anyString());
         verify(prices, times(5)).remaining(any(), anyBoolean(), eq(true));
         verify(prices, times(4)).remaining(any(), anyBoolean(), eq(false));
-        verify(store).takeTurn(film.id, FilmTake.Kind.CHARACTER, film.girl.id(), 1, 4, Films.NOW);
-        verify(store).startTake(film.id, FilmTake.Kind.LINE, film.line.id(), 1, Films.NOW);
+        verify(store).takeTurn(film.id, FilmTake.Kind.CHARACTER, film.girl.id(), 1, NOTHING, 4, Films.NOW);
+        verify(store).startTake(film.id, FilmTake.Kind.LINE, film.line.id(), 1, SAID, Films.NOW);
     }
 
     @Test
@@ -125,7 +143,8 @@ class FilmDriverTest {
         FilmTake running = film.take(FilmTake.Kind.CHARACTER, film.girl.id(), 1, FilmTake.Status.RUNNING, null, null);
         when(prices.remaining(any(), eq(false), anyBoolean()))
                 .thenAnswer(call -> 100L - FilmSituation.spent(call.getArgument(0), false));
-        when(store.takeTurn(any(), eq(FilmTake.Kind.PLACE), any(), anyInt(), anyInt(), any())).thenAnswer(call -> {
+        when(store.takeTurn(any(), eq(FilmTake.Kind.PLACE), any(), anyInt(), any(), anyInt(), any()))
+                .thenAnswer(call -> {
             // Another pass settles the sheet between this pass's two readings.
             film.takes.remove(running);
             film.take(FilmTake.Kind.CHARACTER, film.girl.id(), 1, FilmTake.Status.SUCCEEDED, 40L, null);
@@ -148,8 +167,8 @@ class FilmDriverTest {
         driver.advance(film.id);
         driver.advance(film.id);
 
-        verify(store).takeTurn(any(), any(), any(), anyInt(), anyInt(), any());
-        verify(store, never()).startTake(any(), any(), any(), anyInt(), any());
+        verify(store).takeTurn(any(), any(), any(), anyInt(), any(), anyInt(), any());
+        verify(store, never()).startTake(any(), any(), any(), anyInt(), any(), any());
     }
 
     @Test
@@ -166,7 +185,7 @@ class FilmDriverTest {
         driver.advance(film.id);
 
         verify(store).settleTake(eq(fine.id()), any(), any());
-        verify(store).startTake(film.id, FilmTake.Kind.LINE, film.line.id(), 1, Films.NOW);
+        verify(store).startTake(film.id, FilmTake.Kind.LINE, film.line.id(), 1, SAID, Films.NOW);
     }
 
     private RunView run(UUID id) {
@@ -188,7 +207,7 @@ class FilmDriverTest {
         verify(runs).start(eq(film.owner), any(), eq(7L), key.capture());
         assertThat(key.getValue()).isEqualTo("film:" + film.id + ":CHARACTER:" + film.girl.id() + ":2");
         verify(store).takeRunning(take.id(), runId, Films.NOW);
-        verify(store, never()).startTake(any(), any(), any(), anyInt(), any());
+        verify(store, never()).startTake(any(), any(), any(), anyInt(), any(), any());
     }
 
     @Test
@@ -295,14 +314,14 @@ class FilmDriverTest {
     void aClipIsTakenUnderTheLimitOfAllFilmsAndWaitsAboveIt() {
         film.storyboard();
         film.shootAgreed = 1000L;
-        when(store.takeTurn(any(), any(), any(), anyInt(), anyInt(), any())).thenReturn(Optional.empty());
+        when(store.takeTurn(any(), any(), any(), anyInt(), any(), anyInt(), any())).thenReturn(Optional.empty());
 
         driver.advance(film.id);
 
         // Refused once, the film asks for no other place in this pass.
-        verify(store).takeTurn(any(), any(), any(), anyInt(), anyInt(), any());
-        verify(store).takeTurn(film.id, FilmTake.Kind.CLIP, film.first.id(), 1, 3, Films.NOW);
-        verify(store, never()).startTake(any(), any(), any(), anyInt(), any());
+        verify(store).takeTurn(any(), any(), any(), anyInt(), any(), anyInt(), any());
+        verify(store).takeTurn(film.id, FilmTake.Kind.CLIP, film.first.id(), 1, NOTHING, 3, Films.NOW);
+        verify(store, never()).startTake(any(), any(), any(), anyInt(), any(), any());
         verify(store, never()).rest(any(), any());
         verify(runs, never()).start(any(), any(), anyLong(), anyString());
     }

@@ -755,6 +755,67 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/films/{id}/speakers/{who}/voice:
+    put:
+      tags:
+      - film-controller
+      operationId: changeFilmVoice
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: who
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilmVoiceChange"
+        required: true
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Film"
+  /api/v1/films/{id}/lines/{lineId}:
+    put:
+      tags:
+      - film-controller
+      operationId: rewriteFilmLine
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: lineId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilmWords"
+        required: true
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Film"
   /api/v1/cv-check/documents/{id}:
     get:
       tags:
@@ -6212,6 +6273,37 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/FilmAgreement"
+        required: true
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Film"
+  /api/v1/films/{id}/items/{itemId}/redo:
+    post:
+      tags:
+      - film-controller
+      operationId: redoFilmItem
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilmRedo"
         required: true
       responses:
         "202":
@@ -18552,6 +18644,291 @@ components:
         expiresIn:
           type: integer
           format: int64
+    FilmVoiceChange:
+      type: object
+      properties:
+        voice:
+          type: string
+        credits:
+          type: integer
+          format: int64
+      required:
+      - credits
+      - voice
+    Film:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        status:
+          type: string
+          enum:
+          - DRAFTING
+          - STORYBOARD
+          - SHOOTING
+          - FINISHING
+          - DONE
+          - FAILED
+        failureCode:
+          type: string
+        style:
+          type: string
+        frame:
+          type: string
+        leftOut:
+          type: array
+          items:
+            type: string
+        seconds:
+          type: integer
+          format: int32
+        characters:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmEntry"
+        places:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmEntry"
+        scenes:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmScene"
+        progress:
+          $ref: "#/components/schemas/FilmProgress"
+        storyboardCredits:
+          type: integer
+          format: int64
+        shootCredits:
+          type: integer
+          format: int64
+        shootClipCredits:
+          type: integer
+          format: int64
+        shootFinishCredits:
+          type: integer
+          format: int64
+        ceilingCredits:
+          type: integer
+          format: int64
+        spentCredits:
+          type: integer
+          format: int64
+        offers:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmOffer"
+        film:
+          $ref: "#/components/schemas/FilmFinished"
+        waitingForTurn:
+          type: boolean
+        voices:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmVoice"
+      required:
+      - characters
+      - frame
+      - id
+      - leftOut
+      - offers
+      - places
+      - progress
+      - scenes
+      - seconds
+      - spentCredits
+      - status
+      - style
+      - voices
+      - waitingForTurn
+    FilmEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        picture:
+          $ref: "#/components/schemas/FilmItem"
+      required:
+      - id
+      - name
+      - picture
+    FilmFinished:
+      type: object
+      properties:
+        playUrl:
+          type: string
+        downloadUrl:
+          type: string
+        durationMs:
+          type: integer
+          format: int32
+      required:
+      - playUrl
+    FilmItem:
+      type: object
+      properties:
+        state:
+          type: string
+          enum:
+          - PENDING
+          - RUNNING
+          - DONE
+          - FAILED
+        url:
+          type: string
+        failureCode:
+          type: string
+        retryCredits:
+          type: integer
+          format: int64
+        heardAt:
+          type: string
+          format: date-time
+        tries:
+          type: integer
+          format: int32
+        note:
+          type: string
+      required:
+      - state
+      - tries
+    FilmLine:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        speakerId:
+          type: string
+          format: uuid
+        voice:
+          type: string
+        words:
+          type: string
+        sound:
+          $ref: "#/components/schemas/FilmItem"
+        durationMs:
+          type: integer
+          format: int32
+      required:
+      - id
+      - sound
+      - voice
+      - words
+    FilmOffer:
+      type: object
+      properties:
+        action:
+          type: string
+          enum:
+          - STORYBOARD
+          - SHOOT
+          - RESUME
+        credits:
+          type: integer
+          format: int64
+      required:
+      - action
+    FilmProgress:
+      type: object
+      properties:
+        storyboardDone:
+          type: integer
+          format: int32
+        storyboardTotal:
+          type: integer
+          format: int32
+        clipsDone:
+          type: integer
+          format: int32
+        clipsTotal:
+          type: integer
+          format: int32
+      required:
+      - clipsDone
+      - clipsTotal
+      - storyboardDone
+      - storyboardTotal
+    FilmScene:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        position:
+          type: integer
+          format: int32
+        seconds:
+          type: integer
+          format: int32
+        summary:
+          type: string
+        timeOfDay:
+          type: string
+        placeId:
+          type: string
+          format: uuid
+        characterIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        picture:
+          $ref: "#/components/schemas/FilmItem"
+        clip:
+          $ref: "#/components/schemas/FilmItem"
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmLine"
+        lineFit:
+          type: string
+          enum:
+          - FITS
+          - FASTER
+          - CUT_WORDS
+      required:
+      - characterIds
+      - clip
+      - id
+      - lines
+      - picture
+      - placeId
+      - position
+      - seconds
+      - summary
+      - timeOfDay
+    FilmVoice:
+      type: object
+      properties:
+        id:
+          type: string
+        gender:
+          type: string
+      required:
+      - gender
+      - id
+    FilmWords:
+      type: object
+      properties:
+        words:
+          type: string
+        after:
+          type: integer
+          format: int32
+        credits:
+          type: integer
+          format: int64
+      required:
+      - after
+      - credits
+      - words
     CvItem:
       type: object
       properties:
@@ -22667,244 +23044,6 @@ components:
           format: int64
       required:
       - credits
-    Film:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        title:
-          type: string
-        status:
-          type: string
-          enum:
-          - DRAFTING
-          - STORYBOARD
-          - SHOOTING
-          - FINISHING
-          - DONE
-          - FAILED
-        failureCode:
-          type: string
-        style:
-          type: string
-        frame:
-          type: string
-        leftOut:
-          type: array
-          items:
-            type: string
-        seconds:
-          type: integer
-          format: int32
-        characters:
-          type: array
-          items:
-            $ref: "#/components/schemas/FilmEntry"
-        places:
-          type: array
-          items:
-            $ref: "#/components/schemas/FilmEntry"
-        scenes:
-          type: array
-          items:
-            $ref: "#/components/schemas/FilmScene"
-        progress:
-          $ref: "#/components/schemas/FilmProgress"
-        storyboardCredits:
-          type: integer
-          format: int64
-        shootCredits:
-          type: integer
-          format: int64
-        shootClipCredits:
-          type: integer
-          format: int64
-        shootFinishCredits:
-          type: integer
-          format: int64
-        ceilingCredits:
-          type: integer
-          format: int64
-        spentCredits:
-          type: integer
-          format: int64
-        offers:
-          type: array
-          items:
-            $ref: "#/components/schemas/FilmOffer"
-        film:
-          $ref: "#/components/schemas/FilmFinished"
-        waitingForTurn:
-          type: boolean
-      required:
-      - characters
-      - frame
-      - id
-      - leftOut
-      - offers
-      - places
-      - progress
-      - scenes
-      - seconds
-      - spentCredits
-      - status
-      - style
-      - waitingForTurn
-    FilmEntry:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-        picture:
-          $ref: "#/components/schemas/FilmItem"
-      required:
-      - id
-      - name
-      - picture
-    FilmFinished:
-      type: object
-      properties:
-        playUrl:
-          type: string
-        downloadUrl:
-          type: string
-        durationMs:
-          type: integer
-          format: int32
-      required:
-      - playUrl
-    FilmItem:
-      type: object
-      properties:
-        state:
-          type: string
-          enum:
-          - PENDING
-          - RUNNING
-          - DONE
-          - FAILED
-        url:
-          type: string
-        failureCode:
-          type: string
-        retryCredits:
-          type: integer
-          format: int64
-        heardAt:
-          type: string
-          format: date-time
-      required:
-      - state
-    FilmLine:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        speakerId:
-          type: string
-          format: uuid
-        voice:
-          type: string
-        words:
-          type: string
-        sound:
-          $ref: "#/components/schemas/FilmItem"
-        durationMs:
-          type: integer
-          format: int32
-      required:
-      - id
-      - sound
-      - voice
-      - words
-    FilmOffer:
-      type: object
-      properties:
-        action:
-          type: string
-          enum:
-          - STORYBOARD
-          - SHOOT
-          - RESUME
-        credits:
-          type: integer
-          format: int64
-      required:
-      - action
-    FilmProgress:
-      type: object
-      properties:
-        storyboardDone:
-          type: integer
-          format: int32
-        storyboardTotal:
-          type: integer
-          format: int32
-        clipsDone:
-          type: integer
-          format: int32
-        clipsTotal:
-          type: integer
-          format: int32
-      required:
-      - clipsDone
-      - clipsTotal
-      - storyboardDone
-      - storyboardTotal
-    FilmScene:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        position:
-          type: integer
-          format: int32
-        seconds:
-          type: integer
-          format: int32
-        summary:
-          type: string
-        timeOfDay:
-          type: string
-        placeId:
-          type: string
-          format: uuid
-        characterIds:
-          type: array
-          items:
-            type: string
-            format: uuid
-        picture:
-          $ref: "#/components/schemas/FilmItem"
-        clip:
-          $ref: "#/components/schemas/FilmItem"
-        lines:
-          type: array
-          items:
-            $ref: "#/components/schemas/FilmLine"
-        lineFit:
-          type: string
-          enum:
-          - FITS
-          - FASTER
-          - CUT_WORDS
-      required:
-      - characterIds
-      - clip
-      - id
-      - lines
-      - picture
-      - placeId
-      - position
-      - seconds
-      - summary
-      - timeOfDay
     FilmReshoot:
       type: object
       properties:
@@ -22919,6 +23058,26 @@ components:
       required:
       - credits
       - sceneIds
+    FilmRedo:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - PICTURE
+          - LINE
+        note:
+          type: string
+        after:
+          type: integer
+          format: int32
+        credits:
+          type: integer
+          format: int64
+      required:
+      - after
+      - credits
+      - kind
     CreateEntityRequest:
       type: object
       properties:

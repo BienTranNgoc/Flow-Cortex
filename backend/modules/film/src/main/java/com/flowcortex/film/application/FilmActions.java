@@ -6,27 +6,46 @@ import com.flowcortex.film.domain.Film;
 import com.flowcortex.film.domain.FilmSituation;
 import com.flowcortex.film.domain.FilmSituation.Action;
 import com.flowcortex.film.domain.FilmSituation.Item;
+import com.flowcortex.film.domain.FilmSituation.ItemState;
 import com.flowcortex.film.domain.FilmTake;
+import com.flowcortex.film.domain.ScriptCheck;
+import com.flowcortex.film.domain.ScriptRules;
 import com.flowcortex.film.infrastructure.FilmStore;
 import com.flowcortex.shared.web.ConflictException;
 import com.flowcortex.shared.web.LocalizedMessage;
+import com.flowcortex.shared.web.UnprocessableEntityException;
 import com.flowcortex.workflow.api.SystemRuns;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 
 /**
  * The presses on a film. Each is checked against what {@link FilmSituation} offers, records the price agreed to and
  * answers at once; the work itself goes on behind it. A repeated press on a film already at work changes nothing.
+ * <p>
+ * A press that depends on the storyboard is stored only when the film is still as it was read; otherwise the film is
+ * read and the press decided again.
  */
 @Service
 public class FilmActions {
 
     static final int MAX_FILM_SECONDS = 170;
+    static final int MAX_NOTE = 300;
+    private static final int DECISIONS = 5;
+
+    /** What can be made again on its own; a scene's id names its picture as well as its clip. */
+    public enum Redone {
+        PICTURE, LINE
+    }
+
+    /** One item to be made again, and what with. */
+    private record Change(Item item, FilmTake.With asked) {
+    }
 
     private final FilmService films;
     private final FilmStore store;
@@ -35,10 +54,11 @@ public class FilmActions {
     private final CreditAccounts credits;
     private final FilmRunner runner;
     private final FilmScripts scripts;
+    private final FilmProperties properties;
     private final Clock clock;
 
     FilmActions(FilmService films, FilmStore store, FilmViews views, SystemRuns runs, CreditAccounts credits,
-            FilmRunner runner, FilmScripts scripts, Clock clock) {
+            FilmRunner runner, FilmScripts scripts, FilmProperties properties, Clock clock) {
         this.films = films;
         this.store = store;
         this.views = views;
@@ -46,95 +66,117 @@ public class FilmActions {
         this.credits = credits;
         this.runner = runner;
         this.scripts = scripts;
+        this.properties = properties;
         this.clock = clock;
     }
 
     /** Agrees to the price of the storyboard, for a film that waits for it. */
     public void storyboard(UUID ownerId, UUID filmId, Long agreedCredits) {
-        Film.Content content = films.get(ownerId, filmId);
-        FilmSituation now = views.situation(content, true);
-        FilmSituation.Offer offer = now.offer(Action.STORYBOARD).orElse(null);
-        if (offer == null) {
-            if (now.status() == FilmSituation.Status.DRAFTING) {
-                return;
+        decide(() -> {
+            Film.Content content = films.get(ownerId, filmId);
+            FilmSituation now = views.situation(content, true);
+            FilmSituation.Offer offer = now.offer(Action.STORYBOARD).orElse(null);
+            if (offer == null) {
+                if (content.film().shootStartedAt() == null && now.working()) {
+                    return true;
+                }
+                throw notOffered();
             }
-            throw notOffered();
-        }
-        long price = agreed(offer.credits(), agreedCredits);
-        requireBalance(ownerId, price);
-        store.agree(filmId, false, FilmSituation.spent(content, false) + price, clock.instant());
-        runner.advance(filmId);
+            long price = agreed(offer.credits(), agreedCredits);
+            requireBalance(ownerId, price);
+            if (!store.change(filmId, FilmSituation.spent(content, false) + price, content.film().updatedAt(),
+                    List.of(), clock.instant())) {
+                return false;
+            }
+            runner.advance(filmId);
+            return true;
+        });
     }
 
     /** Starts the shoot: offered, length, price, balance, clip region, then the one mark. */
     public void shoot(UUID ownerId, UUID filmId, Long agreedCredits) {
-        Film.Content content = films.get(ownerId, filmId);
-        FilmSituation now = views.situation(content, true);
-        if (content.film().shootStartedAt() != null) {
-            if (now.working()) {
-                return;
+        decide(() -> {
+            Film.Content content = films.get(ownerId, filmId);
+            FilmSituation now = views.situation(content, true);
+            if (content.film().shootStartedAt() != null) {
+                if (now.working()) {
+                    return true;
+                }
+                throw notOffered();
             }
-            throw notOffered();
-        }
-        FilmSituation.Offer offer = now.offer(Action.SHOOT)
-                .orElseThrow(() -> new ConflictException(new LocalizedMessage("film.notReady"), "FILM_NOT_READY"));
-        if (content.scenes().stream().mapToInt(Film.Scene::seconds).sum() > MAX_FILM_SECONDS) {
-            throw new ConflictException(new LocalizedMessage("film.tooLong"), "FILM_TOO_LONG");
-        }
-        long price;
-        try {
-            price = agreed(offer.credits(), agreedCredits);
-            requireBalance(ownerId, price);
-        } catch (FilmPriceChangedException | InsufficientCreditsException refused) {
-            // Another press may have started the shoot, and been charged, since the film was read.
-            if (films.get(ownerId, filmId).film().shootStartedAt() != null) {
-                return;
+            FilmSituation.Offer offer = now.offer(Action.SHOOT)
+                    .orElseThrow(() -> new ConflictException(new LocalizedMessage("film.notReady"), "FILM_NOT_READY"));
+            if (content.scenes().stream().mapToInt(Film.Scene::seconds).sum() > MAX_FILM_SECONDS) {
+                throw new ConflictException(new LocalizedMessage("film.tooLong"), "FILM_TOO_LONG");
             }
-            throw refused;
-        }
-        runs.requireClipRegion();
-        // False when another press marked it first: that press's shoot is this one too.
-        store.markShootStarted(ownerId, filmId, price, clock.instant());
-        runner.advance(filmId);
+            long price;
+            try {
+                price = agreed(offer.credits(), agreedCredits);
+                requireBalance(ownerId, price);
+            } catch (FilmPriceChangedException | InsufficientCreditsException refused) {
+                // Another press may have started the shoot, and been charged, since the film was read.
+                if (films.get(ownerId, filmId).film().shootStartedAt() != null) {
+                    return true;
+                }
+                throw refused;
+            }
+            runs.requireClipRegion();
+            if (!store.markShootStarted(ownerId, filmId, price, content.film().updatedAt(), clock.instant())) {
+                return false;
+            }
+            runner.advance(filmId);
+            return true;
+        });
     }
 
     /** Makes the failed or missing items again and goes on. */
     public void resume(UUID ownerId, UUID filmId, Long agreedCredits) {
-        Film.Content content = films.get(ownerId, filmId);
-        FilmSituation now = views.situation(content, true);
-        FilmSituation.Offer offer = now.offer(Action.RESUME).orElse(null);
-        if (offer == null) {
-            if (now.working()) {
-                return;
+        decide(() -> {
+            Film.Content content = films.get(ownerId, filmId);
+            FilmSituation now = views.situation(content, true);
+            FilmSituation.Offer offer = now.offer(Action.RESUME).orElse(null);
+            if (offer == null) {
+                // At work on another item alone, the failed ones this press is for would stay failed.
+                boolean left = content.film().shootStartedAt() == null && FilmSituation.storyboardItems(content)
+                        .stream().anyMatch(item -> FilmSituation.state(content, item) == ItemState.FAILED);
+                if (now.working() && !left) {
+                    return true;
+                }
+                throw notOffered();
             }
-            throw notOffered();
-        }
-        if (content.film().scriptState() == Film.ScriptState.FAILED) {
-            if (scripts.rewrite(ownerId, filmId)) {
-                runner.write(filmId);
+            if (content.film().scriptState() == Film.ScriptState.FAILED) {
+                if (scripts.rewrite(ownerId, filmId)) {
+                    runner.write(filmId);
+                }
+                return true;
             }
-            return;
-        }
-        long price = agreed(offer.credits(), agreedCredits);
-        requireBalance(ownerId, price);
-        boolean shoot = content.film().shootStartedAt() != null;
-        // A resume of the finishing run alone leads to no clip.
-        if (shoot && FilmSituation.shootItems(content).stream().anyMatch(item -> item.kind() == FilmTake.Kind.CLIP
-                && FilmSituation.state(content, item) != FilmSituation.ItemState.DONE)) {
-            runs.requireClipRegion();
-        }
-        long total = FilmSituation.spent(content, shoot) + price;
-        List<UUID> failed = Stream.of(FilmSituation.storyboardItems(content), FilmSituation.shootItems(content))
-                .flatMap(List::stream)
-                .filter(item -> FilmSituation.state(content, item) == FilmSituation.ItemState.FAILED)
-                .map(item -> FilmSituation.newest(content, item).orElseThrow().id())
-                .toList();
-        if (failed.isEmpty()) {
-            store.agree(filmId, shoot, total, clock.instant());
-        } else {
-            store.askAgain(filmId, shoot, total, failed, clock.instant());
-        }
-        runner.advance(filmId);
+            long price = agreed(offer.credits(), agreedCredits);
+            requireBalance(ownerId, price);
+            boolean shoot = content.film().shootStartedAt() != null;
+            // A resume of the finishing run alone leads to no clip.
+            if (shoot && FilmSituation.shootItems(content).stream().anyMatch(item -> item.kind() == FilmTake.Kind.CLIP
+                    && FilmSituation.state(content, item) != ItemState.DONE)) {
+                runs.requireClipRegion();
+            }
+            long total = FilmSituation.spent(content, shoot) + price;
+            List<FilmStore.Wish> failed = Stream
+                    .of(FilmSituation.storyboardItems(content), FilmSituation.shootItems(content))
+                    .flatMap(List::stream)
+                    .filter(item -> FilmSituation.state(content, item) == ItemState.FAILED)
+                    .map(item -> wish(content, item, null))
+                    .toList();
+            if (!shoot) {
+                if (!store.change(filmId, total, content.film().updatedAt(), failed, clock.instant())) {
+                    return false;
+                }
+            } else if (failed.isEmpty()) {
+                store.agree(filmId, true, total, clock.instant());
+            } else {
+                store.askAgain(filmId, true, total, failed, clock.instant());
+            }
+            runner.advance(filmId);
+            return true;
+        });
     }
 
     /**
@@ -147,14 +189,14 @@ public class FilmActions {
             throw notOffered();
         }
         Long shootPrice = views.situation(content, true).shootPrice();
-        List<UUID> failed = new ArrayList<>();
+        List<FilmStore.Wish> failed = new ArrayList<>();
         for (UUID sceneId : sceneIds.stream().distinct().toList()) {
             if (content.scenes().stream().noneMatch(scene -> scene.id().equals(sceneId))) {
                 throw notOffered();
             }
             Item clip = new Item(FilmTake.Kind.CLIP, sceneId);
             if (FilmSituation.reshootable(content, sceneId, shootPrice)) {
-                failed.add(FilmSituation.newest(content, clip).orElseThrow().id());
+                failed.add(wish(content, clip, null));
             } else if (!alreadyTaken(content, clip)) {
                 throw notOffered();
             }
@@ -167,6 +209,164 @@ public class FilmActions {
         runs.requireClipRegion();
         store.askAgain(filmId, true, null, failed, clock.instant());
         runner.advance(filmId);
+    }
+
+    /**
+     * Makes one scene picture or one line's sound again. {@code after} is the number of tries the member saw, so that
+     * a repeated or late press changes nothing. A note, only for a picture: {@code null} keeps the one in use, an
+     * empty one returns to the first description.
+     */
+    public void redo(UUID ownerId, UUID filmId, UUID itemId, Redone kind, String note, Integer after,
+            Long agreedCredits) {
+        decide(() -> {
+            Film.Content content = films.get(ownerId, filmId);
+            if (content.film().shootStartedAt() != null || kind == null) {
+                throw notOffered();
+            }
+            Item item = kind == Redone.PICTURE
+                    ? new Item(FilmTake.Kind.PICTURE, require(content.scenes().stream().map(Film.Scene::id), itemId))
+                    : new Item(FilmTake.Kind.LINE, require(content.lines().stream().map(Film.Line::id), itemId));
+            requireAtRest(content, item);
+            requireSeen(content, item, after);
+            Long board = requireRedoable(content, List.of(item));
+            if (note != null && kind == Redone.LINE) {
+                throw unprocessable(new LocalizedMessage("film.note.notTaken"), "FILM_NOTE_NOT_TAKEN");
+            }
+            FilmTake.With with = FilmSituation.with(content, item);
+            if (note != null) {
+                String typed = ScriptCheck.typed(note, MAX_NOTE);
+                with = new FilmTake.With(with.words(), with.voice(), typed.isEmpty() ? null : typed);
+            }
+            return change(content, board, List.of(new Change(item, with)), agreedCredits);
+        });
+    }
+
+    /** Gives a line other words, which are read again in the voice in use. */
+    public void rewrite(UUID ownerId, UUID filmId, UUID lineId, String words, Integer after, Long agreedCredits) {
+        decide(() -> {
+            Film.Content content = films.get(ownerId, filmId);
+            if (content.film().shootStartedAt() != null) {
+                throw notOffered();
+            }
+            Item item = new Item(FilmTake.Kind.LINE, require(content.lines().stream().map(Film.Line::id), lineId));
+            requireAtRest(content, item);
+            requireSeen(content, item, after);
+            Long board = requireRedoable(content, List.of(item));
+            FilmTake.With with = FilmSituation.with(content, item);
+            String typed = ScriptCheck.typed(Objects.requireNonNullElse(words, ""), ScriptRules.MAX_LINE);
+            if (typed.isEmpty() || typed.equalsIgnoreCase(with.words())) {
+                throw unprocessable(new LocalizedMessage("film.words.unchanged"), "FILM_WORDS_UNCHANGED");
+            }
+            return change(content, board,
+                    List.of(new Change(item, new FilmTake.With(typed, with.voice(), null))), agreedCredits);
+        });
+    }
+
+    /**
+     * Gives a speaker, a character's id or the narrator, another voice: every line of theirs that has another one is
+     * read again, for one price.
+     */
+    public void voice(UUID ownerId, UUID filmId, String who, String voice, Long agreedCredits) {
+        decide(() -> {
+            Film.Content content = films.get(ownerId, filmId);
+            if (content.film().shootStartedAt() != null) {
+                throw notOffered();
+            }
+            List<Item> spoken = content.lines().stream()
+                    .filter(line -> line.speakerId() == null ? ScriptRules.NARRATOR.equals(who)
+                            : line.speakerId().toString().equals(who))
+                    .map(line -> new Item(FilmTake.Kind.LINE, line.id()))
+                    .toList();
+            if (spoken.isEmpty() || properties.voices().stream().noneMatch(it -> it.id().equals(voice))) {
+                throw notOffered();
+            }
+            spoken.forEach(item -> requireAtRest(content, item));
+            List<Change> changes = spoken.stream()
+                    .filter(item -> !voice.equals(FilmSituation.with(content, item).voice()))
+                    .map(item -> new Change(item,
+                            new FilmTake.With(FilmSituation.with(content, item).words(), voice, null)))
+                    .toList();
+            if (changes.isEmpty()) {
+                throw notOffered();
+            }
+            Long board = requireRedoable(content, changes.stream().map(Change::item).toList());
+            return change(content, board, changes, agreedCredits);
+        });
+    }
+
+    /**
+     * The one end of a change: price, balance, then the wishes. An item that has a result adds its price to the total,
+     * all from the one reading of the film; one without a result is in the agreed total already.
+     */
+    private boolean change(Film.Content content, Long board, List<Change> changes, Long agreedCredits) {
+        long price = 0;
+        long again = 0;
+        boolean raises = false;
+        for (Change change : changes) {
+            Long one = views.itemPrice(content, change.item());
+            if (one == null) {
+                throw new FilmPriceChangedException(null);
+            }
+            price += one;
+            if (FilmSituation.result(content, change.item()).isPresent()) {
+                again += one;
+                raises = true;
+            }
+        }
+        agreed(price, agreedCredits);
+        requireBalance(content.film().ownerId(), price);
+        Long total = raises ? FilmSituation.spent(content, false) + board + again : null;
+        List<FilmStore.Wish> wishes = changes.stream()
+                .map(it -> wish(content, it.item(), it.asked()))
+                .toList();
+        UUID filmId = content.film().id();
+        if (!store.change(filmId, total, content.film().updatedAt(), wishes, clock.instant())) {
+            return false;
+        }
+        runner.advance(filmId);
+        return true;
+    }
+
+    private static FilmStore.Wish wish(Film.Content content, Item item, FilmTake.With asked) {
+        FilmTake newest = FilmSituation.newest(content, item).orElseThrow();
+        return new FilmStore.Wish(newest.id(), newest.status(), asked);
+    }
+
+    /** Decides a press again while its write finds the film changed. */
+    private static void decide(BooleanSupplier press) {
+        for (int decision = 0; decision < DECISIONS; decision++) {
+            if (press.getAsBoolean()) {
+                return;
+            }
+        }
+        throw new ConflictException(new LocalizedMessage("film.busy"), "FILM_BUSY");
+    }
+
+    private static UUID require(Stream<UUID> ids, UUID wanted) {
+        return ids.filter(id -> id.equals(wanted)).findFirst().orElseThrow(FilmActions::notOffered);
+    }
+
+    /** Nothing is changed on an item that is being made or waits to be. */
+    private static void requireAtRest(Film.Content content, Item item) {
+        ItemState state = FilmSituation.state(content, item);
+        if (state == ItemState.RUNNING || state == ItemState.PENDING) {
+            throw new ConflictException(new LocalizedMessage("film.item.running"), "FILM_ITEM_RUNNING");
+        }
+    }
+
+    private static void requireSeen(Film.Content content, Item item, Integer after) {
+        if (!Objects.equals(after, FilmSituation.newest(content, item).map(FilmTake::tryNumber).orElse(0))) {
+            throw notOffered();
+        }
+    }
+
+    /** Gives what is left of the storyboard, at the prices of now. */
+    private Long requireRedoable(Film.Content content, List<Item> items) {
+        Long board = views.situation(content, true).storyboardPrice();
+        if (!items.stream().allMatch(item -> FilmSituation.redoable(content, item, board))) {
+            throw notOffered();
+        }
+        return board;
     }
 
     /** Waiting, under way, or made by a later try; a scene made at its first try was never offered. */
@@ -196,5 +396,9 @@ public class FilmActions {
 
     private static ConflictException notOffered() {
         return new ConflictException(new LocalizedMessage("film.action.notOffered"), "FILM_ACTION_NOT_OFFERED");
+    }
+
+    private static UnprocessableEntityException unprocessable(LocalizedMessage message, String code) {
+        return new UnprocessableEntityException(message, code);
     }
 }

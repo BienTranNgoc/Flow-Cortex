@@ -23,15 +23,17 @@ public final class FilmPrompts {
 
     /**
      * The opening picture of a scene. Its reference pictures are the sheets of the scene's characters, in the order
-     * of {@link Film.Scene#characterIds}, then the picture of its place.
+     * of {@link Film.Scene#characterIds}, then the picture of its place. {@code note} is the change the member asked
+     * for, or {@code null}; the rules come after it.
      */
-    public static String scene(FilmStyle style, Film.Scene scene, List<Film.Cast> characters) {
+    public static String scene(FilmStyle style, Film.Scene scene, List<Film.Cast> characters, String note) {
+        String asked = note == null ? "" : " Change asked for this picture: <<<" + note + ">>>.";
         String names = String.join(", ", scene.characterIds().stream()
                 .flatMap(id -> characters.stream().filter(character -> character.id().equals(id)))
                 .map(Film.Cast::name)
                 .toList());
         return style.drawing() + ". One frame of a film, " + scene.timeOfDay() + " light. " + scene.picture()
-                + " The reference pictures show, in this order, the character sheets of " + names
+                + asked + " The reference pictures show, in this order, the character sheets of " + names
                 + " and last the place. Draw these characters only, each once and exactly as on its sheet, in that "
                 + "place." + NO_TEXT;
     }

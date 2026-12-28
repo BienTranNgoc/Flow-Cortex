@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 import com.flowcortex.film.domain.FilmSituation;
 import com.flowcortex.film.domain.FilmTake;
 import com.flowcortex.film.domain.Films;
+import com.flowcortex.film.domain.Voice;
 import com.flowcortex.media.api.AssetFileLink;
 import com.flowcortex.media.api.AssetFiles;
 import com.flowcortex.workflow.api.SystemRuns;
@@ -33,7 +34,32 @@ class FilmViewsTest {
     private final AssetFiles files = mock(AssetFiles.class);
     private final FilmPrices prices = mock(FilmPrices.class);
     private final SystemRuns runs = mock(SystemRuns.class);
-    private final FilmViews views = new FilmViews(files, prices, runs, Clock.fixed(Films.NOW, ZoneOffset.UTC));
+    private final FilmProperties properties = new FilmProperties(true, "nano-banana-2-lite", "clip", "720p",
+            "voice", List.of(new Voice("v1", "a girl", "female"), new Voice("v2", "a man", "male")), 3, 4, 2, 20);
+    private final FilmViews views = new FilmViews(files, prices, runs, properties,
+            Clock.fixed(Films.NOW, ZoneOffset.UTC));
+
+    @Test
+    void aMadePictureWhoseLaterTryFailedStaysDoneSaysWhyAndCanBeDrawnAgain() {
+        signs();
+        film.storyboard();
+        film.failed(FilmTake.Kind.PICTURE, film.first.id(), 2, "image_refused", true, false);
+        when(prices.one(any(), any(), anyBoolean())).thenReturn(9L);
+
+        FilmView view = views.of(film.content());
+
+        FilmView.Item picture = view.scenes().getFirst().picture();
+        assertThat(picture.state()).isEqualTo(FilmSituation.ItemState.DONE);
+        assertThat(picture.url()).isEqualTo("INLINE/scene-1.png");
+        assertThat(picture.failureCode()).isEqualTo("image_refused");
+        assertThat(picture.tries()).isEqualTo(2);
+        assertThat(picture.retryCredits()).isEqualTo(9L);
+        assertThat(view.scenes().getFirst().lines().getFirst().sound().retryCredits()).isEqualTo(9L);
+        assertThat(view.characters().getFirst().picture().retryCredits()).isNull();
+        assertThat(view.failureCode()).isNull();
+        assertThat(view.voices()).containsExactly(new FilmView.Voice("v1", "female"),
+                new FilmView.Voice("v2", "male"));
+    }
 
     @Test
     void aFailedClipBesideARunningOneSaysWhyOnItsSceneOnlyAndOffersItsOwnReshoot() {
@@ -169,8 +195,8 @@ class FilmViewsTest {
             return new AssetFileLink("signed-for-" + day,
                     day.atStartOfDay(AssetFiles.DAY_ZONE).toInstant().plus(Duration.ofHours(25)));
         });
-        FilmViews one = new FilmViews(files, prices, runs, clock);
-        FilmViews other = new FilmViews(files, prices, runs, clock);
+        FilmViews one = new FilmViews(files, prices, runs, properties, clock);
+        FilmViews other = new FilmViews(files, prices, runs, properties, clock);
 
         assertThat(pictureUrl(one)).isEqualTo("signed-for-2026-12-28").isEqualTo(pictureUrl(other));
 
