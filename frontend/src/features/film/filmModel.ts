@@ -35,12 +35,16 @@ export function drawingOf(scene: FilmScene): FilmItem {
   return scene.preview?.drawing ?? scene.picture;
 }
 
-/** Every 4 s until the film is done or failed with nothing still being made. */
+/** Every 4 s until the film is done or failed with nothing still being made and no line heard. */
 export function pollInterval(film: Film): number | false {
   const done = film.status === 'DONE';
   if (!done && film.status !== 'FAILED') return POLL_MS;
   // A rebuild without a price cannot be pressed until a later read brings one.
   if (film.rebuild && film.rebuild.credits == null) return POLL_MS;
+  // No item at work: nothing else of the page asks for it.
+  if (film.scenes.some((scene) => scene.lines.some((line) => line.check === 'HEARING'))) {
+    return POLL_MS;
+  }
   // An item of a finished film that waits to be made again is on its way as well.
   const making = (item: FilmItem) =>
     item.state === 'RUNNING' || (done && item.tries > 0 && isMaking(item));

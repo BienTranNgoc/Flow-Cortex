@@ -5,6 +5,7 @@ import com.flowcortex.film.domain.FilmNames;
 import com.flowcortex.film.domain.FilmSituation;
 import com.flowcortex.film.domain.FilmTake;
 import com.flowcortex.film.domain.Layout;
+import com.flowcortex.film.domain.LineHearing;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -30,6 +31,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.interceptor.TransactionAspectSupport;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -134,6 +136,10 @@ public class FilmStore {
             instant(rs, "created_at"), instant(rs, "finished_at"), rs.getBoolean("again"),
             with(rs.getString("made_with")), with(rs.getString("asked")), rs.getObject("chosen_over", Integer.class));
 
+    private static final RowMapper<LineHearing> HEARINGS = (rs, i) -> new LineHearing(
+            rs.getObject("take_id", UUID.class), rs.getObject("run_id", UUID.class), instant(rs, "started_at"),
+            instant(rs, "ended_at"), rs.getString("failure_code"), heard(rs.getString("heard")));
+
     private final NamedParameterJdbcTemplate jdbc;
 
     public FilmStore(NamedParameterJdbcTemplate jdbc) {
@@ -231,7 +237,8 @@ public class FilmStore {
                 jdbc.query("SELECT * FROM film_scene WHERE film_id = :film ORDER BY position", of, SCENES),
                 jdbc.query("SELECT * FROM film_line WHERE film_id = :film ORDER BY position", of, LINES),
                 jdbc.query("SELECT * FROM film_take WHERE film_id = :film ORDER BY created_at, try_number", of,
-                        TAKES));
+                        TAKES),
+                jdbc.query("SELECT * FROM film_line_hearing WHERE film_id = :film", of, HEARINGS));
     }
 
     /** The owner's films outside the Trash, newest first, with all they hold, in one query for each table. */
@@ -654,12 +661,16 @@ public class FilmStore {
 
     /**
      * The films the server still has something to do with, the longest unswept first, marked as swept at
-     * {@code now}. {@code updated_at} stays, so {@link #rest} still knows whether a press came in between.
+     * {@code now}: those that move, and one at rest or in the Trash while a line of it is heard. {@code updated_at}
+     * stays, so {@link #rest} still knows whether a press came in between.
      */
     public List<UUID> findMoving(int limit, Instant now) {
         return jdbc.queryForList("""
                 UPDATE film SET swept_at = :now WHERE id IN (
-                    SELECT id FROM film WHERE moving ORDER BY swept_at NULLS FIRST, created_at LIMIT :limit)
+                    SELECT id FROM film
+                    WHERE id IN (SELECT id FROM film WHERE moving
+                                 UNION SELECT film_id FROM film_line_hearing WHERE ended_at IS NULL)
+                    ORDER BY swept_at NULLS FIRST, created_at LIMIT :limit)
                 RETURNING id""",
                 params("limit", limit).addValue("now", Timestamp.from(now)), UUID.class);
     }
@@ -799,13 +810,16 @@ public class FilmStore {
     }
 
     /**
-     * The owner's films that may be waiting for {@code runId}: a try holds it, or a try was taken and its run not
-     * stored yet.
+     * The owner's films that may be waiting for {@code runId}: a try or the hearing of a line holds it, or one was
+     * taken and its run not stored yet.
      */
     public List<UUID> findAwaiting(UUID ownerId, UUID runId) {
         return jdbc.queryForList("""
-                SELECT DISTINCT f.id FROM film_take t JOIN film f ON f.id = t.film_id
-                WHERE f.owner_id = :owner AND t.finished_at IS NULL AND (t.run_id = :run OR t.run_id IS NULL)""",
+                SELECT f.id FROM film_take t JOIN film f ON f.id = t.film_id
+                WHERE f.owner_id = :owner AND t.finished_at IS NULL AND (t.run_id = :run OR t.run_id IS NULL)
+                UNION
+                SELECT f.id FROM film_line_hearing h JOIN film f ON f.id = h.film_id
+                WHERE f.owner_id = :owner AND h.ended_at IS NULL AND (h.run_id = :run OR h.run_id IS NULL)""",
                 params("owner", ownerId).addValue("run", runId), UUID.class);
     }
 
@@ -1004,6 +1018,15 @@ public class FilmStore {
 
     private static FilmTake.With with(String json) {
         return json == null ? null : JSON.readValue(json, FilmTake.With.class);
+    }
+
+    /** Words that cannot be read are as good as none heard: they must not keep the film from being read. */
+    private static List<LineHearing.Word> heard(String json) {
+        try {
+            return json == null ? null : Arrays.asList(JSON.readValue(json, LineHearing.Word[].class));
+        } catch (JacksonException unreadable) {
+            return null;
+        }
     }
 
     private static MapSqlParameterSource params(String name, Object value) {

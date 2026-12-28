@@ -131,8 +131,17 @@ public record Film(UUID id, UUID ownerId, String title, Input input, String styl
     public record Line(UUID id, UUID sceneId, int position, UUID speakerId, String words, String manner) {
     }
 
-    /** A film with everything stored for it, each list in the order of the script and the tries oldest first. */
+    /**
+     * A film with everything stored for it, each list in the order of the script and the tries oldest first.
+     *
+     * @param hearings what was heard in the sounds of the lines; empty in a list of films, which tells nothing of it
+     */
     public record Content(Film film, List<Cast> characters, List<Place> places, List<Scene> scenes, List<Line> lines,
-            List<FilmTake> takes) {
+            List<FilmTake> takes, List<LineHearing> hearings) {
+
+        public Content(Film film, List<Cast> characters, List<Place> places, List<Scene> scenes, List<Line> lines,
+                List<FilmTake> takes) {
+            this(film, characters, places, scenes, lines, takes, List.of());
+        }
     }
 }

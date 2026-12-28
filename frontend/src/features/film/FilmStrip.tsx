@@ -27,6 +27,13 @@ function stateKey(film: Film, scene: FilmScene) {
   return scene.lines.some((line) => line.sound.state === 'FAILED') ? 'lineFailed' : undefined;
 }
 
+/** A line that may be read wrong is named only where nothing more urgent is. */
+function shownState(film: Film, scene: FilmScene) {
+  const state = stateKey(film, scene);
+  const doubtful = scene.lines.some((line) => line.check === 'BAD');
+  return doubtful && (state === undefined || state === 'shot') ? 'listenAgain' : state;
+}
+
 const FAILED_STATES: ReadonlySet<string> = new Set([
   'againFailed',
   'tryFailed',
@@ -47,7 +54,7 @@ export function FilmStrip({ film, selected, onPick, onExpired }: FilmStripProps)
   return (
     <ol className="film-strip" aria-label={t('film.strip.label')}>
       {film.scenes.map((scene, index) => {
-        const state = stateKey(film, scene);
+        const state = shownState(film, scene);
         return (
           <li key={scene.id}>
             <button type="button" aria-pressed={selected === index} onClick={() => onPick(index)}>

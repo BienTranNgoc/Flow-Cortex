@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 import com.flowcortex.film.domain.FilmSituation;
 import com.flowcortex.film.domain.FilmTake;
 import com.flowcortex.film.domain.Films;
+import com.flowcortex.film.domain.LineCheck;
 import com.flowcortex.film.domain.SceneTakes;
 import com.flowcortex.film.domain.Voice;
 import com.flowcortex.media.api.AssetFileLink;
@@ -37,7 +38,8 @@ class FilmViewsTest {
     private final FilmPrices prices = mock(FilmPrices.class);
     private final SystemRuns runs = mock(SystemRuns.class);
     private final FilmProperties properties = new FilmProperties(true, "nano-banana-2-lite", "clip", "720p",
-            "voice", List.of(new Voice("v1", "a girl", "female"), new Voice("v2", "a man", "male")), 3, 4, 2, 2, 20);
+            "voice", List.of(new Voice("v1", "a girl", "female"), new Voice("v2", "a man", "male")), 3, 4, 2, 2, 20,
+            true);
     private final FilmMusic music = FilmMusicTest.set(FilmMusicTest.entry("sad-a", "sad"));
     private final FilmViews views = new FilmViews(files, prices, runs, properties, music,
             Clock.fixed(Films.NOW, ZoneOffset.UTC));
@@ -82,6 +84,41 @@ class FilmViewsTest {
         assertThat(view.failureCode()).isNull();
         assertThat(view.voices()).containsExactly(new FilmView.Voice("v1", "female"),
                 new FilmView.Voice("v2", "male"));
+    }
+
+    private List<LineCheck.State> checks() {
+        return views.of(film.content()).scenes().stream()
+                .flatMap(scene -> scene.lines().stream())
+                .map(FilmView.Line::check)
+                .toList();
+    }
+
+    @Test
+    void eachLineTellsWhatWasHeardInItsSoundAndNothingElseOfTheFilmChanges() {
+        signs();
+        film.storyboard();
+        FilmView before = views.of(film.content());
+        film.heardAs(film.line, "");
+        film.heardAs(film.told, "trời tối");
+
+        FilmView view = views.of(film.content());
+
+        assertThat(checks()).containsExactly(LineCheck.State.UNKNOWN, LineCheck.State.GOOD);
+        assertThat(view.status()).isEqualTo(before.status());
+        assertThat(view.offers()).isEqualTo(before.offers());
+        assertThat(view.progress()).isEqualTo(before.progress());
+        assertThat(view.spentCredits()).isEqualTo(before.spentCredits());
+
+        film.wished(FilmTake.Kind.LINE, film.told.id());
+        assertThat(checks()).containsExactly(LineCheck.State.UNKNOWN, null);
+    }
+
+    @Test
+    void theLinesOfAFilmFinishedBeforeTheyWereHeardTellNothing() {
+        signs();
+        film.finished();
+
+        assertThat(checks()).containsExactly(null, null);
     }
 
     @Test

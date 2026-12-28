@@ -90,6 +90,20 @@ class FilmSamplesTest {
     }
 
     @Test
+    void aSampleTellsNothingOfWhatWasHeardInItsLines() {
+        Films film = finished();
+        when(store.readSample(film.id))
+                .thenAnswer(call -> Optional.of(new FilmStore.Sample("Marked", film.content())));
+        FilmSamples.Sample before = samples.get(film.id);
+
+        film.heardAs(film.line, "nghe nhầm rồi");
+
+        assertThat(samples.get(film.id)).isEqualTo(before);
+        assertThat(Stream.of(FilmSamples.Line.class.getRecordComponents()).map(RecordComponent::getName))
+                .containsExactly("speaker", "words");
+    }
+
+    @Test
     void aSampleShowsItsCastAndPlacesAsTheyArePlayedAndNoLookOnlyTried() {
         Films film = finished();
         FilmViews views = mock(FilmViews.class);

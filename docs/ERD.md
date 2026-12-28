@@ -1472,6 +1472,8 @@ erDiagram
   film_scene ||--o{ film_line : "lời thoại"
   film_character |o--o{ film_line : "người nói"
   film ||--o{ film_take : "lần làm"
+  film ||--o{ film_line_hearing : "nghe lại lời"
+  film_take ||--o| film_line_hearing : "tiếng được nghe"
   film ||--o{ film_reference : "ảnh tham khảo"
   film_reference |o--o{ film_character : "vẽ theo"
   film_reference |o--o{ film_place : "vẽ theo"
@@ -1529,6 +1531,15 @@ erDiagram
     jsonb asked "lần sau phải làm với gì, khi người dùng đổi"
     int chosen_over "chủ phim chọn lần này khi đã có tới số thứ tự đó"
   }
+  film_line_hearing {
+    uuid take_id PK "FK film_take: lần đọc đã tạo ra tiếng này"
+    uuid film_id FK
+    uuid run_id "không có khóa ngoại"
+    timestamptz started_at
+    timestamptz ended_at "NULL khi còn đang nghe"
+    varchar failure_code
+    jsonb heard "các từ nghe được kèm thời điểm"
+  }
 ```
 
 `V2026.12.28.100` thêm `turn_since`, `turn_asked_at` và `again`. `V2026.12.28.200` thêm `made_with` và `asked`, và điền `made_with` cho các lần đọc lời thoại đã có. Dòng của lời thoại, nhân vật và cảnh không bị sửa khi làm lại: chúng giữ mô tả đầu tiên, còn giá trị đang dùng nằm trên lần làm. `made_with` của một hình còn giữ thay đổi đã xin cho mọi cảnh (`all`) và id các lần làm của nhân vật, bối cảnh mà hình được vẽ từ đó (`sources`). `V2026.12.28.300` thêm `turn_lane`: phim đã quay một phần có thể chờ vẽ lại hình, nên hàng chờ được ghi cùng lúc bắt đầu chờ thay vì suy từ việc phim đã quay hay chưa.
@@ -1546,6 +1557,8 @@ Phần hoàn thiện theo `film.recipe_version`: 2 có bốn loại `item_kind` 
 `V2026.12.28.900` thêm `film.own_music` và `own_music_gone`. Phim có `own_music` không bao giờ được gán `music_track`. File mất thì chỉ `own_music_gone` đổi; mã bản sao được giữ để xóa vĩnh viễn phim còn trả bản sao về dạng tự hết hạn.
 
 `V2026.12.28.910` thêm `film_take.chosen_over`, chỉ có trên lần quay được chủ phim chọn: số thứ tự lớn nhất đã được yêu cầu tới lúc chọn. Clip đang dùng là lần xong có số lớn nhất trên số đó, không có thì là lần được chọn; chưa chọn gì thì là lần xong mới nhất, như mọi phim đã lưu trước. Không gì được ghi khi một clip quay xong. `made_with` của một clip giữ chỉ dẫn (`note`) và id lần vẽ hình mà nó mở từ đó (`sources`); clip làm trước đó không có `sources` và được coi là mở từ hình mới nhất của cảnh. Một hình vẽ thử sau khi quay là lần vẽ của hình cảnh có `made_with.preview` là `true`, thay đổi ở `note` và các hình nó được vẽ từ đó ở `sources`; nó không bao giờ là hình đang dùng của cảnh. Các lần làm khác không có khóa `preview`. Không thêm migration.
+
+`V2026.12.28.930` thêm `film_line_hearing`: mỗi tiếng đọc có nhiều nhất một dòng, vì tiếng không bao giờ đổi. Dòng đã có `ended_at` không được ghi lại. Có `heard` là đã nghe được (danh sách rỗng là không nghe thấy từ nào), có `failure_code` là chưa kiểm tra được. Kết luận đủ hay thiếu lời không được lưu: nó được tính lại mỗi lần đọc phim. Bảng này không phải một loại `film_take`, để không quy tắc nào của phim chờ nó.
 
 `owner_id` và `run_id` không có khóa ngoại sang module khác; các bảng con xóa theo `film`. Người kể chuyện không phải nhân vật: dòng thoại của người kể có `speaker_id` rỗng. `film_take` là một lần làm một mục (nhân vật, bối cảnh, ảnh cảnh, lời thoại, clip, bản dựng); mỗi mục có nhiều nhất một lần đang mở và mỗi số thứ tự chỉ một lần.
 
