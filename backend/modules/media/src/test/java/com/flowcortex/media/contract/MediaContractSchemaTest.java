@@ -570,7 +570,8 @@ class MediaContractSchemaTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = MediaCapability.class, names = {"SEPARATE_AUDIO", "TRANSCRIBE", "COMPOSE_SALES_DUB"})
+    @EnumSource(value = MediaCapability.class,
+            names = {"SEPARATE_AUDIO", "TRANSCRIBE", "COMPOSE_SALES_DUB", "HEAR_SPEECH"})
     void audioLaneCapabilitiesConformToTheJobSchema(MediaCapability capability) {
         MediaJob source = job();
         MediaJob audio = new MediaJob(source.schemaVersion(), source.jobId(), source.runId(),

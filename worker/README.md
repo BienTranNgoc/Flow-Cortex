@@ -5,14 +5,15 @@ One Python codebase serves two isolated runtimes:
 - the media worker consumes the queue `MEDIA_QUEUE` names — `media.jobs` (the default),
   `media.render.jobs` (`render_video`, `compose_dub`, `still`, `flip`, `grade_match`,
   `concat_video`, `caption_burn`; compose service `render-worker`), `media.audio.jobs`
-  (`separate_audio`, `transcribe`, `compose_sales_dub`, compose service `audio-worker`),
+  (`separate_audio`, `transcribe`, `compose_sales_dub`, `hear_speech`, compose service
+  `audio-worker`),
   `media.fetch.jobs` (`fetch_video`, compose
   service `fetch-worker`) or `media.overlay.jobs` (`clean_overlay`, `derive`, `reframe`, compose
   service `overlay-worker`) — reads assets, runs FFmpeg/FFprobe
   capabilities and publishes through exchange `media`. It runs the capabilities
   `WORKER_CAPABILITIES` lists, comma-separated (empty = every capability except the opt-in
-  `preview_video`, `clean_overlay`, `transcribe` and `compose_sales_dub`, which need a dedicated
-  image and run only when named). An
+  `preview_video`, `clean_overlay`, `transcribe`, `compose_sales_dub` and `hear_speech`, which need
+  a dedicated image and run only when named). An
   unknown queue or capability name, or a listed handler that fails to import, exits non-zero
   before it connects; a job for a capability the worker does not run is a permanent
   `contract_violation`;
@@ -25,14 +26,30 @@ Message shapes live in `../contracts/*.schema.json`.
 
 **Audio lane** — `audio-worker` builds the `audio-runtime` Dockerfile target (the default `docker
 build` target; `media-runtime` and `provider-runtime` are unchanged) on `media.audio.jobs` and
-runs `separate_audio`, `transcribe` (Chinese speech as timed segments) and `compose_sales_dub` (the
-dubbed video with subtitles). The image bakes torch (CPU), demucs `htdemucs`, the speaker and VAD
+runs `separate_audio`, `transcribe` (Chinese speech as timed segments), `compose_sales_dub` (the
+dubbed video with subtitles) and `hear_speech` (below). The image bakes torch (CPU), demucs `htdemucs`, the speaker and VAD
 models, the beat model and faster-whisper `small`, each verified against a pinned sha256, so the
 engines need no network at run time. Engines (`engines/separate.py`, `speakers.py`, `beats.py`) and
 the speech recogniser (`speech.py`) run as child processes of the handler, so an out-of-memory kill or crash fails one job, not the worker. Licence texts for the
 bundled models and libraries are under `/app/licenses` (`worker/docker/AUDIO-LICENSES.md`,
 `speakers-NOTICE.txt`). Pool size: `MEDIA_AUDIO_WORKERS`; longest runs:
-`FLOWCORTEX_MEDIA_MAX_RUNTIME_SEPARATE_AUDIO`, `_TRANSCRIBE` and `_COMPOSE_SALES_DUB`.
+`FLOWCORTEX_MEDIA_MAX_RUNTIME_SEPARATE_AUDIO`, `_TRANSCRIBE`, `_COMPOSE_SALES_DUB` and
+`_HEAR_SPEECH`.
+
+**Hearing a line** — `hear_speech` takes one input `audio` (at most 60 s) and the param `language`
+(`vi` or `en`, nothing else) and answers
+`{"words": [{"word": "chào", "startMs": 400, "endMs": 850}]}`, with no file. Nothing heard is a
+success with an empty list. The recogniser runs with its voice-activity filter and is never told
+what the sound should say; no heard word is logged or put in an error message. A crash of the
+recogniser is retried; a sound that cannot be decoded (`input_rejected`) or is too long
+(`duration_exceeded`, checked before the model runs) is not. It is free, also for a member
+without credits, and only runs the server makes use it: the backend refuses a member's workflow
+that names it. Only `audio-worker` has it in `WORKER_CAPABILITIES`. **Deploy the audio worker (image and `WORKER_CAPABILITIES` together) before
+the backend**: an older worker answers its jobs with `contract_violation`, and an older image does
+not start when the variable names a capability it does not know.
+
+`eval/hear_speech_eval.py` measures it on a folder of sounds with their written lines; the usage is
+at the top of the script. It runs inside the audio image and needs no network.
 
 **Render lane** — `render-worker` runs the `media-runtime` image on `media.render.jobs` and accepts
 `render_video`, `compose_dub`, `still`, `flip`, `grade_match`, `concat_video` and `caption_burn`:

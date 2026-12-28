@@ -158,6 +158,12 @@ class StepTypesViewTest {
     }
 
     @Test
+    void aTypeOnlyTheServerUsesIsNotListed() {
+        assertThat(shippedEntries()).extracting(StepTypesView.Entry::type).contains("transcribe")
+                .doesNotContain("timeline_audio", "hear_speech");
+    }
+
+    @Test
     void remoteAndIngestStepsAreFileSourcesAndInlineStepsAreNot() {
         StepExecutorRegistry withInline = new StepExecutorRegistry(List.of(
                 new EchoStepExecutor(), executorOf("tts"), executorOf("image.gen"),

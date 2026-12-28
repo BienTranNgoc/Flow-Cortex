@@ -5,6 +5,7 @@ import com.flowcortex.credit.api.InsufficientCreditsException;
 import com.flowcortex.llm.api.ModelCatalog;
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.UnprocessableEntityException;
+import com.flowcortex.workflow.api.FilmWorkflow;
 import com.flowcortex.workflow.api.RunStartGuard;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -75,6 +76,10 @@ class CreditRunStartGuard implements RunStartGuard {
         }
         if (!remainingTypes.isEmpty()) {
             totalRequired = Math.addExact(totalRequired, creditAccounts.estimate(remainingTypes));
+        }
+        if (totalRequired == 0 && FilmWorkflow.ID.equals(workflowId)) {
+            // The server's own free work on a film, such as hearing a line that took the last credits.
+            return;
         }
         long balance = creditAccounts.balance(ownerId);
         if (balance <= 0 || (balance < totalRequired && !context.acknowledgeCost())) {

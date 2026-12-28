@@ -948,6 +948,26 @@ class WorkflowServiceImplTest {
     }
 
     @Test
+    void aMemberCannotSaveTheFreeHearingStepOnlyTheServerUses() {
+        List<NewWorkflowStep> steps = List.of(
+                new NewWorkflowStep("sound", "extract_audio", null),
+                new NewWorkflowStep("hear", "hear_speech", null, "{\"language\":\"vi\",\"outputInputs\":["
+                        + "{\"stepOrder\":1,\"outputName\":\"source-audio.wav\",\"inputKey\":\"audio\"}]}"));
+
+        assertThatThrownBy(() -> service.createWorkflow(UUID.randomUUID(), "Free", false, steps))
+                .isInstanceOfSatisfying(ConstraintViolationException.class, e -> assertThat(e.getConstraintViolations())
+                        .singleElement().satisfies(violation -> {
+                            assertThat(violation.getPropertyPath()).hasToString("steps[1].type");
+                            assertThat(violation.getMessage()).startsWith("unknown capability 'hear_speech'; allowed: ");
+                        }));
+        assertThatThrownBy(() -> service.createDraft(UUID.randomUUID(), "Free", steps))
+                .isInstanceOf(ConstraintViolationException.class);
+
+        verify(workflowRepository, never()).save(any());
+        verify(workflowStepRepository, never()).saveAll(any());
+    }
+
+    @Test
     void createWorkflowAcceptsConsecutiveMediaStepsWhenTheFirstStepIsRemote() {
         when(workflowRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(workflowStepRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));

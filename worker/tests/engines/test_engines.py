@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import difflib
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
+import unicodedata
 import uuid
 from pathlib import Path
 from typing import Any
@@ -24,7 +26,7 @@ from flowcortex_worker.audio.speaker_turns import turns
 from flowcortex_worker.audio.windows import window_plan
 from flowcortex_worker.contracts.media_job import MediaJob
 from flowcortex_worker.errors import PermanentError
-from flowcortex_worker.handlers import align, compose_sales_dub, transcribe
+from flowcortex_worker.handlers import align, compose_sales_dub, hear_speech, transcribe
 from flowcortex_worker.runtime import ProcessRunner
 
 pytestmark = pytest.mark.engines
@@ -268,6 +270,82 @@ def test_the_five_line_voice_file_is_split_where_the_lines_are_spoken(tmp_path: 
     for span, (start, end), next_start in zip(spans, expected, next_starts, strict=True):
         assert abs(span.start_ms - start * 1000) <= 300
         assert end * 1000 - 300 <= span.end_ms <= next_start * 1000
+
+
+def plain_letters(text: str) -> str:
+    letters = unicodedata.normalize("NFD", text.lower()).replace("đ", "d")
+    return re.sub(r"[^a-z0-9]", "", letters)
+
+
+def test_the_five_vietnamese_lines_are_heard_with_their_times(tmp_path: Path) -> None:
+    voice = Path(shutil.copy(FIXTURES / "batch-Kore.wav", tmp_path / "voice.wav"))
+    lines = json.loads((FIXTURES / "batch-Kore.lines.json").read_text(encoding="utf-8"))
+    length_ms = soundfile.info(str(voice)).duration * 1000
+
+    outcome = hear_speech.handle(
+        sales_job("hear_speech", language="vi"), {"audio": voice}, ProcessRunner()
+    )
+
+    words = outcome.data["words"]
+    # A small model mixes up tones and a syllable here and there, so accents are left out and the
+    # bound is the one the Chinese lines above keep.
+    said, heard = plain_letters(" ".join(lines)), plain_letters(" ".join(w["word"] for w in words))
+    assert difflib.SequenceMatcher(None, heard, said, autojunk=False).ratio() >= 0.6
+    starts = [w["startMs"] for w in words]
+    assert starts == sorted(starts)
+    assert all(0 <= w["startMs"] <= w["endMs"] <= length_ms + 100 for w in words)
+    # The voice-activity filter keeps up to 0.4 s around speech, so a first word may start early;
+    # one second is less than the shortest pause between two of the lines.
+    spans = align.match(
+        [align.Word(w["startMs"] / 1000, w["endMs"] / 1000, w["word"]) for w in words], lines
+    )
+    for span, start in zip(spans, (0, 8420, 12220, 16300, 20980), strict=True):
+        assert span is not None
+        assert abs(span.start_ms - start) <= 1000
+
+
+def test_an_english_line_is_heard(tmp_path: Path) -> None:
+    voice, text = DIALOGUE[1]
+    flite_line(voice, text, tmp_path / "line.wav")
+
+    outcome = hear_speech.handle(
+        sales_job("hear_speech", language="en"), {"audio": tmp_path / "line.wav"}, ProcessRunner()
+    )
+
+    heard = plain_letters(" ".join(w["word"] for w in outcome.data["words"]))
+    assert difflib.SequenceMatcher(None, heard, plain_letters(text)).ratio() >= 0.6
+
+
+def test_silence_is_heard_as_no_words(tmp_path: Path) -> None:
+    silence = speech_track("anullsrc=r=16000:cl=mono:d=3", tmp_path / "line.wav", "-f", "lavfi")
+
+    outcome = hear_speech.handle(
+        sales_job("hear_speech", language="vi"), {"audio": silence}, ProcessRunner()
+    )
+
+    assert outcome.data == {"words": []}
+
+
+def test_the_hearing_evaluation_measures_the_five_lines(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    done = subprocess.run(
+        [
+            *(sys.executable, "eval/hear_speech_eval.py", str(FIXTURES)),
+            *("--lines", str(FIXTURES / "batch-Kore.eval.json")),
+        ],
+        cwd=WORKER_ROOT,
+        capture_output=True,
+        encoding="utf-8",
+        env=os.environ | {"PYTHONIOENCODING": "utf-8"},
+        timeout=600,
+    )
+
+    # The numbers belong in the log of the run; how good they are is not judged here.
+    with capsys.disabled():
+        print(f"\n{done.stdout}{done.stderr}")
+    assert done.returncode == 0
+    assert "sum: lines=5 " in done.stdout
 
 
 def test_the_image_burns_the_label_and_the_vietnamese_subtitles(tmp_path: Path) -> None:

@@ -88,6 +88,7 @@ def test_the_capabilities_that_need_a_dedicated_image_are_opt_in() -> None:
         "preview_video",
         "clean_overlay",
         "transcribe",
+        "hear_speech",
         "compose_sales_dub",
     }
     assert set(registry.HANDLER_MODULES) >= registry.OPT_IN_CAPABILITIES
@@ -164,11 +165,11 @@ def test_an_audio_only_worker_loads_just_its_handler() -> None:
     assert set(handlers) == {"separate_audio"}
 
 
-def test_the_audio_worker_loads_its_three_capabilities_without_the_speech_libraries() -> None:
+def test_the_audio_worker_loads_its_four_capabilities_without_the_speech_libraries() -> None:
     check = (
         "import sys\n"
         "from flowcortex_worker.handlers import registry\n"
-        "wanted = frozenset({'separate_audio', 'transcribe', 'compose_sales_dub'})\n"
+        "wanted = frozenset({'separate_audio', 'transcribe', 'hear_speech', 'compose_sales_dub'})\n"
         "assert set(registry.load_handlers(wanted)) == wanted\n"
         "heavy = [m for m in ('numpy', 'torch', 'faster_whisper', 'ctranslate2')"
         " if m in sys.modules]\n"

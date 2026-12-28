@@ -40,7 +40,13 @@ public class StepTypesView {
     static final Set<String> PIN_REQUIRED_TYPES = Set.of(ImageGenStepExecutor.TYPE);
 
     /** Step types only server-made runs use: the engine runs them, the builder's list does not offer them. */
-    static final Set<String> SYSTEM_ONLY = Set.of("timeline_audio");
+    static final Set<String> SYSTEM_ONLY = Set.of("timeline_audio", "hear_speech");
+
+    /**
+     * The system-only types that a workflow definition may not name at all. They are free, so a member who could save
+     * one would get computing for nothing.
+     */
+    static final Set<String> NEVER_SAVED = Set.of("hear_speech");
 
     /**
      * One step type. {@code prices} is {@code null} while credits are switched off; {@code models} and {@code tiers}

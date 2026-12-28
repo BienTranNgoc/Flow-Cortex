@@ -208,7 +208,11 @@ class RateCardPricingIT extends AbstractPostgresBootTest {
         UUID runId = UUID.randomUUID();
         jdbc.update("INSERT INTO credit_wallet (user_id, balance) VALUES (?, 30)", userId);
 
-        assertThat(creditAccounts.debitForStep(userId, runId, UUID.randomUUID(), (short) 1, "APPROVAL_CHECKPOINT")).isTrue();
+        for (String free : List.of("APPROVAL_CHECKPOINT", "hear_speech")) {
+            assertThat(creditAccounts.estimate(List.of(free))).as(free).isZero();
+            assertThat(creditAccounts.debitForStep(userId, runId, UUID.randomUUID(), (short) 1, free)).as(free)
+                    .isTrue();
+        }
 
         assertThat(jdbc.queryForObject("SELECT count(*) FROM credit_ledger WHERE run_id = ?", Long.class, runId))
                 .isZero();

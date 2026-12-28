@@ -271,6 +271,7 @@ def test_compose_dub_capability_validates() -> None:
         "clean_overlay",
         "transcribe",
         "compose_sales_dub",
+        "hear_speech",
     ],
 )
 def test_later_capabilities_validate(capability: str) -> None:

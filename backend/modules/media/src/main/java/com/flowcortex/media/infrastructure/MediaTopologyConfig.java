@@ -96,7 +96,7 @@ class MediaTopologyConfig {
      * sales dub is an encode too, but it needs the speech model only the audio image carries.
      */
     private static final Set<MediaCapability> AUDIO_LANE = EnumSet.of(MediaCapability.SEPARATE_AUDIO,
-            MediaCapability.TRANSCRIBE, MediaCapability.COMPOSE_SALES_DUB);
+            MediaCapability.TRANSCRIBE, MediaCapability.COMPOSE_SALES_DUB, MediaCapability.HEAR_SPEECH);
     /** The one lane whose worker may reach the internet, so no other capability shares it. */
     private static final Set<MediaCapability> FETCH_LANE = EnumSet.of(MediaCapability.FETCH_VIDEO);
     /**

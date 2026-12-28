@@ -20,6 +20,7 @@ import com.flowcortex.llm.api.ModelCatalog;
 import com.flowcortex.llm.api.ModelResolution;
 import com.flowcortex.llm.api.ModelResolveRequest;
 import com.flowcortex.shared.web.UnprocessableEntityException;
+import com.flowcortex.workflow.api.FilmWorkflow;
 import com.flowcortex.workflow.api.RunStartGuard.StartContext;
 import com.flowcortex.workflow.api.RunStartGuard.StepDef;
 import java.time.Duration;
@@ -80,6 +81,24 @@ class CreditRunStartGuardTest {
         verify(credits).requirePriced(any());
         verify(credits).enabled();
         verifyNoMoreInteractions(credits, catalog);
+    }
+
+    @Test
+    void aRunOfAFilmThatCostsNothingStartsWithoutCreditsAndNoOtherRunDoes() {
+        when(credits.enabled()).thenReturn(true);
+        List<StepDef> steps = List.of(new StepDef(1, "echo", "echo", "{}", null));
+        StartContext context = new StartContext(false);
+
+        for (long balance : new long[] {0L, -5L}) {
+            when(credits.balance(OWNER)).thenReturn(balance);
+            assertThatCode(() -> guard.check(OWNER, FilmWorkflow.ID, steps, context)).doesNotThrowAnyException();
+            assertThatThrownBy(() -> guard.check(OWNER, WORKFLOW, steps, context))
+                    .isInstanceOf(InsufficientCreditsException.class);
+        }
+
+        when(credits.estimate(List.of("echo"))).thenReturn(1L);
+        assertThatThrownBy(() -> guard.check(OWNER, FilmWorkflow.ID, steps, context))
+                .isInstanceOf(InsufficientCreditsException.class);
     }
 
     @Test

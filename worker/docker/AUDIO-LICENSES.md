@@ -1,7 +1,7 @@
 # Audio worker image: third-party components
 
 The `audio-runtime` image of `worker/Dockerfile` runs the `separate_audio`, `speakers` and `beats`
-engines and the speech recogniser of `transcribe` and `compose_sales_dub`. This file is copied into the image at `/app/licenses/`. Each package ships its own licence
+engines and the speech recogniser of `transcribe`, `compose_sales_dub` and `hear_speech`. This file is copied into the image at `/app/licenses/`. Each package ships its own licence
 text in its `dist-info`; the models ship no text, so their licence and origin are recorded here.
 
 | Component | Version | Licence | Origin |
