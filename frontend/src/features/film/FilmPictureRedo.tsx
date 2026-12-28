@@ -69,7 +69,11 @@ export function FilmPictureRedo({ film, scene, pressing, drafts }: FilmPictureRe
             {` · ${t('film.redo.noteEmpty')}`}
             {picture.url && ` ${t('film.redo.replaces')}`}
           </p>
-          {shootBegan(film) && <p className="film-muted">{t('film.redo.usedAtShoot')}</p>}
+          {shootBegan(film) && (
+            <p className="film-muted">
+              {t(scene.cardText ? 'film.redo.usedAtJoin' : 'film.redo.usedAtShoot')}
+            </p>
+          )}
           <PaidButton
             label={t(making ? 'film.redo.redrawing' : 'film.redo.redraw')}
             of={t('film.redo.ofScene', { n: position })}

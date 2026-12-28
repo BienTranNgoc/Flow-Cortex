@@ -616,6 +616,7 @@ export interface FilmScene {
   newLooks: string[];
   lines: FilmLine[];
   lineFit?: FilmSceneLineFit;
+  cardText?: string;
 }
 
 export interface FilmProgress {

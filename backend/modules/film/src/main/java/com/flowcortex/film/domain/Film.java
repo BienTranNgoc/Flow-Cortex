@@ -122,9 +122,22 @@ public record Film(UUID id, UUID ownerId, String title, Input input, String styl
         }
     }
 
-    /** A scene; its opening picture and its clip are the items with this scene's id. */
+    /**
+     * A scene; its opening picture and its clip are the items with this scene's id. One with a {@code cardText} is a
+     * card: it shows nobody and has no clip, its picture and this text are what the film plays.
+     */
     public record Scene(UUID id, int position, UUID placeId, int seconds, String timeOfDay, String summary,
-            String picture, String motion, List<UUID> characterIds) {
+            String picture, String motion, List<UUID> characterIds, String cardText) {
+
+        /** A cast scene. */
+        public Scene(UUID id, int position, UUID placeId, int seconds, String timeOfDay, String summary,
+                String picture, String motion, List<UUID> characterIds) {
+            this(id, position, placeId, seconds, timeOfDay, summary, picture, motion, characterIds, null);
+        }
+
+        public boolean card() {
+            return cardText != null;
+        }
     }
 
     /** A spoken line; {@code position} counts through the film and the narrator's {@code speakerId} is {@code null}. */
@@ -142,6 +155,11 @@ public record Film(UUID id, UUID ownerId, String title, Input input, String styl
         public Content(Film film, List<Cast> characters, List<Place> places, List<Scene> scenes, List<Line> lines,
                 List<FilmTake> takes) {
             this(film, characters, places, scenes, lines, takes, List.of());
+        }
+
+        /** The scenes that are shot: all but the cards. */
+        public List<Scene> castScenes() {
+            return scenes.stream().filter(scene -> !scene.card()).toList();
         }
     }
 }

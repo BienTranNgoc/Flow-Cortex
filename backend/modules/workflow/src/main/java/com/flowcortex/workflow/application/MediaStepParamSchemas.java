@@ -188,6 +188,8 @@ final class MediaStepParamSchemas {
                 ParamField.choice("fit", List.of("pad", "cover")).withDefault("pad"),
                 // One number of at least 0.1 per clip, in clip order; the worker checks the list.
                 ParamField.json("clipSeconds"),
+                // {"clip", "text"} for each input that is a picture, by its number; the worker checks the list.
+                ParamField.json("cards"),
                 outputInputs());
     }
 

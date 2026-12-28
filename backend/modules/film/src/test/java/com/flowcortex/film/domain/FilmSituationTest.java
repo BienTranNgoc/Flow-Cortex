@@ -619,4 +619,114 @@ class FilmSituationTest {
         film.wished(Kind.TRACK, film.id);
         assertThat(now().next()).containsExactly(finishing(Kind.TRACK));
     }
+
+    /** Twelve scenes, the fourth of them a card, with the storyboard made and the shoot begun. */
+    private Film.Scene shootingWithACard() {
+        film.recipeVersion = 2;
+        film.storyboard();
+        film.shootAgreed = 1000L;
+        film.done(Kind.PICTURE, film.scene(5).id());
+        Film.Scene card = film.card(3, "Nửa đêm.");
+        film.done(Kind.PICTURE, card.id());
+        for (int position = 5; position <= 12; position++) {
+            film.done(Kind.PICTURE, film.scene(5).id());
+        }
+        return card;
+    }
+
+    private Film.Scene shotWithACard() {
+        Film.Scene card = shootingWithACard();
+        film.content().castScenes().forEach(scene -> film.done(Kind.CLIP, scene.id()));
+        return card;
+    }
+
+    @Test
+    void ofTwelveScenesWithOneCardElevenAreShotAndTheJoinReadsThePictureOfTheCardInItsPlace() {
+        Film.Scene card = shootingWithACard();
+
+        List<Item> clips = FilmSituation.shootItems(film.content()).stream()
+                .filter(item -> item.kind() == Kind.CLIP).toList();
+        assertThat(clips).hasSize(11).doesNotContain(clip(card));
+
+        List<Item> shots = FilmSituation.sources(film.content(), finishing(Kind.JOIN));
+        assertThat(shots).hasSize(12);
+        assertThat(shots.get(3)).isEqualTo(picture(card));
+        assertThat(shots).filteredOn(shot -> shot.kind() == Kind.CLIP).containsExactlyElementsOf(clips);
+        assertThat(FilmSituation.storyboardItems(film.content())).contains(picture(card));
+    }
+
+    @Test
+    void theFinishingStartsWithElevenClipsAndThePictureOfTheCard() {
+        shootingWithACard();
+        List<Film.Scene> cast = film.content().castScenes();
+        cast.subList(0, 10).forEach(scene -> film.done(Kind.CLIP, scene.id()));
+        assertThat(now().status()).isEqualTo(Status.SHOOTING);
+        assertThat(now().next()).containsExactly(clip(cast.getLast()));
+
+        film.done(Kind.CLIP, cast.getLast().id());
+
+        assertThat(now().status()).isEqualTo(Status.FINISHING);
+        assertThat(now().next()).containsExactly(finishing(Kind.TRACK), finishing(Kind.JOIN));
+    }
+
+    @Test
+    void nothingOfTheFinishingStartsWhileACardHasNoPicture() {
+        shotInFourSteps();
+        assertThat(now().next()).containsExactly(finishing(Kind.TRACK), finishing(Kind.JOIN));
+
+        film.card(3, "Nửa đêm.");
+
+        assertThat(now().next()).isEmpty();
+    }
+
+    @Test
+    void aCardBeingRedrawnHoldsTheJoinAndMakesNothingElseOutOfDate() {
+        Film.Scene card = shotWithACard();
+        film.step(Kind.TRACK);
+        film.failed(Kind.JOIN, film.id, 1, "run_timeout", true, false);
+        assertThat(FilmSituation.redoable(film.content(), picture(card), 0L, 100L)).isTrue();
+        assertThat(FilmSituation.redoable(film.content(), picture(film.first), 0L, 100L)).isFalse();
+
+        film.wished(Kind.PICTURE, card.id());
+        film.wished(Kind.JOIN, film.id);
+        assertThat(now().next()).containsExactly(picture(card));
+        FilmTake drawing = film.take(Kind.PICTURE, card.id(), 2, FilmTake.Status.RUNNING, null, null);
+        assertThat(now().next()).isEmpty();
+        assertThat(now().offers()).isEmpty();
+
+        film.takes.remove(drawing);
+        FilmTake redrawn = film.take(Kind.PICTURE, card.id(), 2, FilmTake.Status.SUCCEEDED, 40L, null);
+        assertThat(now().next()).containsExactly(finishing(Kind.JOIN));
+        assertThat(FilmSituation.stale(film.content(), finishing(Kind.TRACK))).isFalse();
+        assertThat(FilmSituation.toMake(film.content(), finishing(Kind.JOIN)).sources()).hasSize(12)
+                .contains(redrawn.id());
+    }
+
+    @Test
+    void aCardIsClosedOnceTheFilmWasJoined() {
+        Film.Scene card = shotWithACard();
+        film.step(Kind.TRACK);
+        assertThat(FilmSituation.behind(film.content(), picture(card))).isFalse();
+        film.take(Kind.PLACE, film.yard.id(), 2, FilmTake.Status.SUCCEEDED, 40L, null);
+        assertThat(FilmSituation.behind(film.content(), picture(card))).as("another place in use").isTrue();
+
+        film.step(Kind.JOIN);
+        film.failed(Kind.MIX, film.id, 1, "run_timeout", true, false);
+
+        assertThat(FilmSituation.redoable(film.content(), picture(card), 0L, 100L)).isFalse();
+        assertThat(FilmSituation.behind(film.content(), picture(card))).isFalse();
+    }
+
+    @Test
+    void aFinishedFilmWithACardIsDoneAndOffersNothing() {
+        Film.Scene card = shotWithACard();
+        for (Kind step : List.of(Kind.TRACK, Kind.JOIN, Kind.MIX, Kind.CUT)) {
+            film.step(step);
+        }
+
+        assertThat(finishedNow().status()).isEqualTo(Status.DONE);
+        assertThat(finishedNow().offers()).isEmpty();
+        assertThat(FilmSituation.toBuild(film.content())).isEmpty();
+        assertThat(FilmSituation.redoable(film.content(), picture(card), 0L, 0L)).isFalse();
+    }
 }

@@ -544,6 +544,7 @@
     "aspectRatio": "Aspect ratio",
     "body": "Body",
     "bodyFromInput": "Body from input",
+    "cards": "Pictures used as text cards, and the text on each",
     "child": "Child",
     "clipSeconds": "Length of each clip (seconds)",
     "fit": "How a clip fills the frame",

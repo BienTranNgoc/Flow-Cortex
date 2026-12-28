@@ -250,13 +250,13 @@ public class FilmActions {
 
     /**
      * Shoots scenes again, all of them in one press for one price or, when one of them cannot be, none. While the film
-     * is shot for the first time only failed scenes are.
+     * is shot for the first time only failed scenes are, and a card never is.
      */
     public void reshoot(UUID ownerId, UUID filmId, List<Retake> scenes, Long agreedCredits) {
         decide(() -> {
             Film.Content content = films.get(ownerId, filmId);
             if (content.film().shootStartedAt() == null || scenes == null || scenes.isEmpty()
-                    || !scenes.stream().allMatch(asked -> asked != null && content.scenes().stream()
+                    || !scenes.stream().allMatch(asked -> asked != null && content.castScenes().stream()
                             .anyMatch(scene -> scene.id().equals(asked.sceneId())))) {
                 throw notOffered();
             }
@@ -426,15 +426,15 @@ public class FilmActions {
     }
 
     /**
-     * Tries a change on the picture of a scene of a finished film: one picture is drawn and no clip is made. It takes
-     * the place of an earlier preview once it is drawn. {@code after} is the number of tries the member saw of the
-     * picture, so that a repeated press draws nothing more.
+     * Tries a change on the picture of a cast scene of a finished film: one picture is drawn and no clip is made. It
+     * takes the place of an earlier preview once it is drawn. {@code after} is the number of tries the member saw of
+     * the picture, so that a repeated press draws nothing more.
      */
     public void preview(UUID ownerId, UUID filmId, UUID sceneId, String change, Integer after, Long agreedCredits) {
         decide(() -> {
             Film.Content content = films.get(ownerId, filmId);
             Item picture = new Item(FilmTake.Kind.PICTURE,
-                    require(content.scenes().stream().map(Film.Scene::id), sceneId));
+                    require(content.castScenes().stream().map(Film.Scene::id), sceneId));
             FilmSituation now = views.situation(content, true);
             if (!FilmSituation.finished(content)) {
                 throw notOffered();
@@ -473,7 +473,8 @@ public class FilmActions {
      * Changes how a character or place looks, or, with no {@code subjectId}, gives one change to every scene, in one
      * press for one price. The subject is drawn first, then each scene picture that shows it and has been tried.
      * {@code after} is the number of tries the member saw of the subject. Once the film is finished only a subject
-     * can be changed, and the pictures drawn are previews; between the start of the shoot and then nothing can.
+     * can be changed, and the pictures drawn are previews, none of them of a card; between the start of the shoot and
+     * then nothing can.
      */
     public void look(UUID ownerId, UUID filmId, UUID subjectId, String change, Integer after, Long agreedCredits) {
         decide(() -> {
@@ -483,6 +484,9 @@ public class FilmActions {
                 throw notOffered();
             }
             Item subject = subjectId == null ? null : subject(content, subjectId);
+            if (finished && !SceneTakes.lookable(content, subject)) {
+                throw notOffered();
+            }
             FilmSituation now = views.situation(content, true);
             if (subject != null) {
                 requireAtRest(content, subject);
@@ -493,9 +497,15 @@ public class FilmActions {
                 throw notOffered();
             }
             String typed = typedChange(change);
-            Stream<Item> tried = (subject != null ? FilmSituation.showing(content, subject)
-                    : content.scenes().stream().map(scene -> new Item(FilmTake.Kind.PICTURE, scene.id())).toList())
-                    .stream().filter(picture -> FilmSituation.newest(content, picture).isPresent());
+            List<Item> pictures;
+            if (subject == null) {
+                pictures = content.scenes().stream().map(scene -> new Item(FilmTake.Kind.PICTURE, scene.id())).toList();
+            } else {
+                pictures = finished ? SceneTakes.lookPictures(content, subject)
+                        : FilmSituation.showing(content, subject);
+            }
+            Stream<Item> tried = pictures.stream()
+                    .filter(picture -> FilmSituation.newest(content, picture).isPresent());
             List<Change> changes = new ArrayList<>();
             if (subject != null) {
                 if (typed.equalsIgnoreCase(FilmSituation.with(content, subject).note())) {

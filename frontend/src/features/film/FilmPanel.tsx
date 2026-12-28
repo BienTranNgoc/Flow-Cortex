@@ -53,6 +53,11 @@ function SceneFacts({ film, scene }: Readonly<{ film: Film; scene: FilmScene }>)
         {names.length > 0 && <span lang={lang}>{names.join(', ')}</span>}
       </p>
       <p lang={lang}>{scene.summary}</p>
+      {scene.cardText && (
+        <p>
+          {t('film.panel.cardText')} <span lang={lang}>{`“${scene.cardText}”`}</span>
+        </p>
+      )}
     </>
   );
 }
@@ -143,8 +148,9 @@ function SceneTab({
     !shootBegan(film) || scene.lines.some((line) => line.sound.retryCredits != null);
   return (
     <>
-      <h2>{t('film.strip.scene', { n: scene.position })}</h2>
+      <h2>{t(scene.cardText ? 'film.panel.card' : 'film.strip.scene', { n: scene.position })}</h2>
       <SceneFacts film={film} scene={scene} />
+      {scene.cardText && <p className="film-muted">{t('film.panel.cardHelp')}</p>}
       {wordsOpen && scene.lineFit === 'FASTER' && (
         <div className="film-note film-note--warn">
           <p>{t('film.panel.faster')}</p>

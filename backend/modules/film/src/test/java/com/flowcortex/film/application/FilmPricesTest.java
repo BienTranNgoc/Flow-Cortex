@@ -171,4 +171,21 @@ class FilmPricesTest {
         assertThat(prices.shoot(film.content(), false))
                 .isEqualTo(new FilmPrices.ShootPrice(10L, 20L));
     }
+
+    @Test
+    void aCardCostsItsPictureAndNothingOfTheShoot() {
+        when(runs.quote(any(), any())).thenReturn(new WorkflowEstimateView(5, true, List.of()));
+        film.recipeVersion = 2;
+        for (int position = 3; position <= 11; position++) {
+            film.scene(5);
+        }
+        assertThat(prices.shoot(film.content(), true)).isEqualTo(new FilmPrices.ShootPrice(55L, 20L));
+        long board = prices.remaining(film.content(), false, true);
+
+        film.card(3, "Nửa đêm.");
+
+        assertThat(film.content().scenes()).hasSize(12);
+        assertThat(prices.shoot(film.content(), true)).isEqualTo(new FilmPrices.ShootPrice(55L, 20L));
+        assertThat(prices.remaining(film.content(), false, true)).isEqualTo(board + 5);
+    }
 }

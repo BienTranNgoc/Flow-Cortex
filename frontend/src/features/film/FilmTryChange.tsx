@@ -149,12 +149,15 @@ interface FilmTryLookProps extends TryProps {
   readonly place: boolean;
 }
 
-/** Another look in a finished film: its sample picture and a preview of each scene, and no clip. */
+/**
+ * Another look in a finished film: its sample picture and a preview of each scene but the cards,
+ * and no clip.
+ */
 export function FilmTryLook({ film, entry, place, pressing, drafts }: FilmTryLookProps) {
   const { t } = useTranslation();
   const { picture, name } = entry;
   const key = `look:${entry.id}`;
-  const scenes = showing(film, entry.id);
+  const scenes = showing(film, entry.id).filter((scene) => !scene.cardText);
   const draft = drafts.values[key];
   const settled = picture.state === 'DONE' && !picture.failureCode;
   const taken = settled && !!picture.note && plain(draft) === picture.note;

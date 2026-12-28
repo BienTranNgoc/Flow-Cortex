@@ -433,4 +433,39 @@ class SceneTakesTest {
         assertThat(with.toString()).doesNotContain("spoken", "my direction", "for all");
         assertThat(Films.tried("a red coat").toString()).doesNotContain("red");
     }
+
+    @Test
+    void aFilmWithACardThatStoppedAtItsMixHasEverySceneShot() {
+        film.recipeVersion = 2;
+        film.storyboard();
+        film.done(Kind.PICTURE, film.card(3, "Nửa đêm.").id());
+        film.done(Kind.PICTURE, film.scene(5).id());
+        film.shootAgreed = 1000L;
+        film.content().castScenes().forEach(scene -> film.done(Kind.CLIP, scene.id()));
+        film.step(Kind.TRACK);
+        film.step(Kind.JOIN);
+        film.failed(Kind.MIX, film.id, 1, "run_timeout", true, false);
+
+        assertThat(SceneTakes.begun(film.content())).isTrue();
+        assertThat(SceneTakes.open(film.content(), 100L)).isTrue();
+    }
+
+    @Test
+    void aLookAfterTheShootIsTriedOnTheCastScenesAlone() {
+        captioned();
+        Film.Scene card = film.card(3, "Nửa đêm.");
+        film.done(Kind.PICTURE, card.id());
+        Item yard = new Item(Kind.PLACE, film.yard.id());
+
+        assertThat(FilmSituation.showing(film.content(), yard)).contains(picture(card));
+        assertThat(SceneTakes.lookPictures(film.content(), yard))
+                .containsExactly(picture(film.first), picture(film.second));
+
+        Film.Place other = film.place("river");
+        Item river = new Item(Kind.PLACE, other.id());
+        assertThat(SceneTakes.lookable(film.content(), river)).as("in no scene").isTrue();
+        film.card(other, 3, "Sáng hôm sau.");
+        assertThat(SceneTakes.lookable(film.content(), river)).as("in a card alone").isFalse();
+        assertThat(SceneTakes.lookable(film.content(), yard)).isTrue();
+    }
 }

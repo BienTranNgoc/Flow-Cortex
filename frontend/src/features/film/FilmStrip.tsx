@@ -7,7 +7,14 @@ import { FilmPicture } from './FilmPicture';
 
 const CLIP_STATES = { RUNNING: 'shooting', DONE: 'shot', FAILED: 'shootFailed' } as const;
 
+function boardState({ picture, lines }: FilmScene) {
+  if (picture.state === 'RUNNING') return 'drawing';
+  if (picture.state === 'FAILED') return 'drawFailed';
+  return lines.some((line) => line.sound.state === 'FAILED') ? 'lineFailed' : undefined;
+}
+
 function stateKey(film: Film, scene: FilmScene) {
+  if (scene.cardText) return boardState(scene) ?? 'card';
   if (scene.takes.length > 0) {
     if (isMaking(scene.clip)) return clipWaits(scene) ? 'waitingAgain' : 'shootingAgain';
     const tried = scene.preview?.drawing;
@@ -22,16 +29,15 @@ function stateKey(film: Film, scene: FilmScene) {
   if (scene.clip.state === 'FAILED' && !clipFailed(scene)) return 'waiting';
   if (scene.clip.state !== 'PENDING') return CLIP_STATES[scene.clip.state];
   if (film.status === 'SHOOTING') return 'waiting';
-  if (scene.picture.state === 'RUNNING') return 'drawing';
-  if (scene.picture.state === 'FAILED') return 'drawFailed';
-  return scene.lines.some((line) => line.sound.state === 'FAILED') ? 'lineFailed' : undefined;
+  return boardState(scene);
 }
 
 /** A line that may be read wrong is named only where nothing more urgent is. */
 function shownState(film: Film, scene: FilmScene) {
   const state = stateKey(film, scene);
   const doubtful = scene.lines.some((line) => line.check === 'BAD');
-  return doubtful && (state === undefined || state === 'shot') ? 'listenAgain' : state;
+  const calm = state === undefined || state === 'shot' || state === 'card';
+  return doubtful && calm ? 'listenAgain' : state;
 }
 
 const FAILED_STATES: ReadonlySet<string> = new Set([

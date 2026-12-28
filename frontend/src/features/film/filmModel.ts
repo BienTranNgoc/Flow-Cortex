@@ -51,8 +51,11 @@ export function pollInterval(film: Film): number | false {
   return filmItems(film).some(making) ? POLL_MS : false;
 }
 
+/** A card has no clip to make, so the server sends its clip as done from the start. */
 export function shootBegan(film: Film): boolean {
-  return film.scenes.some((scene) => scene.clip.state !== 'PENDING' || scene.takes.length > 0);
+  return film.scenes.some(
+    (scene) => !scene.cardText && (scene.clip.state !== 'PENDING' || scene.takes.length > 0),
+  );
 }
 
 /** Nothing was heard of the clip yet, so it waits for its turn or a machine. */

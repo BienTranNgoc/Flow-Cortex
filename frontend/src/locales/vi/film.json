@@ -222,6 +222,7 @@
     "time": "{{current}} trên {{total}}",
     "whole": "Xem cả phim",
     "board": "Bảng phân cảnh, cảnh {{n}}",
+    "boardCard": "Bảng phân cảnh, cảnh {{n}}, chữ: “{{text}}”",
     "film": "Cả phim",
     "clip": "Clip cảnh {{n}}",
     "noPicture": "Chưa có hình"
@@ -229,6 +230,7 @@
   "strip": {
     "label": "Các cảnh",
     "scene": "Cảnh {{n}}",
+    "card": "Cảnh chữ",
     "drawing": "Đang vẽ",
     "drawFailed": "Chưa vẽ được",
     "behind": "Theo bản cũ",
@@ -276,6 +278,9 @@
     "cast": "Vai và bối cảnh"
   },
   "panel": {
+    "card": "Cảnh {{n}}: cảnh chữ",
+    "cardText": "Chữ trên hình:",
+    "cardHelp": "Cảnh chữ dùng hình vẽ phóng chậm, không tốn điểm quay.",
     "lines": "Lời thoại",
     "noLines": "Cảnh này không có lời thoại.",
     "narrator": "Người dẫn chuyện",
@@ -404,6 +409,7 @@
     "wait": "Đợi làm xong mọi phần đang làm rồi mới quay được.",
     "waitShot": "Đợi làm xong phần đang sửa rồi mới bấm được.",
     "usedAtShoot": "Hình mới chỉ được dùng khi cảnh này được quay.",
+    "usedAtJoin": "Hình mới được dùng khi phim được ghép.",
     "done": {
       "sheet": "Đã vẽ lại ảnh mẫu của {{who}}.",
       "look": "Đã đổi diện mạo của {{who}} ở các cảnh.",

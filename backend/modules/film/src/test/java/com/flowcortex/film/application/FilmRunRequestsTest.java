@@ -374,4 +374,59 @@ class FilmRunRequestsTest {
     private static JsonNode config(SystemRunRequest request) {
         return JSON.readTree(request.steps().getFirst().config());
     }
+
+    private FilmTake clipOf(Film.Scene scene) {
+        return FilmSituation.newest(film.content(), new Item(FilmTake.Kind.CLIP, scene.id())).orElseThrow();
+    }
+
+    @Test
+    void theJoinOfAFilmWithoutCardsAsksForExactlyWhatItAlwaysAskedFor() {
+        film.recipeVersion = 2;
+        film.finished();
+
+        SystemRunRequest join = request(FilmTake.Kind.JOIN, film.id);
+
+        assertThat(config(join)).isEqualTo(JSON.readTree("""
+                {"runInput":[{"source":"clip_1","as":"clip_1"},{"source":"clip_2","as":"clip_2"}],"fit":"cover",
+                 "aspectRatio":"16:9","clipSeconds":[5,6],"dropAudio":true}"""));
+        assertThat(config(join).propertyNames())
+                .containsExactly("runInput", "fit", "aspectRatio", "clipSeconds", "dropAudio");
+        assertThat(join).isEqualTo(new SystemRunRequest("Đèn",
+                List.of(new SystemRunRequest.Step("join", "concat_video", join.steps().getFirst().config())), null,
+                List.of(SystemRunRequest.Source.output("clip_1", clipOf(film.first).runId(), 1, "clip.mp4"),
+                        SystemRunRequest.Source.output("clip_2", clipOf(film.second).runId(), 1, "clip.mp4"))));
+    }
+
+    @Test
+    void theJoinTakesThePictureOfACardInItsPlaceWithItsWords() {
+        film.recipeVersion = 2;
+        Film.Scene card = film.card(3, "Nửa đêm, {nước} sông dâng.");
+        FilmTake picture = film.take(FilmTake.Kind.PICTURE, card.id(), 1, FilmTake.Status.SUCCEEDED, 40L, null);
+        Film.Scene last = film.scene(7);
+        film.done(FilmTake.Kind.PICTURE, last.id());
+        film.done(FilmTake.Kind.CLIP, last.id());
+        film.finished();
+
+        SystemRunRequest join = request(FilmTake.Kind.JOIN, film.id);
+
+        assertThat(join.sources()).extracting(SystemRunRequest.Source::name)
+                .containsExactly("clip_1", "clip_2", "clip_3", "clip_4");
+        assertThat(join.sources()).extracting(SystemRunRequest.Source::runId).containsExactly(
+                clipOf(film.first).runId(), clipOf(film.second).runId(), picture.runId(), clipOf(last).runId());
+        assertThat(config(join).path("clipSeconds")).extracting(JsonNode::asInt).containsExactly(5, 6, 3, 7);
+        assertThat(config(join).path("cards")).isEqualTo(JSON.readTree("""
+                [{"clip":3,"text":"Nửa đêm, {nước} sông dâng."}]"""));
+    }
+
+    @Test
+    void thePictureOfACardIsAnEmptyPlaceWithoutItsWords() {
+        film.storyboard();
+        Film.Scene card = film.card(3, "Nửa đêm.");
+
+        SystemRunRequest drawing = request(FilmTake.Kind.PICTURE, card.id());
+
+        assertThat(drawing.sources()).extracting(SystemRunRequest.Source::name).containsExactly("place");
+        assertThat(prompt(drawing)).contains("a dark river", "No people", "No text")
+                .doesNotContain("Nửa đêm", "character sheets", "Draw these characters");
+    }
 }

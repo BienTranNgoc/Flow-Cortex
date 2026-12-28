@@ -944,4 +944,110 @@ class FilmActionsTest {
         assertCode(() -> actions.storyboard(film.owner, film.id, 0L), "FILM_ACTION_NOT_OFFERED");
         assertCode(() -> actions.shoot(film.owner, film.id, 0L), "FILM_ACTION_NOT_OFFERED");
     }
+
+    /** A finished film with a card in the yard. */
+    private Film.Scene finishedWithACard() {
+        Film.Scene card = film.card(3, "Nửa đêm.");
+        film.done(FilmTake.Kind.PICTURE, card.id());
+        finished();
+        when(prices.clip(any(), anyBoolean())).thenReturn(200L);
+        return card;
+    }
+
+    private void assertNothingStoredOrStarted() {
+        verify(store, never()).changeShot(any(), any(), any(), any(), any());
+        verify(store, never()).changeShoot(any(), anyLong(), any(), any(), any());
+        verify(store, never()).askAgain(any(), anyBoolean(), any(), any(), any());
+        verifyNoInteractions(runs, runner);
+    }
+
+    @Test
+    void aCardOfAFinishedFilmIsNeitherShotNorChangedNorDrawnAgainAndNothingIsPaid() {
+        Film.Scene card = finishedWithACard();
+        read();
+
+        for (int tries = 0; tries <= 1; tries++) {
+            int after = tries;
+            assertCode(() -> reshoot(200, new FilmActions.Retake(card.id(), after, null)),
+                    "FILM_ACTION_NOT_OFFERED");
+            assertCode(() -> reshoot(400, new FilmActions.Retake(film.first.id(), 1, null),
+                    new FilmActions.Retake(card.id(), after, null)), "FILM_ACTION_NOT_OFFERED");
+            assertCode(() -> preview(card.id(), "a red moon", after, 7L), "FILM_ACTION_NOT_OFFERED");
+        }
+        assertCode(() -> redo(card.id(), FilmActions.Redone.PICTURE, null, 1, 7L), "FILM_ACTION_NOT_OFFERED");
+
+        assertNothingStoredOrStarted();
+    }
+
+    @Test
+    void aCardIsNotShotWhileTheFilmIsShot() {
+        Film.Scene card = film.card(3, "Nửa đêm.");
+        film.storyboard();
+        film.done(FilmTake.Kind.PICTURE, card.id());
+        film.shootAgreed = 1000L;
+        film.failed(FilmTake.Kind.CLIP, film.first.id(), 1, "run_timeout", true, false);
+        when(prices.clip(any(), anyBoolean())).thenReturn(200L);
+        read();
+
+        assertCode(() -> reshoot(200, new FilmActions.Retake(card.id(), 0, null)), "FILM_ACTION_NOT_OFFERED");
+
+        assertNothingStoredOrStarted();
+    }
+
+    @Test
+    void anotherLookOfAPlaceAfterTheShootLeavesTheCardsOut() {
+        finishedWithACard();
+        read();
+        FilmTake place = result(FilmTake.Kind.PLACE, film.yard.id());
+
+        assertCode(() -> actions.look(film.owner, film.id, film.yard.id(), "snow", 1, 28L), "FILM_PRICE_CHANGED");
+        actions.look(film.owner, film.id, film.yard.id(), "snow", 1, 21L);
+
+        // Seventy were spent on the storyboard.
+        verify(store).changeShot(eq(film.id), eq(91L), eq(Films.NOW), eq(List.of(
+                new FilmStore.Wish(place.id(), FilmTake.Status.SUCCEEDED, new FilmTake.With(null, null, "snow")),
+                new FilmStore.Wish(result(FilmTake.Kind.PICTURE, film.first.id()).id(), FilmTake.Status.SUCCEEDED,
+                        Films.tried("snow")),
+                new FilmStore.Wish(result(FilmTake.Kind.PICTURE, film.second.id()).id(), FilmTake.Status.SUCCEEDED,
+                        Films.tried("snow")))), any());
+    }
+
+    /** Its new picture could reach no part of the film. */
+    @Test
+    void aPlaceThatOnlyCardsShowGetsNoOtherLookAfterTheShoot() {
+        Film.Place river = film.place("river");
+        film.done(FilmTake.Kind.PLACE, river.id());
+        film.done(FilmTake.Kind.PICTURE, film.card(river, 3, "Nửa đêm.").id());
+        finished();
+        read();
+
+        assertCode(() -> actions.look(film.owner, film.id, river.id(), "snow", 1, 7L), "FILM_ACTION_NOT_OFFERED");
+
+        assertNothingStoredOrStarted();
+    }
+
+    @Test
+    void aCardIsRedrawnForThePriceOfItsPictureWhileAStoppedShootRestsBeforeTheJoin() {
+        Film.Scene card = film.card(3, "Nửa đêm.");
+        film.recipeVersion = 2;
+        film.storyboard();
+        film.done(FilmTake.Kind.PICTURE, card.id());
+        FilmTake drawn = result(FilmTake.Kind.PICTURE, card.id());
+        film.shootAgreed = 1000L;
+        film.done(FilmTake.Kind.CLIP, film.first.id());
+        film.done(FilmTake.Kind.CLIP, film.second.id());
+        film.step(FilmTake.Kind.TRACK);
+        film.failed(FilmTake.Kind.JOIN, film.id, 1, "run_timeout", true, false);
+        when(store.changeShot(any(), any(), any(), any(), any())).thenReturn(true);
+        when(prices.remaining(any(), eq(false), anyBoolean())).thenReturn(0L);
+        read();
+
+        redo(card.id(), FilmActions.Redone.PICTURE, "a red moon", 1, 7L);
+
+        // Seventy were spent on the storyboard; the total of the shoot stays.
+        verify(store).changeShot(eq(film.id), eq(77L), eq(Films.NOW), eq(List.of(new FilmStore.Wish(drawn.id(),
+                FilmTake.Status.SUCCEEDED, new FilmTake.With(null, null, "a red moon")))), any());
+        verify(store, never()).changeShoot(any(), anyLong(), any(), any(), any());
+        verifyNoInteractions(runs);
+    }
 }

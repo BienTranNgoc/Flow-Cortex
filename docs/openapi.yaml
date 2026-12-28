@@ -19203,6 +19203,8 @@ components:
           - FITS
           - FASTER
           - CUT_WORDS
+        cardText:
+          type: string
       required:
       - characterIds
       - clip

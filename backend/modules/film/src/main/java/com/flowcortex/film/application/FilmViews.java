@@ -33,6 +33,9 @@ public class FilmViews {
     private static final Duration STILL_GOOD = Duration.ofMinutes(5);
     private static final int KEPT_LINKS = 5000;
     private static final String OWN_MUSIC = "own";
+    /** The clip of a card: there is none to make. */
+    private static final FilmView.Item NO_CLIP = new FilmView.Item(FilmSituation.ItemState.DONE, null, null, null,
+            null, 0, null, false, null);
 
     private final AssetFiles files;
     private final FilmPrices prices;
@@ -96,7 +99,7 @@ public class FilmViews {
         String failure = failure(content, now, shoot.total());
         return new FilmView(film.id(), film.title(), now.status(), failure, film.style(), film.frame(),
                 film.leftOut(), content.scenes().stream().mapToInt(Film.Scene::seconds).sum(), characters, places,
-                scenes, new FilmView.Progress(made, storyboard.size(), clipsDone, scenes.size()),
+                scenes, new FilmView.Progress(made, storyboard.size(), clipsDone, content.castScenes().size()),
                 now.storyboardPrice(), now.shootPrice(), shoot.clips(), shoot.finish(), film.ceilingCredits(),
                 FilmSituation.spent(content, false) + FilmSituation.spent(content, true),
                 now.offers().stream().map(offer -> new FilmView.Offer(offer.action(), offer.credits())).toList(),
@@ -176,12 +179,13 @@ public class FilmViews {
     }
 
     /**
-     * What another look of a character or place of a finished film costs: its picture, then a preview for each scene
-     * that shows it. {@code null} while one of them, or a clip of such a scene, is being made, or without a price.
+     * What another look of a character or place of a finished film costs: its picture, then a preview for each cast
+     * scene that shows it. {@code null} while one of them, or a clip of such a scene, is being made, for a place that
+     * only cards show, or without a price.
      */
     private Long lookPrice(Film.Content content, Item subject) {
-        List<Item> pictures = FilmSituation.showing(content, subject);
-        if (FilmSituation.changing(content, subject)
+        List<Item> pictures = SceneTakes.lookPictures(content, subject);
+        if (!SceneTakes.lookable(content, subject) || FilmSituation.changing(content, subject)
                 || pictures.stream().anyMatch(picture -> SceneTakes.changing(content, picture.id()))) {
             return null;
         }
@@ -214,15 +218,17 @@ public class FilmViews {
                 .toList();
         String name = "scene-" + scene.position();
         Item picture = new Item(FilmTake.Kind.PICTURE, scene.id());
-        boolean changeable = SceneTakes.previewable(content, now.storyboardPrice())
+        boolean changeable = !scene.card() && SceneTakes.previewable(content, now.storyboardPrice())
                 && !SceneTakes.changing(content, scene.id()) && !FilmSituation.mixed(content, picture);
         return new FilmView.Scene(scene.id(), scene.position(), scene.seconds(), scene.summary(), scene.timeOfDay(),
                 scene.placeId(), scene.characterIds(), picture(content, scene, name, now),
-                clip(content, scene.id(), name, now.shootPrice(), clipPrice, heard), takes(content, scene.id(), name),
+                scene.card() ? NO_CLIP : clip(content, scene.id(), name, now.shootPrice(), clipPrice, heard),
+                takes(content, scene.id(), name),
                 preview(content, scene.id(), name), changeable ? prices.one(content, picture, false) : null,
-                FilmSituation.finished(content)
+                !scene.card() && FilmSituation.finished(content)
                         ? SceneTakes.unseen(content, scene.id()).stream().map(FilmTake::itemId).toList() : List.of(),
-                lines, sounds.size() == spoken.size() ? LineTrack.fit(scene.seconds(), sounds) : null);
+                lines, sounds.size() == spoken.size() ? LineTrack.fit(scene.seconds(), sounds) : null,
+                scene.cardText());
     }
 
     /** The scene's picture; once the scene has a clip, that of its clip in use, which no preview changes. */

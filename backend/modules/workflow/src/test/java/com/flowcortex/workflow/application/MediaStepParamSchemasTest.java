@@ -235,6 +235,8 @@ class MediaStepParamSchemasTest {
         assertThat(field("concat_video", "fit").defaultValue()).isEqualTo("pad");
         accepts("concat_video", "{\"fit\":\"cover\",\"clipSeconds\":[4,6.5]}");
         assertThat(field("concat_video", "clipSeconds").required()).isFalse();
+        accepts("concat_video", "{\"clipSeconds\":[4,3],\"cards\":[{\"clip\":2,\"text\":\"a\"}]}");
+        assertThat(field("concat_video", "cards").required()).isFalse();
         refuses("concat_video", "{\"fit\":\"stretch\"}", "fit: NOT_IN_LIST (pad, cover)");
     }
 

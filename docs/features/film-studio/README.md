@@ -95,6 +95,18 @@ Khi phim đã xong, chủ phim xem một thay đổi trên hình của cảnh tr
 - **Thùng rác** — Xóa phim bỏ các hình vẽ thử chưa bắt đầu và giữ các hình đã vẽ. Khôi phục không tự vẽ gì.
 - **Triển khai** — Mọi máy chủ phải chạy phiên bản này trước khi bật công tắc `filmStudio`. Máy chủ cũ không đọc được phim đã có hình vẽ thử; phim chưa có thì vẫn đọc được.
 
+### Cảnh chữ
+
+Cảnh chữ là một hình vẽ phóng chậm với một dòng chữ ở giữa, không có người và không có clip. **Hiện chưa có gì tạo ra cảnh chữ:** người viết kịch bản chưa viết loại cảnh này và thành viên chưa sửa được chữ. Phần dưới đây là cách hệ thống xử lý một cảnh chữ khi đã có.
+
+- **Là gì** — Một cảnh có `film_scene.card_text` (tối đa 60 ký tự, không trống). Phim dùng clip của cảnh có người và dùng hình của cảnh chữ.
+- **Giá** — Chỉ trả cho hình, như mọi hình cảnh. Cảnh chữ không có giá clip, không quay lại, không vẽ thử, không vào hình vẽ thử của diện mạo; lệnh bấm cho nó bị từ chối (409 `FILM_ACTION_NOT_OFFERED`) và không trừ điểm. Số cảnh đã quay và tổng số cảnh phải quay chỉ tính cảnh có người. Bối cảnh chỉ có trong cảnh chữ thì không đổi diện mạo được sau khi quay, vì hình mới không vào được phim.
+- **Hình** — Vẽ từ bối cảnh, không có người, con vật hay chữ. Lời gửi mô hình ảnh không chứa chữ của cảnh.
+- **Vẽ lại** — Được trước khi phim được ghép, kể cả khi việc quay đang nghỉ, với giá một hình. Trong lúc vẽ lại, bước ghép chờ; các phần khác không thành bản cũ. Phim đã ghép thì hình đóng.
+- **Bước ghép** — `cards` của `concat_video` nêu số thứ tự đầu vào nào là hình và chữ của nó; mọi đầu vào khác vẫn là video. Hình được cắt theo khung, phóng chậm tối đa 12%, dài đúng bằng cảnh; phóng bị lỗi thì hình đứng yên. Chữ nằm trong một hộp tối, tối đa 80% chiều rộng và 3 dòng, chữ dài thì nhỏ lại. Ngoặc nhọn, gạch chéo ngược, xuống dòng và biểu tượng cảm xúc bị bỏ. Chữ mà phông không có thì bước ghép lỗi hẳn, không thử lại. Đưa nhầm video làm cảnh chữ hoặc đưa hình không khai báo cũng lỗi hẳn.
+- **Trên trang** — Dải cảnh ghi «Cảnh chữ»; thẻ Cảnh ghi chữ trên hình và nói cảnh này không tốn điểm quay; nút duy nhất là vẽ lại hình, khi được mời. Trình phát bảng phân cảnh đặt chữ lên hình.
+- **Triển khai** — Máy chủ cũ không biết `card_text`, nên sẽ quay và tính điểm một clip cho cảnh chữ. Chỉ được tạo cảnh chữ khi mọi worker và mọi máy chủ đã chạy phiên bản này; quay về phiên bản cũ chỉ được khi chưa phim nào có cảnh chữ (câu truy vấn ở đầu `V2026.12.28.950`).
+
 ### Dựng lại phim đã xong
 
 Câu thoại của phim đã xong được đọc lại, sửa lời và đổi giọng như trước khi quay. Khi có thay đổi, chủ phim bấm «Dựng lại phim» để ghép thay đổi vào phim.
@@ -175,6 +187,6 @@ Câu thoại của phim đã xong được đọc lại, sửa lời và đổi 
 
 ## Chưa có
 
-Bài nhạc trong bộ nhạc, hiệu ứng và trợ lý. Đây là các phần dự kiến. Chưa có màn hình quản trị để đánh dấu phim mẫu.
+Bài nhạc trong bộ nhạc, hiệu ứng, trợ lý và nơi tạo ra cảnh chữ. Đây là các phần dự kiến. Chưa có màn hình quản trị để đánh dấu phim mẫu.
 
 [Ca kiểm thử](testing.md)

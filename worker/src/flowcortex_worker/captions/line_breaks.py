@@ -13,7 +13,7 @@ import json
 import re
 import unicodedata
 from pathlib import Path
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 from .fonts import FONT_LIBRARY_DIR
 
@@ -27,6 +27,8 @@ class FontMetrics(TypedDict):
 
 
 class GlyphTable(TypedDict):
+    # Every code point looked up in each font; one that a font's advances lack is not in that font.
+    codepoints: NotRequired[list[int]]
     fonts: dict[str, FontMetrics]
 
 
