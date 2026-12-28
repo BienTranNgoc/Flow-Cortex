@@ -87,7 +87,7 @@ def test_separate_audio_writes_only_declared_stems_for_each_stems_value(stems: s
         assert written == _declared("separate_audio")
 
 
-@pytest.mark.parametrize("step_type", ["inspect", "detect_shots", "transcribe"])
+@pytest.mark.parametrize("step_type", ["inspect", "detect_shots", "transcribe", "hear_speech"])
 def test_an_analysis_handler_records_no_file(step_type: str) -> None:
     assert _declared(step_type) == set()
 

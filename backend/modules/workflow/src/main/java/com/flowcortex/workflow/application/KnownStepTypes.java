@@ -21,7 +21,8 @@ import java.util.TreeSet;
 import org.hibernate.validator.constraintvalidation.HibernateConstraintValidatorContext;
 
 /**
- * Every step of a new workflow names a type the engine can run. A type that consumes assets
+ * Every step of a new workflow names a type the engine can run; one of {@link StepTypesView#NEVER_SAVED} is refused as
+ * if the engine did not know it. A type that consumes assets
  * snapshotted at run start is valid only when the workflow starts with that input model, or when
  * it reads the file of an earlier remote or ingest step through {@code outputInputs} (and after an
  * ingest step it must); provider-backed remote steps resolve ordinary run/prior-step data and do not share this rule.
@@ -77,6 +78,7 @@ import org.hibernate.validator.constraintvalidation.HibernateConstraintValidator
             // than interpolated; the template itself holds only the registry's own type names.
             Set<String> allowedTypes = new TreeSet<>(definition.knownTypes());
             allowedTypes.addAll(HumanSteps.TYPES);
+            allowedTypes.removeAll(StepTypesView.NEVER_SAVED);
             String template = "unknown capability '{type}'; allowed: " + String.join(", ", allowedTypes);
             HibernateConstraintValidatorContext hibernateContext =
                     context.unwrap(HibernateConstraintValidatorContext.class);

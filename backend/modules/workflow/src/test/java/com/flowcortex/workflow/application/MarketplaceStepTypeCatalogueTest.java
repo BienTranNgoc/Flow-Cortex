@@ -20,4 +20,12 @@ class MarketplaceStepTypeCatalogueTest {
         assertThat(types).contains("llm_text", "tts");
         assertThat(types).containsAll(HumanSteps.TYPES);
     }
+
+    @Test
+    void aTypeNoWorkflowMayNameIsLeftOut() {
+        StepExecutorRegistry registry = mock(StepExecutorRegistry.class);
+        when(registry.knownTypes()).thenReturn(Set.of("tts", "hear_speech"));
+
+        assertThat(new MarketplaceStepTypeCatalogue(registry).types()).contains("tts").doesNotContain("hear_speech");
+    }
 }

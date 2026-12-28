@@ -19,17 +19,24 @@ from .engines.paths import confine
 from .runtime import ProcessRunner
 
 SAMPLE_RATE = 16000
+SAMPLE_BYTES = 4
 MODEL_DIR_ENV = "FLOWCORTEX_WHISPER_MODEL_DIR"
 DEFAULT_MODEL_DIR = "/app/models/faster-whisper-small"
 SPEECH_PAD_MS = 100
 
 
-def decode(source: Path, target: Path, processes: ProcessRunner) -> bool:
-    """Decodes the first audio stream of `source` to raw 16 kHz mono float32 at `target`."""
+def decode(
+    source: Path, target: Path, processes: ProcessRunner, *, max_seconds: int | None = None
+) -> bool:
+    """Decodes the first audio stream of `source` to raw 16 kHz mono float32 at `target`.
+
+    With `max_seconds` it stops there, so a sound of hours costs no more than one of that length.
+    """
     completed = processes.run(
         [
             "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
             "-protocol_whitelist", "file", "-i", str(source),
+            *(() if max_seconds is None else ("-t", str(max_seconds))),
             "-map", "0:a:0", "-vn", "-ac", "1", "-ar", str(SAMPLE_RATE), "-f", "f32le", str(target),
         ]
     )  # fmt: skip
@@ -44,10 +51,11 @@ def segments_command(samples: Path, output: Path, *, language: str, prompt: str)
     ]  # fmt: skip
 
 
-def words_command(samples: Path, output: Path, *, language: str) -> list[str]:
+def words_command(samples: Path, output: Path, *, language: str, vad: bool = False) -> list[str]:
+    """`vad` skips what is no speech, over which the model would otherwise invent words."""
     return [
         sys.executable, "-m", "flowcortex_worker.speech", "words",
-        "--language", language,
+        "--language", language, *(("--vad",) if vad else ()),
         "--work-dir", str(output.parent), str(samples), str(output),
     ]  # fmt: skip
 
@@ -69,6 +77,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("mode", choices=["segments", "words"])
     parser.add_argument("--language", required=True)
     parser.add_argument("--prompt")
+    parser.add_argument("--vad", action="store_true", help="words mode: skip what is no speech")
     parser.add_argument("--work-dir", required=True, type=Path)
     parser.add_argument("samples", type=Path)
     parser.add_argument("output", type=Path)
@@ -122,6 +131,7 @@ def main(argv: list[str] | None = None) -> int:
             word_timestamps=True,
             beam_size=1,
             condition_on_previous_text=False,
+            vad_filter=args.vad,
         )
         result = {
             "words": [

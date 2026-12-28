@@ -531,6 +531,7 @@ services:
       FLOWCORTEX_MEDIA_MAX_RUNTIME_TRANSCRIBE: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_TRANSCRIBE:-5m}
       FLOWCORTEX_MEDIA_MAX_RUNTIME_COMPOSE_SALES_DUB: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_COMPOSE_SALES_DUB:-10m}
       FLOWCORTEX_MEDIA_MAX_RUNTIME_TIMELINE_AUDIO: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_TIMELINE_AUDIO:-5m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_HEAR_SPEECH: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_HEAR_SPEECH:-2m}
       FLOWCORTEX_MEDIA_CONSUMER_TIMEOUT: ${FLOWCORTEX_MEDIA_CONSUMER_TIMEOUT:-20m}
       FLOWCORTEX_MEDIA_PROVIDER_MAX_RUNTIME: ${FLOWCORTEX_MEDIA_PROVIDER_MAX_RUNTIME:-2m}
       FLOWCORTEX_MEDIA_PROVIDER_QUEUE_TIMEOUT: ${FLOWCORTEX_MEDIA_PROVIDER_QUEUE_TIMEOUT:-5m}
@@ -763,8 +764,8 @@ services:
       FETCH_UPSTREAM_ROTATES: ${FETCH_UPSTREAM_ROTATES:-false}
       OTEL_SERVICE_NAME: fetch-worker
 
-  # Audio pool: consumes media.audio.jobs (separate_audio, transcribe, compose_sales_dub) on
-  # the audio-runtime image (torch, demucs, faster-whisper, models baked in), so a separation
+  # Audio pool: consumes media.audio.jobs (separate_audio, transcribe, compose_sales_dub, hear_speech)
+  # on the audio-runtime image (torch, demucs, faster-whisper, models baked in), so a separation
   # never waits behind a probe and the heavy image is not pulled by the other media services.
   # One job per container; the pool size is the replica count. No WORKER_ID: each replica
   # reports its own container hostname.
@@ -777,7 +778,7 @@ services:
     environment:
       <<: *media-worker-env
       MEDIA_QUEUE: media.audio.jobs
-      WORKER_CAPABILITIES: separate_audio,transcribe,compose_sales_dub
+      WORKER_CAPABILITIES: separate_audio,transcribe,compose_sales_dub,hear_speech
       OTEL_SERVICE_NAME: audio-worker
     deploy:
       replicas: ${MEDIA_AUDIO_WORKERS:-1}

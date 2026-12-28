@@ -57,6 +57,7 @@ class MediaJob(BaseModel):
             "transcribe",
             "compose_sales_dub",
             "timeline_audio",
+            "hear_speech",
         ],
         Field(title="MediaCapability"),
     ]

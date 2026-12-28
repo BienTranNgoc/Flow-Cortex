@@ -120,6 +120,7 @@ final class StepFileOutputs {
         types.put("generate_storyboard", Set.of());
         types.put("generate_video", Set.of("clip.mp4", "manifest.json"));
         types.put("grade_match", Set.of("graded.mp4", "ungraded.mp4"));
+        types.put("hear_speech", Set.of());
         types.put(ImageGenStepExecutor.TYPE, imageGenNames());
         types.put("ingest_image", Set.of("image"));
         types.put("ingest_video", Set.of("video"));

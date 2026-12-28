@@ -56,6 +56,13 @@ class StepFileInputsTest {
     }
 
     @Test
+    void hearSpeechTakesOneSoundAndRecordsNoFile() {
+        assertThat(slots("hear_speech")).containsExactly(
+                new FileSlot("audio", false, 1, 1, true, List.of("audio"), false));
+        assertThat(StepFileOutputs.declared("hear_speech")).contains(java.util.Set.of());
+    }
+
+    @Test
     void probeAndExtractAudioTakeTheRunUploadAsAnOptionalMedia() {
         for (String type : List.of("probe", "extract_audio")) {
             assertThat(slots(type)).as(type).containsExactly(

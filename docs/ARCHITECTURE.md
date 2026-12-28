@@ -98,3 +98,15 @@ Backend không tin kết quả `data` mà nhà cung cấp trả về chỉ vì w
 Giới hạn đệm là tương đối, không tuyệt đối. `MAX_PAD_RATIO = 1.25` so với thời lượng lời đọc: phần im lặng được thêm không được vượt 1.25 lần phần lời đọc đứng trước nó. Một ngưỡng tuyệt đối không dùng được. Từng thử giới hạn 0.5 giây, nhưng track 4 giây với đích 6 giây cần đệm 2 giây, nên một quảng cáo ngắn bình thường bị từ chối. Ngoài ra số giây cố định có nghĩa khác nhau giữa clip 15 giây và clip 2 giây. Vượt giới hạn tương đối thì track quá thưa để căn chỉnh, và lượt chạy cần quay lại bước duyệt thay vì xuất video có nhiều giây im lặng.
 
 Đồ thị bộ lọc không dùng `atrim`. `apad` đã đưa đuôi track về đúng thời lượng đích, còn `atrim` cắt phần lời đọc vừa được đệm thêm, làm ra tệp 2 giây thay vì 6 giây. ffmpeg vẫn thoát với mã 0 và ghi tệp WAV hợp lệ nhưng sai độ dài, nên unit test không bắt được. Các test của handler đo tệp đầu ra bằng `ffprobe` thay vì tin mã thoát. Năng lực này được tính giá 50 credit mỗi yêu cầu trong [rate card](../backend/boot/app/src/main/resources/db/migration/V2026.11.10.100__rate_card.sql) (`V2026.11.10.100`; `V2026.11.11.292` ghi lại cùng mức giá khi thêm `separate_audio`).
+
+## Nghe lại một câu thoại (`hear_speech`)
+
+`hear_speech` nghe một file tiếng ngắn bằng tiếng Việt hoặc tiếng Anh và trả về các từ nghe được kèm thời điểm, để máy chủ so với lời đã viết. Hiện chưa có tính năng nào gọi nó.
+
+| Quy tắc | Nơi thể hiện |
+|---|---|
+| Đúng một đầu vào `audio`, tham số `language` là `vi` hoặc `en`. Kết quả là `{"words":[{"word","startMs","endMs"}]}`, không ghi file. Không nghe thấy gì vẫn là thành công, danh sách trống. | [`hear_speech.py`](../worker/src/flowcortex_worker/handlers/hear_speech.py) · [`test_hear_speech.py`](../worker/tests/test_hear_speech.py) |
+| Bộ nhận dạng lọc phần không có tiếng nói và không bao giờ được cho biết lời đã viết. Không từ nào nghe được nằm trong log hoặc thông báo lỗi. | `hear_speech.py`, [`speech.py`](../worker/src/flowcortex_worker/speech.py) |
+| File dài hơn 60 giây bị từ chối trước khi chạy mô hình: một câu thoại có tối đa 240 ký tự. Bộ nhận dạng hỏng thì được thử lại; file không giải mã được thì không. | `hear_speech.py` |
+| Miễn phí: giá 0, không ghi sổ điểm, và lượt chạy của một phim vẫn bắt đầu khi thành viên đã hết điểm. Vì vậy chỉ lượt chạy do máy chủ tạo được dùng: trình soạn không liệt kê, và quy trình của thành viên nêu bước này bị từ chối khi lưu, nhập hoặc khôi phục phiên bản. | [`StepTypesView.NEVER_SAVED`](../backend/modules/workflow/src/main/java/com/flowcortex/workflow/application/StepTypesView.java), [`KnownStepTypes`](../backend/modules/workflow/src/main/java/com/flowcortex/workflow/application/KnownStepTypes.java) |
+| Chỉ dịch vụ `audio-worker` chạy bước này, tối đa 2 phút (`FLOWCORTEX_MEDIA_MAX_RUNTIME_HEAR_SPEECH`). Triển khai worker trước backend: worker cũ từ chối bước này. | [`docker-compose.yml`](../docker-compose.yml), [`worker/README.md`](../worker/README.md) |

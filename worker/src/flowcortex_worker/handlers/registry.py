@@ -53,6 +53,7 @@ HANDLER_MODULES: dict[str, str] = {
     "bot_compose": "flowcortex_worker.handlers.bot_compose",
     "clay_render": "flowcortex_worker.handlers.clay_render",
     "transcribe": "flowcortex_worker.handlers.transcribe",
+    "hear_speech": "flowcortex_worker.handlers.hear_speech",
     "compose_sales_dub": "flowcortex_worker.handlers.compose_sales_dub",
 }
 
@@ -61,7 +62,7 @@ HANDLER_MODULES: dict[str, str] = {
 # model of the audio image). They load when WORKER_CAPABILITIES names them, never as part of "all",
 # so a generic media worker refuses their jobs instead of failing each one permanently.
 OPT_IN_CAPABILITIES: frozenset[str] = frozenset(
-    {"preview_video", "clean_overlay", "transcribe", "compose_sales_dub"}
+    {"preview_video", "clean_overlay", "transcribe", "hear_speech", "compose_sales_dub"}
 )
 
 

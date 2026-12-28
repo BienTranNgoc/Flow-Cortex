@@ -66,6 +66,7 @@ class S3MediaStoreTest {
                         Map.entry("caption_burn", Duration.ofMinutes(15)),
                         Map.entry("clean_overlay", Duration.ofMinutes(10)),
                         Map.entry("transcribe", Duration.ofMinutes(5)),
+                        Map.entry("hear_speech", Duration.ofMinutes(2)),
                         Map.entry("compose_sales_dub", Duration.ofMinutes(10)),
                         Map.entry("timeline_audio", Duration.ofMinutes(5))),
                 Duration.ofMinutes(20),

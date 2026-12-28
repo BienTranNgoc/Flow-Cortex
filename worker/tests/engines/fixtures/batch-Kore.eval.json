@@ -1,0 +1,32 @@
+[
+  {
+    "file": "batch-Kore.wav",
+    "text": "Kem này đậm vị thật đấy, kem gì thế, tớ cũng muốn nếm thử một miếng.",
+    "fromMs": 0,
+    "toMs": 4300
+  },
+  {
+    "file": "batch-Kore.wav",
+    "text": "Đủ rồi đấy, các cậu không được ăn nhiều kem thế này đâu.",
+    "fromMs": 8320,
+    "toMs": 11180
+  },
+  {
+    "file": "batch-Kore.wav",
+    "text": "Không chịu đâu, người ta chỉ muốn ăn kem thôi mà.",
+    "fromMs": 12120,
+    "toMs": 15380
+  },
+  {
+    "file": "batch-Kore.wav",
+    "text": "Thôi được rồi, chỉ lần này thôi đấy nhé.",
+    "fromMs": 16200,
+    "toMs": 18440
+  },
+  {
+    "file": "batch-Kore.wav",
+    "text": "Yay! Guga, cậu đi đâu thế?",
+    "fromMs": 20880,
+    "toMs": 23880
+  }
+]

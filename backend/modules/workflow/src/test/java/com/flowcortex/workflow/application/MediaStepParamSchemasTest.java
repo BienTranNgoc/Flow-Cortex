@@ -247,6 +247,14 @@ class MediaStepParamSchemasTest {
     }
 
     @Test
+    void hearSpeechHearsVietnameseOrEnglishOnly() {
+        accepts("hear_speech", "{\"language\":\"vi\"}");
+        accepts("hear_speech", "{\"language\":\"en\"}");
+        refuses("hear_speech", "{\"language\":\"zh\"}", "language: NOT_IN_LIST (vi, en)");
+        refuses("hear_speech", "{}", "language: REQUIRED");
+    }
+
+    @Test
     void captionBurnRequiresWordsAndDeclaresTheStyleKeys() {
         ParamField words = field("caption_burn", "words");
         assertThat(words.kind()).isEqualTo(Kind.LIST);

@@ -203,6 +203,13 @@ final class MediaStepParamSchemas {
                 outputInputs());
     }
 
+    /** {@code handlers/hear_speech.py}. */
+    static StepParamSchema hearSpeech() {
+        return StepParamSchema.open(
+                ParamField.choice("language", List.of("vi", "en")).asRequired(),
+                outputInputs());
+    }
+
     /**
      * {@code handlers/caption_burn.py}, {@code captions/ass.py}, {@code captions/style.py}. The reader skips a word
      * without a numeric {@code start} and {@code end}, turns {@code word} into text and {@code lineBreak} and

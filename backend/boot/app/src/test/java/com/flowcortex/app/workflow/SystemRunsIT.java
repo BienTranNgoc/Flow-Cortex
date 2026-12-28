@@ -65,6 +65,7 @@ class SystemRunsIT extends AbstractWorkflowHttpIT {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final String MODEL = "nano-banana-2-lite";
     private static final String VIDEO_JOBS = "provider.video.jobs";
+    private static final String AUDIO_JOBS = "media.audio.jobs";
 
     @MockitoBean
     private ImageGeneration images;
@@ -187,7 +188,7 @@ class SystemRunsIT extends AbstractWorkflowHttpIT {
                 "clip-key");
         UUID runId = started.id();
 
-        JsonNode first = receiveJob(runId);
+        JsonNode first = receiveJob(runId, VIDEO_JOBS);
         assertThat(first.path("params").path("payload").path("aspectRatio").asString()).isEqualTo("16:9");
         assertThat(first.path("params").path("payload").path("fitFirstFrame").asBoolean()).isTrue();
         assertOnePicture(first, "runs/" + runId + "/inputs/picture");
@@ -286,6 +287,40 @@ class SystemRunsIT extends AbstractWorkflowHttpIT {
                 owner.id())).isEqualTo(1);
     }
 
+    @Test
+    void hearingASoundCostsNothingAlsoWithoutCreditsAndAnswersWithTheHeardWords() throws Exception {
+        UserView owner = fundedMember("system-hear", 0);
+        String key = "content/film-music/" + UUID.randomUUID() + ".mp3";
+        try (S3Client store = objectStore()) {
+            store.putObject(request -> request.bucket(MEDIA_BUCKET).key(key).contentType("audio/mpeg"),
+                    RequestBody.fromBytes("line".getBytes(StandardCharsets.UTF_8)));
+        }
+        SystemRunRequest hearing = new SystemRunRequest("Nghe", List.of(new Step("hear", "hear_speech",
+                "{\"language\":\"vi\",\"runInput\":[{\"source\":\"line\",\"as\":\"audio\"}]}")), null,
+                List.of(Source.stock("line", key)));
+        WorkflowEstimateView quote = systemRuns.quote(owner.id(), hearing);
+        assertThat(quote.complete()).isTrue();
+        assertThat(quote.totalCredits()).isZero();
+
+        UUID runId = systemRuns.start(owner.id(), hearing, 0, "hear-key").id();
+        JsonNode job = receiveJob(runId, AUDIO_JOBS);
+        assertThat(job.path("capability").asString()).isEqualTo("hear_speech");
+        assertThat(job.path("maxRuntimeSeconds").asInt()).isEqualTo(120);
+        assertThat(job.path("params")).isEqualTo(JSON.readTree("{\"language\":\"vi\"}"));
+        assertThat(job.path("inputs").size()).isEqualTo(1);
+        assertThat(job.path("inputs").get(0).path("key").asString()).isEqualTo("audio");
+        String words = "{\"words\":[{\"word\":\"Xin\",\"startMs\":120,\"endMs\":400}]}";
+        answer("media", runId, job, "\"status\":\"completed\",\"outputs\":[],\"data\":" + words);
+
+        SystemRunState state = awaitState(owner.id(), runId, "completed");
+        assertThat(JSON.readTree(state.steps().getFirst().output()).path("words"))
+                .isEqualTo(JSON.readTree(words).path("words"));
+        assertThat(state.creditsCharged()).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM credit_ledger WHERE run_id = ?", Long.class, runId))
+                .isZero();
+        assertThat(balance(owner)).isZero();
+    }
+
     private static SystemRunRequest stock(String key) {
         return new SystemRunRequest("Nhạc", List.of(new Step("echo", "echo", null)), "go",
                 List.of(Source.stock("music", key)));
@@ -342,10 +377,10 @@ class SystemRunsIT extends AbstractWorkflowHttpIT {
         return uploadId;
     }
 
-    private JsonNode receiveJob(UUID runId) throws Exception {
+    private JsonNode receiveJob(UUID runId, String queue) throws Exception {
         Instant deadline = Instant.now().plus(WAIT);
         while (Instant.now().isBefore(deadline)) {
-            Message message = rabbit.receive(VIDEO_JOBS, 500);
+            Message message = rabbit.receive(queue, 500);
             if (message != null) {
                 JsonNode job = JSON.readTree(message.getBody());
                 if (runId.toString().equals(job.path("runId").asString())) {
@@ -353,18 +388,22 @@ class SystemRunsIT extends AbstractWorkflowHttpIT {
                 }
             }
         }
-        throw new AssertionError("No clip job of run " + runId + " reached " + VIDEO_JOBS);
+        throw new AssertionError("No job of run " + runId + " reached " + queue);
     }
 
     private void fail(UUID runId, JsonNode job) {
+        answer("provider", runId, job, "\"status\":\"error\",\"error\":{\"code\":\"run_timeout\","
+                + "\"message\":\"too slow\",\"retryable\":true}");
+    }
+
+    private void answer(String exchange, UUID runId, JsonNode job, String result) {
         MessageProperties properties = new MessageProperties();
         properties.setContentType(MessageProperties.CONTENT_TYPE_JSON);
         properties.setCorrelationId(runId.toString());
         String body = "{\"schemaVersion\":\"1\",\"jobId\":\"" + job.path("jobId").asString() + "\",\"runId\":\""
-                + runId + "\",\"attempt\":" + job.path("attempt").asInt() + ",\"deliveryCount\":0,"
-                + "\"status\":\"error\",\"error\":{\"code\":\"run_timeout\",\"message\":\"too slow\","
-                + "\"retryable\":true},\"finishedAt\":\"" + Instant.now() + "\",\"workerId\":\"test-worker\"}";
-        rabbit.send("provider", "result", new Message(body.getBytes(StandardCharsets.UTF_8), properties));
+                + runId + "\",\"attempt\":" + job.path("attempt").asInt() + ",\"deliveryCount\":0," + result
+                + ",\"finishedAt\":\"" + Instant.now() + "\",\"workerId\":\"test-worker\"}";
+        rabbit.send(exchange, "result", new Message(body.getBytes(StandardCharsets.UTF_8), properties));
     }
 
     private static void await(BooleanSupplier condition) {
