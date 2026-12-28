@@ -1,6 +1,7 @@
 package com.flowcortex.film.application;
 
 import com.flowcortex.film.domain.Film;
+import com.flowcortex.film.domain.FilmStyle;
 import com.flowcortex.film.domain.Script;
 import com.flowcortex.film.domain.ScriptCheck;
 import com.flowcortex.film.domain.Voice;
@@ -61,19 +62,20 @@ class ScriptWriter {
         return worstCase;
     }
 
-    Outcome write(Film.Input input, List<Voice> voices) {
-        Answer draft = ask(WRITER_SLOT, ScriptInstructions.WRITER, input, voices, "", List.of());
+    Outcome write(Film.Input input, FilmStyle style, List<Voice> voices) {
+        Answer draft = ask(WRITER_SLOT, ScriptInstructions.WRITER, input, style, voices, "", List.of());
         if (draft.broken()) {
-            draft = ask(WRITER_SLOT, ScriptInstructions.WRITER, input, voices, draft.json(), draft.result().broken());
+            draft = ask(WRITER_SLOT, ScriptInstructions.WRITER, input, style, voices, draft.json(),
+                    draft.result().broken());
         }
         Outcome ended = ended(draft);
         if (ended != null) {
             return ended;
         }
         String script = draft.json();
-        Answer review = ask(REVIEWER_SLOT, ScriptInstructions.REVIEWER, input, voices, script, List.of());
+        Answer review = ask(REVIEWER_SLOT, ScriptInstructions.REVIEWER, input, style, voices, script, List.of());
         if (review.broken()) {
-            review = ask(REVIEWER_SLOT, ScriptInstructions.REVIEWER, input, voices,
+            review = ask(REVIEWER_SLOT, ScriptInstructions.REVIEWER, input, style, voices,
                     review.json().isEmpty() ? script : review.json(), review.result().broken());
         }
         ended = ended(review);
@@ -88,10 +90,10 @@ class ScriptWriter {
         return answer.broken() ? new Outcome.Broken(answer.result().broken()) : null;
     }
 
-    private Answer ask(String slot, String instruction, Film.Input input, List<Voice> voices, String script,
-            List<String> broken) {
+    private Answer ask(String slot, String instruction, Film.Input input, FilmStyle style, List<Voice> voices,
+            String script, List<String> broken) {
         LlmJsonResult result = llm.generateJson(new LlmSlotRequest(slot, instruction,
-                ScriptInstructions.material(input, voices, script, broken), ScriptSchema.SCHEMA, null));
+                ScriptInstructions.material(input, style, voices, script, broken), ScriptSchema.SCHEMA, null));
         return switch (result) {
             case LlmJsonResult.Answered answered ->
                     new Answer(answered.json(), ScriptCheck.check(answered.json()), null);

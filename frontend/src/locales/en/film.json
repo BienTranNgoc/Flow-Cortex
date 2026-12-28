@@ -7,8 +7,11 @@
     "story": "Story",
     "placeholder": "For example: a girl carries a lamp to the river landing on a rainy night…",
     "options": "Style and frame",
-    "style": "Style: 3D animation",
-    "frame": "Frame: landscape 16:9",
+    "style": "Style: {{name}}",
+    "frame": "Frame: {{name}}",
+    "styleList": "Style",
+    "frameList": "Frame",
+    "beta": "Beta",
     "submit": "Make the storyboard",
     "sending": "Sending your story",
     "needStory": "Tell your story first.",
@@ -18,6 +21,16 @@
     "provider": "Your story is sent to a hosted model provider that writes the script, draws the pictures and reads the lines.",
     "lost": "We could not confirm that the film was made. Press again: the same press never makes two films.",
     "examples": "Story ideas"
+  },
+  "styles": {
+    "3d": "3D animation",
+    "2d": "2D illustration",
+    "folk": "Folk print",
+    "live": "Live action"
+  },
+  "frames": {
+    "wide": "Landscape 16:9",
+    "tall": "Portrait 9:16"
   },
   "ideas": {
     "lamp": {

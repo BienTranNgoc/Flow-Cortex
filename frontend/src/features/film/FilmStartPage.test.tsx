@@ -166,6 +166,122 @@ describe('FilmStartPage', () => {
     expect(last?.requestKey).not.toBe(posts(calls)[0]?.requestKey);
   });
 
+  const styleButton = () => screen.getByRole('button', { name: /^Style: / });
+  const frameButton = () => screen.getByRole('button', { name: /^Frame: / });
+  const tile = (name: RegExp) => screen.getByRole('radio', { name });
+
+  async function pickUpright(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(frameButton());
+    await user.click(tile(/Portrait 9:16/));
+  }
+
+  it('shows four style tiles, two of them marked beta, and arrow keys move between them', async () => {
+    const { user } = open();
+
+    await user.click(styleButton());
+    expect(screen.getAllByRole('radio')).toHaveLength(4);
+    expect(tile(/3D animation/)).toHaveFocus();
+    expect(tile(/3D animation/)).toBeChecked();
+    expect(tile(/Folk print/)).toHaveAccessibleName(/^Folk print\s*Beta$/);
+    expect(tile(/Live action/)).toHaveAccessibleName(/^Live action\s*Beta$/);
+    await user.keyboard('{ArrowRight}');
+    expect(tile(/2D illustration/)).toHaveFocus();
+    await user.keyboard('{ArrowLeft}{ArrowLeft}');
+    expect(tile(/Live action/)).toHaveFocus();
+    await user.keyboard('{Enter}');
+
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
+    expect(styleButton()).toHaveAccessibleName('Style: Live action');
+    expect(styleButton()).toHaveTextContent('Live action');
+    expect(styleButton()).toHaveFocus();
+  });
+
+  it('closes the tiles with Escape and keeps the choice', async () => {
+    const { user } = open();
+
+    await user.click(frameButton());
+    await user.keyboard('{ArrowRight}{Escape}');
+
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
+    expect(frameButton()).toHaveAccessibleName('Frame: Landscape 16:9');
+    expect(frameButton()).toHaveFocus();
+  });
+
+  it('sends the chosen style and frame', async () => {
+    const { calls, user } = open({ [`POST ${FILMS}`]: CREATED });
+    await user.type(story(), 'Một ngọn đèn');
+    await user.click(styleButton());
+    await user.click(tile(/2D illustration/));
+    await pickUpright(user);
+
+    await user.click(start());
+
+    expect(await screen.findByText('film page')).toBeInTheDocument();
+    expect(posts(calls)).toEqual([expect.objectContaining({ style: '2d', frame: '9:16' })]);
+  });
+
+  it('sends another frame with a new key after a refused press', async () => {
+    const refused = { status: 422, body: { status: 422, detail: 'No.' } };
+    const { calls, user } = await press({ [`POST ${FILMS}`]: replies(refused, CREATED) });
+    await screen.findByRole('alert');
+
+    await pickUpright(user);
+    await user.click(start());
+
+    expect(await screen.findByText('film page')).toBeInTheDocument();
+    const [first, second] = posts(calls);
+    expect(second?.frame).toBe('9:16');
+    expect(second?.requestKey).not.toBe(first?.requestKey);
+  });
+
+  it('asks for the first film before it sends another frame after a lost answer', async () => {
+    const refused = { status: 422, body: { status: 422, detail: 'No.' } };
+    const { calls, user } = await press({
+      [`POST ${FILMS}`]: replies(LOST, LOST, refused, CREATED),
+    });
+    await screen.findByRole('alert');
+
+    await pickUpright(user);
+    await user.click(start());
+
+    expect(await screen.findByText('film page')).toBeInTheDocument();
+    const [first, , third, fourth] = posts(calls);
+    expect(third).toEqual(first);
+    expect(fourth?.frame).toBe('9:16');
+    expect(fourth?.requestKey).not.toBe(first?.requestKey);
+  });
+
+  it('keeps asking for the first film while the server is away after a lost answer', async () => {
+    const away = { status: 503, body: { status: 503 } };
+    const { calls, user } = await press({
+      [`POST ${FILMS}`]: replies(LOST, away, away, CREATED),
+    });
+    await screen.findByRole('alert');
+
+    await pickUpright(user);
+    await user.click(start());
+    await waitFor(() => expect(posts(calls)).toHaveLength(3));
+    await screen.findByRole('alert');
+    await user.click(start());
+
+    expect(await screen.findByText('film page')).toBeInTheDocument();
+    const keys = posts(calls).map((body) => body.requestKey);
+    expect(keys).toHaveLength(4);
+    expect(new Set(keys).size).toBe(1);
+  });
+
+  it('closes the style tiles on Escape from the button too', async () => {
+    const { user } = open();
+    const button = screen.getByRole('button', { name: /^Style/ });
+    await user.click(button);
+    await user.tab({ shift: true });
+    expect(button).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
+  });
+
   it('shows the credit message with its way to add credits', async () => {
     const { user } = open({
       [`POST ${FILMS}`]: {

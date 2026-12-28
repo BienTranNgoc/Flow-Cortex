@@ -2,6 +2,7 @@ package com.flowcortex.film.application;
 
 import com.flowcortex.credit.api.InsufficientCreditsException;
 import com.flowcortex.film.domain.Film;
+import com.flowcortex.film.domain.FilmFrame;
 import com.flowcortex.film.domain.FilmSituation;
 import com.flowcortex.film.domain.FilmSituation.Item;
 import com.flowcortex.film.domain.FilmTake;
@@ -239,7 +240,7 @@ public class FilmDriver {
             return;
         }
         FilmTake.Settled end = switch (state.status()) {
-            case "completed" -> succeeded(film.ownerId(), take.kind(), state);
+            case "completed" -> succeeded(film, take.kind(), state);
             case "error", "cancelled" -> FilmTake.Settled.failed(failureCode(state), state.failureMessage(),
                     state.creditsCharged());
             default -> null;
@@ -267,7 +268,8 @@ public class FilmDriver {
         return FilmTake.Settled.failed(code, null, 0L);
     }
 
-    private FilmTake.Settled succeeded(UUID ownerId, FilmTake.Kind kind, SystemRunState state) {
+    private FilmTake.Settled succeeded(Film film, FilmTake.Kind kind, SystemRunState state) {
+        UUID ownerId = film.ownerId();
         // The item is what the run's last step made.
         SystemRunState.Step last = state.steps().getLast();
         RunResultView.Output output = last.outputs().stream()
@@ -298,7 +300,7 @@ public class FilmDriver {
                 LOG.warn("Made file of a film is gone: run={}", state.runId(), gone);
                 return unusable(ownerId, state, "output_missing");
             }
-            if (!OpeningPicture.usable(picture)) {
+            if (!OpeningPicture.usable(picture, FilmFrame.of(film.frame()).orElseThrow())) {
                 return unusable(ownerId, state, "picture_unfit");
             }
         }

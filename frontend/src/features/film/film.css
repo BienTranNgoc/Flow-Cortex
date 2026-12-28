@@ -67,6 +67,7 @@
 }
 
 .film-box__edge {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -80,9 +81,78 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+}
+
+/* The list of tiles hangs from the whole edge of the box, so it has its full width on a phone. */
+.film-tiles {
+  position: absolute;
+  z-index: var(--z-popover);
+  top: 100%;
+  left: var(--sp-3);
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 8.25rem);
+  max-width: calc(100% - 2 * var(--sp-3));
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--card-edge);
+  border-radius: var(--radius-xl);
+  background: var(--paper-2);
+  box-shadow: var(--shadow-lg);
+}
+
+.film-tile {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 0.35rem;
+  min-width: 0;
+  min-height: var(--hit-min);
+  padding: 0.4rem;
+  border: 1px solid var(--card-edge);
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.film-tile:hover {
+  background: var(--chrome-hover);
+}
+
+.film-tile[aria-checked='true'] {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.film-tile__art {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-sm);
+}
+
+.film-tile__frame {
+  display: grid;
+  place-items: center;
+  justify-self: stretch;
+  height: 3.5rem;
+}
+
+.film-tile__frame span {
+  border: 2px solid var(--line-2);
+  border-radius: 4px;
+  background: var(--paper-3);
+}
+
+@media (max-width: 767px) {
+  .film-tiles {
+    right: var(--sp-3);
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .film-chip {
@@ -247,6 +317,13 @@
   object-fit: contain;
 }
 
+/* An upright film is shown whole and never taller than the screen. */
+.film-page--upright .film-screen {
+  width: min(100%, 70dvh * 9 / 16);
+  margin-inline: auto;
+  aspect-ratio: 9 / 16;
+}
+
 .film-caption {
   position: absolute;
   right: 0;
@@ -325,6 +402,14 @@
   aspect-ratio: 16 / 9;
   border-radius: var(--radius-sm);
   object-fit: cover;
+}
+
+.film-page--upright .film-strip li {
+  flex-basis: 5.5rem;
+}
+
+.film-page--upright .film-strip .film-pic {
+  aspect-ratio: 9 / 16;
 }
 
 .film-strip__name {

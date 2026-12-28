@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.flowcortex.film.domain.FilmSituation;
 import com.flowcortex.film.domain.FilmSituation.Item;
+import com.flowcortex.film.domain.FilmStyle;
 import com.flowcortex.film.domain.FilmTake;
 import com.flowcortex.film.domain.Films;
 import com.flowcortex.film.domain.Voice;
@@ -143,10 +144,48 @@ class FilmRunRequestsTest {
         assertThat(cut.keepResult()).isTrue();
         assertThat(config(cut).path("preview").asBoolean()).isFalse();
         assertThat(config(cut).path("style").path("maxSyllablesPerLine").asInt()).isEqualTo(7);
+        assertThat(config(cut).path("style").has("fontSizePct")).isFalse();
         assertThat(config(cut).path("words")).extracting(word -> word.path("word").asString())
                 .containsExactly("Vâng", "ạ.", "Trời", "tối.");
         assertThat(config(cut).path("words").get(0).path("start").asDouble()).isEqualTo(0.25);
         assertThat(config(cut).path("words").get(1).path("lineBreak").asBoolean()).isTrue();
+    }
+
+    @Test
+    void anUprightFilmIsUprightInEveryRunButItsSheets() {
+        film.frame = "9:16";
+        film.recipeVersion = 2;
+        film.storyboard();
+        film.done(FilmTake.Kind.CLIP, film.first.id());
+        film.done(FilmTake.Kind.CLIP, film.second.id());
+
+        assertThat(config(request(FilmTake.Kind.CHARACTER, film.girl.id())).path("aspectRatio").asString())
+                .isEqualTo("16:9");
+        assertThat(config(request(FilmTake.Kind.PLACE, film.yard.id())).path("aspectRatio").asString())
+                .isEqualTo("9:16");
+        assertThat(config(request(FilmTake.Kind.PICTURE, film.first.id())).path("aspectRatio").asString())
+                .isEqualTo("9:16");
+        assertThat(config(request(FilmTake.Kind.CLIP, film.first.id())).path("payloadDefaults")
+                .path("aspectRatio").asString()).isEqualTo("9:16");
+        finished(FilmTake.Kind.TRACK);
+        assertThat(config(request(FilmTake.Kind.JOIN, film.id)).path("aspectRatio").asString()).isEqualTo("9:16");
+        finished(FilmTake.Kind.JOIN);
+        finished(FilmTake.Kind.MIX);
+        JsonNode style = config(request(FilmTake.Kind.CUT, film.id)).path("style");
+        assertThat(style.path("maxSyllablesPerLine").asInt()).isEqualTo(5);
+        assertThat(style.path("fontSizePct").asDouble()).isEqualTo(3.1);
+    }
+
+    @Test
+    void theStyleOfTheFilmLeadsItsSheetsPlacesAndScenes() {
+        film.storyboard();
+        for (FilmStyle style : FilmStyle.values()) {
+            film.style = style.key();
+            assertThat(List.of(prompt(request(FilmTake.Kind.CHARACTER, film.girl.id())),
+                    prompt(request(FilmTake.Kind.PLACE, film.yard.id())),
+                    prompt(request(FilmTake.Kind.PICTURE, film.first.id()))))
+                    .allSatisfy(prompt -> assertThat(prompt).startsWith(style.drawing()));
+        }
     }
 
     private static JsonNode config(SystemRunRequest request) {

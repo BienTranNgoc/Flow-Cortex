@@ -146,9 +146,13 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
     }
 
     private static byte[] picture(int width) {
+        return picture(width, width * 9 / 16);
+    }
+
+    private static byte[] picture(int width, int height) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try {
-            ImageIO.write(new BufferedImage(width, width * 9 / 16, BufferedImage.TYPE_INT_RGB), "png", out);
+            ImageIO.write(new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB), "png", out);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -306,6 +310,35 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         assertThat(runsLike(owner, "film:%:CUT:%")).isEqualTo(2);
         assertThat(done.path("spentCredits").asLong()).isEqualTo(stopped.path("spentCredits").asLong() + 50);
         assertThat(ledger(owner)).isEqualTo(done.path("spentCredits").asLong());
+    }
+
+    @Test
+    void anUprightFilmReachesItsCutAtThePriceOfAWideOne() throws Exception {
+        when(images.generate(anyString(), any())).thenAnswer(call -> {
+            boolean upright = "9:16".equals(call.<ImageRequest>getArgument(1).aspectRatio());
+            return new ImageOutcome.Generated(List.of(
+                    new GeneratedImage(upright ? picture(768, 1344) : picture(), "image/png")));
+        });
+        UserView owner = fundedMember("film-upright", 100_000);
+        String token = loginAs(owner);
+        JsonNode wide = storyboard(token);
+        JsonNode board = work(token, create(token, Map.of("requestKey", "upright", "story", "Bà làm đèn cho Na.",
+                "style", "live", "frame", "9:16", "ceilingCredits", 100_000)), film -> offers(film, "SHOOT"));
+        assertThat(board.path("frame").asString()).isEqualTo("9:16");
+        assertThat(board.path("shootCredits").asLong()).isEqualTo(wide.path("shootCredits").asLong());
+        assertThat(board.path("spentCredits").asLong()).isEqualTo(wide.path("spentCredits").asLong());
+        String id = board.path("id").asString();
+
+        assertThat(post("/api/v1/films/" + id + "/shoot", token,
+                Map.of("credits", board.path("shootCredits").asLong()), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.ACCEPTED);
+        work(token, id, film -> "DONE".equals(film.path("status").asString()));
+
+        assertThat(job("generate_video").path("params").path("payload").path("aspectRatio").asString())
+                .isEqualTo("9:16");
+        assertThat(job("concat_video").path("params").path("aspectRatio").asString()).isEqualTo("9:16");
+        assertThat(job("caption_burn").path("params").path("style").path("maxSyllablesPerLine").asInt())
+                .isEqualTo(5);
     }
 
     @Test
@@ -827,7 +860,8 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
                 publish("provider", job, "completed", "\"outputs\":[" + stored(job, "clip.mp4", "video/mp4")
                         + "],\"data\":{\"profile\":\"vertical_ad_clip_v2\",\"durationSeconds\":"
                         + job.path("params").path("payload").path("durationSeconds").asInt()
-                        + ",\"provider\":\"fixture\",\"model\":\"fixture\",\"aspectRatio\":\"16:9\","
+                        + ",\"provider\":\"fixture\",\"model\":\"fixture\",\"aspectRatio\":\""
+                        + job.path("params").path("payload").path("aspectRatio").asString() + "\","
                         + "\"resolution\":\"720p\",\"sourceRevisionId\":\"" + source + "\",\"idempotencyKey\":\""
                         + "a".repeat(64) + "\",\"providerTaskId\":\"task\",\"format\":\"mp4\"}");
             }
