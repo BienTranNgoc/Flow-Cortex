@@ -3,6 +3,8 @@ package com.flowcortex.film.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.text.Normalizer;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Named;
@@ -66,6 +68,50 @@ class ScriptCheckTest {
                     .containsExactly(number == 3 ? 3 : null, null);
             assertThat(result.script().places()).extracting(Script.Role::reference).containsOnlyNulls();
         }
+    }
+
+    @Test
+    void aScriptThatLeavesOutASavedCharacterBreaksARuleThatHoldsNoneOfItsWords() {
+        ObjectNode script = ScriptAnswers.accepted();
+        ScriptCheck.Saved second = new ScriptCheck.Saved(Set.of(2), Map.of());
+        assertThat(ScriptCheck.check(script.toString(), 2, second).broken())
+                .singleElement().asString().contains("Picture 2").doesNotContain("girl", "Na");
+
+        ((ObjectNode) list(script, "characters").get(0)).put("reference", 2);
+        assertThat(ScriptCheck.check(script.toString(), 2, second).broken()).isEmpty();
+        ScriptCheck.Saved kept = new ScriptCheck.Saved(Set.of(), Map.of("girl",
+                list(script, "characters").get(0).path("name").asString()));
+        assertThat(ScriptCheck.check(script.toString(), 0, kept).broken()).isEmpty();
+
+        // Still a character, but in no scene any more.
+        list(script, "scenes").forEach(scene -> ((ObjectNode) scene).putArray("cast").add("gran"));
+        assertThat(ScriptCheck.check(script.toString(), 2, second).broken()).hasSize(1);
+        assertThat(ScriptCheck.check(script.toString(), 0, kept).broken())
+                .singleElement().asString().doesNotContain("girl");
+    }
+
+    @Test
+    void aSavedPictureDrawsOneCharacterAndNothingElse() {
+        ScriptCheck.Saved second = new ScriptCheck.Saved(Set.of(2), Map.of());
+        ObjectNode twice = ScriptAnswers.accepted();
+        list(twice, "characters").forEach(character -> ((ObjectNode) character).put("reference", 2));
+        ObjectNode place = ScriptAnswers.accepted();
+        ((ObjectNode) list(place, "characters").get(0)).put("reference", 2);
+        ((ObjectNode) list(place, "places").get(0)).put("reference", 2);
+
+        assertThat(ScriptCheck.check(twice.toString(), 2, second).broken()).hasSize(1);
+        assertThat(ScriptCheck.check(place.toString(), 2, second).broken()).hasSize(1);
+    }
+
+    @Test
+    void aReviewerCannotGiveTheIdOfAKeptCharacterToSomebodyElse() {
+        ObjectNode script = ScriptAnswers.accepted();
+        ObjectNode girl = (ObjectNode) list(script, "characters").get(0);
+        ScriptCheck.Saved kept = new ScriptCheck.Saved(Set.of(), Map.of("girl", girl.path("name").asString()));
+        girl.put("name", "Somebody else");
+
+        assertThat(ScriptCheck.check(script.toString(), 0, kept).broken())
+                .singleElement().asString().doesNotContain("girl", "Somebody");
     }
 
     @Test

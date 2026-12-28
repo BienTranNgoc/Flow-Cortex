@@ -1,5 +1,6 @@
 package com.flowcortex.asset.infrastructure;
 
+import com.flowcortex.asset.api.SpaceAssetFile;
 import com.flowcortex.asset.api.SpaceAssetSummary;
 import com.flowcortex.asset.domain.NewSpaceAsset;
 import com.flowcortex.media.api.StoredDriveFile;
@@ -142,6 +143,15 @@ public class SpaceAssetStore {
                 new MapSqlParameterSource("space", spaceId).addValue("ids", ids),
                 (rs, row) -> new SpaceAssetSummary(rs.getObject("id", UUID.class), rs.getString("kind"),
                         rs.getString("title"), rs.getString("mime_type")));
+    }
+
+    /** The stored file of a live image of the space; empty for any other id. */
+    public Optional<SpaceAssetFile> imageFile(UUID spaceId, UUID assetId) {
+        return jdbc.query("SELECT bucket, object_key FROM space_asset WHERE space_id = :space AND id = :id "
+                + "AND kind = 'image' AND deleted_at IS NULL",
+                new MapSqlParameterSource("space", spaceId).addValue("id", assetId),
+                (rs, row) -> new SpaceAssetFile(rs.getString("bucket"), rs.getString("object_key")))
+                .stream().findFirst();
     }
 
     /** The title version of an output asset this run already wrote, or empty when it wrote none. */

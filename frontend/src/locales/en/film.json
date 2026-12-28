@@ -56,13 +56,16 @@
     "tooLong": "The story is too long. Cut {{count, number}} characters.",
     "boardPrice": "The storyboard costs about {{price}} credits.",
     "secondPrice": "Shooting costs about {{price}} credits for each second of film.",
-    "provider": "Your story and your pictures are sent to a hosted model provider that writes the script, draws the pictures and reads the lines.",
+    "provider": "Your story and the pictures and characters you choose are sent to a hosted model provider that writes the script, draws the pictures and reads the lines.",
     "lost": "We could not confirm that the film was made. Press again: the same press never makes two films.",
     "examples": "Story ideas"
   },
   "references": {
     "pictures": "Reference pictures",
     "picture": "Picture {{number}}",
+    "characters": "Saved characters",
+    "pick": "Choose up to {{max, number}} characters",
+    "character": "Character {{number}}: {{name}}",
     "sending": "{{name}}, uploading",
     "remove": "Remove {{name}}",
     "question": "Does any picture show a real person?",

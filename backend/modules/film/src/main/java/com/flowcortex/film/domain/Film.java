@@ -42,8 +42,26 @@ public record Film(UUID id, UUID ownerId, String title, Input input, String styl
     public record Models(String imageModel, String videoProfile, String videoResolution, String speechProfile) {
     }
 
-    /** A picture the member gave, as the film's own copy {@code id}, numbered from 1 as the script writer sees it. */
-    public record Reference(UUID id, int number) {
+    /**
+     * A picture the member gave, as the film's own copy {@code id}, numbered from 1 as the script writer sees it.
+     * {@code name} is {@code null} but for a saved character, which also has a description, maybe empty.
+     */
+    public record Reference(UUID id, int number, String name, String description) {
+
+        /** An uploaded picture. */
+        public Reference(UUID id, int number) {
+            this(id, number, null, null);
+        }
+
+        public boolean savedCharacter() {
+            return name != null;
+        }
+
+        /** Without the member's words, so that no log line holds them. */
+        @Override
+        public String toString() {
+            return "Reference[id=" + id + ", number=" + number + "]";
+        }
     }
 
     /** What the owner confirmed at the start: the exact text shown and the film's pictures of real people. */

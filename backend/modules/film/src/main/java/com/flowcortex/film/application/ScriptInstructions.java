@@ -22,6 +22,7 @@ import static com.flowcortex.film.domain.ScriptRules.USUAL_MIN_FILM_SECONDS;
 import com.flowcortex.film.domain.Film;
 import com.flowcortex.film.domain.FilmPrompts;
 import com.flowcortex.film.domain.FilmStyle;
+import com.flowcortex.film.domain.Script;
 import com.flowcortex.film.domain.Voice;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,6 +41,12 @@ final class ScriptInstructions {
             + "Change only what breaks a rule, loses part of the story or does not fit its scene; keep everything "
             + "else word for word. Remove every stage direction from the spoken lines. Answer with the JSON object "
             + "and nothing else.\n\n" + RULES;
+
+    private static final String SAVED_RULE = "\nThe pictures listed under SAVED CHARACTERS show characters the person "
+            + "chose for this film. Each of them is a character of the film under its own name, is in the cast of at "
+            + "least one scene and has its reference set, whatever the look of its picture.";
+    private static final String KEPT_RULE = "\nThe person chose the characters listed under KEPT CHARACTERS for this "
+            + "film. Each of them stays a character with its id and its name and is in the cast of at least one scene.";
 
     private ScriptInstructions() {
     }
@@ -100,22 +107,40 @@ final class ScriptInstructions {
 
     /**
      * The material of one call; {@code script} and {@code broken} are left out when empty, and so is all about
-     * pictures when the call has none.
+     * pictures when the call has none. {@code kept} are the saved characters as they stand in the script to review.
      */
     static String material(Film.Input input, FilmStyle style, List<Voice> voices, List<Film.Reference> pictures,
-            String script, List<String> broken) {
+            List<Script.Role> kept, String script, List<String> broken) {
         StringBuilder text = new StringBuilder(length(input))
                 .append("\nThe style of the film is ").append(style.label()).append('.');
         if (!pictures.isEmpty()) {
             text.append(pictureRules(pictures.size()));
         }
+        List<Film.Reference> saved = pictures.stream().filter(Film.Reference::savedCharacter).toList();
+        if (!saved.isEmpty()) {
+            text.append(SAVED_RULE);
+        }
+        if (!kept.isEmpty()) {
+            text.append(KEPT_RULE);
+        }
         section(text, "STORY", input.story());
         section(text, "NOTE", input.note());
+        section(text, "SAVED CHARACTERS", saved.stream()
+                .map(character -> FilmReferences.label(character) + " shows "
+                        + described(character.name(), character.description()))
+                .collect(Collectors.joining("\n")));
+        section(text, "KEPT CHARACTERS", kept.stream()
+                .map(character -> character.key() + " is " + described(character.name(), character.look()))
+                .collect(Collectors.joining("\n")));
         section(text, "VOICES", voices.stream().map(voice -> voice.id() + ": " + voice.description())
                 .collect(Collectors.joining("\n")));
         section(text, "SCRIPT", script);
         section(text, "BROKEN RULES", String.join("\n", broken));
         return text.toString();
+    }
+
+    private static String described(String name, String look) {
+        return look == null || look.isBlank() ? name : name + ": " + look;
     }
 
     private static String pictureRules(int count) {

@@ -7,6 +7,7 @@ dependencies {
     implementation(project(":modules:workflow"))
     implementation(project(":modules:media"))
     implementation(project(":modules:credit"))
+    implementation(project(":modules:entity"))
     implementation(project(":modules:jobs"))
     implementation(project(":modules:settings"))
     implementation(project(":modules:trash"))

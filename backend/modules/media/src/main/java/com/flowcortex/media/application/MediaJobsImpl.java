@@ -296,6 +296,14 @@ class MediaJobsImpl implements MediaJobs {
                 purposes.objectKey(UploadPurpose.RUN_INPUT, ownerId, uploadId));
     }
 
+    @Override
+    public CheckedUploadImage inspectStoredImage(String bucket, String objectKey) {
+        if (!properties.s3().bucket().equals(bucket)) {
+            throw refused(bucket, objectKey, "not the media bucket", new LocalizedMessage("upload.again"));
+        }
+        return inspectImage(bucket, objectKey);
+    }
+
     private CheckedUploadImage inspectImage(String bucket, String key) {
         S3MediaStore.StoredObject stored = store.head(bucket, key)
                 .orElseThrow(() -> refused(bucket, key, "no object", new LocalizedMessage("upload.again")));

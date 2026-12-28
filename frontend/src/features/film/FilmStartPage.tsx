@@ -18,6 +18,7 @@ import { startProblem } from '../workflow/startProblem';
 import { FilmChoice } from './FilmChoice';
 import { FRAME_ART, STYLE_ART } from './filmChoiceArt';
 import { FilmReferenceButton, FilmReferencePanel } from './FilmReferencePanel';
+import { FilmSavedCharacters } from './FilmSavedCharacters';
 import { FilmShelves } from './FilmShelves';
 import type { PressProblem } from './useFilm';
 import { useFilmReferences, type FilmReferenceFields } from './useFilmReferences';
@@ -87,14 +88,15 @@ async function createOnceMore(press: Press, body = press.body): Promise<string> 
 }
 
 /**
- * What asks for the film of an earlier press. A picture or an answer about real people that was
- * taken back since must make no film any more: without a story the server only looks the key up.
+ * What asks for the film of an earlier press. A picture, a saved character or an answer about real
+ * people that was taken back since must make no film any more: without a story the server only looks
+ * the key up.
  */
 function askFor({ body }: Press, now: FilmReferenceFields): Press['body'] {
   const same =
-    JSON.stringify([body.pictures, body.realPeople]) ===
-    JSON.stringify([now.pictures, now.realPeople]);
-  return same ? body : { ...body, story: '', pictures: [], realPeople: null };
+    JSON.stringify([body.pictures, body.characters, body.realPeople]) ===
+    JSON.stringify([now.pictures, now.characters, now.realPeople]);
+  return same ? body : { ...body, story: '', pictures: [], characters: [], realPeople: null };
 }
 
 /** What a sample hands over; it is taken off the history entry, so a reload starts empty. */
@@ -228,6 +230,7 @@ export function FilmStartPage() {
         <div className="film-box__edge">
           <div className="film-box__options" role="group" aria-label={t('film.start.options')}>
             <FilmReferenceButton references={references} />
+            <FilmSavedCharacters references={references} />
             <FilmChoice
               name={t('film.start.styleList')}
               buttonLabel={t('film.start.style', { name: t(`film.styles.${style}`) })}

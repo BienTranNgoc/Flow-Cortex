@@ -1,4 +1,5 @@
 import { ImageSquare } from '@phosphor-icons/react/dist/csr/ImageSquare';
+import { UserCircle } from '@phosphor-icons/react/dist/csr/UserCircle';
 import { X } from '@phosphor-icons/react/dist/csr/X';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -45,26 +46,46 @@ export function FilmReferenceButton({ references }: FilmReferencesProps) {
   );
 }
 
-/** The pictures added, and the question about real people that a start with any of them needs answered. */
+/**
+ * The pictures and saved characters added, and the question about real people that a start with any
+ * of them needs answered.
+ */
 export function FilmReferencePanel({ references }: FilmReferencesProps) {
   const { t } = useTranslation();
   const { shown, people, confirmed, problem } = references;
   const question = useRef<HTMLFieldSetElement>(null);
-  const pictures = references.pictures.map((picture, index) => ({
-    ...picture,
-    label: t('film.references.picture', { number: index + 1 }),
-  }));
+  const given = [
+    ...references.pictures.map(({ key, url, id }, index) => ({
+      key,
+      url,
+      sending: id === null,
+      label: t('film.references.picture', { number: index + 1 }),
+      remove: () => references.remove(key),
+    })),
+    // Numbered as the server numbers them when it refuses one.
+    ...references.characters.map(({ id, name }, index) => ({
+      key: id,
+      url: null,
+      sending: false,
+      label: t('film.references.character', { number: index + 1, name }),
+      remove: () => references.removeCharacter(id),
+    })),
+  ];
   const consent = t('film.references.confirmation');
 
-  if (pictures.length === 0 && !problem) return null;
+  if (given.length === 0 && !problem) return null;
   return (
     <div className="film-refs">
-      {pictures.length > 0 && (
+      {given.length > 0 && (
         <ul className="film-refs__list">
-          {pictures.map(({ key, url, id, label }) => (
-            <li key={key} aria-busy={id === null}>
-              <img src={url} alt="" />
-              <span>{id === null ? t('film.references.sending', { name: label }) : label}</span>
+          {given.map(({ key, url, sending, label, remove }) => (
+            <li key={key} aria-busy={sending}>
+              {url === null ? (
+                <UserCircle size={32} aria-hidden="true" />
+              ) : (
+                <img src={url} alt="" />
+              )}
+              <span>{sending ? t('film.references.sending', { name: label }) : label}</span>
               <button
                 type="button"
                 className="film-icon-btn"
@@ -72,9 +93,9 @@ export function FilmReferencePanel({ references }: FilmReferencesProps) {
                 onClick={() => {
                   // This button goes away with its picture, and the question with the last one.
                   const next =
-                    pictures.length > 1 ? question.current : document.getElementById(ADD_BUTTON);
+                    given.length > 1 ? question.current : document.getElementById(ADD_BUTTON);
                   next?.focus();
-                  references.remove(key);
+                  remove();
                 }}
               >
                 <X size={18} aria-hidden="true" />
@@ -89,7 +110,7 @@ export function FilmReferencePanel({ references }: FilmReferencesProps) {
           {problem.detail && ` ${problem.detail}`}
         </p>
       )}
-      {pictures.length > 0 && (
+      {given.length > 0 && (
         <fieldset ref={question} tabIndex={-1}>
           <legend>{t('film.references.question')}</legend>
           {[false, true].map((value) => (
@@ -105,18 +126,18 @@ export function FilmReferencePanel({ references }: FilmReferencesProps) {
           ))}
         </fieldset>
       )}
-      {pictures.length > 0 && shown && (
+      {given.length > 0 && shown && (
         <>
           <fieldset>
             <legend>{t('film.references.which')}</legend>
-            {pictures.map(({ key, label }) => (
+            {given.map(({ key, label }) => (
               <label key={key} className="film-pick">
                 <input
                   type="checkbox"
                   checked={people.includes(key)}
                   onChange={(event) => references.markPerson(key, event.target.checked)}
                 />
-                {label}
+                <span>{label}</span>
               </label>
             ))}
           </fieldset>

@@ -21,8 +21,10 @@ import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -43,11 +45,22 @@ public final class ScriptCheck {
     public record Result(Script script, List<String> broken) {
     }
 
+    /**
+     * The saved characters every script has to show: {@code pictures} are the numbers of their pictures, for a writer
+     * that chooses references, and {@code names} their names by their ids in the script to review.
+     */
+    public record Saved(Set<Integer> pictures, Map<String, String> names) {
+
+        public static final Saved NONE = new Saved(Set.of(), Map.of());
+    }
+
     private final List<String> broken = new ArrayList<>();
     private final int pictures;
+    private final Saved saved;
 
-    private ScriptCheck(int pictures) {
+    private ScriptCheck(int pictures, Saved saved) {
         this.pictures = pictures;
+        this.saved = saved;
     }
 
     public static Result check(String answer) {
@@ -56,7 +69,12 @@ public final class ScriptCheck {
 
     /** {@code pictures} is how many the member gave: a role that names another number is drawn from words. */
     public static Result check(String answer, int pictures) {
-        ScriptCheck check = new ScriptCheck(pictures);
+        return check(answer, pictures, Saved.NONE);
+    }
+
+    /** As {@link #check(String, int)}; a script without one of the {@code saved} characters breaks a rule. */
+    public static Result check(String answer, int pictures, Saved saved) {
+        ScriptCheck check = new ScriptCheck(pictures, saved);
         Script script = check.read(answer);
         return new Result(check.broken.isEmpty() ? script : null, List.copyOf(check.broken));
     }
@@ -86,6 +104,7 @@ public final class ScriptCheck {
                 "A script has " + MIN_SCENES + " to " + MAX_SCENES + " scenes, not " + scenes.size() + ".");
         int lines = scenes.stream().mapToInt(scene -> scene.lines().size()).sum();
         require(lines >= 1 && lines <= MAX_LINES, "A script has 1 to " + MAX_LINES + " lines, not " + lines + ".");
+        requireSaved(characters, places, scenes);
         List<String> leftOut = new ArrayList<>();
         for (JsonNode entry : root.path("leftOut")) {
             String said = entry.isString() ? cut(clean(entry.asString()), MAX_LINE) : "";
@@ -97,6 +116,25 @@ public final class ScriptCheck {
         String mood = text(root, "mood");
         return new Script(title, characters, places, blankToNull(text(root, "narratorVoice")), List.copyOf(scenes),
                 List.copyOf(leftOut), ScriptRules.MOODS.contains(mood) ? mood : ScriptRules.CALM);
+    }
+
+    /** Neither rule holds an id or a name: both may come from the member's words. */
+    private void requireSaved(List<Script.Role> characters, List<Script.Role> places, List<Script.Scene> scenes) {
+        Set<String> seen = new LinkedHashSet<>();
+        scenes.forEach(scene -> seen.addAll(scene.cast()));
+        for (Integer number : saved.pictures()) {
+            List<Script.Role> drawn = Stream.concat(characters.stream(), places.stream())
+                    .filter(role -> number.equals(role.reference())).toList();
+            require(drawn.size() == 1 && characters.contains(drawn.getFirst())
+                            && seen.contains(drawn.getFirst().key()),
+                    "Picture " + number + " shows a saved character: exactly one character and no place has reference "
+                            + number + ", and that character is in the cast of at least one scene.");
+        }
+        // The picture follows the id, so an id under another name would draw somebody else from it.
+        require(saved.names().entrySet().stream().allMatch(kept -> seen.contains(kept.getKey())
+                        && characters.stream().anyMatch(character -> character.key().equals(kept.getKey())
+                                && character.name().equalsIgnoreCase(kept.getValue()))),
+                "Every kept character keeps its id and its name and is in the cast of at least one scene.");
     }
 
     private List<Script.Role> roles(JsonNode list, String what, int most) {

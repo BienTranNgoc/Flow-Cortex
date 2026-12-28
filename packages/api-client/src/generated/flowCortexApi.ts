@@ -3344,6 +3344,7 @@ export interface FilmStart {
   wishedSecondsMax?: number;
   ceilingCredits?: number;
   pictures?: string[];
+  characters?: string[];
   realPeople?: FilmRealPeople;
 }
 

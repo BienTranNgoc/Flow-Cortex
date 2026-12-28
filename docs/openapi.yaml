@@ -23219,6 +23219,11 @@ components:
           items:
             type: string
             format: uuid
+        characters:
+          type: array
+          items:
+            type: string
+            format: uuid
         realPeople:
           $ref: "#/components/schemas/FilmRealPeople"
     FilmCreated:

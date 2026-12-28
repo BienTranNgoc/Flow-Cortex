@@ -146,9 +146,11 @@ public class FilmStore {
         if (!insertFilm(film)) {
             return false;
         }
-        film.references().forEach(reference -> jdbc.update(
-                "INSERT INTO film_reference (id, film_id, number) VALUES (:id, :film, :number)",
-                params("film", film.id()).addValue("id", reference.id()).addValue("number", reference.number())));
+        film.references().forEach(reference -> jdbc.update("""
+                INSERT INTO film_reference (id, film_id, number, name, description)
+                VALUES (:id, :film, :number, :name, :description)""",
+                params("film", film.id()).addValue("id", reference.id()).addValue("number", reference.number())
+                        .addValue("name", reference.name()).addValue("description", reference.description())));
         Film.Confirmation confirmation = film.confirmation();
         if (confirmation != null) {
             jdbc.update("""
@@ -164,9 +166,10 @@ public class FilmStore {
 
     /** The pictures the film is drawn from, by their numbers. */
     public List<Film.Reference> references(UUID filmId) {
-        return jdbc.query("SELECT id, number FROM film_reference WHERE film_id = :film ORDER BY number",
-                params("film", filmId),
-                (rs, i) -> new Film.Reference(rs.getObject("id", UUID.class), rs.getInt("number")));
+        return jdbc.query("SELECT id, number, name, description FROM film_reference WHERE film_id = :film "
+                + "ORDER BY number", params("film", filmId),
+                (rs, i) -> new Film.Reference(rs.getObject("id", UUID.class), rs.getInt("number"),
+                        rs.getString("name"), rs.getString("description")));
     }
 
     /** A stored confirmation for pictures of real people; it stays when its film is deleted for good. */

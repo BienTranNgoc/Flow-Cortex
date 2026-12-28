@@ -1,6 +1,7 @@
 package com.flowcortex.app.film;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
@@ -22,6 +23,7 @@ import com.flowcortex.llm.api.image.GeneratedImage;
 import com.flowcortex.llm.api.image.ImageGeneration;
 import com.flowcortex.llm.api.image.ImageOutcome;
 import com.flowcortex.llm.api.image.ImageRequest;
+import com.flowcortex.space.api.PersonalSpaces;
 import com.flowcortex.trash.application.TrashItemActions;
 import com.flowcortex.trash.domain.TrashRequestRules.ItemRef;
 import com.flowcortex.user.api.UserView;
@@ -143,6 +145,9 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
 
     @Autowired
     private FilmStore store;
+
+    @Autowired
+    private PersonalSpaces personalSpaces;
 
     @Autowired
     private StepClosingTestConfig.StepCloser stepCloser;
@@ -312,8 +317,41 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
     }
 
     private static Map<String, Object> drawnFrom(String key, List<UUID> pictures, Map<String, Object> answer) {
+        return drawnFrom(key, pictures, List.of(), answer);
+    }
+
+    private static Map<String, Object> drawnFrom(String key, List<UUID> pictures, List<UUID> characters,
+            Map<String, Object> answer) {
         return Map.of("requestKey", key, "story", "Bà làm đèn cho Na.", "ceilingCredits", 100_000,
-                "pictures", pictures, "realPeople", answer);
+                "pictures", pictures, "characters", characters, "realPeople", answer);
+    }
+
+    /** A character with one picture in this part of it, in the personal space of {@code owner}. */
+    private UUID savedCharacter(UserView owner, String name, String role) {
+        UUID space = personalSpaces.personalSpaceOf(owner.id());
+        UUID asset = UUID.randomUUID();
+        UUID character = UUID.randomUUID();
+        put(MEDIA_BUCKET, portraitKey(character), picture(32));
+        jdbc.update("INSERT INTO space_asset (id, space_id, owner_id, media_asset_id, source, kind, title, title_base, "
+                + "title_version, bucket, object_key, mime_type, bytes, run_id, created_at) VALUES (?, ?, ?, ?, "
+                + "'upload', 'image', 'portrait', 'portrait', 1, ?, ?, 'image/png', 100, ?, now())",
+                asset, space, owner.id(), UUID.randomUUID(), MEDIA_BUCKET, portraitKey(character), UUID.randomUUID());
+        jdbc.update("INSERT INTO space_entity (id, space_id, kind, handle, name, search_key, fields, version, "
+                + "created_by, created_at, updated_at) VALUES (?, ?, 'character', ?, ?, 'key', "
+                + "'{\"description\":\"Short hair\"}'::jsonb, 1, ?, now(), now())",
+                character, space, "c-" + character.toString().substring(0, 8), name, owner.id());
+        jdbc.update("INSERT INTO space_entity_part (id, entity_id, asset_id, role, sort, created_at) "
+                + "VALUES (?, ?, ?, ?, 0, now())", UUID.randomUUID(), character, asset, role);
+        return character;
+    }
+
+    private static String portraitKey(UUID character) {
+        return "drive/it/" + character;
+    }
+
+    private void trashCharacter(UserView owner, UUID character) {
+        jdbc.update("UPDATE space_entity SET name = 'Other', deleted_at = now(), deleted_by = ? WHERE id = ?",
+                owner.id(), character);
     }
 
     @Test
@@ -331,7 +369,8 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         String plain = String.valueOf(storyboard(token).path("spentCredits").asLong());
         drawn.clear();
         UUID given = upload(owner, picture(96));
-        Map<String, Object> start = drawnFrom("pictures", List.of(given, upload(owner, picture(32))),
+        UUID linh = savedCharacter(owner, "Linh", "portrait");
+        Map<String, Object> start = drawnFrom("pictures", List.of(given), List.of(linh),
                 Map.of("shown", true, "pictures", List.of(given), "confirmation", PeopleConsent.VI.text(),
                         "language", "vi"));
         String id = create(token, start);
@@ -340,11 +379,18 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         List<UUID> copies = store.references(filmId).stream().map(Film.Reference::id).toList();
         assertThat(copies).hasSize(2);
 
-        // The upload is not needed any more.
+        // Neither the upload nor the library is needed any more.
         try (S3Client objects = objectStore()) {
             objects.deleteObject(request -> request.bucket(UPLOAD_BUCKET).key(owner.id() + "/" + given));
+            objects.deleteObject(request -> request.bucket(MEDIA_BUCKET).key(portraitKey(linh)));
         }
+        trashCharacter(owner, linh);
         JsonNode board = work(token, id, film -> offers(film, "SHOOT"));
+
+        assertThat(store.references(filmId)).extracting(Film.Reference::name, Film.Reference::description)
+                .containsExactly(tuple(null, null), tuple("Linh", "Short hair"));
+        assertThat(jdbc.queryForObject("SELECT film::text FROM film WHERE id = ?", String.class, filmId))
+                .doesNotContain("Linh", linh.toString());
 
         assertThat(String.valueOf(board.path("spentCredits").asLong())).isEqualTo(plain);
         assertThat(sheetsFromPictures(drawn)).hasSize(2);
@@ -407,6 +453,21 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
             ResponseEntity<String> refused = post("/api/v1/films", token, start, String.class);
             assertThat(refused.getStatusCode()).as(refused.getBody()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
         }
+        UUID trashed = savedCharacter(owner, "Mai", "portrait");
+        trashCharacter(owner, trashed);
+        List<UUID> unusable = List.of(savedCharacter(other, "Mai", "portrait"), trashed,
+                savedCharacter(owner, "Mai", "style"), UUID.randomUUID());
+        List<String> answers = new ArrayList<>();
+        for (UUID character : unusable) {
+            ResponseEntity<String> refused = post("/api/v1/films", token, drawnFrom("character-" + character,
+                    List.of(good), List.of(savedCharacter(owner, "Linh", "portrait"), character), nobody),
+                    String.class);
+            assertThat(refused.getStatusCode()).as(refused.getBody()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+            answers.add(JSON.readTree(refused.getBody()).path("detail").asString());
+        }
+        // One answer for all of them: it tells nobody that a character exists.
+        assertThat(answers).allSatisfy(answer -> assertThat(answer).contains("2").doesNotContain("Mai"))
+                .containsOnly(answers.getFirst());
         jdbc.update("UPDATE credit_wallet SET balance = 0 WHERE user_id = ?", owner.id());
         assertThat(post("/api/v1/films", token, drawnFrom("poor", List.of(good), nobody), String.class)
                 .getStatusCode().is4xxClientError()).isTrue();
