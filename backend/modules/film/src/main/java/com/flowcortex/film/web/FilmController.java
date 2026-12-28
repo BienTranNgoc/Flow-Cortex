@@ -1,6 +1,7 @@
 package com.flowcortex.film.web;
 
 import com.flowcortex.film.application.FilmActions;
+import com.flowcortex.film.application.FilmLibrary;
 import com.flowcortex.film.application.FilmPrices;
 import com.flowcortex.film.application.FilmService;
 import com.flowcortex.film.application.FilmStart;
@@ -15,12 +16,15 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -64,14 +68,44 @@ class FilmController {
     record FilmCreated(@Schema(requiredMode = RequiredMode.REQUIRED) UUID id) {
     }
 
+    record FilmList(@Schema(requiredMode = RequiredMode.REQUIRED) List<FilmLibrary.Card> films) {
+    }
+
+    record FilmRename(@Schema(requiredMode = RequiredMode.REQUIRED) String title) {
+    }
+
+    private static final int MOST_LISTED = 24;
+
     private final FilmService films;
     private final FilmActions actions;
     private final FilmViews views;
+    private final FilmLibrary library;
 
-    FilmController(FilmService films, FilmActions actions, FilmViews views) {
+    FilmController(FilmService films, FilmActions actions, FilmViews views, FilmLibrary library) {
         this.films = films;
         this.actions = actions;
         this.views = views;
+        this.library = library;
+    }
+
+    @GetMapping
+    @Operation(operationId = "listFilms")
+    FilmList list(@AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue = "12") int limit) {
+        return new FilmList(library.newest(owner(jwt), Math.clamp(limit, 1, MOST_LISTED)));
+    }
+
+    @PatchMapping("/{id}")
+    @Operation(operationId = "renameFilm")
+    FilmView rename(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @RequestBody FilmRename rename) {
+        library.rename(owner(jwt), id, rename.title());
+        return view(owner(jwt), id);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(operationId = "deleteFilm")
+    void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        library.delete(owner(jwt), id);
     }
 
     @PostMapping

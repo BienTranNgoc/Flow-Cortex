@@ -20,6 +20,8 @@ import com.flowcortex.llm.api.image.GeneratedImage;
 import com.flowcortex.llm.api.image.ImageGeneration;
 import com.flowcortex.llm.api.image.ImageOutcome;
 import com.flowcortex.llm.api.image.ImageRequest;
+import com.flowcortex.trash.application.TrashItemActions;
+import com.flowcortex.trash.domain.TrashRequestRules.ItemRef;
 import com.flowcortex.user.api.UserView;
 import com.flowcortex.workflow.application.StepClosingTestConfig;
 import java.awt.image.BufferedImage;
@@ -386,6 +388,152 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
 
         assertThat(runsLike(owner, "film:%:CLIP:%")).isEqualTo(SECONDS.size());
         assertThat(ledger(owner)).isEqualTo(done.path("spentCredits").asLong());
+    }
+
+    @Autowired
+    private TrashItemActions trash;
+
+    @Test
+    void aFilmDeletedMidShootPaysOnlyWhatRanAndStartsNothingByItselfAfterARestore() throws Exception {
+        when(llm.generateJson(any(com.flowcortex.llm.api.LlmSlotRequest.class)))
+                .thenReturn(new LlmJsonResult.Answered(sevenScenes(), "fake", 1, 1));
+        UserView owner = fundedMember("film-deleted", 100_000);
+        String token = loginAs(owner);
+        String id = create(token, Map.of("requestKey", "k", "story", "Bà làm đèn cho Na.",
+                "ceilingCredits", 100_000));
+        UUID filmId = UUID.fromString(id);
+        JsonNode board = work(token, id, film -> offers(film, "SHOOT"));
+        long shoot = board.path("shootCredits").asLong();
+        holdClips = true;
+        assertThat(post("/api/v1/films/" + id + "/shoot", token, Map.of("credits", shoot), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+        workUntil(() -> held.size() == 6 && count("SELECT count(*) FROM film_take t JOIN film f ON f.id = t.film_id "
+                + "WHERE f.owner_id = ? AND t.item_kind = 'clip' AND t.status = 'running'", owner.id()) == 6);
+        String stranger = loginAs(newUser("film-deleted-stranger"));
+        assertThat(call(HttpMethod.DELETE, "/api/v1/films/" + id, stranger, null)).isEqualTo(HttpStatus.NOT_FOUND);
+
+        assertThat(call(HttpMethod.DELETE, "/api/v1/films/" + id, token, null)).isEqualTo(HttpStatus.NO_CONTENT);
+
+        assertEveryRouteIsNotFound(token, board, shoot);
+        ItemRef trashed = new ItemRef("film", id);
+        assertThat(trash.purge(owner.id(), trashed).status()).isEqualTo(TrashItemActions.Status.BLOCKED);
+        holdClips = false;
+        for (JsonNode job : held) {
+            answer(job);
+        }
+        workUntil(() -> count("SELECT count(*) FROM film WHERE owner_id = ? AND moving", owner.id()) == 0);
+        assertThat(runsLike(owner, "film:%:CLIP:%")).isEqualTo(6);
+
+        assertThat(trash.restore(owner.id(), trashed).status()).isEqualTo(TrashItemActions.Status.SUCCEEDED);
+        ClusterJob sweep = jobs.stream().filter(job -> job.name().equals("film.drive")).findFirst().orElseThrow();
+        for (int pass = 0; pass < 3; pass++) {
+            sweep.run();
+        }
+        JsonNode back = read(get("/api/v1/films/" + id, token, String.class));
+        assertThat(offers(back, "RESUME")).isTrue();
+        assertThat(back.path("progress").path("clipsDone").asInt()).isEqualTo(6);
+        assertThat(runsLike(owner, "film:%:CLIP:%")).isEqualTo(6);
+        assertThat(runsLike(owner, "film:%:TRACK:%")).isZero();
+        assertThat(ledger(owner)).isEqualTo(back.path("spentCredits").asLong());
+
+        assertThat(post("/api/v1/films/" + id + "/resume", token,
+                Map.of("credits", back.path("shootCredits").asLong()), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode done = work(token, id, film -> "DONE".equals(film.path("status").asString()));
+        assertThat(runsLike(owner, "film:%:CLIP:%")).isEqualTo(7);
+        assertThat(ledger(owner)).isEqualTo(done.path("spentCredits").asLong());
+
+        assertThat(call(HttpMethod.DELETE, "/api/v1/films/" + id, token, null)).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(trash.purge(owner.id(), trashed).status()).isEqualTo(TrashItemActions.Status.SUCCEEDED);
+        assertThat(store.read(filmId)).isEmpty();
+        assertThat(ledger(owner)).isEqualTo(done.path("spentCredits").asLong());
+    }
+
+    private void assertEveryRouteIsNotFound(String token, JsonNode film, long credits) {
+        String root = "/api/v1/films/" + film.path("id").asString();
+        JsonNode scene = film.path("scenes").get(0);
+        String picture = scene.path("id").asString();
+        assertThat(call(HttpMethod.GET, root, token, null)).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(call(HttpMethod.DELETE, root, token, null)).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(call(HttpMethod.PATCH, root, token, Map.of("title", "Tên"))).isEqualTo(HttpStatus.NOT_FOUND);
+        Map<String, Object> presses = Map.of(
+                "/storyboard", Map.of("credits", credits),
+                "/shoot", Map.of("credits", credits),
+                "/resume", Map.of("credits", credits),
+                "/scenes/reshoot", Map.of("sceneIds", List.of(picture), "credits", credits),
+                "/items/" + picture + "/redo", Map.of("kind", "PICTURE", "after", 1, "credits", credits),
+                "/looks", Map.of("change", "Áo đỏ", "credits", credits));
+        presses.forEach((path, body) -> assertThat(call(HttpMethod.POST, root + path, token, body)).as(path)
+                .isEqualTo(HttpStatus.NOT_FOUND));
+        assertThat(call(HttpMethod.PUT, root + "/lines/" + scene.path("lines").get(0).path("id").asString(), token,
+                Map.of("words", "Lời khác", "after", 1, "credits", credits))).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(call(HttpMethod.PUT, root + "/speakers/narrator/voice", token,
+                Map.of("voice", "v2", "credits", credits))).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    private HttpStatusCode call(HttpMethod method, String path, String token, Object body) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        return restTemplate.exchange(path, method, new HttpEntity<>(body, headers), String.class).getStatusCode();
+    }
+
+    @Test
+    void anotherMemberWatchesASampleAndCanPressNothingOnIt() throws Exception {
+        UserView owner = fundedMember("film-sample", 100_000);
+        String token = loginAs(owner);
+        JsonNode board = storyboard(token);
+        String id = board.path("id").asString();
+        UUID filmId = UUID.fromString(id);
+        assertThat(post("/api/v1/films/" + id + "/shoot", token,
+                Map.of("credits", board.path("shootCredits").asLong()), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.ACCEPTED);
+        work(token, id, film -> "DONE".equals(film.path("status").asString()));
+        String viewer = loginAs(userService.createUser(owner.id(), uniqueEmail("film-sample-viewer"), "password123",
+                "Viewer", "MEMBER"));
+        String mark = "/api/v1/admin/films/" + id + "/sample";
+        assertThat(call(HttpMethod.PUT, mark, viewer, null)).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(call(HttpMethod.DELETE, mark, viewer, null)).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(call(HttpMethod.PUT, mark, token, null)).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(jdbc.queryForList("SELECT resource_id FROM admin_audit_event WHERE actor_user_id = ? "
+                + "AND action = 'film_sample.mark' AND status = 'success'", String.class, owner.id()))
+                .containsExactly(id);
+        String row = jdbc.queryForObject("SELECT film::text FROM film WHERE id = ?", String.class, filmId);
+
+        for (int read = 0; read < 10; read++) {
+            assertThat(get("/api/v1/films/samples/" + id, viewer, String.class).getStatusCode())
+                    .isEqualTo(HttpStatus.OK);
+        }
+        String body = get("/api/v1/films/samples/" + id, viewer, String.class).getBody();
+
+        assertThat(body).doesNotContainIgnoringCase("credit")
+                .doesNotContain("\"note\"", "\"offers\"", "\"downloadUrl\"", "\"ownerId\"", "attachment");
+        assertThat(jdbc.queryForObject("SELECT film::text FROM film WHERE id = ?", String.class, filmId))
+                .isEqualTo(row);
+        assertThat(read(get("/api/v1/films/samples", viewer, String.class)).path("samples"))
+                .extracting(sample -> sample.path("id").asString()).contains(id);
+        assertThat(get("/api/v1/films/" + id, viewer, String.class).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(post("/api/v1/films/" + id + "/resume", viewer, Map.of("credits", 1), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+
+        String root = "/api/v1/films/" + id;
+        for (String refused : List.of(" ", "Hai\ndòng", "a".repeat(121))) {
+            assertThat(call(HttpMethod.PATCH, root, token, Map.of("title", refused)))
+                    .isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        }
+        assertThat(call(HttpMethod.PATCH, root, token, Map.of("title", "Tên khác"))).isEqualTo(HttpStatus.OK);
+        assertThat(read(get(root, token, String.class)).path("title").asString()).isEqualTo("Tên khác");
+        assertThat(read(get("/api/v1/films/samples/" + id, viewer, String.class)).path("name").asString())
+                .isEqualTo("Chiếc đèn lồng của bà");
+
+        assertThat(call(HttpMethod.DELETE, root, token, null)).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(get("/api/v1/films/samples/" + id, viewer, String.class).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(call(HttpMethod.DELETE, mark, token, null)).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(trash.restore(owner.id(), new ItemRef("film", id)).status())
+                .isEqualTo(TrashItemActions.Status.SUCCEEDED);
+        assertThat(get("/api/v1/films/samples/" + id, viewer, String.class).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
     }
 
     /** The script with three more scenes: one more clip than a film makes at once. */

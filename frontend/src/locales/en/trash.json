@@ -15,7 +15,8 @@
   "type": {
     "all": "All types",
     "workflow": "Workflow",
-    "asset": "Asset"
+    "asset": "Asset",
+    "film": "Film"
   },
   "typeCount": "{{type}} ({{n}})",
   "deletedBy": {

@@ -14,11 +14,12 @@ import java.util.UUID;
  * @param shootAgreedCredits {@code null} until the shoot was accepted
  * @param turnSince          since when the film waits for a place in the limit of all films, or {@code null}
  * @param musicTrack         the id of the set's track chosen for the film, or {@code null} for no music
+ * @param deletedAt          when the film was moved to the Trash, or {@code null}; nothing new starts on such a film
  */
 public record Film(UUID id, UUID ownerId, String title, Input input, String style, String frame, Models models,
         int recipeVersion, Long ceilingCredits, ScriptState scriptState, String narratorVoice, List<String> leftOut,
         String failureCode, Instant failedAt, Long shootAgreedCredits, Instant shootStartedAt, Instant createdAt,
-        Instant updatedAt, Instant turnSince, String musicTrack) {
+        Instant updatedAt, Instant turnSince, String musicTrack, Instant deletedAt) {
 
     /**
      * Whether the film is finished as voice track, join, mix and captions. One that is not was started before that and

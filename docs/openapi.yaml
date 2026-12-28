@@ -2331,6 +2331,35 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/films/{id}/sample:
+    put:
+      tags:
+      - admin-film-sample-controller
+      operationId: markFilmSample
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+    delete:
+      tags:
+      - admin-film-sample-controller
+      operationId: unmarkFilmSample
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
   /api/v1/admin/content/documents/{slug}:
     get:
       tags:
@@ -6164,6 +6193,25 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
   /api/v1/films:
+    get:
+      tags:
+      - film-controller
+      operationId: listFilms
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 12
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FilmList"
     post:
       tags:
       - film-controller
@@ -11222,6 +11270,63 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/films/{id}:
+    get:
+      tags:
+      - film-controller
+      operationId: getFilm
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Film"
+    delete:
+      tags:
+      - film-controller
+      operationId: deleteFilm
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+    patch:
+      tags:
+      - film-controller
+      operationId: renameFilm
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilmRename"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Film"
   /api/v1/entities/{id}:
     get:
       tags:
@@ -14030,11 +14135,23 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthResponse"
-  /api/v1/films/{id}:
+  /api/v1/films/samples:
     get:
       tags:
-      - film-controller
-      operationId: getFilm
+      - film-sample-controller
+      operationId: listFilmSamples
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FilmSampleList"
+  /api/v1/films/samples/{id}:
+    get:
+      tags:
+      - film-sample-controller
+      operationId: getFilmSample
       parameters:
       - name: id
         in: path
@@ -14048,7 +14165,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Film"
+                $ref: "#/components/schemas/FilmSample"
   /api/v1/films/estimate:
     get:
       tags:
@@ -19602,6 +19719,7 @@ components:
             - chat.conversation.view
             - user.account.adjust_credit
             - payment.review.view
+            - content.film_sample.manage
         adminDisabled:
           type: boolean
         phoneVerificationRequired:
@@ -20254,6 +20372,7 @@ components:
             - chat.conversation.view
             - user.account.adjust_credit
             - payment.review.view
+            - content.film_sample.manage
         permissionsVersion:
           type: integer
           format: int32
@@ -26132,6 +26251,13 @@ components:
           type: boolean
         postLike:
           type: boolean
+    FilmRename:
+      type: object
+      properties:
+        title:
+          type: string
+      required:
+      - title
     UpdateEntityRequest:
       type: object
       properties:
@@ -28645,6 +28771,165 @@ components:
           type: string
           description: Identifier of the service reporting its health.
           example: flow-cortex
+    FilmCard:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        status:
+          type: string
+          enum:
+          - DRAFTING
+          - STORYBOARD
+          - SHOOTING
+          - FINISHING
+          - DONE
+          - FAILED
+        pictureUrl:
+          type: string
+        clipsDone:
+          type: integer
+          format: int32
+        clipsTotal:
+          type: integer
+          format: int32
+      required:
+      - clipsDone
+      - clipsTotal
+      - id
+      - status
+    FilmList:
+      type: object
+      properties:
+        films:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmCard"
+      required:
+      - films
+    FilmSampleCard:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        style:
+          type: string
+        seconds:
+          type: integer
+          format: int32
+        pictureUrl:
+          type: string
+      required:
+      - id
+      - name
+      - seconds
+      - style
+    FilmSampleList:
+      type: object
+      properties:
+        samples:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmSampleCard"
+      required:
+      - samples
+    FilmSample:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        story:
+          type: string
+        style:
+          type: string
+        frame:
+          type: string
+        characters:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmSampleEntry"
+        places:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmSampleEntry"
+        scenes:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmSampleScene"
+        film:
+          $ref: "#/components/schemas/FilmSampleVideo"
+      required:
+      - characters
+      - frame
+      - id
+      - name
+      - places
+      - scenes
+      - story
+      - style
+    FilmSampleEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        pictureUrl:
+          type: string
+      required:
+      - id
+      - name
+    FilmSampleLine:
+      type: object
+      properties:
+        speaker:
+          type: string
+        words:
+          type: string
+      required:
+      - words
+    FilmSampleScene:
+      type: object
+      properties:
+        position:
+          type: integer
+          format: int32
+        seconds:
+          type: integer
+          format: int32
+        summary:
+          type: string
+        pictureUrl:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmSampleLine"
+      required:
+      - lines
+      - position
+      - seconds
+      - summary
+    FilmSampleVideo:
+      type: object
+      properties:
+        playUrl:
+          type: string
+        durationMs:
+          type: integer
+          format: int32
+      required:
+      - playUrl
     FilmEstimate:
       type: object
       properties:
@@ -31681,6 +31966,7 @@ components:
           - chat.conversation.view
           - user.account.adjust_credit
           - payment.review.view
+          - content.film_sample.manage
         module:
           type: string
         feature:

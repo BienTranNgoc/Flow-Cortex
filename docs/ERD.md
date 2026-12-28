@@ -1490,6 +1490,11 @@ erDiagram
     timestamptz turn_asked_at "lần hỏi chỗ gần nhất"
     varchar turn_lane "đang chờ loại việc nào: pictures, clips"
     varchar music_track "bản nhạc đã gán, rỗng: không có nhạc"
+    timestamptz deleted_at "đang ở Thùng rác từ lúc này"
+    boolean title_given "chủ phim đã tự đặt tên"
+    timestamptz sample_at "được đánh dấu làm phim mẫu"
+    uuid sample_by "quản trị viên đánh dấu"
+    varchar sample_name "tên phim lúc đánh dấu"
   }
   film_take {
     uuid id PK
@@ -1510,6 +1515,8 @@ erDiagram
 Phần hoàn thiện theo `film.recipe_version`: 2 có bốn loại `item_kind` là `track`, `join`, `mix`, `cut`; 1 (phim bắt đầu trước đó) chỉ có `track` và `cut`. `made_with.sources` của `track`, `join` và `mix` giữ id các lần làm mà chúng được làm từ đó. `turn_lane` còn có giá trị `finish` cho hàng chờ nối, trộn và ghi phụ đề. Không thêm migration.
 
 `V2026.12.28.400` thêm `film.music_track`: mã bản nhạc trong `film/music-tracks.json`, ghi một lần khi lưu kịch bản và chỉ bị xóa khi bản đó không còn lấy được.
+
+`V2026.12.28.600` thêm `deleted_at`, `title_given`, `sample_at`, `sample_by` và `sample_name`, cùng quyền `content.film_sample.manage`.
 
 `owner_id` và `run_id` không có khóa ngoại sang module khác; các bảng con xóa theo `film`. Người kể chuyện không phải nhân vật: dòng thoại của người kể có `speaker_id` rỗng. `film_take` là một lần làm một mục (nhân vật, bối cảnh, ảnh cảnh, lời thoại, clip, bản dựng); mỗi mục có nhiều nhất một lần đang mở và mỗi số thứ tự chỉ một lần.
 

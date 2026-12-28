@@ -164,7 +164,8 @@
         "help_article": "Bài hướng dẫn",
         "document": "Tài liệu",
         "media": "Thư viện media",
-        "trend_template": "Mẫu trend"
+        "trend_template": "Mẫu trend",
+        "film_sample": "Phim mẫu"
       },
       "platform": {
         "setting": "Cài đặt",
@@ -245,6 +246,9 @@
         "trend_template": {
           "view": "Xem mẫu trend",
           "manage": "Quản lý mẫu trend"
+        },
+        "film_sample": {
+          "manage": "Đánh dấu phim mẫu"
         }
       },
       "platform": {

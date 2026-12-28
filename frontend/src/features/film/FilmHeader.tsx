@@ -7,6 +7,7 @@ import { activeLocale } from '../../lib/i18n';
 import { startDownload } from '../assets/assetDownload';
 import { formatCredits } from '../credits/formatCredits';
 import { useBalance } from '../credits/useBalance';
+import { FilmMenu } from './FilmMenu';
 import { filmLang, offerLabel, statusText } from './filmModel';
 import type { useFilmPress } from './useFilm';
 
@@ -81,6 +82,7 @@ export function FilmHeader(props: FilmHeaderProps) {
           {wallet && <strong>{t('film.page.balance', { price: price(wallet.balance) })}</strong>}
         </p>
       </div>
+      <FilmMenu film={film} />
       <div className="film-head__action">
         {(offer || waiting || changing) && (
           <button

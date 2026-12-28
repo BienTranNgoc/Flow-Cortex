@@ -1,5 +1,43 @@
 {
   "closed": "Film studio is not open for this account.",
+  "shelf": {
+    "samples": "Sample films",
+    "mine": "Your films"
+  },
+  "menu": {
+    "open": "More actions",
+    "rename": "Rename",
+    "delete": "Move to Trash"
+  },
+  "rename": {
+    "title": "Rename film",
+    "name": "Film name",
+    "save": "Save name",
+    "saving": "Saving",
+    "cancel": "Cancel",
+    "failed": "The name was not changed. You can try again."
+  },
+  "delete": {
+    "title": "Move this film to Trash?",
+    "body": "You can get the film back from Trash with its pictures, clips and takes.",
+    "running": "What is being made runs to the end and is charged as usual. What has not started will not be made.",
+    "keep": "Keep it",
+    "deleting": "Moving",
+    "failed": "The film was not moved. You can try again."
+  },
+  "sample": {
+    "story": "Story",
+    "use": "Use this story",
+    "notFound": "There is no such sample film.",
+    "made": "How this film was made",
+    "steps": {
+      "story": "Its maker told the story in a few sentences.",
+      "script": "A script was written, split into scenes and lines.",
+      "board": "Characters, places and a picture of each scene were drawn, and the lines were read.",
+      "shoot": "Each scene was shot as a clip.",
+      "finish": "The clips were joined with the lines, levelled and captioned."
+    }
+  },
   "loading": "Loading the film",
   "start": {
     "title": "What story do you want to tell today?",
@@ -294,6 +332,7 @@
     "image_refused": "The AI service refused this content.",
     "picture_unfit": "A scene picture cannot be used for the shoot. Continue to draw it again.",
     "price_changed": "The price rose above what you agreed to, so the film stopped. Check the new price and continue.",
+    "film_deleted": "The film stopped when it was moved to Trash. You can continue it.",
     "code": "{{sentence}} Error code: {{code}}."
   }
 }

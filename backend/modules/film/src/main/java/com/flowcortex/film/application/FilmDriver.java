@@ -80,7 +80,9 @@ public class FilmDriver {
                     if (take.runId() != null) {
                         settle(film, take);
                     } else {
-                        start(content, take, prices.remaining(content, take.kind().ofShoot(), true));
+                        // Read again: the tries settled before this one count as spent, and a deletion is seen.
+                        Film.Content now = store.read(filmId).orElseThrow();
+                        start(now, take, prices.remaining(now, take.kind().ofShoot(), true));
                     }
                 } catch (RuntimeException e) {
                     LOG.warn("Try of a film not read; a later pass tries again: take={} kind={}", take.id(),
@@ -113,8 +115,9 @@ public class FilmDriver {
             FilmSituation now = FilmSituation.of(content, shoot ? null : price, shoot ? price : null);
             if (now.move() == FilmSituation.Move.REST) {
                 // A price the engine could not give for now is no reason to leave the film, and neither is a run
-                // still to be read.
-                if (price != null && content.takes().stream().noneMatch(FilmSituation::unsettled)) {
+                // still to be read. A film in the Trash needs no price to be left.
+                if ((price != null || film.deletedAt() != null)
+                        && content.takes().stream().noneMatch(FilmSituation::unsettled)) {
                     store.rest(filmId, film.updatedAt());
                 }
                 return;
@@ -170,6 +173,17 @@ public class FilmDriver {
         Item item = new Item(take.kind(), take.itemId());
         boolean shoot = take.kind().ofShoot();
         try {
+            if (film.deletedAt() != null) {
+                // A film in the Trash starts no run: a run a crash left without its id is found, else the try fails
+                // free of charge.
+                Optional<UUID> started = runs.started(film.ownerId(), requestKey(film.id(), take));
+                if (started.isPresent()) {
+                    store.takeRunning(take.id(), started.get(), clock.instant());
+                    return true;
+                }
+                fail(take, "film_deleted");
+                return false;
+            }
             FilmMusic.Track track = null;
             if (item.kind() == FilmTake.Kind.MIX && film.musicTrack() != null) {
                 // Before the store is asked: a run a crash left without its id is paid and has its music already.
@@ -192,7 +206,10 @@ public class FilmDriver {
                 return true;
             } catch (ConflictException changed) {
                 if (agreed < 0 && remaining != null) {
-                    fail(take, "price_changed");
+                    // Without an agreed total a deletion took it back, and no price rose.
+                    boolean takenBack = shoot ? Long.valueOf(0).equals(film.shootAgreedCredits())
+                            : film.ceilingCredits() == null;
+                    fail(take, takenBack ? "film_deleted" : "price_changed");
                 } else {
                     retryOrGiveUp(take, changed);
                 }

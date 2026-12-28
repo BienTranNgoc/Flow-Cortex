@@ -164,7 +164,8 @@
         "help_article": "Guide articles",
         "document": "Documents",
         "media": "Media library",
-        "trend_template": "Trend templates"
+        "trend_template": "Trend templates",
+        "film_sample": "Sample films"
       },
       "platform": {
         "setting": "Settings",
@@ -245,6 +246,9 @@
         "trend_template": {
           "view": "View trend templates",
           "manage": "Manage trend templates"
+        },
+        "film_sample": {
+          "manage": "Mark sample films"
         }
       },
       "platform": {

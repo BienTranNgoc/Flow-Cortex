@@ -7,9 +7,9 @@ import {
   type FilmStart,
 } from '@flow-cortex/api-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { activeLocale } from '../../lib/i18n';
 import { formatCredits } from '../credits/formatCredits';
 import { invalidateBalance } from '../credits/useBalance';
@@ -17,6 +17,7 @@ import { newUuidV4 } from '../support/uuid';
 import { startProblem } from '../workflow/startProblem';
 import { FilmChoice } from './FilmChoice';
 import { FRAME_ART, STYLE_ART } from './filmChoiceArt';
+import { FilmShelves } from './FilmShelves';
 import type { PressProblem } from './useFilm';
 import './film.css';
 
@@ -83,14 +84,39 @@ async function createOnceMore(press: Press): Promise<string> {
   }
 }
 
+/** What a sample hands over; it is taken off the history entry, so a reload starts empty. */
+function useHandedSample(): { story: string; style?: unknown; frame?: unknown } | undefined {
+  const { pathname, search, state } = useLocation();
+  const navigate = useNavigate();
+  const handed = state as { story?: unknown; style?: unknown; frame?: unknown } | null;
+  useEffect(() => {
+    if (state) navigate({ pathname, search }, { replace: true, state: null });
+  }, [state, pathname, search, navigate]);
+  return typeof handed?.story === 'string' ? { ...handed, story: handed.story } : undefined;
+}
+
+/** The value when the form offers it. */
+function known(offered: readonly string[], value: unknown): string | undefined {
+  return offered.find((one) => one === value);
+}
+
 export function FilmStartPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [params] = useSearchParams();
-  const [story, setStory] = useState(() => (params.get('story') ?? '').slice(0, MAX_ADDRESS_STORY));
-  const [style, setStyle] = useState<string>('3d');
-  const [frame, setFrame] = useState<string>('16:9');
+  const handed = useHandedSample();
+  const [story, setStory] = useState(
+    () => handed?.story ?? (params.get('story') ?? '').slice(0, MAX_ADDRESS_STORY),
+  );
+  const [style, setStyle] = useState<string>(() => known(STYLES, handed?.style) ?? '3d');
+  const [frame, setFrame] = useState<string>(
+    () =>
+      known(
+        FRAMES.map(([value]) => value),
+        handed?.frame,
+      ) ?? '16:9',
+  );
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<PressProblem | null>(null);
   const busy = useRef(false);
@@ -260,6 +286,7 @@ export function FilmStartPage() {
           </button>
         ))}
       </div>
+      <FilmShelves />
     </div>
   );
 }

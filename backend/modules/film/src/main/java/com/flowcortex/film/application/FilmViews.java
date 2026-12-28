@@ -129,7 +129,9 @@ public class FilmViews {
                         == FilmSituation.ItemState.FAILED)
                 .reduce((older, newer) -> newer)
                 .map(FilmTake::failureCode).orElse(null);
+        // An agreed total of nothing is one the deletion took back, not one the price rose above.
         boolean risen = content.film().shootStartedAt() != null && shootPrice != null
+                && !Long.valueOf(0).equals(content.film().shootAgreedCredits())
                 && now.offer(FilmSituation.Action.RESUME).isPresent()
                 && !FilmSituation.covered(content, true, shootPrice);
         return failed == null && risen ? "price_changed" : failed;
@@ -180,9 +182,7 @@ public class FilmViews {
     private FilmView.Item item(Film.Content content, FilmTake.Kind kind, UUID id, String name) {
         Item item = new Item(kind, id);
         FilmSituation.ItemState state = FilmSituation.state(content, item);
-        String url = FilmSituation.result(content, item)
-                .map(take -> link(take.output(), Disposition.INLINE, name + extension(take.output())))
-                .orElse(null);
+        String url = shown(content, item, name);
         Optional<FilmTake> newest = FilmSituation.newest(content, item);
         // Also on an item that is done: a later try failed, and the earlier result stays in use.
         String failure = state == FilmSituation.ItemState.FAILED || state == FilmSituation.ItemState.DONE
@@ -221,6 +221,13 @@ public class FilmViews {
                             : new FilmView.Finished(play, link(take.output(), Disposition.ATTACHMENT, name),
                                     take.durationMs());
                 })
+                .orElse(null);
+    }
+
+    /** The address that shows the item's result, or {@code null} when it has none. */
+    String shown(Film.Content content, Item item, String name) {
+        return FilmSituation.result(content, item)
+                .map(take -> link(take.output(), Disposition.INLINE, name + extension(take.output())))
                 .orElse(null);
     }
 
