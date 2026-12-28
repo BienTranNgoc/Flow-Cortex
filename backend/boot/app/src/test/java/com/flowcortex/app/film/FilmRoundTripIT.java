@@ -1519,10 +1519,12 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
     }
 
     /** Waits for the run of a voice track, which stays under way: no worker answers outside {@code work}. */
+    /** Waits until the new voice track is being made and paid: its charge comes a moment after its run. */
     private void voiceTrackUnderWay(UserView owner) throws InterruptedException {
         Instant deadline = Instant.now().plus(WAIT);
         while (count("SELECT count(*) FROM film_take t JOIN film f ON f.id = t.film_id WHERE f.owner_id = ? "
-                + "AND t.item_kind = 'track' AND t.status = 'running'", owner.id()) != 1) {
+                + "AND t.item_kind = 'track' AND t.status = 'running' "
+                + "AND EXISTS (SELECT 1 FROM credit_ledger l WHERE l.run_id = t.run_id)", owner.id()) != 1) {
             assertThat(Instant.now()).isBefore(deadline);
             Thread.sleep(50);
         }
