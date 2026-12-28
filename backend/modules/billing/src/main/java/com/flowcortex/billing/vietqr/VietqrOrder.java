@@ -6,7 +6,7 @@ import java.util.UUID;
 
 /**
  * A stored order: a {@code vietqr} payment with its terms. {@code itemRef} is {@code topup:<package>} or
- * {@code <tier>:monthly} by {@code kind}.
+ * {@code <tier>:monthly} by {@code kind}, or {@code <tier>:monthly-next} for a plan bought for the next period.
  */
 record VietqrOrder(
         UUID id,
@@ -27,6 +27,7 @@ record VietqrOrder(
     static final String ITEM_PREFIX = "topup:";
     static final String PLAN_KIND = "plan_purchase";
     static final String PLAN_SUFFIX = ":monthly";
+    static final String NEXT_PLAN_SUFFIX = ":monthly-next";
 
     /** The stored status, except that an unpaid order is expired from its expiry time on. */
     String shownStatus(Instant now) {

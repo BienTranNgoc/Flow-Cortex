@@ -69,11 +69,27 @@ export function useTopupOrder(orderId: string, watchUntil: number) {
   });
 }
 
+export const topupCreditKey = (paymentId: string) =>
+  ['billing', 'topup-credit', paymentId] as const;
+
+/** A plan booked for the next period changes what the plan screens show, but not the wallet. */
+export function useBookedRefresh(orderId: string, booked: boolean) {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (!booked) return;
+    void invalidateBalance(queryClient);
+    void queryClient.invalidateQueries({ queryKey: RUNNING_PLAN_KEY });
+    void queryClient.invalidateQueries({ queryKey: ['billing', 'transactions'] });
+    void queryClient.invalidateQueries({ queryKey: ['billing', 'transaction', orderId] });
+    void queryClient.invalidateQueries({ queryKey: ['credits', 'ledger'] });
+  }, [booked, orderId, queryClient]);
+}
+
 /** The purchase is complete only once the credits are in the wallet. */
 export function useTopupCredit(orderId: string, paid: boolean) {
   const queryClient = useQueryClient();
   const query = useQuery({
-    queryKey: ['billing', 'topup-credit', orderId],
+    queryKey: topupCreditKey(orderId),
     queryFn: () => unwrap(getTopupCredit(orderId, authHeaders())),
     enabled: paid,
     refetchInterval: (state) => (state.state.data?.credited ? false : CREDIT_POLL_MS),

@@ -49,9 +49,13 @@ describe('PlansPage', () => {
   beforeEach(() => {
     setToken('t', true);
     restoreDialog = stubModalDialog();
+    // Before the last seven days of the fixture's running plan.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-24T03:00:00Z'));
   });
 
   afterEach(async () => {
+    vi.useRealTimers();
     restoreDialog();
     vi.unstubAllGlobals();
     setToken(null);
@@ -195,7 +199,7 @@ describe('PlansPage', () => {
 
       expect(
         screen.getByRole('dialog', { name: 'A smaller plan starts at your renewal' }),
-      ).toHaveTextContent('From Jan 23, 2027 you can choose');
+      ).toHaveTextContent('From Jan 16, 2027 you can choose');
       expect(calls.some((call) => call.method === 'POST')).toBe(false);
     },
   );

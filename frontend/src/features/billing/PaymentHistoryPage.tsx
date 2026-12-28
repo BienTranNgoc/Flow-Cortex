@@ -7,7 +7,7 @@ import { formatDateTime, formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { BillingHubHeader } from './BillingHubHeader';
 import { paymentName } from './paymentName';
-import { PLANS_PATH } from './plans';
+import { formatPlanDay, PLANS_PATH } from './plans';
 import { StatusChip } from './StatusChip';
 import { TOPUP_ENTRY_PATH } from './topups';
 import { usePlans } from './usePlans';
@@ -141,7 +141,14 @@ export function PaymentHistoryPage() {
                       {t('billing.amount', { amount: formatNumber(row.amountVnd, locale) })}
                       {row.simulated && row.credits != null && row.status === 'succeeded' && (
                         <span className="billing-row__credits">
-                          {t('billing.topup.plus', { credits: formatNumber(row.credits, locale) })}
+                          {row.planStartsAt
+                            ? t('billing.detail.plusLater', {
+                                credits: formatNumber(row.credits, locale),
+                                date: formatPlanDay(row.planStartsAt, locale),
+                              })
+                            : t('billing.topup.plus', {
+                                credits: formatNumber(row.credits, locale),
+                              })}
                         </span>
                       )}
                     </td>
