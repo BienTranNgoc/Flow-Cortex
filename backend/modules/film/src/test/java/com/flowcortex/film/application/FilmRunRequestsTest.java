@@ -419,6 +419,23 @@ class FilmRunRequestsTest {
     }
 
     @Test
+    void fourFramesAreTakenOfAClipAlsoOfOneNoLongerInUse() {
+        film.finished();
+        FilmTake clip = film.clip(film.second);
+        film.shotAgain(film.second);
+
+        SystemRunRequest frames = FilmRunRequests.frames(film.content(), clip);
+
+        assertThat(frames.input()).isNull();
+        assertThat(frames.sources())
+                .containsExactly(SystemRunRequest.Source.output("clip", clip.runId(), 1, "clip.mp4"));
+        assertThat(frames.steps()).singleElement()
+                .satisfies(step -> assertThat(step.type()).isEqualTo("clip_frames"));
+        assertThat(config(frames)).isEqualTo(JSON.readTree("""
+                {"atMs":[600,2100,3600,5100],"runInput":[{"source":"clip","as":"video"}]}"""));
+    }
+
+    @Test
     void thePictureOfACardIsAnEmptyPlaceWithoutItsWords() {
         film.storyboard();
         Film.Scene card = film.card(3, "Nửa đêm.");

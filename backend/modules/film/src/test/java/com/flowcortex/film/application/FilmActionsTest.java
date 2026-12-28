@@ -48,7 +48,7 @@ class FilmActionsTest {
     private final FilmRunner runner = mock(FilmRunner.class);
     private final FilmProperties properties = new FilmProperties(true, "nano-banana-2-lite", "clip", "720p",
             "voice", List.of(new Voice("v1", "a girl", "female"), new Voice("v2", "a man", "male"),
-                    new Voice("v3", "a woman", "female")), 3, 4, 2, 2, 20, true);
+                    new Voice("v3", "a woman", "female")), 3, 4, 2, 2, 20, true, 100);
     private final FilmActions actions = new FilmActions(films, store,
             new FilmViews(mock(AssetFiles.class), prices, runs, properties, FilmMusicTest.set(),
                     mock(MediaJobs.class), "media", Clock.systemUTC()),

@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 import com.flowcortex.film.domain.Film;
 import com.flowcortex.film.domain.FilmTake;
 import com.flowcortex.film.domain.Films;
+import com.flowcortex.film.domain.SceneCheck;
 import com.flowcortex.film.infrastructure.FilmStore;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.UnprocessableEntityException;
@@ -101,6 +102,18 @@ class FilmSamplesTest {
         assertThat(samples.get(film.id)).isEqualTo(before);
         assertThat(Stream.of(FilmSamples.Line.class.getRecordComponents()).map(RecordComponent::getName))
                 .containsExactly("speaker", "words");
+    }
+
+    @Test
+    void aSampleTellsNothingOfWhatWasSeenInItsClips() {
+        Films film = finished();
+        when(store.readSample(film.id))
+                .thenAnswer(call -> Optional.of(new FilmStore.Sample("Marked", film.content())));
+        FilmSamples.Sample before = samples.get(film.id);
+
+        film.checked(film.clip(film.first), List.of(SceneCheck.Finding.EXTRA_PEOPLE));
+
+        assertThat(samples.get(film.id)).isEqualTo(before);
     }
 
     @Test

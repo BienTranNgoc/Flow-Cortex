@@ -6472,6 +6472,25 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Film"
+  /api/v1/films/{id}/checks:
+    post:
+      tags:
+      - film-controller
+      operationId: checkFilmScenes
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Film"
   /api/v1/entities:
     get:
       tags:
@@ -18985,8 +19004,12 @@ components:
           $ref: "#/components/schemas/FilmRebuild"
         choosable:
           type: boolean
+        checkable:
+          type: integer
+          format: int32
       required:
       - characters
+      - checkable
       - choosable
       - frame
       - id
@@ -19220,6 +19243,31 @@ components:
       - summary
       - takes
       - timeOfDay
+    FilmSceneCheck:
+      type: object
+      properties:
+        state:
+          type: string
+          enum:
+          - CHECKING
+          - CLEAR
+          - PROBLEM
+          - UNKNOWN
+        findings:
+          type: array
+          items:
+            type: string
+            enum:
+            - EXTRA_PEOPLE
+            - PANELS_OR_CUT
+            - PHOTOREAL_PERSON
+            - DRAWN_TEXT
+            - NO_PICTURE
+        direction:
+          type: string
+      required:
+      - findings
+      - state
     FilmTake:
       type: object
       properties:
@@ -19239,6 +19287,8 @@ components:
           type: string
         change:
           type: string
+        check:
+          $ref: "#/components/schemas/FilmSceneCheck"
       required:
       - id
       - inUse

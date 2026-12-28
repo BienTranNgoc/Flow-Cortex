@@ -3,7 +3,7 @@
  * each item, up to the finished video.
  * <p>
  * This is a Spring Modulith application module. It reaches the llm module through its public ports to write the
- * script, the workflow module to run each item and to hear that a run completed, the credit module for the balance,
+ * script and to look at made clips, the workflow module to run each item and to hear that a run completed, the credit module for the balance,
  * the media module to sign links to a film's files and to keep the pictures it is drawn from, the entity module for
  * the characters a member saved, the jobs module for the sweep that moves films, the settings module for the limits
  * on scripts, the trash module to keep a deleted film until it is restored or purged, plus the shared web and

@@ -35,6 +35,8 @@ final class FilmRunRequests {
     private static final String PICTURE_SOURCE = "picture";
     private static final String PLACE_SOURCE = "place";
     private static final String NARRATION = "narration";
+    /** When a frame is taken for the check of a clip, in percent of its scene. */
+    private static final List<Integer> FRAMES_AT_PERCENT = List.of(10, 35, 60, 85);
     /** White, bold, small, at the bottom with a large margin and a dark outline, no word highlight. */
     private static final Map<String, Object> CAPTION_STYLE = Map.of("fontFamily", "Be Vietnam Pro",
             "textColor", "#FFFFFF", "bold", true, "outlineColor", "#000000", "outlineWidth", "medium",
@@ -147,6 +149,14 @@ final class FilmRunRequests {
         String config = json("language", LineHearing.language(content).code(),
                 "runInput", List.of(Map.of("source", "line", "as", "audio")));
         return run(content.film(), new Step("hear", "hear_speech", config), null, List.of(output("line", sound)));
+    }
+
+    /** The run that takes four frames of a made clip, near its start and end and in between, as one picture. */
+    static SystemRunRequest frames(Film.Content content, FilmTake clip) {
+        int seconds = find(content.scenes(), Film.Scene::id, clip.itemId()).seconds();
+        String config = json("atMs", FRAMES_AT_PERCENT.stream().map(percent -> seconds * 10 * percent).toList(),
+                "runInput", List.of(Map.of("source", "clip", "as", "video")));
+        return run(content.film(), new Step("frames", "clip_frames", config), null, List.of(output("clip", clip)));
     }
 
     /** What the try was taken to be made with. */

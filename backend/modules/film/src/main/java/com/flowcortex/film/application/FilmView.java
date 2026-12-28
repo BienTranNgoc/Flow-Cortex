@@ -3,6 +3,7 @@ package com.flowcortex.film.application;
 import com.flowcortex.film.domain.FilmSituation;
 import com.flowcortex.film.domain.LineCheck;
 import com.flowcortex.film.domain.LineTrack;
+import com.flowcortex.film.domain.SceneCheck;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import java.time.Instant;
@@ -24,6 +25,7 @@ import java.util.UUID;
  * @param musicUrl    where that music plays from, {@code null} without music or when no link can be made
  * @param rebuild     set while the finished film no longer matches its lines and clips
  * @param choosable   whether another made clip of a scene can be put in use now
+ * @param checkable   how many clips a press for a check would have looked at, for nothing
  */
 @Schema(name = "Film")
 public record FilmView(
@@ -52,7 +54,8 @@ public record FilmView(
         String music,
         String musicUrl,
         Rebuild rebuild,
-        @Schema(requiredMode = RequiredMode.REQUIRED) boolean choosable) {
+        @Schema(requiredMode = RequiredMode.REQUIRED) boolean choosable,
+        @Schema(requiredMode = RequiredMode.REQUIRED) int checkable) {
 
     /** A voice a speaker can be given; {@code gender} is {@code female} or {@code male}. */
     @Schema(name = "FilmVoice")
@@ -108,6 +111,7 @@ public record FilmView(
      * @param note   the direction it was shot with, or {@code null}
      * @param pictureUrl the picture it opened on
      * @param change the change that picture was drawn with after the shoot, or {@code null}
+     * @param check  what was seen in the clip, {@code null} when its owner never asked
      */
     @Schema(name = "FilmTake")
     public record Take(
@@ -117,7 +121,22 @@ public record FilmView(
             String note,
             @Schema(requiredMode = RequiredMode.REQUIRED) boolean inUse,
             String pictureUrl,
-            String change) {
+            String change,
+            Check check) {
+    }
+
+    /**
+     * What a model saw in four frames of a clip. It may be wrong, so the clip stays in use whatever it says.
+     *
+     * @param findings  what may be wrong, empty but for a {@code PROBLEM}
+     * @param direction what the scene can be shot again with, exactly as a press would send it; {@code null} when that
+     *                  is not offered or no sentence helps
+     */
+    @Schema(name = "FilmSceneCheck")
+    public record Check(
+            @Schema(requiredMode = RequiredMode.REQUIRED) SceneCheck.State state,
+            @Schema(requiredMode = RequiredMode.REQUIRED) List<SceneCheck.Finding> findings,
+            String direction) {
     }
 
     /**

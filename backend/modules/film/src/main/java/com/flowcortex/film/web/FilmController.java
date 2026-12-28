@@ -7,6 +7,7 @@ import com.flowcortex.film.application.FilmService;
 import com.flowcortex.film.application.FilmStart;
 import com.flowcortex.film.application.FilmView;
 import com.flowcortex.film.application.FilmViews;
+import com.flowcortex.film.application.SceneChecks;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
@@ -101,10 +102,13 @@ class FilmController {
     private final FilmActions actions;
     private final FilmViews views;
     private final FilmLibrary library;
+    private final SceneChecks checks;
 
-    FilmController(FilmService films, FilmActions actions, FilmViews views, FilmLibrary library) {
+    FilmController(FilmService films, FilmActions actions, FilmViews views, FilmLibrary library,
+            SceneChecks checks) {
         this.films = films;
         this.actions = actions;
+        this.checks = checks;
         this.views = views;
         this.library = library;
     }
@@ -212,6 +216,15 @@ class FilmController {
     FilmView redo(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @PathVariable UUID itemId,
             @RequestBody FilmRedo redo) {
         actions.redo(owner(jwt), id, itemId, redo.kind(), redo.note(), redo.after(), redo.credits());
+        return view(owner(jwt), id);
+    }
+
+    /** Has every clip in use without a result looked at, for nothing. */
+    @PostMapping("/{id}/checks")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @Operation(operationId = "checkFilmScenes")
+    FilmView check(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        checks.press(owner(jwt), id);
         return view(owner(jwt), id);
     }
 

@@ -153,7 +153,8 @@ final class ScriptInstructions {
                 + "picture shows an object.";
     }
 
-    private static void section(StringBuilder text, String name, String value) {
+    /** Adds a part marked off by its name, which nothing in it can end; a blank one is left out. */
+    static void section(StringBuilder text, String name, String value) {
         if (value != null && !value.isBlank()) {
             text.append("\n\n<<<").append(name).append(">>>\n").append(FilmPrompts.unmarked(value)).append("\n<<<END ")
                     .append(name)

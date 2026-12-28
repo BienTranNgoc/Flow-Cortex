@@ -6,6 +6,8 @@ import com.flowcortex.film.domain.FilmSituation.Item;
 import com.flowcortex.film.domain.FilmTake;
 import com.flowcortex.film.domain.LineHearing;
 import com.flowcortex.film.domain.LineTrack;
+import com.flowcortex.film.domain.RepairDirection;
+import com.flowcortex.film.domain.SceneCheck;
 import com.flowcortex.film.domain.SceneTakes;
 import com.flowcortex.media.api.AssetFiles;
 import com.flowcortex.media.api.AssetFiles.Disposition;
@@ -118,7 +120,7 @@ public class FilmViews {
                         && content.takes().stream().noneMatch(FilmSituation::open),
                 properties.voices().stream().map(voice -> new FilmView.Voice(voice.id(), voice.gender())).toList(),
                 music(film), musicUrl(film), rebuild(content, now, rebuild),
-                SceneTakes.choosable(content, now.shootPrice()));
+                SceneTakes.choosable(content, now.shootPrice()), SceneCheck.toCheck(content, clock.instant()).size());
     }
 
     /** The scenes that have a clip, also while another one is made. */
@@ -249,10 +251,11 @@ public class FilmViews {
         Item picture = new Item(FilmTake.Kind.PICTURE, scene.id());
         boolean changeable = !scene.card() && SceneTakes.previewable(content, now.storyboardPrice())
                 && !SceneTakes.changing(content, scene.id()) && !FilmSituation.mixed(content, picture);
+        FilmView.Item clip = scene.card() ? NO_CLIP
+                : clip(content, scene.id(), name, now.shootPrice(), clipPrice, heard);
         return new FilmView.Scene(scene.id(), scene.position(), scene.seconds(), scene.summary(), scene.timeOfDay(),
-                scene.placeId(), scene.characterIds(), picture(content, scene, name, now),
-                scene.card() ? NO_CLIP : clip(content, scene.id(), name, now.shootPrice(), clipPrice, heard),
-                takes(content, scene.id(), name),
+                scene.placeId(), scene.characterIds(), picture(content, scene, name, now), clip,
+                takes(content, scene.id(), name, clip.retryCredits() != null),
                 preview(content, scene.id(), name), changeable ? prices.one(content, picture, false) : null,
                 !scene.card() && FilmSituation.finished(content)
                         ? SceneTakes.unseen(content, scene.id()).stream().map(FilmTake::itemId).toList() : List.of(),
@@ -311,7 +314,8 @@ public class FilmViews {
                 null, newest.tryNumber(), with.note(), false, null), failed ? newest.madeWith().note() : null);
     }
 
-    private List<FilmView.Take> takes(Film.Content content, UUID sceneId, String name) {
+    /** {@code reshootable} is whether a press for another clip of the scene is offered. */
+    private List<FilmView.Take> takes(Film.Content content, UUID sceneId, String name, boolean reshootable) {
         List<FilmTake> made = SceneTakes.made(content, sceneId);
         UUID used = FilmSituation.result(content, new Item(FilmTake.Kind.CLIP, sceneId)).map(FilmTake::id).orElse(null);
         return IntStream.range(0, made.size())
@@ -321,9 +325,19 @@ public class FilmViews {
                     return new FilmView.Take(take.id(), i + 1, shown(take, name),
                             take.madeWith() == null ? null : take.madeWith().note(), take.id().equals(used),
                             opened.map(picture -> shown(picture, name)).orElse(null),
-                            opened.filter(FilmTake::preview).map(picture -> picture.madeWith().note()).orElse(null));
+                            opened.filter(FilmTake::preview).map(picture -> picture.madeWith().note()).orElse(null),
+                            check(content, take, reshootable && take.id().equals(used)));
                 })
                 .toList();
+    }
+
+    private FilmView.Check check(Film.Content content, FilmTake clip, boolean reshootable) {
+        return SceneCheck.of(content, clip).map(check -> {
+            SceneCheck.State state = check.state(clock.instant());
+            List<SceneCheck.Finding> findings = state == SceneCheck.State.PROBLEM ? check.findings() : List.of();
+            return new FilmView.Check(state, findings,
+                    reshootable ? RepairDirection.of(content, clip, findings) : null);
+        }).orElse(null);
     }
 
     /** The item with the price of making it again, when that is offered. */

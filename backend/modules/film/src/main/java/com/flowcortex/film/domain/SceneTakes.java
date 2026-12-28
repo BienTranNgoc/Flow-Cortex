@@ -4,6 +4,7 @@ import com.flowcortex.film.domain.FilmSituation.Item;
 import com.flowcortex.film.domain.FilmSituation.ItemState;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -128,11 +129,24 @@ public final class SceneTakes {
         List<FilmTake> pictures = FilmSituation.showing(content, subject).stream()
                 .flatMap(picture -> shown(content, picture.id()).stream())
                 .toList();
+        return seenIn(content, pictures, subject);
+    }
+
+    /** The newest try of a character or place that one of these pictures was drawn from, else the one in use. */
+    public static Optional<FilmTake> seenIn(Film.Content content, List<FilmTake> pictures, Item subject) {
         return FilmSituation.tries(content, subject).stream()
                 .filter(take -> succeeded(take) && pictures.stream()
                         .anyMatch(picture -> FilmSituation.drawnFrom(content, picture, take)))
                 .max(BY_NUMBER)
                 .or(() -> FilmSituation.result(content, subject));
+    }
+
+    /** The changes asked of a scene picture and of those it was drawn on, the oldest first. */
+    public static List<String> changes(Film.Content content, FilmTake picture) {
+        Stream<String> own = picture.madeWith() == null ? Stream.of()
+                : Stream.of(picture.madeWith().note(), picture.madeWith().all()).filter(Objects::nonNull);
+        return Stream.concat(FilmSituation.drawnOn(content, picture)
+                .flatMap(earlier -> changes(content, earlier).stream()), own).toList();
     }
 
     /** The scene pictures that another look of a character or place of a finished film is tried on: those of no card. */
