@@ -63,6 +63,7 @@ describe('the price card before the shoot', () => {
 
   it.each([
     ['calm', 'Background music: calm'],
+    ['own', 'Background music: your own music'],
     [NONE, 'This film will have no background music.'],
   ])('says before the press what music the film gets, for %j', async (music, said) => {
     open(film({ music }));

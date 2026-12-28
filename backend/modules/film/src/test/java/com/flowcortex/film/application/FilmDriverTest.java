@@ -269,6 +269,10 @@ class FilmDriverTest {
 
     /** A captioned film whose mix was taken and has no run yet. */
     private void mixTaken() {
+        mixTaken(1);
+    }
+
+    private void mixTaken(int number) {
         film.recipeVersion = 2;
         film.storyboard();
         film.shootAgreed = 1000L;
@@ -276,7 +280,7 @@ class FilmDriverTest {
         film.done(FilmTake.Kind.CLIP, film.second.id());
         film.done(FilmTake.Kind.TRACK, film.id);
         film.done(FilmTake.Kind.JOIN, film.id);
-        film.take(FilmTake.Kind.MIX, film.id, 1, FilmTake.Status.STARTING, null, null);
+        film.take(FilmTake.Kind.MIX, film.id, number, FilmTake.Status.STARTING, null, null);
         RunView run = mock(RunView.class);
         when(run.id()).thenReturn(UUID.randomUUID());
         when(runs.start(any(), any(), anyLong(), anyString())).thenReturn(run);
@@ -339,6 +343,85 @@ class FilmDriverTest {
         verify(store).takeRunning(any(), eq(run), any());
         verify(runs, never()).start(any(), any(), anyLong(), anyString());
         verify(store, never()).dropMusic(any(), anyString());
+    }
+
+    @Test
+    void theOwnersMusicIsPlayedUnderTheMix() {
+        film.ownMusic = UUID.randomUUID();
+        mixTaken();
+        when(media.hasFilmMusic(film.owner, film.ownMusic)).thenReturn(true);
+
+        driver.advance(film.id);
+
+        assertThat(started().sources().getLast())
+                .isEqualTo(SystemRunRequest.Source.filmPicture("music", film.ownMusic));
+        verify(store, never()).loseOwnMusic(any());
+    }
+
+    @Test
+    void ownMusicThatCannotBeHadIsGivenUpAndTheMixStartsAtOnceWithoutIt() {
+        film.ownMusic = UUID.randomUUID();
+        mixTaken();
+        when(media.hasFilmMusic(film.owner, film.ownMusic)).thenReturn(false);
+
+        driver.advance(film.id);
+
+        verify(store).loseOwnMusic(film.id);
+        assertThat(started().sources()).extracting(SystemRunRequest.Source::name)
+                .containsExactly("picture", "voices");
+    }
+
+    @Test
+    void ownMusicGivenUpBeforeIsNotAskedForAgain() {
+        film.ownMusic = UUID.randomUUID();
+        film.ownMusicGone = true;
+        film.musicTrack = "calm-a";
+        mixTaken();
+
+        driver.advance(film.id);
+
+        verify(media, never()).hasFilmMusic(any(), any());
+        assertThat(started().sources()).hasSize(2);
+    }
+
+    @Test
+    void aSecondMixPlaysTheOwnersMusicAgainUnderAKeyOfItsOwn() {
+        film.ownMusic = UUID.randomUUID();
+        film.failed(FilmTake.Kind.MIX, film.id, 1, "compose_failed", true, false);
+        mixTaken(2);
+        when(media.hasFilmMusic(film.owner, film.ownMusic)).thenReturn(true);
+
+        driver.advance(film.id);
+
+        verify(runs).start(eq(film.owner), any(), anyLong(), eq("film:" + film.id + ":MIX:" + film.id + ":2"));
+        assertThat(started().sources()).contains(SystemRunRequest.Source.filmPicture("music", film.ownMusic));
+    }
+
+    @Test
+    void aStoreThatCannotBeAskedKeepsTheOwnersMusicAndTheMixWaits() {
+        film.ownMusic = UUID.randomUUID();
+        mixTaken();
+        when(media.hasFilmMusic(any(), any())).thenThrow(new IllegalStateException("unreachable"));
+
+        driver.advance(film.id);
+
+        verify(store, never()).loseOwnMusic(any());
+        verify(runs, never()).start(any(), any(), anyLong(), anyString());
+        verify(store, never()).failStart(any(), any(), any());
+    }
+
+    @Test
+    void aMixWithTheOwnersMusicThatStartedBeforeACrashIsFoundWithoutAskingTheStore() {
+        film.ownMusic = UUID.randomUUID();
+        mixTaken();
+        UUID run = UUID.randomUUID();
+        when(runs.started(film.owner, "film:" + film.id + ":MIX:" + film.id + ":1")).thenReturn(Optional.of(run));
+
+        driver.advance(film.id);
+
+        verify(store).takeRunning(any(), eq(run), any());
+        verify(media, never()).hasFilmMusic(any(), any());
+        verify(runs, never()).start(any(), any(), anyLong(), anyString());
     }
 
     private static FilmProperties properties() {

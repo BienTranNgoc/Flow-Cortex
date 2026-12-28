@@ -68,6 +68,22 @@ class FilmSamplesTest {
     }
 
     @Test
+    void aFilmWithMusicOfItsOwnerIsNeverASampleEvenOnceThatMusicIsGone() {
+        Films done = finished();
+        done.ownMusic = UUID.randomUUID();
+        done.ownMusicGone = true;
+        when(clock.instant()).thenReturn(Films.NOW);
+        when(store.lockLive(done.id)).thenReturn(true);
+        when(store.read(done.id)).thenReturn(Optional.of(done.content()));
+
+        assertThatThrownBy(() -> samples.mark(UUID.randomUUID(), done.id))
+                .isInstanceOfSatisfying(UnprocessableEntityException.class,
+                        refused -> assertThat(refused.getCode()).isEqualTo("FILM_SAMPLE_OWN_MUSIC"));
+
+        verify(store, never()).markSample(any(), any(), any(), any());
+    }
+
+    @Test
     void theListIsReadOnceInTwoMinutesAndAFailedReadIsNotKept() {
         when(clock.instant()).thenReturn(Films.NOW);
         when(store.readSamples(anyInt())).thenThrow(new IllegalStateException()).thenReturn(List.of());

@@ -99,7 +99,8 @@ public class FilmStore {
             rs.getString("narrator_voice"), strings(rs.getString("left_out")), rs.getString("failure_code"),
             instant(rs, "failed_at"), rs.getObject("shoot_agreed_credits", Long.class),
             instant(rs, "shoot_started_at"), instant(rs, "created_at"), instant(rs, "updated_at"),
-            instant(rs, "turn_since"), rs.getString("music_track"), instant(rs, "deleted_at"));
+            instant(rs, "turn_since"), rs.getString("music_track"), instant(rs, "deleted_at"),
+            rs.getObject("own_music", UUID.class), rs.getBoolean("own_music_gone"));
 
     private static final RowMapper<Film.Cast> CHARACTERS = (rs, i) -> new Film.Cast(
             rs.getObject("id", UUID.class), rs.getInt("position"), rs.getString("script_key"), rs.getString("name"),
@@ -188,15 +189,16 @@ public class FilmStore {
     private boolean insertFilm(Film.New film) {
         return jdbc.update("""
                 INSERT INTO film (id, owner_id, request_key, given_input, input, style, frame, models, recipe_version,
-                                  ceiling_credits, script_state, created_at, updated_at)
+                                  ceiling_credits, own_music, script_state, created_at, updated_at)
                 VALUES (:film, :owner, :key, CAST(:given AS jsonb), CAST(:input AS jsonb), :style, :frame,
-                        CAST(:models AS jsonb), :recipe, :ceiling, 'writing', :now, :now)
+                        CAST(:models AS jsonb), :recipe, :ceiling, :music, 'writing', :now, :now)
                 ON CONFLICT (owner_id, request_key) DO NOTHING""",
                 params("film", film.id()).addValue("owner", film.ownerId()).addValue("key", film.requestKey())
                         .addValue("given", film.givenInput()).addValue("input", JSON.writeValueAsString(film.input()))
                         .addValue("style", film.style()).addValue("frame", film.frame())
                         .addValue("models", JSON.writeValueAsString(film.models()))
                         .addValue("recipe", film.recipeVersion()).addValue("ceiling", film.ceilingCredits())
+                        .addValue("music", film.ownMusic())
                         .addValue("now", Timestamp.from(film.createdAt()))) == 1;
     }
 
@@ -489,6 +491,12 @@ public class FilmStore {
     public void dropMusic(UUID filmId, String musicTrack) {
         jdbc.update("UPDATE film SET music_track = NULL WHERE id = :film AND music_track = :music",
                 params("film", filmId).addValue("music", musicTrack));
+    }
+
+    /** As {@link #dropMusic} for the member's own music. Its id stays: a purge still gives up the copy. */
+    public void loseOwnMusic(UUID filmId) {
+        jdbc.update("UPDATE film SET own_music_gone = TRUE WHERE id = :film AND own_music IS NOT NULL",
+                params("film", filmId));
     }
 
     /** Marks a film whose script will not be written, only for the holder of the claim. */

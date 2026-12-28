@@ -59,11 +59,47 @@ class FilmServiceTest {
     private static final UUID PICTURE = UUID.randomUUID();
 
     private static FilmStart drawnFrom(List<UUID> pictures, FilmStart.RealPeople answer) {
-        return new FilmStart("key-1", "Story", null, null, null, null, null, 120L, pictures, null, answer);
+        return new FilmStart("key-1", "Story", null, null, null, null, null, 120L, pictures, null, answer, null);
+    }
+
+    private static FilmStart withMusic(UUID music) {
+        return new FilmStart("key-1", "Story", null, null, null, null, null, 120L, null, null, null, music);
+    }
+
+    @Test
+    void ownMusicIsKeptApartFromTheInputAndLeavesTheRestOfTheFilmAsItWas() {
+        UUID music = UUID.randomUUID();
+        when(writer.available()).thenReturn(true);
+        when(store.scriptRoom(eq(OWNER), any(), eq(2), eq(20))).thenReturn(FilmStore.ScriptStart.STARTED);
+        when(store.insertCounted(any(), any(), anyInt(), anyInt())).thenReturn(FilmStore.ScriptStart.STARTED);
+
+        service(true).start(OWNER, start("Story"));
+        service(true).start(OWNER, withMusic(music));
+
+        ArgumentCaptor<Film.New> films = ArgumentCaptor.forClass(Film.New.class);
+        verify(store, times(2)).insertCounted(films.capture(), any(), eq(2), eq(20));
+        Film.New plain = films.getAllValues().getFirst();
+        Film.New scored = films.getAllValues().getLast();
+        assertThat(plain.ownMusic()).isNull();
+        assertThat(plain.givenInput()).doesNotContain("music");
+        verify(media).copyFilmMusic(OWNER, music, scored.ownMusic());
+        assertThat(scored.givenInput()).isEqualTo(plain.givenInput());
+        assertThat(scored.input()).isEqualTo(plain.input());
+    }
+
+    @Test
+    void musicAboveALimitIsNotCopied() {
+        when(writer.available()).thenReturn(true);
+        when(store.scriptRoom(eq(OWNER), any(), eq(2), eq(20))).thenReturn(FilmStore.ScriptStart.PER_DAY);
+
+        assertThatThrownBy(() -> service(true).start(OWNER, withMusic(UUID.randomUUID())))
+                .isInstanceOf(FilmScriptLimitException.class);
+
+        verifyNoInteractions(media);
     }
 
     private static FilmStart withCharacters(List<UUID> saved, FilmStart.RealPeople answer) {
-        return new FilmStart("key-1", "Story", null, null, null, null, null, 120L, null, saved, answer);
+        return new FilmStart("key-1", "Story", null, null, null, null, null, 120L, null, saved, answer, null);
     }
 
     private static FilmStart.RealPeople yes(List<UUID> pictures, String text) {

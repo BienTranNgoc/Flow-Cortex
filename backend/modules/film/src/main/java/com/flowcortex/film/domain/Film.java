@@ -15,11 +15,28 @@ import java.util.UUID;
  * @param turnSince          since when the film waits for a place in the limit of all films, or {@code null}
  * @param musicTrack         the id of the set's track chosen for the film, or {@code null} for no music
  * @param deletedAt          when the film was moved to the Trash, or {@code null}; nothing new starts on such a film
+ * @param ownMusic           the film's own copy of the member's music file, or {@code null}; a film with one never gets
+ *                           a track of the set
+ * @param ownMusicGone       that copy cannot be had any more, so the film has no music
  */
 public record Film(UUID id, UUID ownerId, String title, Input input, String style, String frame, Models models,
         int recipeVersion, Long ceilingCredits, ScriptState scriptState, String narratorVoice, List<String> leftOut,
         String failureCode, Instant failedAt, Long shootAgreedCredits, Instant shootStartedAt, Instant createdAt,
-        Instant updatedAt, Instant turnSince, String musicTrack, Instant deletedAt) {
+        Instant updatedAt, Instant turnSince, String musicTrack, Instant deletedAt, UUID ownMusic,
+        boolean ownMusicGone) {
+
+    /** The member's own music to play, or {@code null} when none was given or its file is gone. */
+    public UUID ownMusicToPlay() {
+        return ownMusicGone ? null : ownMusic;
+    }
+
+    /**
+     * The track of the product's set to play, or {@code null}. None beside the member's own music, even when that is
+     * gone: a server from before own music could be given may have chosen one for such a film.
+     */
+    public String trackToPlay() {
+        return ownMusic == null ? musicTrack : null;
+    }
 
     /**
      * Whether the film is finished as voice track, join, mix and captions. One that is not was started before that and
@@ -70,17 +87,18 @@ public record Film(UUID id, UUID ownerId, String title, Input input, String styl
 
     /**
      * A film to store; {@code givenInput} is what the member sent, as JSON, kept apart from the filled input.
-     * {@code confirmation} is {@code null} when no picture shows a real person.
+     * {@code confirmation} is {@code null} when no picture shows a real person, {@code ownMusic} when the member gave
+     * no music.
      */
     public record New(UUID id, UUID ownerId, String requestKey, String givenInput, Input input, String style,
             String frame, Models models, int recipeVersion, Long ceilingCredits, Instant createdAt,
-            List<Reference> references, Confirmation confirmation) {
+            List<Reference> references, Confirmation confirmation, UUID ownMusic) {
 
         /** A film from words alone. */
         public New(UUID id, UUID ownerId, String requestKey, String givenInput, Input input, String style,
                 String frame, Models models, int recipeVersion, Long ceilingCredits, Instant createdAt) {
             this(id, ownerId, requestKey, givenInput, input, style, frame, models, recipeVersion, ceilingCredits,
-                    createdAt, List.of(), null);
+                    createdAt, List.of(), null, null);
         }
     }
 

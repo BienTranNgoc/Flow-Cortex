@@ -3346,6 +3346,7 @@ export interface FilmStart {
   pictures?: string[];
   characters?: string[];
   realPeople?: FilmRealPeople;
+  music?: string;
 }
 
 export interface FilmCreated {

@@ -88,13 +88,14 @@ public interface MediaJobs {
     void putFilmPicture(UUID pictureId, CheckedUploadImage image);
 
     /**
-     * Keeps a film's picture for good and registers it as an asset of {@code ownerId}; doing it again changes nothing.
-     * @return false when the picture is not in the store (any more)
+     * Keeps a film's picture or own music for good and registers it as an asset of {@code ownerId}; doing it again
+     * changes nothing.
+     * @return false when the file is not in the store (any more)
      */
     boolean keepFilmPicture(UUID ownerId, UUID pictureId);
 
     /**
-     * Marks a film's picture pending again, so that the lifecycle rule expires it: for one no film uses any more.
+     * Marks a film's picture or own music pending again, so that the lifecycle rule expires it: for one no film uses.
      * Does nothing for one that is gone.
      */
     void releaseFilmPicture(UUID pictureId);
@@ -105,8 +106,29 @@ public interface MediaJobs {
      */
     CheckedUploadImage readFilmPicture(UUID pictureId);
 
-    /** A kept picture of a film of {@code ownerId}, ready to be copied into a run; empty for anybody else's. */
+    /** A kept picture or own music of a film of {@code ownerId}, ready to be copied into a run; else empty. */
     Optional<MediaAssetInput> filmPicture(UUID ownerId, UUID pictureId);
+
+    /**
+     * Checks an owner-scoped run upload as a sound (type, size, first bytes) without registering or copying it.
+     * @throws UploadRejectedException if it is gone or no sound file that a run may start with
+     */
+    void inspectRunSound(UUID ownerId, UUID uploadId);
+
+    /**
+     * Copies such an upload as music {@code musicId} of a film, tagged pending like {@link #putFilmPicture}, and checks
+     * the copy, since the upload's URL can still rewrite the upload. It lies beside the film's pictures: keep, find
+     * and release it like them. Writes no database row. Call it outside any transaction.
+     * @throws UploadRejectedException if the upload is gone or the copy is no sound
+     * @throws org.springframework.transaction.IllegalTransactionStateException if a transaction is active
+     */
+    void copyFilmMusic(UUID ownerId, UUID uploadId, UUID musicId);
+
+    /**
+     * Whether a run of {@code ownerId} can be given this music. False when it was not kept for that owner, is gone or
+     * no sound, or when the store denies reading it; a store that cannot be asked throws.
+     */
+    boolean hasFilmMusic(UUID ownerId, UUID musicId);
 
     /**
      * Copies already owner-verified assets into {@code runs/<runId>/inputs/<bindingKey>} of the media bucket,

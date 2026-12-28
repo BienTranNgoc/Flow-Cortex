@@ -160,7 +160,7 @@ class FilmRunRequestsTest {
 
         SystemRunRequest scored = FilmRunRequests.of(film.content(), new Item(FilmTake.Kind.MIX, film.id),
                 UUID.randomUUID(), List.of(),
-                FilmMusicTest.set(FilmMusicTest.entry("calm-a", "calm")).find("calm-a").orElseThrow());
+                SystemRunRequest.Source.stock("music", "content/film-music/calm-a.mp3"));
         assertThat(scored.sources().getLast())
                 .isEqualTo(SystemRunRequest.Source.stock("music", "content/film-music/calm-a.mp3"));
         assertThat(config(scored).path("runInput").get(2).path("as").asString()).isEqualTo("background");

@@ -8,8 +8,9 @@ import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
 
 /**
- * Hands the pictures of a purged film back to expiry after the purge has committed. A failure of the object store
- * escapes, so that the publication is tried again: for a week, since giving up would keep members' pictures for ever.
+ * Hands the pictures and the own music of a purged film back to expiry after the purge has committed. A failure of the
+ * object store escapes, so that the publication is tried again: for a week, since giving up would keep members' files
+ * for ever.
  */
 @Component
 class FilmPictureRelease implements PublicationRetryPolicy {

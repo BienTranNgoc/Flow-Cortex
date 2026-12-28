@@ -84,6 +84,16 @@ class FilmPricesTest {
     }
 
     @Test
+    void theMembersOwnMusicChangesNoQuote() {
+        film.recipeVersion = 2;
+        List<String> without = asked("3d", "16:9");
+
+        film.ownMusic = UUID.randomUUID();
+
+        assertThat(asked("3d", "16:9")).anyMatch(steps -> steps.contains("compose_dub")).isEqualTo(without);
+    }
+
+    @Test
     void aFilmStartedNowIsPricedForFourFinishingRunsAndAnOlderOneForTwo() {
         when(runs.quote(any(), any())).thenReturn(new WorkflowEstimateView(5, true, List.of()));
         film.storyboard();

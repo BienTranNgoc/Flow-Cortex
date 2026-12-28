@@ -1507,7 +1507,9 @@ erDiagram
     timestamptz turn_since "chờ chỗ trong giới hạn chung từ lúc này"
     timestamptz turn_asked_at "lần hỏi chỗ gần nhất"
     varchar turn_lane "đang chờ loại việc nào: pictures, clips"
-    varchar music_track "bản nhạc đã gán, rỗng: không có nhạc"
+    varchar music_track "bản nhạc của bộ nhạc đã gán, rỗng: không có"
+    uuid own_music "bản sao nhạc của thành viên, cũng là tên file trong kho"
+    boolean own_music_gone "bản sao đó không còn lấy được"
     timestamptz deleted_at "đang ở Thùng rác từ lúc này"
     boolean title_given "chủ phim đã tự đặt tên"
     timestamptz sample_at "được đánh dấu làm phim mẫu"
@@ -1539,6 +1541,8 @@ Phần hoàn thiện theo `film.recipe_version`: 2 có bốn loại `item_kind` 
 `V2026.12.28.700` thêm `film_reference`, cột `reference_id` của `film_character` và `film_place` (rỗng: vẽ từ lời), và `film_people_confirmation`. Bảng xác nhận không có khóa ngoại tới `film` để xác nhận còn lại khi phim bị xóa vĩnh viễn. Migration cũng thêm quyền `content.film_confirmation.view`, chưa gán cho vai trò nào.
 
 `V2026.12.28.800` thêm `name` và `description` của `film_reference`: tên và mô tả của nhân vật đã lưu lúc bắt đầu phim, rỗng với ảnh tải lên. Không có liên kết tới nhân vật trong thư viện, vì phim không đổi theo nhân vật đó.
+
+`V2026.12.28.900` thêm `film.own_music` và `own_music_gone`. Phim có `own_music` không bao giờ được gán `music_track`. File mất thì chỉ `own_music_gone` đổi; mã bản sao được giữ để xóa vĩnh viễn phim còn trả bản sao về dạng tự hết hạn.
 
 `owner_id` và `run_id` không có khóa ngoại sang module khác; các bảng con xóa theo `film`. Người kể chuyện không phải nhân vật: dòng thoại của người kể có `speaker_id` rỗng. `film_take` là một lần làm một mục (nhân vật, bối cảnh, ảnh cảnh, lời thoại, clip, bản dựng); mỗi mục có nhiều nhất một lần đang mở và mỗi số thứ tự chỉ một lần.
 

@@ -25,6 +25,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
@@ -47,6 +48,16 @@ class FilmViewsTest {
         film.musicTrack = "sad-a";
         assertThat(views.of(film.content()).music()).isEqualTo("sad");
         film.musicTrack = "left-the-set";
+        assertThat(views.of(film.content()).music()).isNull();
+    }
+
+    @Test
+    void theViewNamesTheOwnersMusicAndNoneOnceItIsGone() {
+        signs();
+        film.ownMusic = UUID.randomUUID();
+        assertThat(views.of(film.content()).music()).isEqualTo("own");
+        film.ownMusicGone = true;
+        film.musicTrack = "sad-a";
         assertThat(views.of(film.content()).music()).isNull();
     }
 

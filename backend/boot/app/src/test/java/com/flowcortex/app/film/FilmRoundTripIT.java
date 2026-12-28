@@ -29,6 +29,7 @@ import com.flowcortex.trash.domain.TrashRequestRules.ItemRef;
 import com.flowcortex.user.api.UserView;
 import com.flowcortex.workflow.application.StepClosingTestConfig;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -49,6 +50,10 @@ import java.util.function.Predicate;
 import java.util.stream.IntStream;
 import java.util.stream.StreamSupport;
 import javax.imageio.ImageIO;
+import javax.sound.sampled.AudioFileFormat;
+import javax.sound.sampled.AudioFormat;
+import javax.sound.sampled.AudioInputStream;
+import javax.sound.sampled.AudioSystem;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -296,15 +301,124 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         assertThat(captions.path("params").path("words").get(0).path("word").asString()).isEqualTo("Tối");
     }
 
+    /** One second of a tone, as a WAV file that every decoder reads. */
+    private static byte[] sound() {
+        byte[] samples = new byte[16_000];
+        for (int i = 0; i < samples.length / 2; i++) {
+            int value = (int) (8000 * Math.sin(2 * Math.PI * 440 * i / 8000));
+            samples[2 * i] = (byte) value;
+            samples[2 * i + 1] = (byte) (value >> 8);
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try {
+            AudioSystem.write(new AudioInputStream(new ByteArrayInputStream(samples),
+                    new AudioFormat(8000, 16, 1, true, false), samples.length / 2), AudioFileFormat.Type.WAVE, out);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return out.toByteArray();
+    }
+
+    private static Map<String, Object> withMusic(String key, UUID music) {
+        return Map.of("requestKey", key, "story", "Bà làm đèn cho Na.", "ceilingCredits", 100_000, "music", music);
+    }
+
+    private static void delete(String bucket, String key) {
+        try (S3Client objects = objectStore()) {
+            objects.deleteObject(request -> request.bucket(bucket).key(key));
+        }
+    }
+
+    private JsonNode shot(String token, JsonNode board) throws Exception {
+        String id = board.path("id").asString();
+        assertThat(post("/api/v1/films/" + id + "/shoot", token,
+                Map.of("credits", board.path("shootCredits").asLong()), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.ACCEPTED);
+        return work(token, id, film -> "DONE".equals(film.path("status").asString()));
+    }
+
+    @Test
+    void aFilmPlaysItsOwnersMusicAndIsFinishedWithoutItAtTheSamePriceOnceTheFileIsGone() throws Exception {
+        UserView owner = fundedMember("film-own-music", 100_000);
+        String token = loginAs(owner);
+        JsonNode plain = storyboard(token);
+        UUID given = upload(owner, "audio/wav", sound());
+        JsonNode board = work(token, create(token, withMusic("own", given)), film -> offers(film, "SHOOT"));
+        UUID filmId = UUID.fromString(board.path("id").asString());
+        UUID copy = store.find(filmId).orElseThrow().ownMusic();
+
+        assertThat(board.path("music").asString()).isEqualTo("own");
+        assertThat(board.path("spentCredits").asLong()).isEqualTo(plain.path("spentCredits").asLong());
+        assertThat(board.path("shootCredits").asLong()).isEqualTo(plain.path("shootCredits").asLong());
+        assertThat(retention("content/film/" + copy)).isEqualTo("content");
+        assertThat(jdbc.queryForObject("SELECT film::text FROM film WHERE id = ?", String.class, filmId))
+                .doesNotContain(given.toString());
+
+        // The film no longer needs the upload.
+        delete(UPLOAD_BUCKET, owner.id() + "/" + given);
+        JsonNode done = shot(token, board);
+        assertThat(job("compose_dub").path("inputs")).extracting(input -> input.path("key").asString())
+                .containsExactlyInAnyOrder("video", "voice", "background");
+        assertThat(call(HttpMethod.PUT, "/api/v1/admin/films/" + filmId + "/sample", token, null))
+                .isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+
+        JsonNode second = work(token, create(token, withMusic("gone", upload(owner, "audio/wav", sound()))),
+                film -> offers(film, "SHOOT"));
+        UUID secondId = UUID.fromString(second.path("id").asString());
+        delete(MEDIA_BUCKET, "content/film/" + store.find(secondId).orElseThrow().ownMusic());
+        received.clear();
+        JsonNode silent = shot(token, second);
+        assertThat(job("compose_dub").path("inputs")).extracting(input -> input.path("key").asString())
+                .containsExactlyInAnyOrder("video", "voice");
+        assertThat(silent.path("music").isString()).isFalse();
+        assertThat(silent.path("spentCredits").asLong()).isEqualTo(done.path("spentCredits").asLong());
+        assertThat(runsLike(owner, "film:%:MIX:%")).isEqualTo(2);
+
+        assertThat(call(HttpMethod.DELETE, "/api/v1/films/" + filmId, token, null))
+                .isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(trash.purge(owner.id(), new ItemRef("film", filmId.toString())).status())
+                .isEqualTo(TrashItemActions.Status.SUCCEEDED);
+        workUntil(() -> "content-pending".equals(retention("content/film/" + copy)));
+    }
+
+    @Test
+    void aStartWithAFileThatIsNoSoundOrOfAnotherMemberMakesNoFilmAndNoFile() throws Exception {
+        UserView owner = fundedMember("film-no-sound", 100_000);
+        String token = loginAs(owner);
+        List<UUID> unusable = List.of(
+                upload(owner, "audio/mpeg", "Lời bài hát, không phải nhạc".getBytes(StandardCharsets.UTF_8)),
+                upload(owner, "image/png", picture()),
+                upload(newUser("film-no-sound-other"), "audio/wav", sound()), UUID.randomUUID());
+        List<String> before = filmPictures();
+
+        for (UUID music : unusable) {
+            ResponseEntity<String> refused = post("/api/v1/films", token, withMusic("music-" + music, music),
+                    String.class);
+            assertThat(refused.getStatusCode()).as(refused.getBody()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        }
+
+        assertThat(filmPictures()).containsExactlyInAnyOrderElementsOf(before);
+        assertThat(count("SELECT count(*) FROM film WHERE owner_id = ?", owner.id())).isZero();
+        assertThat(ledger(owner)).isZero();
+    }
+
     private static UUID upload(UserView owner, byte[] bytes) {
+        return upload(owner, "image/png", bytes);
+    }
+
+    private static UUID upload(UserView owner, String type, byte[] bytes) {
         UUID id = UUID.randomUUID();
-        put(UPLOAD_BUCKET, owner.id() + "/" + id, bytes);
+        put(UPLOAD_BUCKET, owner.id() + "/" + id, type, bytes);
         return id;
     }
 
     private static void put(String bucket, String key, byte[] bytes) {
+        put(bucket, key, "image/png", bytes);
+    }
+
+    private static void put(String bucket, String key, String type, byte[] bytes) {
         try (S3Client objects = objectStore()) {
-            objects.putObject(request -> request.bucket(bucket).key(key).contentType("image/png"),
+            objects.putObject(request -> request.bucket(bucket).key(key).contentType(type),
                     RequestBody.fromBytes(bytes));
         }
     }

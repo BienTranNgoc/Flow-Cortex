@@ -19,7 +19,7 @@ import java.util.UUID;
  * @param spentCredits what the made and failed tries have cost so far
  * @param film        the finished film, only when the status is {@code DONE}
  * @param waitingForTurn nothing of the film is under way because other films have the places
- * @param music       the mood of the film's music, {@code null} when it gets none
+ * @param music       the mood of the film's music, {@code own} for the member's own, {@code null} when it gets none
  */
 @Schema(name = "Film")
 public record FilmView(
