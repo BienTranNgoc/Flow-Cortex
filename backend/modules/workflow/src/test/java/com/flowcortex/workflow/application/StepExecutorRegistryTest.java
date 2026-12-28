@@ -52,7 +52,7 @@ class StepExecutorRegistryTest {
                         "compose_dub", "ingest_video", "ingest_image", "inspect", "contact_sheet",
                         "detect_shots", "still", "flip", "reframe", "derive", "grade_match", "concat_video",
                         "caption_burn", "clean_overlay", "transcribe", "compose_sales_dub",
-                        "timeline_audio", "hear_speech");
+                        "timeline_audio", "hear_speech", "clip_frames");
     }
 
     @Test

@@ -91,6 +91,7 @@ final class StepParamSchemas {
         declare(table, "concat_video", MediaStepParamSchemas::concatVideo);
         declare(table, "timeline_audio", MediaStepParamSchemas::timelineAudio);
         declare(table, "hear_speech", MediaStepParamSchemas::hearSpeech);
+        declare(table, "clip_frames", MediaStepParamSchemas::clipFrames);
         declare(table, "caption_burn", MediaStepParamSchemas::captionBurn);
         declare(table, "clean_overlay", MediaStepParamSchemas::cleanOverlay);
     }

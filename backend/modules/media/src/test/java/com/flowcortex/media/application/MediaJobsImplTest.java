@@ -123,6 +123,7 @@ class MediaJobsImplTest {
         "flowcortex.media.max-runtime.transcribe=5m",
         "flowcortex.media.max-runtime.compose_sales_dub=10m",
         "flowcortex.media.max-runtime.hear_speech=2m",
+        "flowcortex.media.max-runtime.clip_frames=2m",
         "flowcortex.media.max-runtime.timeline_audio=5m",
         "flowcortex.media.consumer-timeout=20m",
         "flowcortex.media.provider-max-runtime=2m",
@@ -166,6 +167,7 @@ class MediaJobsImplTest {
         "flowcortex.media.max-runtime.transcribe=5m",
         "flowcortex.media.max-runtime.compose_sales_dub=5m",
         "flowcortex.media.max-runtime.hear_speech=5m",
+        "flowcortex.media.max-runtime.clip_frames=5m",
         "flowcortex.media.max-runtime.timeline_audio=5m",
     };
 

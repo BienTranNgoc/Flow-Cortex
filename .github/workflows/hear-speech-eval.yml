@@ -1,0 +1,103 @@
+name: hear-speech-eval
+
+# Measures how well the server hears the lines of a film (`hear_speech`): the film's own speech
+# engine reads the test lines of worker/eval/hear_speech_lines.json, then
+# worker/eval/hear_speech_eval.py compares what is heard with what is written. Started by hand
+# only, and not part of ci-gate. It fails when a line got no sound or a script failed, never
+# because of a number.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        # Adds pipefail, so tee does not hide a failed script.
+        shell: bash
+    env:
+      OUT: ${{ github.workspace }}/hear-speech
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # One image after the other; the free space after each is in the log.
+      - name: Build the speech service
+        # The build downloads the engine's model and reads one text with it.
+        run: |
+          docker build -t flowcortex-tts:ci infra/tts
+          df -h /
+
+      - name: Build the audio image
+        run: |
+          docker build --target audio-runtime -t flowcortex-audio-worker:ci worker
+          df -h /
+
+      - name: Start the speech service
+        id: service
+        # On a network without a way out, as the film's workers reach it.
+        run: |
+          docker network create --internal hear-speech
+          docker run -d --name tts --network hear-speech flowcortex-tts:ci
+          for _ in $(seq 60); do
+            state=$(docker inspect -f '{{.State.Status}} {{.State.Health.Status}}' tts)
+            if [ "$state" = "running healthy" ]; then exit 0; fi
+            if [[ "$state" != running* ]]; then break; fi
+            sleep 5
+          done
+          echo "::error::the speech service did not become ready ($state)"
+          exit 1
+
+      - name: Read the lines
+        id: read
+        timeout-minutes: 30
+        # Through the worker's own adapter, as a line of a film. The sounds are written by the image's user.
+        run: |
+          mkdir -p "$OUT/sounds"
+          sudo chown 10001 "$OUT/sounds"
+          docker run --rm --network hear-speech \
+            -e VIENEU_TTS_BASE_URL=http://tts:8000 \
+            -v "$PWD/worker/eval:/eval:ro" -v "$OUT/sounds:/out" \
+            --entrypoint python flowcortex-audio-worker:ci \
+            /eval/read_test_lines.py /out 2>&1 | tee "$OUT/read.log"
+
+      - name: Stop the speech service
+        if: ${{ !cancelled() && steps.service.outcome != 'skipped' }}
+        run: |
+          mkdir -p "$OUT"
+          docker logs tts > "$OUT/speech-service.log" 2>&1
+          docker rm -f tts
+
+      - name: Measure without network
+        id: measure
+        # Each language on its own: the engine is a Vietnamese one, its English must not hide in
+        # one sum with the rest.
+        run: |
+          for language in vi en; do
+            docker run --rm --network none \
+              -v "$PWD/worker/eval:/eval:ro" -v "$OUT/sounds:/sounds:ro" \
+              --entrypoint python flowcortex-audio-worker:ci \
+              /eval/hear_speech_eval.py /sounds --lines "/sounds/lines-$language.json" \
+              2>&1 | tee "$OUT/measure-$language.log"
+          done
+
+      - name: Summarise
+        if: ${{ !cancelled() && steps.measure.outcome != 'skipped' }}
+        # The sums, the readings of the same words and every line that was not GOOD.
+        run: |
+          for log in "$OUT"/measure-*.log; do
+            printf '### %s\n\n```text\n' "$(basename "$log" .log)"
+            grep -vE '^[0-9]+ [^ ]+ GOOD ' "$log" || true
+            printf '```\n\n'
+          done >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the sounds, the lists and the logs
+        if: ${{ !cancelled() && steps.read.outcome != 'skipped' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: hear-speech-eval
+          path: ${{ env.OUT }}/
+          retention-days: 14
