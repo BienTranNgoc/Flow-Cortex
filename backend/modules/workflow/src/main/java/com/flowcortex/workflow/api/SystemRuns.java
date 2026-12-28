@@ -36,4 +36,10 @@ public interface SystemRuns {
 
     /** The state of each of the owner's system runs among {@code runIds}; other ids are left out. */
     List<SystemRunState> states(UUID ownerId, Collection<UUID> runIds);
+
+    /**
+     * Gives back what a completed system run of the owner's charged, for a run whose result turned out unusable
+     * through no fault of theirs. A second call, another owner's run or another workflow's run changes nothing.
+     */
+    void refund(UUID ownerId, UUID runId);
 }

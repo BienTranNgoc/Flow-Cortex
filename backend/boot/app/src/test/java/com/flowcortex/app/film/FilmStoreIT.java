@@ -8,9 +8,19 @@ import com.flowcortex.film.domain.FilmTake;
 import com.flowcortex.film.domain.Layout;
 import com.flowcortex.film.infrastructure.FilmStore;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.function.IntFunction;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,7 +51,157 @@ class FilmStoreIT extends AbstractPostgresBootTest {
 
     @AfterEach
     void releaseTheSweep() {
+        // Clips count against one limit across all films: none is left open for the next test.
+        jdbc.update("UPDATE film_take SET status = 'failed', finished_at = now() "
+                + "WHERE item_kind = 'clip' AND status IN ('starting', 'running')");
         jdbc.update("UPDATE scheduled_job SET next_run_at = now() WHERE name = 'film.drive'");
+    }
+
+    /** Runs the calls at the same moment, each on its own connection, as two servers would. */
+    private static <T> List<T> atOnce(int calls, IntFunction<T> call) throws Exception {
+        CountDownLatch ready = new CountDownLatch(calls);
+        try (ExecutorService threads = Executors.newFixedThreadPool(calls)) {
+            List<Future<T>> results = IntStream.range(0, calls).mapToObj(i -> threads.submit(() -> {
+                ready.countDown();
+                ready.await();
+                return call.apply(i);
+            })).toList();
+            List<T> values = new ArrayList<>();
+            for (Future<T> result : results) {
+                values.add(result.get(30, TimeUnit.SECONDS));
+            }
+            return values;
+        }
+    }
+
+    private long counted(UUID owner, LocalDate day) {
+        return jdbc.queryForList("SELECT count FROM film_script_usage WHERE owner_id = ? AND day = ?", Long.class,
+                owner, day).stream().findFirst().orElse(0L);
+    }
+
+    private void written(Film.New film) {
+        UUID claim = UUID.randomUUID();
+        store.claimWriting(film.id(), claim, NOW, NOW.minusSeconds(60));
+        store.saveStoryboard(film.id(), claim, layout(), NOW);
+    }
+
+    private void failed(Film.New film) {
+        UUID claim = UUID.randomUUID();
+        store.claimWriting(film.id(), claim, NOW, NOW.minusSeconds(60));
+        store.failScript(film.id(), claim, "writer_busy", NOW);
+    }
+
+    @Test
+    void startsAtTheSameMomentMakeNoMoreFilmsThanMayBeWritten() throws Exception {
+        UUID owner = UUID.randomUUID();
+        LocalDate day = LocalDate.of(2026, 12, 25);
+
+        List<FilmStore.ScriptStart> results = atOnce(5,
+                i -> store.insertCounted(film(owner, "k" + i), day, 2, 20));
+
+        assertThat(results).filteredOn(FilmStore.ScriptStart.STARTED::equals).hasSize(2);
+        assertThat(results).filteredOn(FilmStore.ScriptStart.AT_ONCE::equals).hasSize(3);
+        assertThat(counted(owner, day)).isEqualTo(2);
+    }
+
+    @Test
+    void theSameKeyAtTheLimitIsNeitherCountedNorRefusedAsAnotherFilm() throws Exception {
+        UUID owner = UUID.randomUUID();
+        LocalDate day = LocalDate.of(2026, 12, 25);
+
+        List<FilmStore.ScriptStart> results = atOnce(2, i -> store.insertCounted(film(owner, "same"), day, 1, 20));
+
+        assertThat(results).containsExactlyInAnyOrder(FilmStore.ScriptStart.STARTED, FilmStore.ScriptStart.SKIPPED);
+        assertThat(counted(owner, day)).isEqualTo(1);
+    }
+
+    @Test
+    void theScriptsOfADayAreCountedResumesIncludedAndTheNextDayOpens() {
+        UUID owner = UUID.randomUUID();
+        LocalDate day = LocalDate.of(2026, 12, 25);
+        Film.New first = film(owner, "a");
+        assertThat(store.insertCounted(first, day, 5, 2)).isEqualTo(FilmStore.ScriptStart.STARTED);
+        failed(first);
+
+        assertThat(store.rewriteCounted(owner, first.id(), day, 5, 2, NOW)).isEqualTo(FilmStore.ScriptStart.STARTED);
+        assertThat(store.rewriteCounted(owner, first.id(), day, 5, 3, NOW)).isEqualTo(FilmStore.ScriptStart.SKIPPED);
+        assertThat(counted(owner, day)).isEqualTo(2);
+        assertThat(store.insertCounted(film(owner, "b"), day, 5, 2)).isEqualTo(FilmStore.ScriptStart.PER_DAY);
+        assertThat(store.findIdByRequestKey(owner, "b")).isEmpty();
+        assertThat(store.insertCounted(film(owner, "b"), day.plusDays(1), 5, 2))
+                .isEqualTo(FilmStore.ScriptStart.STARTED);
+    }
+
+    @Test
+    void clipsOfAllFilmsShareOneLimit() throws Exception {
+        List<Film.New> films = List.of(film(UUID.randomUUID(), "k"), film(UUID.randomUUID(), "k"));
+        films.forEach(store::insert);
+        List<UUID> items = List.of(UUID.randomUUID(), UUID.randomUUID());
+        int limit = openClips() + 1;
+
+        List<Optional<UUID>> taken = atOnce(2,
+                i -> store.startClip(films.get(i).id(), items.get(i), 1, limit, NOW));
+
+        assertThat(taken).filteredOn(Optional::isPresent).hasSize(1);
+        int first = taken.get(0).isPresent() ? 0 : 1;
+        store.failStart(taken.get(first).orElseThrow(), "start_lost", NOW);
+        assertThat(store.startClip(films.get(1 - first).id(), items.get(1 - first), 1, limit, NOW)).isPresent();
+    }
+
+    private int openClips() {
+        return jdbc.queryForObject("SELECT count(*) FROM film_take WHERE item_kind = 'clip' "
+                + "AND status IN ('starting', 'running') AND created_at > now() - interval '1 hour'", Integer.class);
+    }
+
+    @Test
+    void aClipLeftOpenForHoursNoLongerHoldsAPlace() {
+        Film.New stuck = film(UUID.randomUUID(), "k");
+        Film.New next = film(UUID.randomUUID(), "k");
+        store.insert(stuck);
+        store.insert(next);
+        store.startTake(stuck.id(), FilmTake.Kind.CLIP, UUID.randomUUID(), 1, NOW.minus(2, ChronoUnit.HOURS))
+                .orElseThrow();
+
+        assertThat(store.startClip(next.id(), UUID.randomUUID(), 1, openClips() + 1, NOW)).isPresent();
+    }
+
+    @Test
+    void aTryTakenAfterTheFilmWasReadKeepsItFromResting() {
+        Film.New film = film(UUID.randomUUID(), "k");
+        store.insert(film);
+        written(film);
+        Instant seen = store.find(film.id()).orElseThrow().updatedAt();
+        UUID item = UUID.randomUUID();
+        UUID take = store.startTake(film.id(), FilmTake.Kind.CHARACTER, item, 1, NOW.plusSeconds(1)).orElseThrow();
+        // Ended again before the rest arrives: only the touched film row can tell.
+        store.failStart(take, "start_lost", NOW.plusSeconds(1));
+
+        store.rest(film.id(), seen);
+        assertThat(store.findMoving(10_000, NOW)).contains(film.id());
+
+        // A take that inserts nothing leaves the film as it was.
+        Instant touched = store.find(film.id()).orElseThrow().updatedAt();
+        assertThat(store.startTake(film.id(), FilmTake.Kind.CHARACTER, item, 1, NOW.plusSeconds(2))).isEmpty();
+        assertThat(store.find(film.id()).orElseThrow().updatedAt()).isEqualTo(touched);
+
+        store.rest(film.id(), touched);
+        store.startTake(film.id(), FilmTake.Kind.CHARACTER, item, 2, NOW.plusSeconds(3)).orElseThrow();
+        assertThat(store.findMoving(10_000, NOW)).contains(film.id());
+    }
+
+    @Test
+    void aFilmWithAnOpenTryDoesNotRest() {
+        Film.New film = film(UUID.randomUUID(), "k");
+        store.insert(film);
+        written(film);
+        UUID take = store.startTake(film.id(), FilmTake.Kind.CHARACTER, UUID.randomUUID(), 1, NOW).orElseThrow();
+
+        store.rest(film.id(), store.find(film.id()).orElseThrow().updatedAt());
+        assertThat(store.findMoving(10_000, NOW)).contains(film.id());
+
+        store.failStart(take, "start_lost", NOW);
+        store.rest(film.id(), store.find(film.id()).orElseThrow().updatedAt());
+        assertThat(store.findMoving(10_000, NOW)).doesNotContain(film.id());
     }
 
     private static Film.New film(UUID owner, String key) {

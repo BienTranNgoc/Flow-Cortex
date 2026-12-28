@@ -65,12 +65,7 @@ public class FilmViews {
         List<Item> storyboard = FilmSituation.storyboardItems(content);
         int made = (int) storyboard.stream()
                 .filter(it -> FilmSituation.state(content, it) == FilmSituation.ItemState.DONE).count();
-        String failure = film.failureCode() != null ? film.failureCode() : content.takes().stream()
-                .filter(take -> take.status() == FilmTake.Status.FAILED)
-                .filter(take -> FilmSituation.state(content, new Item(take.kind(), take.itemId()))
-                        == FilmSituation.ItemState.FAILED)
-                .reduce((older, newer) -> newer)
-                .map(FilmTake::failureCode).orElse(null);
+        String failure = failure(content, now, shoot.total());
         return new FilmView(film.id(), film.title(), now.status(), failure, film.style(), film.frame(),
                 film.leftOut(), content.scenes().stream().mapToInt(Film.Scene::seconds).sum(), characters, places,
                 scenes, new FilmView.Progress(made, storyboard.size(), clipsDone, scenes.size()),
@@ -78,6 +73,26 @@ public class FilmViews {
                 FilmSituation.spent(content, false) + FilmSituation.spent(content, true),
                 now.offers().stream().map(offer -> new FilmView.Offer(offer.action(), offer.credits())).toList(),
                 now.status() == FilmSituation.Status.DONE ? finished(content) : null);
+    }
+
+    /**
+     * Why the film stands: its script's code, else the newest failed item's, else, for a shoot that stopped with
+     * nothing failed, that what is left now costs more than was agreed. An unknown price is not a changed one.
+     */
+    private static String failure(Film.Content content, FilmSituation now, Long shootPrice) {
+        if (content.film().failureCode() != null) {
+            return content.film().failureCode();
+        }
+        String failed = content.takes().stream()
+                .filter(take -> take.status() == FilmTake.Status.FAILED)
+                .filter(take -> FilmSituation.state(content, new Item(take.kind(), take.itemId()))
+                        == FilmSituation.ItemState.FAILED)
+                .reduce((older, newer) -> newer)
+                .map(FilmTake::failureCode).orElse(null);
+        boolean risen = content.film().shootStartedAt() != null && shootPrice != null
+                && now.offer(FilmSituation.Action.RESUME).isPresent()
+                && !FilmSituation.covered(content, true, shootPrice);
+        return failed == null && risen ? "price_changed" : failed;
     }
 
     private FilmView.Scene scene(Film.Content content, Film.Scene scene) {

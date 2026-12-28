@@ -10,6 +10,7 @@ import com.flowcortex.media.api.MediaJobInput;
 import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.media.api.MediaLimits;
 import com.flowcortex.media.api.MediaOutput;
+import com.flowcortex.media.api.MediaObjectMissingException;
 import com.flowcortex.media.api.MediaStoreUnavailableException;
 import com.flowcortex.media.api.RunInput;
 import com.flowcortex.media.api.RunInputsBound;
@@ -53,6 +54,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import software.amazon.awssdk.core.exception.SdkException;
+import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -1106,6 +1108,9 @@ class MediaJobsImpl implements MediaJobs {
         }
         try {
             return store.open(bucket, key);
+        } catch (NoSuchKeyException e) {
+            LOG.warn("Stored output gone: bucket={} key={}", bucket, key, e);
+            throw new MediaObjectMissingException("The object store has no such file", e);
         } catch (SdkException e) {
             LOG.warn("Stored output not opened: bucket={} key={}", bucket, key, e);
             throw new MediaStoreUnavailableException("The object store did not serve the step's file", e);

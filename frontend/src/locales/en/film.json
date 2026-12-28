@@ -70,6 +70,8 @@
     "noPrice": "You cannot press this yet: the price is not known right now.",
     "sending": "Sending your request.",
     "priceChanged": "The price changed. Look at the new price and press again.",
+    "priceChangedUnknown": "The price changed. Press again once the new price shows.",
+    "unknown": "It is not known whether your request arrived. The page updates itself.",
     "failed": "The request did not go through. You can press again.",
     "addCredits": "Add credits",
     "points": "{{price}} credits"
@@ -177,6 +179,7 @@
     "writer_unavailable": "The script writer cannot be used right now.",
     "insufficient_credits": "There are not enough credits to go on.",
     "picture_unfit": "A scene picture cannot be used for the shoot. Continue to draw it again.",
+    "price_changed": "The price rose above what you agreed to, so the film stopped. Check the new price and continue.",
     "code": "{{sentence}} Error code: {{code}}."
   }
 }

@@ -7,6 +7,7 @@ import com.flowcortex.film.domain.FilmSituation.Item;
 import com.flowcortex.film.domain.FilmTake;
 import com.flowcortex.film.infrastructure.FilmStore;
 import com.flowcortex.media.api.MediaJobs;
+import com.flowcortex.media.api.MediaObjectMissingException;
 import com.flowcortex.shared.web.ConflictException;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.workflow.api.RunResultView;
@@ -19,6 +20,7 @@ import java.io.UncheckedIOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -84,7 +86,11 @@ public class FilmDriver {
             case START -> {
                 Item item = now.next();
                 int number = FilmSituation.newest(content, item).map(take -> take.tryNumber() + 1).orElse(1);
-                if (store.startTake(filmId, item.kind(), item.id(), number, clock.instant()).isPresent()) {
+                // A clip above the limit of all films is not taken: the film stays moving and a later pass asks again.
+                Optional<UUID> taking = item.kind() == FilmTake.Kind.CLIP
+                        ? store.startClip(filmId, item.id(), number, properties.clipsAtOnce(), clock.instant())
+                        : store.startTake(filmId, item.kind(), item.id(), number, clock.instant());
+                if (taking.isPresent()) {
                     Film.Content taken = store.content(film);
                     start(taken, FilmSituation.newest(taken, item).orElseThrow(), price);
                 }
@@ -155,11 +161,9 @@ public class FilmDriver {
             return;
         }
         FilmTake.Settled end = switch (state.status()) {
-            case "completed" -> succeeded(take.kind(), state);
-            case "error", "cancelled" -> FilmTake.Settled.failed(
-                    state.failureCode() != null ? state.failureCode() : "cancelled".equals(state.status())
-                            ? "run_cancelled" : "run_failed",
-                    state.failureMessage(), state.creditsCharged());
+            case "completed" -> succeeded(film.ownerId(), take.kind(), state);
+            case "error", "cancelled" -> FilmTake.Settled.failed(failureCode(state), state.failureMessage(),
+                    state.creditsCharged());
             default -> null;
         };
         if (end != null) {
@@ -167,7 +171,25 @@ public class FilmDriver {
         }
     }
 
-    private FilmTake.Settled succeeded(FilmTake.Kind kind, SystemRunState state) {
+    private static String failureCode(SystemRunState state) {
+        String code = state.failureCode();
+        if (code == null) {
+            return "cancelled".equals(state.status()) ? "run_cancelled" : "run_failed";
+        }
+        // Credits spent elsewhere between a run's start and its charge: the same stop as a refused start.
+        return "INSUFFICIENT_CREDITS".equals(code) ? "insufficient_credits" : code;
+    }
+
+    /**
+     * A completed run whose result cannot be used is a fault of the system: its charge goes back before the try is
+     * settled, so a stop in between only repeats a refund that changes nothing.
+     */
+    private FilmTake.Settled unusable(UUID ownerId, SystemRunState state, String code) {
+        runs.refund(ownerId, state.runId());
+        return FilmTake.Settled.failed(code, null, 0L);
+    }
+
+    private FilmTake.Settled succeeded(UUID ownerId, FilmTake.Kind kind, SystemRunState state) {
         // The item is what the run's last step made.
         SystemRunState.Step last = state.steps().getLast();
         RunResultView.Output output = last.outputs().stream()
@@ -182,11 +204,25 @@ public class FilmDriver {
         Integer duration = duration(last.output());
         // Without its length a line cannot be placed.
         if (output == null || kind == FilmTake.Kind.LINE && duration == null) {
-            return FilmTake.Settled.failed("output_missing", null, state.creditsCharged());
+            return unusable(ownerId, state, "output_missing");
         }
         // Found now, the picture is drawn again by a resume; found by its clip, every resume would fail the same way.
-        if (kind == FilmTake.Kind.PICTURE && !OpeningPicture.usable(bytes(output))) {
-            return FilmTake.Settled.failed("picture_unfit", null, state.creditsCharged());
+        if (kind == FilmTake.Kind.PICTURE) {
+            byte[] picture;
+            try {
+                picture = bytes(output);
+            } catch (MediaObjectMissingException gone) {
+                // Read again for a while; a file that is gone must not hold the film for ever. Any other failure of
+                // the store says nothing about the file, so the next pass tries again.
+                if (!state.finishedAt().plus(START_GIVEN_UP).isBefore(clock.instant())) {
+                    throw gone;
+                }
+                LOG.warn("Made file of a film is gone: run={}", state.runId(), gone);
+                return unusable(ownerId, state, "output_missing");
+            }
+            if (!OpeningPicture.usable(picture)) {
+                return unusable(ownerId, state, "picture_unfit");
+            }
         }
         return FilmTake.Settled.succeeded(
                 new FilmTake.Output(output.bucket(), output.objectKey(), output.mime()), duration,

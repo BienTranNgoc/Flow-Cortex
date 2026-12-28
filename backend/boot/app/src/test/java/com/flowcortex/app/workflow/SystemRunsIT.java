@@ -234,6 +234,32 @@ class SystemRunsIT extends AbstractWorkflowHttpIT {
                 hidden, shown)).isZero();
     }
 
+    @Test
+    void theChargesOfAFinishedFilmRunGoBackOnceAndOnlyToItsOwnerForAFilm() {
+        UserView owner = fundedMember("system-refund", 1000);
+        UUID runId = run(owner, sheet("Hoàn"), "refunded");
+        long charged = 1000 - balance(owner);
+        assertThat(charged).isPositive();
+
+        systemRuns.refund(newUser("system-refund-stranger").id(), runId);
+        assertThat(balance(owner)).isEqualTo(1000 - charged);
+        jdbc.update("UPDATE workflow_run SET workflow_id = (SELECT id FROM workflow WHERE id <> ? LIMIT 1) "
+                + "WHERE id = ?", FilmWorkflow.ID, runId);
+        systemRuns.refund(owner.id(), runId);
+        assertThat(balance(owner)).isEqualTo(1000 - charged);
+        jdbc.update("UPDATE workflow_run SET workflow_id = ? WHERE id = ?", FilmWorkflow.ID, runId);
+
+        systemRuns.refund(owner.id(), runId);
+        systemRuns.refund(owner.id(), runId);
+
+        assertThat(balance(owner)).isEqualTo(1000);
+        assertThat(systemRuns.states(owner.id(), List.of(runId)).getFirst().creditsCharged()).isZero();
+    }
+
+    private long balance(UserView member) {
+        return jdbc.queryForObject("SELECT balance FROM credit_wallet WHERE user_id = ?", Long.class, member.id());
+    }
+
     private static SystemRunRequest sheet(String title) {
         return new SystemRunRequest(title, List.of(new Step("sheet", "image.gen",
                 "{\"model\":\"" + MODEL + "\",\"prompt\":\"A character sheet\"}")), null, List.of());

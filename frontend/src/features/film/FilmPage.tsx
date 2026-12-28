@@ -44,7 +44,9 @@ function FilmView({ film, read }: Readonly<{ film: Film; read: () => Promise<Fil
   // `undefined` until the member picks: the page then opens where the film rests.
   const [choice, setChoice] = useState<number | null>();
   const picked = choice === undefined ? failedScene(film) : choice;
-  const pressing = useFilmPress(film.id);
+  const pressing = useFilmPress(film);
+  // With the price of a refused press, until a read catches up.
+  const priced = pressing.film;
   const title = useRef<HTMLHeadingElement>(null);
   const player = useRef<HTMLDivElement>(null);
   const focused = useRef<Element | null>(null);
@@ -83,7 +85,7 @@ function FilmView({ film, read }: Readonly<{ film: Film; read: () => Promise<Fil
       onPlayCapture={onlyOneSounds}
       onFocus={(event) => (focused.current = event.target)}
     >
-      <FilmHeader film={film} titleRef={title} pressing={pressing} onRead={read} />
+      <FilmHeader film={priced} titleRef={title} pressing={pressing} onRead={read} />
       <p className="visually-hidden" role="status">
         {announcement}
       </p>
@@ -107,7 +109,7 @@ function FilmView({ film, read }: Readonly<{ film: Film; read: () => Promise<Fil
       {film.status === 'DRAFTING' ? (
         <FilmDraftingCard film={film} />
       ) : (
-        <FilmStopNotes film={film} />
+        <FilmStopNotes film={priced} />
       )}
       {board && (
         <div className="film-work">
@@ -121,7 +123,7 @@ function FilmView({ film, read }: Readonly<{ film: Film; read: () => Promise<Fil
               />
             </div>
             <FilmStrip film={film} selected={picked} onPick={pick} onExpired={onExpired} />
-            <FilmCost film={film} />
+            <FilmCost film={priced} />
           </div>
           <FilmPanel film={film} selected={picked ?? 0} onOpen={pick} onExpired={onExpired} />
         </div>

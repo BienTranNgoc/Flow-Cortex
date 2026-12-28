@@ -70,6 +70,8 @@
     "noPrice": "Chưa bấm được vì chưa biết giá lúc này.",
     "sending": "Đang gửi yêu cầu.",
     "priceChanged": "Giá đã thay đổi. Hãy xem giá mới rồi bấm lại.",
+    "priceChangedUnknown": "Giá đã thay đổi. Khi có giá mới, bạn bấm lại.",
+    "unknown": "Chưa rõ yêu cầu đã tới nơi chưa. Trang sẽ tự cập nhật.",
     "failed": "Yêu cầu chưa thực hiện được. Bạn có thể bấm lại.",
     "addCredits": "Nạp điểm",
     "points": "{{price}} điểm"
@@ -177,6 +179,7 @@
     "writer_unavailable": "Hiện chưa dùng được người viết kịch bản.",
     "insufficient_credits": "Không đủ điểm để làm tiếp.",
     "picture_unfit": "Có hình cảnh không dùng để quay được. Làm tiếp để vẽ lại hình đó.",
+    "price_changed": "Giá đã tăng hơn mức bạn đồng ý nên phim đã dừng. Hãy xem giá mới rồi làm tiếp.",
     "code": "{{sentence}} Mã lỗi: {{code}}."
   }
 }

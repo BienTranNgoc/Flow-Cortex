@@ -37,6 +37,22 @@ class FilmViewsTest {
     }
 
     @Test
+    void aShootAboveItsAgreementSaysThatThePriceChangedOnceThatPriceIsKnown() {
+        signs();
+        film.storyboard();
+        film.shootAgreed = 10L;
+        when(prices.shoot(any(), anyBoolean())).thenReturn(new FilmPrices.ShootPrice(12L, 3L));
+
+        assertThat(views.of(film.content()).failureCode()).isEqualTo("price_changed");
+
+        when(prices.shoot(any(), anyBoolean())).thenReturn(new FilmPrices.ShootPrice(null, null));
+        assertThat(views.of(film.content()).failureCode()).isNull();
+
+        when(prices.shoot(any(), anyBoolean())).thenReturn(new FilmPrices.ShootPrice(7L, 3L));
+        assertThat(views.of(film.content()).failureCode()).isNull();
+    }
+
+    @Test
     void theShootPriceShowsItsTwoPartsAndTheFilmItsCeilingAndTheLengthOfEachLine() {
         signs();
         when(prices.shoot(any(), anyBoolean())).thenReturn(new FilmPrices.ShootPrice(12L, 3L));

@@ -1,11 +1,13 @@
 import type { Film, FilmScene } from '@flow-cortex/api-client';
 import { WarningCircle } from '@phosphor-icons/react/dist/csr/WarningCircle';
 import { useTranslation } from 'react-i18next';
+import { clipFailed } from './filmModel';
 import { FilmPicture } from './FilmPicture';
 
 const CLIP_STATES = { RUNNING: 'shooting', DONE: 'shot', FAILED: 'shootFailed' } as const;
 
 function stateKey(film: Film, scene: FilmScene) {
+  if (scene.clip.state === 'FAILED' && !clipFailed(scene)) return 'waiting';
   if (scene.clip.state !== 'PENDING') return CLIP_STATES[scene.clip.state];
   if (film.status === 'SHOOTING') return 'waiting';
   if (scene.picture.state === 'RUNNING') return 'drawing';

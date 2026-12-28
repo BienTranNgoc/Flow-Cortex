@@ -31,7 +31,8 @@ class FilmDraftingTest {
     private final FilmStore store = mock(FilmStore.class);
     private final ScriptWriter writer = mock(ScriptWriter.class);
     private final FilmDrafting drafting = new FilmDrafting(store, writer, new FilmProperties(true,
-            "nano-banana-2-lite", "clip", "720p", "voice", ScriptAnswers.voices()), Clock.systemUTC());
+            "nano-banana-2-lite", "clip", "720p", "voice", ScriptAnswers.voices(), 3, 2, 20),
+            Clock.systemUTC());
 
     @BeforeEach
     void film() {

@@ -92,6 +92,42 @@ describe('a film that rests on a failed scene', () => {
   });
 });
 
+describe('a film that stopped for credits or a price', () => {
+  const unpaid = () =>
+    resting({
+      failureCode: 'insufficient_credits',
+      scenes: [
+        scene(1),
+        scene(2, { clip: { ...failedClip, failureCode: 'insufficient_credits' } }),
+      ],
+    });
+
+  it('shows the scene without credits as waiting, with no error mark', async () => {
+    open(unpaid());
+
+    await screen.findByRole('list', { name: 'Scenes' });
+    const state = within(sceneButton(2)).getByText('Waiting to be shot');
+    expect(state).not.toHaveClass('film-strip__meta--failed');
+    expect(state.querySelector('svg')).toBeNull();
+    // Nothing failed, so no scene is picked for the member.
+    expect(sceneButton(1)).toHaveAttribute('aria-pressed', 'false');
+    expect(sceneButton(2)).toHaveAttribute('aria-pressed', 'false');
+    expect(
+      screen.getByText('There are not enough credits to go on.', { selector: '.film-note p' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Error code/)).not.toBeInTheDocument();
+  });
+
+  it('says that the price rose', async () => {
+    open(resting({ failureCode: 'price_changed', scenes: [scene(1), scene(2)] }));
+
+    expect(
+      await screen.findByText(/The price rose/, { selector: '.film-note p' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Error code/)).not.toBeInTheDocument();
+  });
+});
+
 describe('the poster of a video', () => {
   const done = () =>
     film({
