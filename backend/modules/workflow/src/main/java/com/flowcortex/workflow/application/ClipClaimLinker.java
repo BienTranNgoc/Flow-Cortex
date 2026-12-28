@@ -1,5 +1,6 @@
 package com.flowcortex.workflow.application;
 
+import com.flowcortex.workflow.api.FilmWorkflow;
 import com.flowcortex.workflow.domain.WorkflowRun;
 import com.flowcortex.workflow.infrastructure.RunStepRepository;
 import com.flowcortex.workflow.infrastructure.WorkflowRunRepository;
@@ -38,7 +39,9 @@ class ClipClaimLinker {
         }
         WorkflowRun run = runs.findById(event.runId()).orElse(null);
         Instant now = clock.instant();
-        if (run == null || run.getStartedAt().isBefore(now.minus(ClipRunClaims.UNLINKED_HOLD))) {
+        // A film run takes no place, so it must not take the one another start of the member just claimed.
+        if (run == null || FilmWorkflow.ID.equals(run.getWorkflowId())
+                || run.getStartedAt().isBefore(now.minus(ClipRunClaims.UNLINKED_HOLD))) {
             return;
         }
         boolean hasClip = steps.findByRunIdOrderByStepOrderAsc(run.getId()).stream()

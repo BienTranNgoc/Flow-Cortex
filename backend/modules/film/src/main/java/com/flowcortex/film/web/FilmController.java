@@ -1,0 +1,98 @@
+package com.flowcortex.film.web;
+
+import com.flowcortex.film.application.FilmActions;
+import com.flowcortex.film.application.FilmPrices;
+import com.flowcortex.film.application.FilmService;
+import com.flowcortex.film.application.FilmStart;
+import com.flowcortex.film.application.FilmView;
+import com.flowcortex.film.application.FilmViews;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/** A member's films. Every route refuses while film studio is off; a film of somebody else is not found. */
+@RestController
+@RequestMapping(path = "/api/v1/films", produces = MediaType.APPLICATION_JSON_VALUE)
+class FilmController {
+
+    /** The price the member saw on the button pressed. */
+    record FilmAgreement(@Schema(requiredMode = RequiredMode.REQUIRED) Long credits) {
+    }
+
+    record FilmCreated(@Schema(requiredMode = RequiredMode.REQUIRED) UUID id) {
+    }
+
+    private final FilmService films;
+    private final FilmActions actions;
+    private final FilmViews views;
+
+    FilmController(FilmService films, FilmActions actions, FilmViews views) {
+        this.films = films;
+        this.actions = actions;
+        this.views = views;
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(operationId = "createFilm")
+    FilmCreated create(@AuthenticationPrincipal Jwt jwt, @RequestBody FilmStart start) {
+        return new FilmCreated(films.start(owner(jwt), start).filmId());
+    }
+
+    @GetMapping("/estimate")
+    @Operation(operationId = "getFilmEstimate")
+    FilmPrices.Estimate estimate(@AuthenticationPrincipal Jwt jwt) {
+        return films.estimate(owner(jwt));
+    }
+
+    @GetMapping("/{id}")
+    @Operation(operationId = "getFilm")
+    FilmView get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        return view(owner(jwt), id);
+    }
+
+    @PostMapping("/{id}/storyboard")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @Operation(operationId = "startFilmStoryboard")
+    FilmView storyboard(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+            @RequestBody FilmAgreement agreement) {
+        actions.storyboard(owner(jwt), id, agreement.credits());
+        return view(owner(jwt), id);
+    }
+
+    @PostMapping("/{id}/shoot")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @Operation(operationId = "shootFilm")
+    FilmView shoot(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @RequestBody FilmAgreement agreement) {
+        actions.shoot(owner(jwt), id, agreement.credits());
+        return view(owner(jwt), id);
+    }
+
+    @PostMapping("/{id}/resume")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @Operation(operationId = "resumeFilm")
+    FilmView resume(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @RequestBody FilmAgreement agreement) {
+        actions.resume(owner(jwt), id, agreement.credits());
+        return view(owner(jwt), id);
+    }
+
+    private FilmView view(UUID ownerId, UUID filmId) {
+        return views.of(films.get(ownerId, filmId));
+    }
+
+    private static UUID owner(Jwt jwt) {
+        return UUID.fromString(jwt.getSubject());
+    }
+}

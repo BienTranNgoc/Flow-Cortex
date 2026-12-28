@@ -74,7 +74,7 @@ class ModelCatalogCoverageIT extends AbstractPostgresBootTest {
         Integer total = jdbc.queryForObject("SELECT count(*) FROM capability_catalog", Integer.class);
         Integer on = jdbc.queryForObject("SELECT count(*) FROM capability_catalog WHERE enabled", Integer.class);
 
-        assertThat(total).isEqualTo(58);
+        assertThat(total).isEqualTo(59);
         assertThat(on).isEqualTo(total);
     }
 }

@@ -1,0 +1,30 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+|Thành viên|
+start
+:Viết câu chuyện và bấm làm bảng phân cảnh;
+|Hệ thống|
+if (Đủ điểm và dùng được người viết kịch bản?) then (Có)
+  :Tạo phim và viết kịch bản;
+else (Không)
+  :Từ chối, không tạo phim;
+  stop
+endif
+:Vẽ nhân vật, bối cảnh, hình cảnh và đọc lời thoại;
+note right: Một phần lỗi thì dừng, chờ thành viên làm tiếp
+|Thành viên|
+:Xem bảng phân cảnh, giá và số dư;
+:Bấm quay với đúng giá đang hiện;
+|Hệ thống|
+if (Giá còn đúng và đủ điểm?) then (Có)
+  :Quay lần lượt từng cảnh;
+  :Ghép clip và lời thoại;
+else (Không)
+  :Báo giá mới hoặc thiếu điểm;
+  stop
+endif
+|Thành viên|
+:Xem và tải phim;
+stop
+@enduml

@@ -1,0 +1,82 @@
+package com.flowcortex.film.domain;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/** A written film of two scenes, one character and one place, to which a test adds tries. */
+public final class Films {
+
+    public static final Instant NOW = Instant.parse("2026-12-24T08:00:00Z");
+
+    public final UUID id = UUID.randomUUID();
+    public final UUID owner = UUID.randomUUID();
+    public final Film.Cast girl = new Film.Cast(UUID.randomUUID(), 1, "girl", "Na", "A girl", "v1");
+    public final Film.Place yard = new Film.Place(UUID.randomUUID(), 1, "yard", "Sân", "A yard");
+    public final Film.Scene first = scene(1, 5);
+    public final Film.Scene second = scene(2, 6);
+    public final Film.Line line = new Film.Line(UUID.randomUUID(), first.id(), 1, girl.id(), "Dạ.", "");
+    public final Film.Line told = new Film.Line(UUID.randomUUID(), second.id(), 2, null, "Trời tối.", "");
+    public final List<FilmTake> takes = new ArrayList<>();
+
+    public Film.ScriptState scriptState = Film.ScriptState.WRITTEN;
+    public Long ceiling = 1000L;
+    public Long shootAgreed;
+
+    private Film.Scene scene(int position, int seconds) {
+        return new Film.Scene(UUID.randomUUID(), position, yard.id(), seconds, "night", "summary", "picture",
+                "motion", List.of(girl.id()));
+    }
+
+    public Film.Content content() {
+        Film film = new Film(id, owner, "Đèn", new Film.Input("s", "", null, null), "3d", "16:9",
+                new Film.Models("nano-banana-2-lite", "vertical_ad_clip_v2", "720p", "vi_voice_v1"), 1, ceiling,
+                scriptState, "v2", List.of(), scriptState == Film.ScriptState.FAILED ? "writer_busy" : null, null,
+                shootAgreed, shootAgreed == null ? null : NOW, NOW, NOW);
+        return new Film.Content(film, List.of(girl), List.of(yard), List.of(first, second), List.of(line, told),
+                List.copyOf(takes));
+    }
+
+    public FilmTake take(FilmTake.Kind kind, UUID item, int number, FilmTake.Status status, Long credits,
+            Integer durationMs) {
+        UUID run = UUID.randomUUID();
+        FilmTake.Output output = status != FilmTake.Status.SUCCEEDED ? null
+                : new FilmTake.Output("media", "runs/" + run + "/steps/1/attempts/1/" + switch (kind) {
+                    case CHARACTER, PLACE, PICTURE -> "image-1.png";
+                    case LINE -> "speech.wav";
+                    case CLIP -> "clip.mp4";
+                    case TRACK -> "timeline.mp3";
+                    case CUT -> "video.mp4";
+                }, "application/octet-stream");
+        FilmTake take = new FilmTake(UUID.randomUUID(), kind, item, number, status,
+                status == FilmTake.Status.STARTING ? null : run,
+                status == FilmTake.Status.FAILED ? "run_timeout" : null, null, output, durationMs, credits, NOW,
+                status == FilmTake.Status.STARTING || status == FilmTake.Status.RUNNING ? null : NOW);
+        takes.add(take);
+        return take;
+    }
+
+    /** A try failed by one server while another was starting its run. */
+    public FilmTake givenUpWithARun(FilmTake.Kind kind, UUID item) {
+        FilmTake take = new FilmTake(UUID.randomUUID(), kind, item, 1, FilmTake.Status.FAILED, UUID.randomUUID(),
+                "insufficient_credits", null, null, null, null, NOW, null);
+        takes.add(take);
+        return take;
+    }
+
+    public void done(FilmTake.Kind kind, UUID item) {
+        take(kind, item, 1, FilmTake.Status.SUCCEEDED, 10L, kind == FilmTake.Kind.LINE ? 1500 : null);
+    }
+
+    /** Every item of the storyboard made. */
+    public Films storyboard() {
+        done(FilmTake.Kind.CHARACTER, girl.id());
+        done(FilmTake.Kind.PLACE, yard.id());
+        done(FilmTake.Kind.PICTURE, first.id());
+        done(FilmTake.Kind.PICTURE, second.id());
+        done(FilmTake.Kind.LINE, line.id());
+        done(FilmTake.Kind.LINE, told.id());
+        return this;
+    }
+}

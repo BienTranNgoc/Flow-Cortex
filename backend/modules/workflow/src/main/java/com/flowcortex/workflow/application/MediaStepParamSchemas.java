@@ -183,6 +183,21 @@ final class MediaStepParamSchemas {
                 ParamField.choice("aspectRatio", List.of("16:9", "9:16", "1:1")).withDefault("16:9"),
                 ParamField.bool("dropAudio").withDefault(false),
                 ParamField.choice("durationPolicy", DURATION_POLICIES).withDefault("match_audio"),
+                ParamField.choice("fit", List.of("pad", "cover")).withDefault("pad"),
+                // One number of at least 0.1 per clip, in clip order; the worker checks the list.
+                ParamField.json("clipSeconds"),
+                outputInputs());
+    }
+
+    /** {@code handlers/timeline_audio.py}: which clips are placed, and where, the worker checks against its inputs. */
+    static StepParamSchema timelineAudio() {
+        return StepParamSchema.open(
+                ParamField.number("trackSec").asRequired().between(0, 1800),
+                ParamField.list("clips", false,
+                        ParamField.text("input").asRequired(),
+                        ParamField.number("start").asRequired().atLeast(0),
+                        ParamField.number("speedUp").between(1, 2))
+                        .asRequired(),
                 outputInputs());
     }
 

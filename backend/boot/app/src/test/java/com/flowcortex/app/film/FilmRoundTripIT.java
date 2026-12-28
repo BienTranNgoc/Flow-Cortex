@@ -1,0 +1,373 @@
+package com.flowcortex.app.film;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
+
+import com.flowcortex.app.workflow.AbstractWorkflowHttpIT;
+import com.flowcortex.film.application.FilmProperties;
+import com.flowcortex.film.application.FilmService;
+import com.flowcortex.jobs.api.ClusterJob;
+import com.flowcortex.llm.api.LlmJsonResult;
+import com.flowcortex.llm.api.LlmSlots;
+import com.flowcortex.llm.api.image.GeneratedImage;
+import com.flowcortex.llm.api.image.ImageGeneration;
+import com.flowcortex.llm.api.image.ImageOutcome;
+import com.flowcortex.user.api.UserView;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Predicate;
+import javax.imageio.ImageIO;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.amqp.core.AmqpAdmin;
+import org.springframework.amqp.core.Message;
+import org.springframework.amqp.core.MessageProperties;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.S3Client;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * A story becomes a finished film over HTTP, with this test as the speech, clip and media workers and fake script and
+ * picture models.
+ */
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = {
+        "flowcortex.film.enabled=true",
+        "flowcortex.credits.enabled=true",
+        "flowcortex.llm.gemini.api-key=",
+        "flowcortex.workflow.reaper-interval-ms=3600000"})
+@AutoConfigureTestRestTemplate
+class FilmRoundTripIT extends AbstractWorkflowHttpIT {
+
+    private static final Duration WAIT = Duration.ofSeconds(90);
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final List<String> QUEUES = List.of("provider.jobs", "provider.video.jobs", "media.jobs",
+            "media.render.jobs");
+    private static final List<Integer> SECONDS = List.of(6, 5, 4, 8);
+    private static final String SCRIPT = """
+            {"title":"Chiếc đèn lồng của bà","narratorVoice":"v3","leftOut":[],
+             "characters":[{"id":"girl","name":"Bé Na","look":"A six year old girl in a yellow dress"},
+                           {"id":"gran","name":"Bà","look":"An old woman with grey hair in a brown blouse"}],
+             "places":[{"id":"house","name":"Hiên nhà","look":"A wooden porch with a bamboo chair"},
+                       {"id":"yard","name":"Sân","look":"A brick yard under a starfruit tree"}],
+             "scenes":[
+              {"place":"house","seconds":6,"time":"night","summary":"Na chờ","picture":"A frame","motion":"Slowly",
+               "cast":["girl"],"lines":[{"speaker":"narrator","text":"Tối đó bé Na ngồi chờ bà.","manner":"warm"}]},
+              {"place":"house","seconds":5,"time":"night","summary":"Bà làm đèn","picture":"A frame",
+               "motion":"Slowly","cast":["gran"],
+               "lines":[{"speaker":"gran","text":"Bà làm đèn cho con đây.","manner":"warm"}]},
+              {"place":"yard","seconds":4,"time":"night","summary":"Đèn đẹp","picture":"A frame","motion":"Slowly",
+               "cast":["girl"],"lines":[{"speaker":"girl","text":"Đèn đẹp quá bà ơi!","manner":"warm"}]},
+              {"place":"yard","seconds":8,"time":"night","summary":"Rước đèn","picture":"A frame","motion":"Slowly",
+               "cast":["gran"],
+               "lines":[{"speaker":"narrator","text":"Hai bà cháu rước đèn quanh sân.","manner":"warm"}]}]}
+            """;
+
+    @MockitoBean
+    private ImageGeneration images;
+
+    @MockitoBean
+    private LlmSlots llm;
+
+    @Autowired
+    private FilmService films;
+
+    @Autowired
+    private List<ClusterJob> jobs;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private RabbitTemplate rabbit;
+
+    @Autowired
+    private AmqpAdmin amqpAdmin;
+
+    private final List<JsonNode> received = new ArrayList<>();
+    private boolean failNextClip;
+    private Object properties;
+
+    /** A real 16:9 picture: the server reads it to see that a clip can open on it. */
+    private static byte[] picture() {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try {
+            ImageIO.write(new BufferedImage(64, 36, BufferedImage.TYPE_INT_RGB), "png", out);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return out.toByteArray();
+    }
+
+    @BeforeEach
+    void prepare() {
+        properties = ReflectionTestUtils.getField(films, "properties");
+        when(images.providerOf(anyString())).thenReturn(Optional.of("gemini-image"));
+        when(images.worstCase()).thenReturn(Duration.ofSeconds(60));
+        when(images.generate(anyString(), any())).thenReturn(new ImageOutcome.Generated(
+                List.of(new GeneratedImage(picture(), "image/png"))));
+        when(llm.canServe(anyString())).thenReturn(true);
+        when(llm.generateJson(any(com.flowcortex.llm.api.LlmSlotRequest.class)))
+                .thenReturn(new LlmJsonResult.Answered(SCRIPT, "fake", 1, 1));
+        QUEUES.forEach(queue -> amqpAdmin.purgeQueue(queue, false));
+        // A cached context of another class may run a live job runner over the shared database; only this test sweeps.
+        jdbc.update("UPDATE scheduled_job SET next_run_at = now() + interval '1 day', lease_token = NULL, "
+                + "lease_owner = NULL, lease_until = NULL WHERE name = 'film.drive'");
+    }
+
+    @AfterEach
+    void switchBackOn() {
+        ReflectionTestUtils.setField(films, "properties", properties);
+        jdbc.update("UPDATE scheduled_job SET next_run_at = now() WHERE name = 'film.drive'");
+    }
+
+    @Test
+    void aStoryBecomesAFilmAsLongAsItsScenesWithOneFailedClipMadeAgain() throws Exception {
+        UserView owner = fundedMember("film-round-trip", 100_000);
+        String token = loginAs(owner);
+        JsonNode estimate = read(get("/api/v1/films/estimate", token, String.class));
+        long highest = estimate.path("highestCredits").asLong();
+        assertThat(estimate.path("expectedCredits").asLong()).isPositive().isLessThanOrEqualTo(highest);
+        assertThat(estimate.path("shootSecondCredits").asLong()).isPositive();
+
+        Map<String, Object> start = Map.of("requestKey", "one-press", "story", "Bà làm đèn cho Na.",
+                "ceilingCredits", highest);
+        String id = create(token, start);
+        assertThat(create(token, start)).isEqualTo(id);
+        assertThat(count("SELECT count(*) FROM film WHERE owner_id = ?", owner.id())).isEqualTo(1);
+
+        JsonNode storyboard = work(token, id, film -> offers(film, "SHOOT"));
+        assertThat(storyboard.path("status").asString()).isEqualTo("STORYBOARD");
+        assertThat(storyboard.path("progress").path("storyboardDone").asInt()).isEqualTo(12);
+        assertThat(runsLike(owner, "film:%:CLIP:%")).isZero();
+        long shoot = storyboard.path("shootCredits").asLong();
+
+        String stranger = loginAs(newUser("film-stranger"));
+        assertThat(get("/api/v1/films/" + id, stranger, String.class).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(post("/api/v1/films/" + id + "/shoot", stranger, Map.of("credits", shoot), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(post("/api/v1/films/" + id + "/shoot", token, Map.of("credits", shoot - 1), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+
+        failNextClip = true;
+        for (int press = 0; press < 2; press++) {
+            assertThat(post("/api/v1/films/" + id + "/shoot", token, Map.of("credits", shoot), String.class)
+                    .getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+        }
+        JsonNode stopped = work(token, id, film -> offers(film, "RESUME"));
+        assertThat(stopped.path("status").asString()).isEqualTo("STORYBOARD");
+        assertThat(stopped.path("scenes").get(0).path("clip").path("state").asString()).isEqualTo("FAILED");
+        assertThat(runsLike(owner, "film:%:CLIP:%")).isEqualTo(1);
+
+        // Switched off, the routes refuse and the work already agreed to is still finished.
+        long left = stopped.path("shootCredits").asLong();
+        assertThat(post("/api/v1/films/" + id + "/resume", token, Map.of("credits", left), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+        ReflectionTestUtils.setField(films, "properties", new FilmProperties(false, "nano-banana-2-lite",
+                "vertical_ad_clip_v2", "720p", "vi_voice_v1", List.of()));
+        assertThat(get("/api/v1/films/" + id, token, String.class).getStatusCode())
+                .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(post("/api/v1/films", token, Map.of("requestKey", "off", "story", "s"), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        workUntil(() -> count("SELECT count(*) FROM film_take t JOIN film f ON f.id = t.film_id "
+                + "WHERE f.owner_id = ? AND t.item_kind = 'cut' AND t.status = 'succeeded'", owner.id()) == 1);
+        ReflectionTestUtils.setField(films, "properties", properties);
+
+        JsonNode done = read(get("/api/v1/films/" + id, token, String.class));
+        assertThat(done.path("status").asString()).isEqualTo("DONE");
+        assertThat(done.path("seconds").asInt()).isEqualTo(23);
+        assertThat(done.path("film").path("durationMs").asInt()).isEqualTo(23_000);
+        assertThat(done.path("film").path("playUrl").asString()).isNotBlank();
+        assertThat(done.path("film").path("downloadUrl").asString()).contains("attachment");
+        assertThat(runsLike(owner, "film:%:CLIP:%")).isEqualTo(5);
+        assertThat(runsLike(owner, "film:%:TRACK:%")).isEqualTo(1);
+        assertThat(runsLike(owner, "film:%:CUT:%")).isEqualTo(1);
+        assertThat(count("SELECT COALESCE(SUM(CASE WHEN kind = 'debit' THEN amount ELSE -amount END), 0) "
+                + "FROM credit_ledger WHERE user_id = ? AND run_id IS NOT NULL", owner.id()))
+                .isEqualTo(done.path("spentCredits").asLong());
+
+        JsonNode clip = job("generate_video");
+        assertThat(clip.path("inputs").size()).isEqualTo(1);
+        assertThat(clip.path("inputs").get(0).path("key").asString()).isEqualTo("image");
+        assertThat(clip.path("params").path("payload").path("firstFrameKey").asString()).isEqualTo("image");
+        assertThat(clip.path("params").path("payload").path("fitFirstFrame").asBoolean()).isTrue();
+        assertThat(clip.path("params").path("payload").path("aspectRatio").asString()).isEqualTo("16:9");
+        JsonNode track = job("timeline_audio");
+        assertThat(track.path("params").path("trackSec").asInt()).isEqualTo(23);
+        assertThat(track.path("params").path("clips").get(0).path("start").asDouble()).isEqualTo(0.25);
+        JsonNode join = job("concat_video");
+        assertThat(join.path("params").path("clipSeconds")).extracting(JsonNode::asInt)
+                .containsExactlyElementsOf(SECONDS);
+        assertThat(join.path("params").path("fit").asString()).isEqualTo("cover");
+        assertThat(join.path("params").has("dropAudio")).isFalse();
+        assertThat(join.path("inputs")).extracting(input -> input.path("key").asString())
+                .containsExactly("clip_1", "clip_2", "clip_3", "clip_4", "narration");
+    }
+
+    @Test
+    void withoutAnAgreedPriceNothingIsChargedUntilTheStoryboardPress() throws Exception {
+        UserView owner = fundedMember("film-no-ceiling", 100_000);
+        String token = loginAs(owner);
+        String id = create(token, Map.of("requestKey", "k", "story", "Bà làm đèn cho Na."));
+
+        JsonNode waiting = work(token, id, film -> offers(film, "STORYBOARD"));
+        assertThat(runsLike(owner, "film:%")).isZero();
+        long price = waiting.path("storyboardCredits").asLong();
+
+        assertThat(post("/api/v1/films/" + id + "/storyboard", token, Map.of("credits", price + 1), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(post("/api/v1/films/" + id + "/storyboard", token, Map.of("credits", price), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode storyboard = work(token, id, film -> offers(film, "SHOOT"));
+        assertThat(storyboard.path("spentCredits").asLong()).isEqualTo(price);
+    }
+
+    private String create(String token, Object body) {
+        ResponseEntity<String> created = post("/api/v1/films", token, body, String.class);
+        assertThat(created.getStatusCode()).as(created.getBody()).isEqualTo(HttpStatus.CREATED);
+        return JSON.readTree(created.getBody()).path("id").asString();
+    }
+
+    private static JsonNode read(ResponseEntity<String> response) {
+        assertThat(response.getStatusCode()).as(response.getBody()).isEqualTo(HttpStatus.OK);
+        return JSON.readTree(response.getBody());
+    }
+
+    private static boolean offers(JsonNode film, String action) {
+        for (JsonNode offer : film.path("offers")) {
+            if (action.equals(offer.path("action").asString())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private JsonNode work(String token, String id, Predicate<JsonNode> reached) throws Exception {
+        workUntil(() -> reached.test(read(get("/api/v1/films/" + id, token, String.class))));
+        return read(get("/api/v1/films/" + id, token, String.class));
+    }
+
+    /** Answers every job that arrives, and sweeps as the job runner does, until the condition holds. */
+    private void workUntil(java.util.function.BooleanSupplier reached) throws Exception {
+        Instant deadline = Instant.now().plus(WAIT);
+        ClusterJob sweep = jobs.stream().filter(job -> job.name().equals("film.drive")).findFirst().orElseThrow();
+        Instant swept = Instant.now();
+        while (!reached.getAsBoolean()) {
+            assertThat(Instant.now()).isBefore(deadline);
+            for (String queue : QUEUES) {
+                Message message = rabbit.receive(queue, 100);
+                if (message != null) {
+                    answer(JSON.readTree(message.getBody()));
+                }
+            }
+            // A failed run publishes no event, so only the sweep sees it.
+            if (swept.plusSeconds(2).isBefore(Instant.now())) {
+                sweep.run();
+                swept = Instant.now();
+            }
+        }
+    }
+
+    private void answer(JsonNode job) {
+        received.add(job);
+        String capability = job.path("capability").asString();
+        String source = job.path("params").path("payload").path("sourceRevisionId").asString("");
+        switch (capability) {
+            case "generate_speech" -> publish("provider", job, "completed", "\"outputs\":["
+                    + stored(job, "speech.wav", "audio/wav") + "],\"data\":{\"profile\":\"vi_voice_v1\","
+                    + "\"durationMs\":1500,\"provider\":\"fixture\",\"voice\":\"silence\",\"speed\":\"+0%\","
+                    + "\"sourceRevisionId\":\"" + source + "\",\"idempotencyKey\":\"" + "a".repeat(64)
+                    + "\",\"format\":\"wav\"}");
+            case "generate_video" -> {
+                if (failNextClip) {
+                    failNextClip = false;
+                    publish("provider", job, "error",
+                            "\"error\":{\"code\":\"run_timeout\",\"message\":\"too slow\",\"retryable\":false}");
+                    return;
+                }
+                publish("provider", job, "completed", "\"outputs\":[" + stored(job, "clip.mp4", "video/mp4")
+                        + "],\"data\":{\"profile\":\"vertical_ad_clip_v2\",\"durationSeconds\":"
+                        + job.path("params").path("payload").path("durationSeconds").asInt()
+                        + ",\"provider\":\"fixture\",\"model\":\"fixture\",\"aspectRatio\":\"16:9\","
+                        + "\"resolution\":\"720p\",\"sourceRevisionId\":\"" + source + "\",\"idempotencyKey\":\""
+                        + "a".repeat(64) + "\",\"providerTaskId\":\"task\",\"format\":\"mp4\"}");
+            }
+            case "timeline_audio" -> publish("media", job, "completed", "\"outputs\":["
+                    + stored(job, "timeline.mp3", "audio/mpeg") + "],\"data\":{\"durationMs\":23000}");
+            case "concat_video" -> publish("media", job, "completed", "\"outputs\":["
+                    + stored(job, "video.mp4", "video/mp4") + "],\"data\":{\"durationMs\":23000}");
+            default -> throw new AssertionError("Unexpected job " + capability);
+        }
+    }
+
+    private JsonNode job(String capability) {
+        return received.stream().filter(job -> capability.equals(job.path("capability").asString()))
+                .findFirst().orElseThrow();
+    }
+
+    private static String stored(JsonNode job, String name, String mime) {
+        String key = job.path("outputPrefix").asString() + name;
+        byte[] body = "fixture".getBytes(StandardCharsets.UTF_8);
+        try (S3Client store = objectStore()) {
+            store.putObject(request -> request.bucket(MEDIA_BUCKET).key(key).contentType(mime),
+                    RequestBody.fromBytes(body));
+        }
+        return "{\"name\":\"" + name + "\",\"bucket\":\"" + MEDIA_BUCKET + "\",\"objectKey\":\"" + key
+                + "\",\"mime\":\"" + mime + "\",\"bytes\":" + body.length + "}";
+    }
+
+    private void publish(String exchange, JsonNode job, String status, String rest) {
+        String runId = job.path("runId").asString();
+        MessageProperties message = new MessageProperties();
+        message.setContentType(MessageProperties.CONTENT_TYPE_JSON);
+        message.setCorrelationId(runId);
+        String body = "{\"schemaVersion\":\"1\",\"jobId\":\"" + job.path("jobId").asString() + "\",\"runId\":\""
+                + runId + "\",\"attempt\":" + job.path("attempt").asInt() + ",\"deliveryCount\":0,\"status\":\""
+                + status + "\"," + rest + ",\"finishedAt\":\"" + Instant.now() + "\",\"workerId\":\"test-worker\"}";
+        rabbit.send(exchange, "result", new Message(body.getBytes(StandardCharsets.UTF_8), message));
+    }
+
+    private UserView fundedMember(String prefix, long balance) throws InterruptedException {
+        UserView member = newUser(prefix);
+        Instant deadline = Instant.now().plus(WAIT);
+        while (count("SELECT count(*) FROM credit_wallet WHERE user_id = ?", member.id()) != 1) {
+            assertThat(Instant.now()).isBefore(deadline);
+            Thread.sleep(50);
+        }
+        jdbc.update("UPDATE credit_wallet SET balance = ? WHERE user_id = ?", balance, member.id());
+        return member;
+    }
+
+    private long count(String sql, UUID ownerId) {
+        return jdbc.queryForObject(sql, Long.class, ownerId);
+    }
+
+    private long runsLike(UserView owner, String key) {
+        return jdbc.queryForObject("SELECT count(*) FROM workflow_run WHERE owner_id = ? AND request_key LIKE ?",
+                Long.class, owner.id(), key);
+    }
+}

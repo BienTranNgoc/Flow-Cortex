@@ -15,7 +15,7 @@ public record ProviderVideoData(
         @NotNull Integer durationSeconds,
         @NotBlank @Pattern(regexp = "seedance|veo|wan|minimax|h3|kling_lipsync|fixture") String provider,
         @NotBlank @Size(max = 200) String model,
-        @NotBlank @Pattern(regexp = "9:16") String aspectRatio,
+        @NotBlank @Pattern(regexp = "9:16|16:9") String aspectRatio,
         @NotBlank @Pattern(regexp = "480p|720p|768p") String resolution,
         @NotNull UUID sourceRevisionId,
         @NotBlank @Pattern(regexp = "[0-9a-f]{64}") String idempotencyKey,

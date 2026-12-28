@@ -56,7 +56,7 @@ function Entry({
 export function SidebarNav({ rail, onNavigate }: Readonly<SidebarNavProps>) {
   const { t } = useTranslation();
   const { pathname } = useLocation();
-  const { chat, community } = useFeatures();
+  const { chat, community, filmStudio } = useFeatures();
   const onDocs = pathname.startsWith('/docs');
   const [docsOpen, setDocsOpen] = useState(onDocs);
   const docsListId = useId();
@@ -67,7 +67,7 @@ export function SidebarNav({ rail, onNavigate }: Readonly<SidebarNavProps>) {
 
   const DocsIcon = DOCS_ICON;
   const docsLabel = t('common.nav.docs');
-  const groups = primaryNavGroups(t, { chat, community });
+  const groups = primaryNavGroups(t, { chat, community, filmStudio });
 
   return (
     <nav className="sidebar-nav" aria-label={t('common.nav.label')}>

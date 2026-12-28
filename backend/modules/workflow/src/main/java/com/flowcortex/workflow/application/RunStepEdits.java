@@ -210,8 +210,10 @@ public class RunStepEdits {
     }
 
     private WorkflowRun ownedRun(UUID caller, UUID runId) {
-        return runRepository.findByIdAndOwnerId(runId, caller)
+        WorkflowRun run = runRepository.findByIdAndOwnerId(runId, caller)
                 .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.run.notFound", runId)));
+        SystemWorkflows.refuseFilmRunChange(run.getWorkflowId());
+        return run;
     }
 
     private RunStep lockedStep(UUID runId, UUID stepId) {

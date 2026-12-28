@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 import com.flowcortex.workflow.api.ClipAvailability;
 import com.flowcortex.workflow.api.ClipDailyLimitException;
 import com.flowcortex.workflow.api.ClipRegionBlockedException;
+import com.flowcortex.workflow.api.FilmWorkflow;
 import com.flowcortex.workflow.api.RunStartGuard.StartContext;
 import com.flowcortex.workflow.api.RunStartGuard.StepDef;
 import java.time.Clock;
@@ -81,6 +82,27 @@ class ClipProviderRunStartGuardTest {
         assertThatCode(() -> guard(" H3 ", 5).check(owner, UUID.randomUUID(), TEXT_ONLY, CONTEXT))
                 .doesNotThrowAnyException();
         verify(claims, never()).claimIfBelow(any(), anyInt(), any(), any());
+    }
+
+    @Test
+    void aFilmRunIsNeitherCountedNorRefusedByTheDailyLimit() {
+        requestFrom("192.0.2.1", "VN");
+
+        assertThatCode(() -> guard("h3", 5).check(owner, FilmWorkflow.ID, CLIP, CONTEXT)).doesNotThrowAnyException();
+
+        verify(claims, never()).claimIfBelow(any(), anyInt(), any(), any());
+        verify(claims, never()).count(any(), any(), any());
+    }
+
+    @Test
+    void aFilmRunAndAFilmPressAreRefusedFromABlockedCountry() {
+        requestFrom("203.0.113.9", "KR");
+
+        assertThatThrownBy(() -> guard("h3", 5).check(owner, FilmWorkflow.ID, CLIP, CONTEXT))
+                .isInstanceOf(ClipRegionBlockedException.class);
+        assertThatThrownBy(() -> guard("h3", 5).requireRegionForClips())
+                .isInstanceOf(ClipRegionBlockedException.class);
+        assertThatCode(() -> guard("seedance", 5).requireRegionForClips()).doesNotThrowAnyException();
     }
 
     @Test

@@ -170,7 +170,7 @@ def refused(
 def test_no_clip_is_refused_by_the_bounds(tmp_path: Path, build: Build) -> None:
     failure = refused(tmp_path, build, [])
 
-    assert "1 to 20" in failure.message
+    assert "1 to 21" in failure.message
 
 
 def test_one_clip_is_normalised_and_shipped(tmp_path: Path, build: Build) -> None:
@@ -196,10 +196,10 @@ def test_one_clip_takes_a_narration(tmp_path: Path, build: Build) -> None:
     assert outcome.data == {"clipCount": 1, "durationMs": 25000}
 
 
-def test_twenty_one_clips_are_refused_by_the_bounds(tmp_path: Path, build: Build) -> None:
-    failure = refused(tmp_path, build, clip_keys(21))
+def test_twenty_two_clips_are_refused_by_the_bounds(tmp_path: Path, build: Build) -> None:
+    failure = refused(tmp_path, build, clip_keys(22))
 
-    assert "1 to 20" in failure.message
+    assert "1 to 21" in failure.message
 
 
 def test_a_foreign_key_is_refused_by_name(tmp_path: Path, build: Build) -> None:
@@ -528,6 +528,81 @@ def test_every_argv_carries_the_whitelist_once_per_input(tmp_path: Path, build: 
         assert_whitelisted(call)
 
 
+# --- fit and clip lengths -----------------------------------------------------------------
+
+
+def test_a_full_film_of_21_clips_joins(tmp_path: Path, build: Build) -> None:
+    inputs = staged(tmp_path, *clip_keys(21))
+    runner = build(clips_for(inputs, **{k: Clip(1.0) for k in inputs}))
+
+    assert concat_video.handle(job_with(), inputs, runner).data["clipCount"] == 21
+    assert len(runner.normalised()) == 21
+
+
+def test_pad_is_the_default_fit_and_cover_cuts_instead_of_padding(
+    tmp_path: Path, build: Build
+) -> None:
+    inputs = staged(tmp_path, *clip_keys(2))
+    default = build(clips_for(inputs))
+    padded = build(clips_for(inputs))
+    covered = build(clips_for(inputs))
+
+    concat_video.handle(job_with(aspectRatio="9:16"), inputs, default)
+    concat_video.handle(job_with(aspectRatio="9:16", fit="pad"), inputs, padded)
+    concat_video.handle(job_with(aspectRatio="9:16", fit="cover"), inputs, covered)
+
+    assert flag_value(default.normalised()[0], "-vf") == VF_9_16
+    assert flag_value(padded.normalised()[0], "-vf") == VF_9_16
+    assert flag_value(covered.normalised()[0], "-vf") == (
+        "scale=720:1280:force_original_aspect_ratio=increase:out_color_matrix=bt709:out_range=tv,"
+        "crop=720:1280,setsar=1,format=yuv420p"
+    )
+    assert "-t" not in default.normalised()[0]
+
+
+@pytest.mark.parametrize("fit", ["crop", "", 1, True])
+def test_an_unknown_fit_is_refused_by_name(tmp_path: Path, build: Build, fit: Any) -> None:
+    assert "fit" in refused(tmp_path, build, clip_keys(2), fit=fit).message
+
+
+@pytest.mark.parametrize(
+    "seconds",
+    [5, "5,5", [], [5], [5, 5, 5], [5, 0], [5, -1], [5, "5"], [5, True], [5, float("nan")]],
+)
+def test_clip_seconds_that_do_not_name_one_length_per_clip_are_refused(
+    tmp_path: Path, build: Build, seconds: Any
+) -> None:
+    failure = refused(tmp_path, build, clip_keys(2), clipSeconds=seconds)
+
+    assert "clipSeconds" in failure.message
+
+
+def test_each_clip_is_brought_to_its_asked_length(tmp_path: Path, build: Build) -> None:
+    inputs = staged(tmp_path, *clip_keys(2))
+    runner = build(clips_for(inputs, clip_1=Clip(5.17), clip_2=Clip(700.0, audio=False)))
+
+    concat_video.handle(job_with(clipSeconds=[5, 6.5]), inputs, runner)
+
+    first, second = runner.normalised()
+    assert flag_value(first, "-t") == "5.000"
+    assert flag_value(first, "-vf").endswith(",tpad=stop_mode=clone:stop_duration=5.000")
+    assert flag_value(first, "-af") == "apad"
+    assert flag_value(second, "-t") == "6.500"
+    assert "-shortest" not in second
+
+
+def test_the_ten_minute_limit_counts_the_asked_lengths(tmp_path: Path, build: Build) -> None:
+    inputs = staged(tmp_path, *clip_keys(2))
+    runner = build(clips_for(inputs))
+
+    with pytest.raises(PermanentError) as failure:
+        concat_video.handle(job_with(clipSeconds=[600, 1]), inputs, runner)
+
+    assert failure.value.code == "duration_exceeded"
+    assert "600" in failure.value.message
+    assert runner.normalised() == []
+
+
 # --- failures -----------------------------------------------------------------------------
 
 
@@ -698,6 +773,65 @@ def test_a_narration_longer_than_the_film_holds_the_last_frame(tmp_path: Path) -
 
     assert length == pytest.approx(3.5, abs=0.1)
     assert video == pytest.approx(3.5, abs=0.15)
+
+
+@needs_ffmpeg
+def test_21_short_clips_join_into_one_film(tmp_path: Path) -> None:
+    short = clip(tmp_path / "a.mp4", "320x180", 0.2, None)
+    inputs = {f"clip_{n}": short for n in range(1, 22)}
+    output, runner = joined(inputs, dropAudio=True)
+    try:
+        frames = ffprobe(output, "-select_streams", "v:0", "-show_entries", "stream=nb_frames")
+    finally:
+        runner.close()
+
+    assert frames == str(21 * 6)
+
+
+@needs_ffmpeg
+def test_cover_fills_the_frame_without_bars(tmp_path: Path) -> None:
+    white = lavfi(
+        tmp_path / "white.mp4",
+        "color=c=white:size=1344x768:rate=25:duration=0.4",
+        extra=("-c:v", "libx264", "-pix_fmt", "yuv420p"),
+    )
+    output, runner = joined({"clip_1": white}, fit="cover", dropAudio=True)
+    try:
+        frame = ffprobe(output, "-select_streams", "v:0", "-show_entries", "stream=width,height")
+        darkest = min(
+            subprocess.run(
+                [
+                    "ffmpeg", "-v", "error", "-i", str(output), "-frames:v", "1",
+                    "-f", "rawvideo", "-pix_fmt", "gray", "-",
+                ],
+                check=True,
+                capture_output=True,
+            ).stdout
+        )  # fmt: skip
+    finally:
+        runner.close()
+
+    assert frame == "1280,720"
+    assert darkest > 200
+
+
+@needs_ffmpeg
+def test_a_film_is_exactly_as_long_as_the_asked_seconds(tmp_path: Path) -> None:
+    inputs = {
+        "clip_1": clip(tmp_path / "long.mp4", "320x180", 2.17, None),
+        "clip_2": clip(tmp_path / "short.mp4", "320x180", 1.0, 24000),
+    }
+    output, runner = joined(inputs, clipSeconds=[2, 1.5])
+    try:
+        video = float(ffprobe(output, "-select_streams", "v:0", "-show_entries", "stream=duration"))
+        frames = ffprobe(output, "-select_streams", "v:0", "-show_entries", "stream=nb_frames")
+        length = float(ffprobe(output, "-show_entries", "format=duration"))
+    finally:
+        runner.close()
+
+    assert frames == "105"
+    assert video == pytest.approx(3.5, abs=0.04)
+    assert length == pytest.approx(3.5, abs=0.1)
 
 
 @needs_ffmpeg

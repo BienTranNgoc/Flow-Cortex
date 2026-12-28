@@ -17,7 +17,6 @@ import com.flowcortex.media.api.provider.ProviderStoryboardData;
 import com.flowcortex.media.api.provider.ProviderVideoData;
 import com.flowcortex.workflow.api.IterateStepConfig;
 import com.flowcortex.workflow.api.AdVideoWorkflow;
-import com.flowcortex.workflow.api.ComposedVideoWorkflow;
 import com.flowcortex.workflow.api.RunOptions;
 import com.flowcortex.workflow.application.provider.DubProperties;
 import com.flowcortex.workflow.application.provider.ProviderStepPool;
@@ -954,8 +953,8 @@ class RunAdvancer {
     /** Returns the rejection of a completed provider step's {@code data} payload, or {@code null}
      * when the step may complete. A payload that does not match its JSON Schema is a
      * {@code contract_violation}; speech longer than the Ad Video would be cut off by the
-     * renderer, so it is {@code speech_too_long}. A composed video run holds its last picture
-     * until the speech ends, so only its speech may be longer. */
+     * renderer, so it is {@code speech_too_long}. A system-made run is not cut to the Ad Video's
+     * length, so only its speech may be longer. */
     private Rejection rejectProviderData(UUID runId, String capability, String jobInput, Map<String, Object> data) {
         String validationError = validateProviderData(capability, jobInput, data);
         if (validationError != null) {
@@ -963,7 +962,7 @@ class RunAdvancer {
         }
         if ("generate_speech".equals(capability)) {
             int durationMs = objectMapper.convertValue(data, ProviderSpeechData.class).durationMs();
-            if (durationMs > AdVideoWorkflow.VIDEO_DURATION_SECONDS * 1000 && !isComposedVideo(runId)) {
+            if (durationMs > AdVideoWorkflow.VIDEO_DURATION_SECONDS * 1000 && !isSystemMadeRun(runId)) {
                 // Rounded up so a speech just over the limit never reads as exactly the video length.
                 return new Rejection("speech_too_long", String.format(Locale.ROOT,
                         "The approved script reads for %.1f s, longer than the %d s video. "
@@ -974,9 +973,9 @@ class RunAdvancer {
         return null;
     }
 
-    private boolean isComposedVideo(UUID runId) {
+    private boolean isSystemMadeRun(UUID runId) {
         return workflowRunRepository.findById(runId)
-                .map(run -> ComposedVideoWorkflow.ID.equals(run.getWorkflowId()))
+                .map(run -> SystemWorkflows.isSystemMade(run.getWorkflowId()))
                 .orElse(false);
     }
 

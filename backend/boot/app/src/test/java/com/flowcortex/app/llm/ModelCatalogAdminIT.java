@@ -86,6 +86,7 @@ class ModelCatalogAdminIT extends AbstractPostgresBootTest {
             Map.entry("translate", "transform/edit"),
             Map.entry("compose_dub", "transform/edit"),
             Map.entry("compose_sales_dub", "transform/edit"),
+            Map.entry("timeline_audio", "transform/edit"),
             Map.entry("transcribe", "analyze/analyze"),
             Map.entry("lipsync_video", "transform/edit"),
             Map.entry("APPROVAL_CHECKPOINT", "review/control"),

@@ -453,6 +453,15 @@ class MediaContractSchemaTest {
     }
 
     @Test
+    void aLandscapeClipResultConformsToTheSchemaAndBeanValidation() {
+        ProviderVideoData result = new ProviderVideoData("vertical_ad_clip_v1", 5, "h3", "minimax-h3", "16:9",
+                "720p", REVISION_ID, IDEMPOTENCY_KEY, "task-1", "mp4");
+
+        assertThat(providerVideoSchema.validate(MAPPER.valueToTree(result))).isEmpty();
+        assertThat(VALIDATOR.validate(result)).isEmpty();
+    }
+
+    @Test
     void videoResultFromTheH3ProviderConformsToTheSchemaAndBeanValidation() {
         ProviderVideoData result = new ProviderVideoData("vertical_ad_clip_v1", 5, "h3", "minimax-h3", "9:16",
                 "480p", REVISION_ID, IDEMPOTENCY_KEY, "task-1", "mp4");

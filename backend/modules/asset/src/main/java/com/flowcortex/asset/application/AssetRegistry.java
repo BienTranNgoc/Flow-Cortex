@@ -14,6 +14,7 @@ import com.flowcortex.media.api.MediaStoreUnavailableException;
 import com.flowcortex.media.api.RegistrableMedia;
 import com.flowcortex.media.api.StoredMediaFile;
 import com.flowcortex.space.api.PersonalSpaces;
+import com.flowcortex.workflow.api.FilmWorkflow;
 import com.flowcortex.workflow.api.RunRecord;
 import com.flowcortex.workflow.api.RunRecordStep;
 import com.flowcortex.workflow.api.RunRecords;
@@ -182,6 +183,11 @@ public class AssetRegistry {
             tally.skipSource(RUN_NOT_COMPLETED);
             return;
         }
+        // A film is many runs; only the finished one reaches the library, as its video.
+        boolean film = FilmWorkflow.ID.equals(run.workflowId());
+        if (film && !run.keptResult()) {
+            return;
+        }
         UUID spaceId = spaces.personalSpaceOf(run.ownerId());
 
         List<RunRecordStep> descending = run.steps().stream()
@@ -196,7 +202,11 @@ public class AssetRegistry {
         }
         FinalOutputSelector.Selection selection = FinalOutputSelector.select(stepOutputs);
         selection.skipped().forEach(skipped -> tally.skipOne(skipped.reason()));
-        if (selection.candidates().isEmpty()) {
+        // The captions step stores a preview picture beside the video; a film keeps the video alone.
+        List<OutputCandidate> kept = film
+                ? selection.candidates().stream().filter(candidate -> "video".equals(candidate.kind())).toList()
+                : selection.candidates();
+        if (kept.isEmpty()) {
             return;
         }
 
@@ -205,9 +215,9 @@ public class AssetRegistry {
         int version = written.isPresent()
                 ? written.getAsInt()
                 : assets.maxRunTitleVersion(spaceId, base, run.runId()) + 1;
-        int total = selection.candidates().size();
+        int total = kept.size();
         int index = 0;
-        for (OutputCandidate candidate : selection.candidates()) {
+        for (OutputCandidate candidate : kept) {
             index++;
             if (!run.ownerId().equals(candidate.ownerId())) {
                 tally.skipOne(FOREIGN_OWNER);
@@ -228,6 +238,10 @@ public class AssetRegistry {
             return;
         }
         RunRecord run = found.get();
+        // A film run's inputs are copies of files made on the way, or of pictures the member already uploaded.
+        if (FilmWorkflow.ID.equals(run.workflowId())) {
+            return;
+        }
         List<BoundRunInput> inputs = media.boundInputs(run.runId());
         if (inputs.isEmpty()) {
             return;

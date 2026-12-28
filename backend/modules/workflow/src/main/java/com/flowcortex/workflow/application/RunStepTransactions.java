@@ -6,6 +6,7 @@ import com.flowcortex.credit.api.RateLine;
 import com.flowcortex.media.api.VendorWait;
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.NotFoundException;
+import com.flowcortex.workflow.api.FilmWorkflow;
 import com.flowcortex.workflow.api.IterateStepConfig;
 import com.flowcortex.workflow.api.WorkflowRunCompleted;
 import com.flowcortex.workflow.domain.RunStatus;
@@ -314,6 +315,15 @@ class RunStepTransactions {
     }
 
     /**
+     * The code the refund rule judges. Every file a film run reads was made by the system, so a fault in one is not
+     * the member's: no code but their own lack of credits keeps the charge. {@code null} always refunds.
+     */
+    private String refundCode(UUID runId, String code) {
+        boolean film = workflowRunRepository.findWorkflowIdById(runId).filter(FilmWorkflow.ID::equals).isPresent();
+        return film && !"INSUFFICIENT_CREDITS".equals(code) ? null : code;
+    }
+
+    /**
      * Expects the caller to hold the run's lock ({@link WorkflowRunRepository#lockById}). The step's
      * charge goes back only on the failure that won the CAS, and only for a system failure.
      */
@@ -322,7 +332,7 @@ class RunStepTransactions {
             return Failure.LOST;
         }
         runUpdates.touched(runId);
-        creditAccounts.refundStep(runId, stepId, attempt, code);
+        creditAccounts.refundStep(runId, stepId, attempt, refundCode(runId, code));
         Optional<RunStepRepository.Lineage> lineage = runStepRepository.findLineageById(stepId);
         if (isItem(lineage)) {
             return childClosed(runId, stepId, lineage.get(), false, now);

@@ -21,7 +21,8 @@ import java.util.Set;
  *
  * @param model          one of the eight image model keys
  * @param prompt         the text to draw, or {@code null} to take the step's input
- * @param referenceCount how many {@code outputInputs} entries the config declares
+ * @param referenceCount how many pictures the config wires in: {@code outputInputs} entries and, in a system-made
+ *                       run, {@code runInput} names
  */
 record ImageGenConfig(String model, String prompt, Integer numImages, String aspectRatio, String outputFormat,
                       Long seed, String style, String magicPrompt, String negativePrompt, Integer imageWeight,
@@ -39,7 +40,8 @@ record ImageGenConfig(String model, String prompt, Integer numImages, String asp
     private static final ObjectMapper READER = new ObjectMapper()
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     private static final Set<String> KEYS = Set.of("model", "prompt", "numImages", "aspectRatio", "outputFormat",
-            "seed", "style", "magicPrompt", "negativePrompt", "imageWeight", "outputInputs");
+            "seed", "style", "magicPrompt", "negativePrompt", "imageWeight", "outputInputs",
+            RunInputShape.RUN_INPUT_KEY);
     private static final Set<String> CAPPED_PROMPT_MODELS = Set.of("nano-banana", "imagen-4", "ideogram-v3-turbo",
             "ideogram-v3-default", "ideogram-v3-quality", "flux-schnell");
     private static final int MAX_NAMED_LENGTH = 64;
@@ -62,9 +64,17 @@ record ImageGenConfig(String model, String prompt, Integer numImages, String asp
         }
     }
 
-    /** What is wrong with {@code configJson}, or {@code null} when it is a valid config. */
+    /**
+     * What is wrong with {@code configJson} as a member's workflow saves it, or {@code null} when it is valid.
+     * {@code runInput} is read by {@link #parse} for the runs the server makes, and refused here.
+     */
     static String fault(String configJson) {
-        return parse(configJson).fault();
+        Result result = parse(configJson);
+        if (result.fault() == null && configJson != null && !configJson.isBlank()
+                && rootOf(configJson).has(RunInputShape.RUN_INPUT_KEY)) {
+            return RunInputShape.RUN_INPUT_KEY + ": UNKNOWN_KEY";
+        }
+        return result.fault();
     }
 
     /** The longest prompt, in characters, that {@code modelKey} takes. */
@@ -85,7 +95,7 @@ record ImageGenConfig(String model, String prompt, Integer numImages, String asp
         ImageGenConfig config = new ImageGenConfig(model, text(root, "prompt"), wholeInt(root, "numImages"),
                 text(root, "aspectRatio"), text(root, "outputFormat"), seed(root), text(root, "style"),
                 text(root, "magicPrompt"), text(root, "negativePrompt"), wholeInt(root, "imageWeight"),
-                referenceCount(root));
+                referenceCount(root) + RunInputShape.namedInputs(root.toString()).size());
         factsFault(config, facts);
         if (config.seed() != null && (config.seed() < 0 || config.seed() > MAX_SEED)) {
             throw new Refused("seed: OUT_OF_RANGE 0 to " + MAX_SEED);

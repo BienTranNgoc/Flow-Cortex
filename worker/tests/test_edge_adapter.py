@@ -31,6 +31,25 @@ RUN_ID = "0b7e1d2c-3a4b-4c5d-8e6f-7a8b9c0d1e2f"
 BUCKET = "flowcortex-media"
 
 
+@pytest.mark.parametrize(
+    ("voice", "gender", "expected"),
+    [
+        ("Kore", "female", edge_adapter.FEMALE_EDGE_VOICE),
+        ("Puck", "male", edge_adapter.MALE_EDGE_VOICE),
+        ("en-US-AndrewMultilingualNeural", "female", "en-US-AndrewMultilingualNeural"),
+        ("zh-CN-liaoning-XiaobeiNeural", "male", "zh-CN-liaoning-XiaobeiNeural"),
+        ("Kore", None, "Kore"),
+        (None, None, "vi-VN-NamMinhNeural"),
+    ],
+)
+def test_a_voice_name_of_another_provider_gives_way_to_the_gender(
+    voice: str | None, gender: str | None, expected: str
+) -> None:
+    request = SpeechRequest("Xin chào", REVISION_ID, voice=voice, voice_gender=gender)
+
+    assert edge_adapter.resolve_edge_voice(request, edge_adapter.DEFAULT_EDGE_VOICE) == expected
+
+
 def _empty_context() -> ExecutionContext:
     storage = MagicMock()
     storage.head_object.return_value = None

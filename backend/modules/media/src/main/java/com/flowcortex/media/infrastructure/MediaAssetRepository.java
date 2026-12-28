@@ -29,5 +29,7 @@ public interface MediaAssetRepository extends JpaRepository<MediaAsset, UUID> {
 
     Optional<MediaAsset> findByIdAndOwnerId(UUID id, UUID ownerId);
 
+    Optional<MediaAsset> findByOwnerIdAndBucketAndObjectKey(UUID ownerId, String bucket, String objectKey);
+
     List<MediaAsset> findBySourceRunStepIdAndSourceAttempt(UUID sourceRunStepId, Short sourceAttempt);
 }

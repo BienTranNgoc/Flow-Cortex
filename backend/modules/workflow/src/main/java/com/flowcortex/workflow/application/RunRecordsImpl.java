@@ -40,6 +40,6 @@ class RunRecordsImpl implements RunRecords {
             inputFileName = run.input();
         }
         return new RunRecord(run.runId(), run.ownerId(), run.workflowId(), run.workflowName(), run.status(),
-                titleInput, inputFileName, run.finishedAt(), steps);
+                titleInput, inputFileName, run.finishedAt(), steps, run.keptResult());
     }
 }

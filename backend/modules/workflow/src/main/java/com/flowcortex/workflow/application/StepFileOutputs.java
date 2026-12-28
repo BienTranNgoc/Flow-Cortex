@@ -38,14 +38,14 @@ final class StepFileOutputs {
 
     /**
      * The kind of a file name: {@code video} for {@code .mp4} and the bare name {@code video}, {@code audio} for
-     * {@code .wav}, {@code .m4a} and {@code audio}, {@code image} for {@code .jpg}, {@code .png}, {@code .webp} and
-     * {@code image}, {@code json} for {@code .json}. Any other name is a declaration error.
+     * {@code .wav}, {@code .m4a}, {@code .mp3} and {@code audio}, {@code image} for {@code .jpg}, {@code .png},
+     * {@code .webp} and {@code image}, {@code json} for {@code .json}. Any other name is a declaration error.
      */
     static String kindOf(String name) {
         String extension = name.contains(".") ? name.substring(name.lastIndexOf('.') + 1) : name;
         return switch (extension) {
             case "mp4", "video" -> "video";
-            case "wav", "m4a", "audio" -> "audio";
+            case "wav", "m4a", "mp3", "audio" -> "audio";
             case "jpg", "png", "webp", "image" -> "image";
             case "json" -> "json";
             default -> throw new IllegalArgumentException("no file kind for the name '" + name + "'");
@@ -126,6 +126,7 @@ final class StepFileOutputs {
         types.put("inspect", Set.of());
         types.put("probe", Set.of("video-details.json"));
         types.put("reframe", Set.of("reframe.mp4"));
+        types.put("timeline_audio", Set.of("timeline.mp3"));
         types.put("render_video", Set.of("manifest.json", "video.mp4"));
         types.put("separate_audio", Set.of("no_vocals.m4a", "vocals.m4a"));
         types.put("still", Set.of("still.mp4"));

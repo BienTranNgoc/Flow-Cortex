@@ -59,6 +59,14 @@ class ImageGenConfigTest {
     }
 
     @Test
+    void runInputIsRefusedInASavedWorkflowAndReadInARunTheServerMakes() {
+        String config = "{\"model\":\"nano-banana-2-lite\",\"prompt\":\"a fox\",\"runInput\":[\"place\"]}";
+
+        assertThat(ImageGenConfig.fault(config)).isEqualTo("runInput: UNKNOWN_KEY");
+        assertThat(ImageGenConfig.parse(config).config().referenceCount()).isEqualTo(1);
+    }
+
+    @Test
     void aConfigThatIsNotAJsonObjectIsRefused() {
         assertThat(ImageGenConfig.fault("[1]")).isEqualTo("config: WRONG_TYPE a JSON object");
         assertThat(ImageGenConfig.fault("{not json")).isEqualTo("config: WRONG_TYPE a JSON object");

@@ -151,7 +151,7 @@
         "key" : "clip",
         "numbered" : true,
         "min" : 2,
-        "max" : 20,
+        "max" : 21,
         "required" : true,
         "kinds" : [ "video" ],
         "runUpload" : false

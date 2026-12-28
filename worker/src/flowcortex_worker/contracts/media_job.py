@@ -56,6 +56,7 @@ class MediaJob(BaseModel):
             "clean_overlay",
             "transcribe",
             "compose_sales_dub",
+            "timeline_audio",
         ],
         Field(title="MediaCapability"),
     ]

@@ -57,6 +57,7 @@ class PresignedGetExpiryIT extends AbstractPostgresBootTest {
             Map.entry("compose_dub", Duration.ofMinutes(15)),
             Map.entry("transcribe", Duration.ofMinutes(5)),
             Map.entry("compose_sales_dub", Duration.ofMinutes(10)),
+            Map.entry("timeline_audio", Duration.ofMinutes(5)),
             Map.entry("inspect", Duration.ofMinutes(10)),
             Map.entry("contact_sheet", Duration.ofMinutes(10)),
             Map.entry("detect_shots", Duration.ofMinutes(10)),

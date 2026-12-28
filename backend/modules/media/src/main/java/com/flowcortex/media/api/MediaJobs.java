@@ -2,6 +2,7 @@ package com.flowcortex.media.api;
 
 import com.flowcortex.media.api.provider.ProviderJob;
 import java.io.InputStream;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.List;
 
@@ -173,6 +174,22 @@ public interface MediaJobs {
      *         {@code workflow-review/} of the media bucket
      */
     void releaseAttachments(List<StoredAttachment> attachments);
+
+    /** The most uploads a member's run is bound to, and the most files a server-made run is given. */
+    int MAX_BOUND_INPUTS = 10;
+    int MAX_RUN_SOURCES = 256;
+
+    /**
+     * The registered asset of {@code ownerId} stored at {@code bucket}/{@code objectKey}, ready to be copied into
+     * another run, or empty when the object is not an asset of that owner.
+     */
+    Optional<MediaAssetInput> outputAsset(UUID ownerId, String bucket, String objectKey);
+
+    /** {@link #copyRunInputs} for a run the server makes, which may be given up to {@link #MAX_RUN_SOURCES} files. */
+    List<MediaAssetInput> copyRunSources(UUID runId, List<MediaAssetInput> inputs);
+
+    /** {@link #bindRunInputs} for the copies of {@link #copyRunSources}. */
+    void bindRunSources(UUID runId, List<MediaAssetInput> copies);
 
     /**
      * Keeps {@code ownerId}'s upload {@code uploadId}, granted for {@link UploadPurpose#CONTENT_MEDIA}, at

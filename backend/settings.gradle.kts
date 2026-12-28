@@ -30,6 +30,7 @@ include(
     ":modules:trend",
     ":modules:trash",
     ":modules:community",
+    ":modules:film",
     ":shared:web",
     ":shared:security",
     ":shared:ratelimit",

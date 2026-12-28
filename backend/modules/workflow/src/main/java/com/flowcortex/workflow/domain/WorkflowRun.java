@@ -94,6 +94,10 @@ public class WorkflowRun {
     @Column(name = "repeat_confirmed_at", updatable = false)
     private Instant repeatConfirmedAt;
 
+    /** True for the one film run whose video goes to the owner's library; unused by every other run. */
+    @Column(name = "keep_result", nullable = false, updatable = false)
+    private boolean keepResult;
+
     @Column(name = "feedback_verdict")
     private String feedbackVerdict;
 
@@ -156,6 +160,12 @@ public class WorkflowRun {
     /** Stores the member's agreement on a run that is not stored yet; {@code null} records none. */
     public WorkflowRun withRepeatConfirmedAt(Instant confirmedAt) {
         this.repeatConfirmedAt = confirmedAt;
+        return this;
+    }
+
+    /** Marks a run that is not stored yet as one whose result is kept; the column is never updated afterwards. */
+    public WorkflowRun withKeepResult(boolean keep) {
+        this.keepResult = keep;
         return this;
     }
 

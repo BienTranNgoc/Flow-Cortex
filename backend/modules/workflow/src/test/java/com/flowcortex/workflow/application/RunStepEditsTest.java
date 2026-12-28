@@ -67,6 +67,23 @@ class RunStepEditsTest {
     }
 
     @Test
+    void theOutputOfAFilmStepCannotBeEditedUndoneOrDiscarded() {
+        when(runRepository.findByIdAndOwnerId(runId, caller)).thenReturn(Optional.of(
+                new com.flowcortex.workflow.domain.WorkflowRun(runId,
+                        com.flowcortex.workflow.api.FilmWorkflow.ID, caller, "in", NOW)));
+
+        for (org.assertj.core.api.ThrowableAssert.ThrowingCallable action
+                : List.<org.assertj.core.api.ThrowableAssert.ThrowingCallable>of(
+                        () -> edits.edit(caller, runId, stepId, List.of(new FieldEdit("", "x")), 0),
+                        () -> edits.undo(caller, runId, stepId),
+                        () -> edits.discard(caller, runId, stepId))) {
+            assertThatThrownBy(action).isInstanceOf(com.flowcortex.shared.web.LocalizedStatusException.class);
+        }
+
+        verify(stepRepository, never()).findByIdAndRunIdForUpdate(any(), any());
+    }
+
+    @Test
     void editAppliesFirstChangeStoresVersionAndPublishesEvent() {
         RunStep step = completedStep("echo", "Hello world", null, 0);
         when(stepRepository.findByIdAndRunIdForUpdate(stepId, runId)).thenReturn(Optional.of(step));

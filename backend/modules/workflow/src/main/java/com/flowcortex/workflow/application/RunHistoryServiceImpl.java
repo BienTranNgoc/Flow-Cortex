@@ -94,6 +94,8 @@ class RunHistoryServiceImpl implements RunHistoryService {
     @Transactional
     public void delete(UUID currentUserId, UUID runId) {
         runs.lockById(runId);
+        runs.findWorkflowIdByIdAndOwnerId(runId, currentUserId)
+                .ifPresent(SystemWorkflows::refuseFilmRunChange);
         if (runs.softDelete(runId, currentUserId, clock.instant()) == 1) {
             return;
         }

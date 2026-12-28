@@ -1,0 +1,182 @@
+{
+  "closed": "Film studio is not open for this account.",
+  "loading": "Loading the film",
+  "start": {
+    "title": "What story do you want to tell today?",
+    "lede": "Write a few sentences. You see the storyboard first, then decide to shoot.",
+    "story": "Story",
+    "placeholder": "For example: a girl carries a lamp to the river landing on a rainy night…",
+    "options": "Style and frame",
+    "style": "Style: 3D animation",
+    "frame": "Frame: landscape 16:9",
+    "submit": "Make the storyboard",
+    "sending": "Sending your story",
+    "needStory": "Tell your story first.",
+    "tooLong": "The story is too long. Cut {{count, number}} characters.",
+    "boardPrice": "The storyboard costs about {{price}} credits.",
+    "secondPrice": "Shooting costs about {{price}} credits for each second of film.",
+    "provider": "Your story is sent to a hosted model provider that writes the script, draws the pictures and reads the lines.",
+    "lost": "We could not confirm that the film was made. Press again: the same press never makes two films.",
+    "examples": "Story ideas"
+  },
+  "ideas": {
+    "lamp": {
+      "title": "The lamp at the landing",
+      "story": "On a rainy night, little May carries an oil lamp to the river to wait for her grandfather, the ferryman. The wind blows it out, and her duck Muc leads her to three neighbours to borrow a flame."
+    },
+    "kite": {
+      "title": "The kite that talks",
+      "story": "A boy named Ti makes a kite from old newspaper. Once it is up, the kite tells the whole neighbourhood the good news it has read."
+    },
+    "bakery": {
+      "title": "The oven at four",
+      "story": "Grandma Nam lights her bread oven at four in the morning. A lost cat slips into the shop and learns to watch over the first batch with her."
+    },
+    "robot": {
+      "title": "The rooftop gardener",
+      "story": "A small robot is put in charge of a vegetable garden on a roof. It has no idea what rain is, until the first afternoon storm."
+    }
+  },
+  "page": {
+    "back": "Back to Film studio",
+    "untitled": "Untitled film",
+    "scenes": "Scenes: {{count, number}}",
+    "seconds": "Seconds: {{count, number}}",
+    "spent": "Spent: {{price}} credits",
+    "balance": "Balance: {{price}} credits",
+    "notFound": "There is no such film.",
+    "newFilm": "Start a new film",
+    "readFailed": "The film could not be read.",
+    "retry": "Try again",
+    "leftOut": "Left out of the script:"
+  },
+  "status": {
+    "DRAFTING": "Making the storyboard",
+    "STORYBOARD": "Waiting for you",
+    "partShot": "Shot {{done, number}} of {{total, number}} scenes",
+    "SHOOTING": "Shooting",
+    "FINISHING": "Putting together",
+    "DONE": "Done",
+    "FAILED": "Not finished"
+  },
+  "action": {
+    "storyboard": "Continue the storyboard",
+    "shoot": "Shoot {{seconds, number}} seconds",
+    "resume": "Continue",
+    "resumeShoot": "Continue shooting",
+    "resumeFinish": "Put the film together again",
+    "rewrite": "Write the script again",
+    "download": "Download the film",
+    "noPrice": "You cannot press this yet: the price is not known right now.",
+    "sending": "Sending your request.",
+    "priceChanged": "The price changed. Look at the new price and press again.",
+    "failed": "The request did not go through. You can press again.",
+    "addCredits": "Add credits",
+    "points": "{{price}} credits"
+  },
+  "drafting": {
+    "title": "Making the storyboard",
+    "lede": "The page opens the board when it is ready. You can close the page.",
+    "script": "Writing the script",
+    "characters": "Drawing the characters",
+    "places": "Drawing the places",
+    "pictures": "Drawing the scenes",
+    "lines": "Reading the lines",
+    "done": "Done",
+    "waiting": "Waiting",
+    "running": "In progress",
+    "count": "{{done, number}}/{{total, number}}",
+    "notShot": "Nothing is shot yet. You see the storyboard first."
+  },
+  "cost": {
+    "toFilm": "From storyboard to film",
+    "rest": "What is left",
+    "restBoard": "The rest of the storyboard",
+    "shootApart": "Shooting is priced separately.",
+    "shootApartPrice": "Shooting is priced separately: {{price}} credits.",
+    "clips": "Clips: {{count, number}}, {{seconds, number}} seconds in all",
+    "finishing": "Finishing: voices and joining",
+    "boardCheck": "Look at the price before going on with the storyboard.",
+    "boardUnknown": "The price of the rest of the storyboard is not known right now.",
+    "total": "Total, at most",
+    "have": "You have",
+    "after": "Left afterwards, at least",
+    "short": "You are short",
+    "points": "{{price}} credits",
+    "shot": "Shot {{done, number}} of {{total, number}} scenes. The price covers the rest and putting the film together.",
+    "stopped": "Stopped with scenes left to shoot: {{count, number}}. The scenes already shot are kept, and you can continue at any time.",
+    "kept": "Everything already made is kept.",
+    "boardOver": "The storyboard costs more than you agreed to. Check the price of what is left and continue."
+  },
+  "progress": {
+    "label": "Shoot progress",
+    "shot": "Shot {{done, number}} of {{total, number}} scenes",
+    "running": "Scenes being shot: {{count, number}}",
+    "failed": "Scenes that failed: {{count, number}}",
+    "close": "You can close the page, the shoot goes on.",
+    "finishing": "Putting the film together"
+  },
+  "player": {
+    "label": "Film player",
+    "play": "Play",
+    "pause": "Pause",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "position": "Position",
+    "time": "{{current}} of {{total}}",
+    "whole": "Watch the whole film",
+    "board": "Storyboard, scene {{n}}",
+    "film": "Whole film",
+    "clip": "Clip of scene {{n}}",
+    "noPicture": "No picture yet"
+  },
+  "strip": {
+    "label": "Scenes",
+    "scene": "Scene {{n}}",
+    "drawing": "Drawing",
+    "drawFailed": "Not drawn",
+    "lineFailed": "Not read",
+    "shooting": "Shooting",
+    "shot": "Shot",
+    "shootFailed": "Not shot",
+    "waiting": "Waiting to be shot"
+  },
+  "times": {
+    "morning": "morning",
+    "noon": "noon",
+    "afternoon": "afternoon",
+    "sunset": "sunset",
+    "night": "night"
+  },
+  "tabs": {
+    "label": "Film details",
+    "scene": "Scene",
+    "script": "Script",
+    "cast": "Cast and places"
+  },
+  "panel": {
+    "lines": "Lines",
+    "noLines": "This scene has no lines.",
+    "narrator": "Narrator",
+    "voice": "voice {{voice}}",
+    "listen": "Listen",
+    "stop": "Stop",
+    "listenTo": "Listen to the line of {{who}}, scene {{n}}",
+    "stopOf": "Stop the line of {{who}}, scene {{n}}",
+    "noSound": "No sound yet",
+    "open": "Open scene",
+    "openScene": "Open scene {{n}}",
+    "characters": "Characters",
+    "places": "Places",
+    "inScenes": "Scenes {{list}}"
+  },
+  "failure": {
+    "script_rejected": "No script good enough could be written. Try again or tell another story.",
+    "story_refused": "The script writer refused this story.",
+    "writer_busy": "The script writer is busy. Try again later.",
+    "writer_unavailable": "The script writer cannot be used right now.",
+    "insufficient_credits": "There are not enough credits to go on.",
+    "picture_unfit": "A scene picture cannot be used for the shoot. Continue to draw it again.",
+    "code": "{{sentence}} Error code: {{code}}."
+  }
+}

@@ -101,8 +101,25 @@ def _looks_like_image(body: bytes) -> bool:
 
 
 def _normalize_video(
-    body: bytes, context: ExecutionContext, *, duration_seconds: float | int = 5
+    body: bytes,
+    context: ExecutionContext,
+    *,
+    duration_seconds: float | int = 5,
+    aspect_ratio: str = "9:16",
+    size: tuple[int, int] | None = None,
 ) -> bytes:
+    """`size` fills that exact frame without bars; without it the clip is padded to 480p."""
+    width, height = (
+        (_CLIP_HEIGHT, _CLIP_WIDTH) if aspect_ratio == "16:9" else (_CLIP_WIDTH, _CLIP_HEIGHT)
+    )
+    if size is None:
+        video_filter = (
+            f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
+            f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:black"
+        )
+    else:
+        frame = f"{size[0]}:{size[1]}"
+        video_filter = f"scale={frame}:force_original_aspect_ratio=increase,crop={frame},setsar=1"
     with tempfile.TemporaryDirectory(prefix="flowcortex-video-") as directory:
         source = Path(directory) / "source.mp4"
         output = Path(directory) / _CLIP_FILENAME
@@ -120,8 +137,7 @@ def _normalize_video(
                 "-t",
                 str(duration_seconds),
                 "-vf",
-                f"scale={_CLIP_WIDTH}:{_CLIP_HEIGHT}:force_original_aspect_ratio=decrease,"
-                f"pad={_CLIP_WIDTH}:{_CLIP_HEIGHT}:(ow-iw)/2:(oh-ih)/2:black",
+                video_filter,
                 "-an",
                 "-c:v",
                 "libx264",
@@ -200,6 +216,8 @@ def _video_idempotency_key(request: VideoRequest, identity: VideoIdentity) -> st
     ]
     if first_frame_digest:
         parts.append(first_frame_digest)
+    if request.fit_first_frame:
+        parts.append("fitFirstFrame")
     return hashlib.sha256("\0".join(parts).encode()).hexdigest()
 
 
