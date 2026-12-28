@@ -97,7 +97,7 @@
     "shootApart": "Shooting is priced separately.",
     "shootApartPrice": "Shooting is priced separately: {{price}} credits.",
     "clips": "Clips: {{count, number}}, {{seconds, number}} seconds in all",
-    "finishing": "Finishing: voices and joining",
+    "finishing": "Finishing: voices, joining, sound level and captions",
     "boardCheck": "Look at the price before going on with the storyboard.",
     "boardUnknown": "The price of the rest of the storyboard is not known right now.",
     "total": "Total, at most",

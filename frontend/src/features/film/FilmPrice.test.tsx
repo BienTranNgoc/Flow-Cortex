@@ -34,7 +34,9 @@ describe('the price card before the shoot', () => {
 
     expect(await screen.findByText('Clips: 2, 12 seconds in all')).toBeInTheDocument();
     expect(screen.getByText('480 credits')).toBeInTheDocument();
-    expect(screen.getByText('Finishing: voices and joining')).toBeInTheDocument();
+    expect(
+      screen.getByText('Finishing: voices, joining, sound level and captions'),
+    ).toBeInTheDocument();
     expect(screen.getByText('60 credits')).toBeInTheDocument();
     expect(screen.getByText('540 credits', { selector: 'dd' })).toBeInTheDocument();
   });
@@ -64,7 +66,7 @@ describe('the price card before the shoot', () => {
 
     expect(await screen.findByText('Total, at most')).toBeInTheDocument();
     expect(screen.queryByText(/^Clips:/)).not.toBeInTheDocument();
-    expect(screen.queryByText('Finishing: voices and joining')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Finishing:/)).not.toBeInTheDocument();
   });
 });
 

@@ -17,7 +17,7 @@ import java.util.stream.Stream;
  * @param next            the items that may start now, in the order they are made; empty unless {@code move} is
  *                        {@code START}
  * @param storyboardPrice the price of the storyboard items not made yet, or {@code null} when unknown
- * @param shootPrice      the price of the clips not made yet and the finishing run, or {@code null} when unknown
+ * @param shootPrice      the price of the clips not made yet and the finishing runs, or {@code null} when unknown
  */
 public record FilmSituation(Status status, Move move, List<Item> next, List<Offer> offers, Long storyboardPrice,
         Long shootPrice) {
@@ -42,7 +42,7 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
     public record Offer(Action action, Long credits) {
     }
 
-    /** One thing to be made: the id is a character, place, scene, line or, for the finished cut, the film. */
+    /** One thing to be made: the id is a character, place, scene, line or, for a step of the finishing, the film. */
     public record Item(FilmTake.Kind kind, UUID id) {
     }
 
@@ -61,13 +61,18 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
                 .toList();
     }
 
-    /** The clips in scene order, then the voice track, then the finished film. */
+    /** The clips in scene order, then the steps of the finishing. */
     public static List<Item> shootItems(Film.Content content) {
-        UUID film = content.film().id();
         return Stream.concat(
                         content.scenes().stream().map(scene -> new Item(FilmTake.Kind.CLIP, scene.id())),
-                        Stream.of(new Item(FilmTake.Kind.TRACK, film), new Item(FilmTake.Kind.CUT, film)))
+                        finishing(content.film()).stream().map(kind -> new Item(kind, content.film().id())))
                 .toList();
+    }
+
+    private static List<FilmTake.Kind> finishing(Film film) {
+        return film.captioned()
+                ? List.of(FilmTake.Kind.TRACK, FilmTake.Kind.JOIN, FilmTake.Kind.MIX, FilmTake.Kind.CUT)
+                : List.of(FilmTake.Kind.TRACK, FilmTake.Kind.CUT);
     }
 
     public static List<FilmTake> tries(Film.Content content, Item item) {
@@ -107,7 +112,8 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
 
     /**
      * What an item is made from: for a scene picture its sheets, in the scene's order, then its place; for a clip
-     * its picture. Empty for every other item.
+     * its picture; for the voice track the lines; for the join the clips; for the mix the join and the voice track.
+     * Empty for every other item.
      */
     public static List<Item> sources(Film.Content content, Item item) {
         return switch (item.kind()) {
@@ -119,6 +125,9 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
                             Stream.of(new Item(FilmTake.Kind.PLACE, scene.placeId()))))
                     .toList();
             case CLIP -> List.of(new Item(FilmTake.Kind.PICTURE, item.id()));
+            case TRACK -> content.lines().stream().map(line -> new Item(FilmTake.Kind.LINE, line.id())).toList();
+            case JOIN -> content.scenes().stream().map(scene -> new Item(FilmTake.Kind.CLIP, scene.id())).toList();
+            case MIX -> List.of(new Item(FilmTake.Kind.JOIN, item.id()), new Item(FilmTake.Kind.TRACK, item.id()));
             default -> List.of();
         };
     }
@@ -173,13 +182,20 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
     /** What the next try of the item is made with, its sources as they are in this reading. */
     public static FilmTake.With toMake(Film.Content content, Item item) {
         FilmTake.With with = with(content, item);
-        if (item.kind() != FilmTake.Kind.PICTURE) {
+        if (!recordsSources(item.kind())) {
             return with;
         }
         return new FilmTake.With(with.words(), with.voice(), with.note(), with.all(), sources(content, item).stream()
                 .flatMap(source -> result(content, source).stream())
                 .map(FilmTake::id)
                 .toList());
+    }
+
+    private static boolean recordsSources(FilmTake.Kind kind) {
+        return switch (kind) {
+            case PICTURE, TRACK, JOIN, MIX -> true;
+            case CHARACTER, PLACE, LINE, CLIP, CUT -> false;
+        };
     }
 
     /** What the item's own rows say: how it is made before any change. */
@@ -251,7 +267,7 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
             case PICTURE -> 8;
             case LINE -> 3;
             case CLIP -> 6;
-            case TRACK, CUT -> 1;
+            case TRACK, JOIN, MIX, CUT -> 1;
         };
     }
 
@@ -263,7 +279,15 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
                     .allMatch(source -> result(content, source).isPresent() && !changing(content, source));
             case TRACK -> content.scenes().stream()
                     .allMatch(scene -> made(content, FilmTake.Kind.CLIP, scene.id()));
-            case CUT -> made(content, FilmTake.Kind.TRACK, item.id());
+            case JOIN -> sources(content, item).stream()
+                    .allMatch(clip -> result(content, clip).isPresent() && !changing(content, clip));
+            // Also no line under the voice track: the captions come from the mix and name what was read.
+            case MIX -> sources(content, item).stream()
+                    .allMatch(source -> result(content, source).isPresent() && !changing(content, source))
+                    && sources(content, new Item(FilmTake.Kind.TRACK, item.id())).stream()
+                            .noneMatch(line -> changing(content, line));
+            case CUT -> made(content, content.film().captioned() ? FilmTake.Kind.MIX : FilmTake.Kind.TRACK,
+                    item.id());
         };
     }
 

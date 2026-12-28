@@ -19,6 +19,14 @@ public record Film(UUID id, UUID ownerId, String title, Input input, String styl
         String failureCode, Instant failedAt, Long shootAgreedCredits, Instant shootStartedAt, Instant createdAt,
         Instant updatedAt, Instant turnSince) {
 
+    /**
+     * Whether the film is finished as voice track, join, mix and captions. One that is not was started before that and
+     * keeps its voice track and join.
+     */
+    public boolean captioned() {
+        return recipeVersion >= ScriptRules.CAPTIONED_RECIPE_VERSION;
+    }
+
     /** Where the script stands. Every later status of a film is read from its items. */
     public enum ScriptState {
         WRITING, WRITTEN, FAILED

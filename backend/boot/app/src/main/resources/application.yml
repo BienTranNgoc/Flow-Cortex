@@ -742,6 +742,9 @@ flowcortex:
     # Sheets, places and scene pictures of all films drawn at the same time: they share the server's provider threads
     # with every member's workflows.
     pictures-at-once: ${FLOWCORTEX_FILM_PICTURES_AT_ONCE:4}
+    # Joins, mixes and caption steps of all films made at the same time: the render worker takes one job at a time
+    # and every member's videos wait behind them.
+    finishing-at-once: ${FLOWCORTEX_FILM_FINISHING_AT_ONCE:2}
     # Scripts per member, written at once and per day: the starting values of film.script.* in the admin settings.
     scripts-at-once: 2
     scripts-per-day: 20

@@ -97,7 +97,7 @@
     "shootApart": "Quay phim được tính giá riêng.",
     "shootApartPrice": "Quay phim được tính giá riêng: {{price}} điểm.",
     "clips": "Quay {{count, number}} cảnh, tổng {{seconds, number}} giây",
-    "finishing": "Hoàn thiện: ghép tiếng và nối phim",
+    "finishing": "Hoàn thiện: ghép lời thoại, nối cảnh, cân âm lượng và phụ đề",
     "boardCheck": "Hãy xem giá trước khi làm tiếp bảng phân cảnh.",
     "boardUnknown": "Hiện chưa biết giá phần còn lại của bảng phân cảnh.",
     "total": "Tổng, tối đa",

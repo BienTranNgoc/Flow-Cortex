@@ -55,6 +55,30 @@ public class FilmStore {
     /** A waiting film that has not asked for this long no longer comes before others. */
     private static final Duration TURN_KEPT_FOR = Duration.ofSeconds(60);
 
+    /** The limits of all films; {@code name} fits {@code film.turn_lane}. */
+    private enum Lane {
+        CLIPS("clips", List.of("clip")),
+        PICTURES("pictures", List.of("character", "place", "picture")),
+        FINISHING("finish", List.of("join", "mix", "cut"));
+
+        private final String name;
+        private final List<String> kinds;
+
+        Lane(String name, List<String> kinds) {
+            this.name = name;
+            this.kinds = kinds;
+        }
+
+        static Lane of(FilmTake.Kind kind) {
+            return switch (kind) {
+                case CLIP -> CLIPS;
+                case CHARACTER, PLACE, PICTURE -> PICTURES;
+                case JOIN, MIX, CUT -> FINISHING;
+                case LINE, TRACK -> throw new IllegalArgumentException("No limit of all films for " + kind);
+            };
+        }
+    }
+
     /** Stored settings are read strictly: one that cannot be read is an error, never ignored. */
     private static final JsonMapper JSON = JsonMapper.builder()
             .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
@@ -353,8 +377,9 @@ public class FilmStore {
     }
 
     /**
-     * As {@link #startTake} for a picture or a clip, under the limit of all films for its kind of work: a clip counts
-     * with clips; a sheet, a place and a scene picture count together. Empty when there is no place for this film,
+     * As {@link #startTake} for a picture, a clip or a render of the finishing, under the limit of all films for its
+     * kind of work: a clip counts with clips; a sheet, a place and a scene picture count together, and so do a join,
+     * a mix and a finished cut. Empty when there is no place for this film,
      * which then keeps the time of its first refusal for that kind of work. Free places are kept for the films that
      * wait longer for the same kind and asked within the last minute; a film that gets one waits no more. The count
      * and the insert run under one lock, so callers at the same moment cannot pass the limit together.
@@ -362,8 +387,8 @@ public class FilmStore {
     @Transactional
     public Optional<UUID> takeTurn(UUID filmId, FilmTake.Kind kind, UUID itemId, int tryNumber, FilmTake.With with,
             int atOnce, Instant now) {
-        boolean clips = kind == FilmTake.Kind.CLIP;
-        String lane = clips ? "clips" : "pictures";
+        Lane work = Lane.of(kind);
+        String lane = work.name;
         jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext(:key))", params("key", "film." + lane));
         // updated_at stays: rest() compares it.
         Timestamp mine = jdbc.queryForObject("""
@@ -384,7 +409,7 @@ public class FilmStore {
                 SELECT count(*) FROM film_take WHERE item_kind IN (:kinds)
                   AND (status = 'running' AND created_at > :running
                        OR status = 'starting' AND created_at > :starting)""",
-                params("kinds", clips ? List.of("clip") : List.of("character", "place", "picture"))
+                params("kinds", work.kinds)
                         .addValue("running", Timestamp.from(now.minus(RUNNING_COUNTED_FOR)))
                         .addValue("starting", Timestamp.from(now.minus(STARTING_COUNTED_FOR))),
                 Integer.class);
@@ -470,7 +495,7 @@ public class FilmStore {
 
     /**
      * Takes try number {@code tryNumber} of an item, to be made with {@code with}, and gives the take's id. Empty when
-     * somebody else has that number, another try of the item is still open or a picture it is made from is being
+     * somebody else has that number, another try of the item is still open or something it is made from is being
      * replaced, and then nothing changes.
      * <p>
      * The film row is written first: a {@link #rest} at the same moment then waits for this try and sees the row
@@ -491,21 +516,30 @@ public class FilmStore {
         return taken;
     }
 
-    /** Whether something a scene picture or a clip is made from is being made or is wished to be made again. */
+    /**
+     * Whether something the item is made from is being made or is wished to be made again: the sheets and place of a
+     * scene picture, the picture of a clip, the lines of the voice track, the clips of the join, and for the mix its
+     * join, its voice track and the lines under that.
+     */
     private boolean sourceChanging(UUID filmId, FilmTake.Kind kind, UUID itemId) {
-        if (kind != FilmTake.Kind.PICTURE && kind != FilmTake.Kind.CLIP) {
+        String source = switch (kind) {
+            case CLIP -> "src.item_kind = 'picture' AND src.item_id = :item";
+            case PICTURE -> """
+                    EXISTS (SELECT 1 FROM film_scene s WHERE s.id = :item AND s.film_id = :film
+                        AND (src.item_kind = 'place' AND src.item_id = s.place_id
+                             OR src.item_kind = 'character' AND jsonb_exists(s.character_ids, src.item_id::text)))""";
+            case TRACK -> "src.item_kind = 'line'";
+            case JOIN -> "src.item_kind = 'clip'";
+            case MIX -> "src.item_kind IN ('line', 'track', 'join')";
+            case CHARACTER, PLACE, LINE, CUT -> null;
+        };
+        if (source == null) {
             return false;
         }
-        String source = kind == FilmTake.Kind.CLIP
-                ? "src.item_kind = 'picture' AND src.item_id = :item"
-                : """
-                EXISTS (SELECT 1 FROM film_scene s WHERE s.id = :item AND s.film_id = :film
-                    AND (src.item_kind = 'place' AND src.item_id = s.place_id
-                         OR src.item_kind = 'character' AND jsonb_exists(s.character_ids, src.item_id::text)))""";
         return jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM film_take src WHERE src.film_id = :film "
                 + "AND (src.again OR src.status IN ('starting', 'running')) "
                 + "AND NOT EXISTS (SELECT 1 FROM film_take n WHERE n.item_id = src.item_id "
-                + "AND n.item_kind = src.item_kind AND n.try_number > src.try_number) AND " + source + ")",
+                + "AND n.item_kind = src.item_kind AND n.try_number > src.try_number) AND (" + source + "))",
                 params("film", filmId).addValue("item", itemId), Boolean.class);
     }
 

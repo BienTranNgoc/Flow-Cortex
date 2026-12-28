@@ -10,6 +10,7 @@ import com.flowcortex.film.domain.FilmSituation.Offer;
 import com.flowcortex.film.domain.FilmSituation.Status;
 import com.flowcortex.film.domain.FilmTake.Kind;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /** What may start next, what a film's status is and what a member may press. */
@@ -163,6 +164,62 @@ class FilmSituationTest {
         film.done(Kind.CUT, film.id);
         assertThat(now().status()).isEqualTo(Status.DONE);
         assertThat(now().offers()).isEmpty();
+    }
+
+    /** Every clip of a film of the second recipe made. */
+    private void shotInFourSteps() {
+        film.recipeVersion = 2;
+        film.storyboard();
+        film.shootAgreed = 1000L;
+        film.done(Kind.CLIP, film.first.id());
+        film.done(Kind.CLIP, film.second.id());
+    }
+
+    private Item finishing(Kind kind) {
+        return new Item(kind, film.id);
+    }
+
+    @Test
+    void theVoiceTrackAndTheJoinStartTogetherThenTheMixThenTheCaptions() {
+        shotInFourSteps();
+
+        assertThat(now().next()).containsExactly(finishing(Kind.TRACK), finishing(Kind.JOIN));
+        assertThat(now().status()).isEqualTo(Status.FINISHING);
+        film.done(Kind.JOIN, film.id);
+        assertThat(now().next()).containsExactly(finishing(Kind.TRACK));
+        film.done(Kind.TRACK, film.id);
+        assertThat(now().next()).containsExactly(finishing(Kind.MIX));
+        film.done(Kind.MIX, film.id);
+        assertThat(now().next()).containsExactly(finishing(Kind.CUT));
+        film.done(Kind.CUT, film.id);
+        assertThat(now().status()).isEqualTo(Status.DONE);
+    }
+
+    @Test
+    void noMixStartsWhileALineUnderTheVoiceTrackIsAskedForAgain() {
+        shotInFourSteps();
+        film.done(Kind.JOIN, film.id);
+        film.done(Kind.TRACK, film.id);
+        film.with(film.take(Kind.LINE, film.line.id(), 2, FilmTake.Status.SUCCEEDED, 10L, 1500), null, true, null);
+
+        assertThat(now().next()).containsExactly(line(film.line));
+        assertThat(FilmSituation.shootAtWork(film.content(), 500L)).as("the mix is not startable").isFalse();
+    }
+
+    @Test
+    void theVoiceTrackRecordsTheTriesOfItsLinesAndTheMixThoseOfItsTwoSources() {
+        shotInFourSteps();
+        List<UUID> lines = List.of(FilmSituation.newest(film.content(), line(film.line)).orElseThrow().id(),
+                FilmSituation.newest(film.content(), line(film.told)).orElseThrow().id());
+
+        assertThat(FilmSituation.toMake(film.content(), finishing(Kind.TRACK)).sources())
+                .containsExactlyElementsOf(lines);
+        assertThat(FilmSituation.toMake(film.content(), finishing(Kind.JOIN)).sources()).hasSize(2);
+        film.done(Kind.JOIN, film.id);
+        film.done(Kind.TRACK, film.id);
+        assertThat(FilmSituation.toMake(film.content(), finishing(Kind.MIX)).sources()).containsExactly(
+                FilmSituation.newest(film.content(), finishing(Kind.JOIN)).orElseThrow().id(),
+                FilmSituation.newest(film.content(), finishing(Kind.TRACK)).orElseThrow().id());
     }
 
     @Test

@@ -16,7 +16,7 @@ Thành viên viết một câu chuyện, xem bảng phân cảnh, đồng ý gi�
 
 - **Tác nhân** — Thành viên đã đăng nhập.
 - **Điều kiện trước** — Công tắc bật. Khi tắt, menu không có mục, địa chỉ `/films` và `/films/{id}` chỉ hiện một câu, mọi API phim từ chối và không tạo gì. Việc đang làm dở vẫn chạy tiếp.
-- **Luồng chính** — Ở `/films` thành viên viết câu chuyện (hoặc chọn một trong bốn truyện gợi ý) và bấm nút có giá ước tính. Hệ thống viết kịch bản, vẽ nhân vật, bối cảnh, hình các cảnh và đọc lời thoại. Trang `/films/{id}` hiện bảng phân cảnh kèm giá phần còn lại và số dư. Thành viên bấm quay. Các clip được quay song song, sau đó được ghép cùng lời thoại thành một phim để xem và tải.
+- **Luồng chính** — Ở `/films` thành viên viết câu chuyện (hoặc chọn một trong bốn truyện gợi ý) và bấm nút có giá ước tính. Hệ thống viết kịch bản, vẽ nhân vật, bối cảnh, hình các cảnh và đọc lời thoại. Trang `/films/{id}` hiện bảng phân cảnh kèm giá phần còn lại và số dư. Thành viên bấm quay. Các clip được quay song song, sau đó được hoàn thiện thành một phim có phụ đề để xem và tải.
 - **Câu chuyện được gửi ra ngoài** — Kịch bản và hình do nhà cung cấp mô hình bên ngoài thực hiện. Trang bắt đầu nói rõ điều này.
 - **Giá** — Nút bắt đầu ghi giá dự kiến của bảng phân cảnh và gửi kèm mức cao nhất làm trần. Phim chỉ quay khi thành viên bấm đúng giá đang hiện. Giá đổi thì trang hiện giá mới và chờ bấm lại. Chưa biết giá thì nút quay không bấm được và nói lý do.
 - **Bấm một lần** — Mỗi lần gửi có một khóa. Khi mất phản hồi của lệnh tạo phim, trang tự gửi lại đúng một lần với cùng nội dung và khóa: máy chủ trả về phim đầu tiên nên không tạo và không tính điểm lần hai. Nếu vẫn mất, trang mới báo lỗi. Câu chuyện đã sửa sau đó không làm mất phim đầu: trang gửi lại lần bấm cũ trước, có phim thì mở phim đó. Khóa mới sau khi thành công hoặc khi câu chuyện đổi. Trang không tự gửi lại lệnh tốn điểm trên trang phim; khi mất phản hồi của lệnh đó, trang đọc lại phim rồi mới báo lỗi.
@@ -24,6 +24,8 @@ Thành viên viết một câu chuyện, xem bảng phân cảnh, đồng ý gi�
 - **Phát bảng phân cảnh** — Mỗi câu phát theo độ dài của nó, bắt đầu sau 0,25 giây và cách nhau 0,2 giây như phim hoàn chỉnh; cảnh kéo dài đủ cho các câu. Chưa biết độ dài thì chia đều. Nghe âm thanh khác thì bảng phân cảnh dừng.
 - **Làm song song** — Mỗi phần được bắt đầu khi nguồn của nó đã xong: mỗi phim cùng lúc tối đa 4 nhân vật, 4 bối cảnh, 8 hình cảnh, 3 lời thoại và 6 clip.
 - **Lỗi** — Một phần lỗi không dừng các phần khác. Phần của bảng phân cảnh được tự làm lại một lần; clip không bao giờ tự quay lại. Phần dựng từ phần lỗi thì chờ. Thiếu điểm, giá tăng hoặc không khởi động được lượt chạy thì không bắt đầu thêm phần mới. Khi phim nghỉ vì lỗi, trang nêu lý do một lần phía trên trình phát, giữ mọi phần đã làm và cho làm tiếp mọi phần lỗi trong một lần bấm, với giá phần còn lại. Cảnh lỗi có màu và biểu tượng lỗi trong dải cảnh; trang mở sẵn cảnh lỗi đầu tiên nếu thành viên chưa chọn cảnh khác.
+- **Hoàn thiện phim** — Bốn bước, mỗi bước một lượt chạy và một lần trừ điểm: đặt lời thoại lên một rãnh tiếng và nối các clip đã cắt đúng độ dài cảnh, bỏ tiếng của clip (hai bước này chạy song song), rồi trộn rãnh tiếng vào phim đã nối, rồi ghi phụ đề. Bước lỗi được hoàn điểm; làm tiếp chỉ trả cho bước lỗi và bước chưa chạy. Giọng đọc được đưa về -16 LUFS (chỉnh trong khoảng -20 đến +12 dB), cả khi không có nhạc. Phụ đề luôn có: chữ của lần đọc đang dùng, thời gian chia theo âm tiết trong từng câu (không nghe lại tiếng), chữ trắng đậm, viền tối, nhỏ, ở đáy với lề lớn, tối đa 7 âm tiết một dòng, không tô từng chữ; không dòng nào chứa lời của hai câu. Phim bắt đầu trước khi có bốn bước giữ hai bước (rãnh tiếng và ghép), giá cũ và không có phụ đề.
+- **Giới hạn độ dài** — Tổng số giây theo kịch bản trên 170 thì lệnh quay bị từ chối (409 `FILM_TOO_LONG`, nêu số giây và giới hạn) trước khi hỏi giá.
 - **Quay lại một cảnh lỗi** — Được ngay cả khi cảnh khác đang quay, với giá của riêng clip đó; tổng giá đã đồng ý không đổi vì lần lỗi đã được hoàn điểm. Khi không còn thiếu clip nào, phim tự ghép trong mức đã đồng ý.
 - **Chờ lượt** — Giới hạn chung của mọi phim hết chỗ thì phim chờ và tự chạy tiếp; phim chờ lâu nhất được trước, mỗi lượt một hình hoặc một clip.
 - **Máy chủ khởi động lại** — Trong 120 giây đầu sau khi một máy chủ khởi động, hệ thống không đóng bước nào vì im lặng, để kết quả đang chờ được đọc trước.
@@ -80,11 +82,11 @@ Trước khi bấm quay, chủ phim làm lại được từng hình cảnh ho�
 - Phim của người khác được trả lời như phim không tồn tại.
 - Địa chỉ file của phim (hình, tiếng, clip, phim hoàn chỉnh) là liên kết ký sẵn giữ nguyên trong một ngày theo giờ Việt Nam, trên mọi máy chủ, và sống 25 giờ tính từ đầu ngày: đọc lại phim trong ngày không làm trình phát tải lại. Đổi lại, ai có được liên kết thì mở được đúng file đó tối đa 25 giờ. Kho file không dùng khóa cố định (quyền theo vai trò) thì trả liên kết ngắn hạn như thường, 15 phút. Các file khác của hệ thống vẫn dùng liên kết 15 phút.
 - Giới hạn viết kịch bản cho mỗi thành viên: 2 kịch bản cùng lúc và 20 kịch bản mỗi ngày. Quản trị viên đổi trong cài đặt `film.script.at_once` và `film.script.per_day`.
-- Giới hạn chung số clip quay cùng lúc cho mọi phim: `FLOWCORTEX_FILM_CLIPS_AT_ONCE`, mặc định 3; số hình (nhân vật, bối cảnh, hình cảnh) vẽ cùng lúc: `FLOWCORTEX_FILM_PICTURES_AT_ONCE`, mặc định 4. Phim vượt giới hạn thì chờ rồi tự chạy tiếp theo lượt.
+- Giới hạn chung số clip quay cùng lúc cho mọi phim: `FLOWCORTEX_FILM_CLIPS_AT_ONCE`, mặc định 3; số hình (nhân vật, bối cảnh, hình cảnh) vẽ cùng lúc: `FLOWCORTEX_FILM_PICTURES_AT_ONCE`, mặc định 4; số bước nối, trộn và ghi phụ đề cùng lúc: `FLOWCORTEX_FILM_FINISHING_AT_ONCE`, mặc định 2. Phim vượt giới hạn thì chờ rồi tự chạy tiếp theo lượt.
 - Phần việc chạy qua quy trình hệ thống: lượt chạy của phim không hiện trong lịch sử, khay và số liệu sử dụng. Chỉ video hoàn chỉnh vào Kho.
 
 ## Chưa có
 
-Khung dọc, phong cách khác, ảnh tham khảo, nhạc, hiệu ứng, phụ đề, danh sách phim, đổi tên, xóa, phim mẫu và trợ lý. Đây là các phần dự kiến.
+Khung dọc, phong cách khác, ảnh tham khảo, nhạc, hiệu ứng, danh sách phim, đổi tên, xóa, phim mẫu và trợ lý. Đây là các phần dự kiến.
 
 [Ca kiểm thử](testing.md)

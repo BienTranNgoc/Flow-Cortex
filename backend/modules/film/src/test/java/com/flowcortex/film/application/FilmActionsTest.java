@@ -46,7 +46,7 @@ class FilmActionsTest {
     private final FilmRunner runner = mock(FilmRunner.class);
     private final FilmProperties properties = new FilmProperties(true, "nano-banana-2-lite", "clip", "720p",
             "voice", List.of(new Voice("v1", "a girl", "female"), new Voice("v2", "a man", "male"),
-                    new Voice("v3", "a woman", "female")), 3, 4, 2, 20);
+                    new Voice("v3", "a woman", "female")), 3, 4, 2, 2, 20);
     private final FilmActions actions = new FilmActions(films, store,
             new FilmViews(mock(AssetFiles.class), prices, runs, properties, Clock.systemUTC()), runs, credits, runner,
             new FilmScripts(store, Limits.of(2, 20), Clock.systemUTC()), properties, Clock.systemUTC());
@@ -100,6 +100,32 @@ class FilmActionsTest {
 
         org.mockito.Mockito.reset(runs);
         actions.shoot(film.owner, film.id, 500L);
+        verify(store).markShootStarted(eq(film.owner), eq(film.id), eq(500L), eq(Films.NOW), any());
+    }
+
+    @Test
+    void aFilmPlannedAboveTheLimitIsRefusedWithBothNumbersBeforeAnyPrice() {
+        film.storyboard();
+        film.scene(160);
+        read();
+
+        assertThatThrownBy(() -> actions.shoot(film.owner, film.id, 500L))
+                .isInstanceOfSatisfying(ConflictException.class, refused -> {
+                    assertThat(refused.getCode()).isEqualTo("FILM_TOO_LONG");
+                    assertThat(refused.getMessage()).contains("171", "170");
+                });
+
+        verifyNoInteractions(prices, store, runs, runner);
+    }
+
+    @Test
+    void aFilmPlannedAtTheLimitIsShot() {
+        film.storyboard();
+        film.done(FilmTake.Kind.PICTURE, film.scene(157).id());
+        read();
+
+        actions.shoot(film.owner, film.id, 500L);
+
         verify(store).markShootStarted(eq(film.owner), eq(film.id), eq(500L), eq(Films.NOW), any());
     }
 

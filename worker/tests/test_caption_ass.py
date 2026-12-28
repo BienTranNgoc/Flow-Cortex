@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import unicodedata
 from typing import Any
 
 import pytest
@@ -192,3 +193,13 @@ def test_each_group_is_one_dialogue_event() -> None:
     ass, lines = burn(seq(*"abcdef"))
     assert lines == 2
     assert len(dialogues(ass)) == 2
+
+
+def test_accents_in_both_forms_give_the_same_script() -> None:
+    composed = "Đèn đẹp quá bà ơi"
+    decomposed = unicodedata.normalize("NFD", composed)
+    assert decomposed != composed
+
+    scripts = [burn(seq(*text.split()))[0] for text in (composed, decomposed)]
+
+    assert scripts[0] == scripts[1]

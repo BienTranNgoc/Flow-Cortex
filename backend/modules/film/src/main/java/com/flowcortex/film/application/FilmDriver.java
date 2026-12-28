@@ -153,7 +153,8 @@ public class FilmDriver {
         return switch (kind) {
             case CHARACTER, PLACE, PICTURE -> properties.picturesAtOnce();
             case CLIP -> properties.clipsAtOnce();
-            case LINE, TRACK, CUT -> null;
+            case JOIN, MIX, CUT -> properties.finishingAtOnce();
+            case LINE, TRACK -> null;
         };
     }
 
@@ -249,7 +250,7 @@ public class FilmDriver {
                     case LINE -> it.name().equals("speech.wav");
                     case CLIP -> it.name().equals("clip.mp4");
                     case TRACK -> it.name().equals("timeline.mp3");
-                    case CUT -> it.name().equals("video.mp4");
+                    case JOIN, MIX, CUT -> it.name().equals("video.mp4");
                 })
                 .findFirst().orElse(null);
         Integer duration = duration(last.output());

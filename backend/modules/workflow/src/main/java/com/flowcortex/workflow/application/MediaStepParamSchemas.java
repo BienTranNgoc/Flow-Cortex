@@ -85,6 +85,8 @@ final class MediaStepParamSchemas {
         return StepParamSchema.open(
                 ParamField.choice("durationPolicy", DURATION_POLICIES).withDefault("match_audio"),
                 ParamField.bool("videoAudioAsBackground").withDefault(false),
+                // The voice is brought to its loudness target also when nothing is mixed with it.
+                ParamField.bool("filmMix").withDefault(false),
                 outputInputs());
     }
 
@@ -234,6 +236,7 @@ final class MediaStepParamSchemas {
                         ParamField.integer("maxSyllablesPerLine").between(2, 8).withDefault(4),
                         ParamField.json("bold"),
                         ParamField.choice("position", List.of("top", "middle", "bottom")).withDefault("bottom")),
+                ParamField.bool("preview").withDefault(true),
                 outputInputs());
     }
 

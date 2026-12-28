@@ -35,7 +35,6 @@ import org.springframework.stereotype.Service;
 @Service
 public class FilmActions {
 
-    static final int MAX_FILM_SECONDS = 170;
     static final int MAX_NOTE = 300;
     private static final int DECISIONS = 5;
 
@@ -98,6 +97,12 @@ public class FilmActions {
     public void shoot(UUID ownerId, UUID filmId, Long agreedCredits) {
         decide(() -> {
             Film.Content content = films.get(ownerId, filmId);
+            // Before any price is asked. The planned length: the join cuts each clip to its scene.
+            int seconds = content.scenes().stream().mapToInt(Film.Scene::seconds).sum();
+            if (content.film().shootStartedAt() == null && seconds > ScriptRules.HIGHEST_WISHED_SECONDS) {
+                throw new ConflictException(new LocalizedMessage("film.tooLong", seconds,
+                        ScriptRules.HIGHEST_WISHED_SECONDS), "FILM_TOO_LONG");
+            }
             FilmSituation now = views.situation(content, true);
             if (content.film().shootStartedAt() != null) {
                 if (now.working()) {
@@ -107,9 +112,6 @@ public class FilmActions {
             }
             FilmSituation.Offer offer = now.offer(Action.SHOOT)
                     .orElseThrow(() -> new ConflictException(new LocalizedMessage("film.notReady"), "FILM_NOT_READY"));
-            if (content.scenes().stream().mapToInt(Film.Scene::seconds).sum() > MAX_FILM_SECONDS) {
-                throw new ConflictException(new LocalizedMessage("film.tooLong"), "FILM_TOO_LONG");
-            }
             long price;
             try {
                 price = agreed(offer.credits(), agreedCredits);
@@ -155,7 +157,7 @@ public class FilmActions {
             long price = agreed(offer.credits(), agreedCredits);
             requireBalance(ownerId, price);
             boolean shoot = content.film().shootStartedAt() != null;
-            // A resume of the finishing run alone leads to no clip.
+            // A resume of the finishing runs alone leads to no clip.
             if (shoot && FilmSituation.shootItems(content).stream().anyMatch(item -> item.kind() == FilmTake.Kind.CLIP
                     && FilmSituation.state(content, item) != ItemState.DONE)) {
                 runs.requireClipRegion();

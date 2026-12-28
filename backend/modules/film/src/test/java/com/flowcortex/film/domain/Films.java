@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /** A written film of two scenes, one character and one place, to which a test adds tries. */
 public final class Films {
@@ -24,6 +25,16 @@ public final class Films {
     public Long ceiling = 1000L;
     public Long shootAgreed;
     public Instant turnSince;
+    /** A film of the first recipe, finished in two steps, until a test says otherwise. */
+    public int recipeVersion = 1;
+    private final List<Film.Scene> more = new ArrayList<>();
+
+    /** A further scene without a line, after the two. */
+    public Film.Scene scene(int seconds) {
+        Film.Scene scene = scene(3 + more.size(), seconds);
+        more.add(scene);
+        return scene;
+    }
 
     private Film.Scene scene(int position, int seconds) {
         return new Film.Scene(UUID.randomUUID(), position, yard.id(), seconds, "night", "summary", "picture",
@@ -32,10 +43,11 @@ public final class Films {
 
     public Film.Content content() {
         Film film = new Film(id, owner, "Đèn", new Film.Input("s", "", null, null), "3d", "16:9",
-                new Film.Models("nano-banana-2-lite", "vertical_ad_clip_v2", "720p", "vi_voice_v1"), 1, ceiling,
+                new Film.Models("nano-banana-2-lite", "vertical_ad_clip_v2", "720p", "vi_voice_v1"), recipeVersion, ceiling,
                 scriptState, "v2", List.of(), scriptState == Film.ScriptState.FAILED ? "writer_busy" : null, null,
                 shootAgreed, shootAgreed == null ? null : NOW, NOW, NOW, turnSince);
-        return new Film.Content(film, List.of(girl), List.of(yard), List.of(first, second), List.of(line, told),
+        return new Film.Content(film, List.of(girl), List.of(yard),
+                Stream.concat(Stream.of(first, second), more.stream()).toList(), List.of(line, told),
                 List.copyOf(takes));
     }
 
@@ -48,7 +60,7 @@ public final class Films {
                     case LINE -> "speech.wav";
                     case CLIP -> "clip.mp4";
                     case TRACK -> "timeline.mp3";
-                    case CUT -> "video.mp4";
+                    case JOIN, MIX, CUT -> "video.mp4";
                 }, "application/octet-stream");
         FilmTake take = new FilmTake(UUID.randomUUID(), kind, item, number, status,
                 status == FilmTake.Status.STARTING ? null : run,

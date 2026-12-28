@@ -16,6 +16,7 @@ from flowcortex_worker.assembly.compose import EVEN_CROP, audio_graph
 from flowcortex_worker.contracts.media_job import MediaJob
 from flowcortex_worker.errors import PermanentError, TransientError
 from flowcortex_worker.handlers import compose_dub
+from flowcortex_worker.handlers._assembly_io import loudness
 from flowcortex_worker.runtime import ProcessRunner
 
 needs_ffmpeg = pytest.mark.skipif(
@@ -661,6 +662,57 @@ def composed(inputs: dict[str, Path], **params: Any) -> tuple[Path, ProcessRunne
     (file,) = outcome.files
     assert isinstance(file.body, Path)
     return file.body, runner
+
+
+def test_a_films_voice_alone_is_measured_and_levelled(tmp_path: Path, build: Build) -> None:
+    inputs = staged(tmp_path, "video", "voice")
+    runner = build(media_for(inputs, voice=Media(video=False, lufs=-24.0)))
+
+    outcome = compose_dub.handle(job_with(filmMix=True), inputs, runner)
+
+    (argv,) = runner.encodes()
+    assert len(runner.measures()) == 1
+    assert "[1:a]volume=8.00dB" in graph_of(argv)
+    assert "alimiter" in graph_of(argv)
+    assert "sidechaincompress" not in graph_of(argv)
+    assert outcome.data["gainsDb"] == {"voice": 8.0}
+
+
+def lufs_of(path: Path) -> float:
+    runner = ProcessRunner()
+    try:
+        measured = loudness(path, "a:0", runner, "compose_failed")
+    finally:
+        runner.close()
+    assert measured is not None
+    return measured
+
+
+def tone_at(directory: Path, lufs: float) -> Path:
+    """A tone of three seconds whose integrated loudness is `lufs`."""
+    plain = tone(directory / "plain.wav", 3.0)
+    path = directory / "voice.wav"
+    gain = f"volume={lufs - lufs_of(plain):.2f}dB"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-i", str(plain), "-af", gain, str(path)], check=True
+    )
+    return path
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize(("source", "heard"), [(-24.0, -16.0), (-30.0, -18.0)])
+def test_a_films_voice_alone_comes_out_at_the_target_as_far_as_the_change_allows(
+    tmp_path: Path, source: float, heard: float
+) -> None:
+    inputs = {
+        "video": film(tmp_path / "video.mp4", 3.0, with_audio=False),
+        "voice": tone_at(tmp_path, source),
+    }
+    output, runner = composed(inputs, durationPolicy="match_video", filmMix=True)
+    try:
+        assert lufs_of(output) == pytest.approx(heard, abs=1.0)
+    finally:
+        runner.close()
 
 
 @needs_ffmpeg

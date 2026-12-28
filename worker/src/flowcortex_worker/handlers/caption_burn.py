@@ -1,4 +1,5 @@
-"""Burns word-timed captions into a video and returns it with a preview frame."""
+"""Burns word-timed captions into a video and returns it, with a preview frame unless the job
+asks for none."""
 
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ from ..contracts.media_job import MediaJob
 from ..errors import PermanentError
 from ..runtime import ProcessRunner
 from . import HandlerOutcome, OutputFile
+from ._assembly_io import flag_param
 
 log = logging.getLogger(__name__)
 
@@ -34,6 +36,9 @@ def handle(
             "contract_violation", "caption_burn needs exactly one input with key 'video'"
         )
     source = inputs["video"]
+    # Absent means the preview is made; `false` leaves it out, for a caller that keeps the video
+    # alone.
+    wants_preview = job.params.get("preview") is None or flag_param(job.params, "preview")
     width, height = _displayed_size(source, processes)
 
     try:
@@ -104,7 +109,7 @@ def handle(
 
     duration = _duration(video, processes)
     files = [OutputFile(VIDEO_NAME, "video/mp4", video)]
-    preview = _preview(video, duration, processes)
+    preview = _preview(video, duration, processes) if wants_preview else None
     if preview is not None:
         files.append(OutputFile(PREVIEW_NAME, "image/png", preview))
 
@@ -113,6 +118,7 @@ def handle(
             "width": width,
             "height": height,
             "durationSeconds": duration,
+            "durationMs": round(duration * 1000),
             "captionInfo": {
                 "font": style.font,
                 "lines": line_count,

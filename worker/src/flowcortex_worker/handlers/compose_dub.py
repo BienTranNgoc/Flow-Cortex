@@ -48,6 +48,8 @@ def handle(
     picture_key = _check_keys(inputs)
     policy = resolve_policy(job.params.get("durationPolicy"))
     use_video_audio = flag_param(job.params, "videoAudioAsBackground")
+    # The mix of a film: its voice is brought to the target also when nothing is mixed with it.
+    film_mix = flag_param(job.params, "filmMix")
 
     picture = inputs[picture_key]
     voice = inputs[VOICE_KEY]
@@ -86,7 +88,7 @@ def handle(
         )
 
     mixed: dict[str, float] = {VOICE_KEY: 0.0}
-    if music is not None or effects is not None:
+    if music is not None or effects is not None or film_mix:
         mixed = _gains(
             voice,
             picture if music == "video" else background,
@@ -99,7 +101,16 @@ def handle(
     sources = [path for path in (picture, voice, background, effects) if path is not None]
     run_ffmpeg(
         _encode_argv(
-            picture, voice, background, effects, music, mixed, chosen.tpad, chosen.target, target
+            picture,
+            voice,
+            background,
+            effects,
+            music,
+            mixed,
+            chosen.tpad,
+            chosen.target,
+            target,
+            level_voice=film_mix,
         ),
         processes,
         "compose_failed",
@@ -174,6 +185,7 @@ def _encode_argv(
     tpad: str | None,
     length: float,
     target: Path,
+    level_voice: bool = False,
 ) -> list[str]:
     video_chain = ",".join(filter(None, [EVEN_CROP, tpad]))
     graph = audio_graph(
@@ -182,6 +194,7 @@ def _encode_argv(
         effects is not None,
         {BACKGROUND_KEY: 0.0, EFFECTS_KEY: 0.0, **mixed},
         length,
+        level_voice=level_voice,
     )
     paths: Sequence[Path]
     if graph is None:

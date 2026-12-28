@@ -49,7 +49,7 @@ public class FilmPrices {
     private record Priced(long credits, Instant at) {
     }
 
-    private record Key(FilmTake.Kind kind, Film.Models models, int references) {
+    private record Key(FilmTake.Kind kind, Film.Models models, int references, int recipeVersion) {
     }
 
     private final SystemRuns runs;
@@ -70,7 +70,7 @@ public class FilmPrices {
                 : sum(content, FilmSituation.storyboardItems(content), new HashMap<>(), fresh);
     }
 
-    /** What the shoot still costs: the clips, and the voice track with the join. Both {@code null} or neither. */
+    /** What the shoot still costs: the clips, and the steps of the finishing. Both {@code null} or neither. */
     record ShootPrice(Long clips, Long finish) {
 
         Long total() {
@@ -145,7 +145,8 @@ public class FilmPrices {
 
     /** A sheet and a place are the same run to price. */
     private static Key key(Film film, FilmTake.Kind kind, int references) {
-        return new Key(kind == FilmTake.Kind.PLACE ? FilmTake.Kind.CHARACTER : kind, film.models(), references);
+        return new Key(kind == FilmTake.Kind.PLACE ? FilmTake.Kind.CHARACTER : kind, film.models(), references,
+                film.recipeVersion());
     }
 
     /** One run's price; a {@code fresh} one is read from the rates again, as the start will. */
