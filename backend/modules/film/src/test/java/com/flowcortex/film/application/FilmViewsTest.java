@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -19,6 +20,9 @@ import com.flowcortex.film.domain.SceneTakes;
 import com.flowcortex.film.domain.Voice;
 import com.flowcortex.media.api.AssetFileLink;
 import com.flowcortex.media.api.AssetFiles;
+import com.flowcortex.media.api.MediaAssetInput;
+import com.flowcortex.media.api.MediaJobInput;
+import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.workflow.api.SystemRuns;
 import java.time.Clock;
 import java.time.Duration;
@@ -27,6 +31,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
@@ -41,7 +46,8 @@ class FilmViewsTest {
             "voice", List.of(new Voice("v1", "a girl", "female"), new Voice("v2", "a man", "male")), 3, 4, 2, 2, 20,
             true);
     private final FilmMusic music = FilmMusicTest.set(FilmMusicTest.entry("sad-a", "sad"));
-    private final FilmViews views = new FilmViews(files, prices, runs, properties, music,
+    private final MediaJobs media = mock(MediaJobs.class);
+    private final FilmViews views = new FilmViews(files, prices, runs, properties, music, media, "media",
             Clock.fixed(Films.NOW, ZoneOffset.UTC));
 
     @Test
@@ -62,6 +68,58 @@ class FilmViewsTest {
         film.ownMusicGone = true;
         film.musicTrack = "sad-a";
         assertThat(views.of(film.content()).music()).isNull();
+    }
+
+    @Test
+    void theFilmsTrackComesWithItsLinkForTheDayAndNoneWithoutMusicOrForATrackThatLeftTheSet() {
+        signs();
+        assertThat(views.of(film.content()).musicUrl()).isNull();
+        film.musicTrack = "left-the-set";
+        assertThat(views.of(film.content()).musicUrl()).isNull();
+
+        film.musicTrack = "sad-a";
+        assertThat(views.of(film.content()).musicUrl()).isEqualTo("INLINE/music");
+        verify(files).signForDay(eq("media"), eq("content/film-music/sad-a.mp3"), eq(AssetFiles.Disposition.INLINE),
+                anyString(), any());
+    }
+
+    @Test
+    void theOwnersMusicComesWithItsLinkOnceKeptAndUntilItIsGone() {
+        signs();
+        film.ownMusic = UUID.randomUUID();
+        assertThat(views.of(film.content()).musicUrl()).as("not kept yet").isNull();
+
+        when(media.filmPicture(film.owner, film.ownMusic)).thenReturn(Optional.of(new MediaAssetInput(film.ownMusic,
+                new MediaJobInput("media", "media", "content/film/copy"))));
+        assertThat(views.of(film.content()).musicUrl()).isEqualTo("INLINE/music");
+        verify(files).signForDay(eq("media"), eq("content/film/copy"), eq(AssetFiles.Disposition.INLINE),
+                anyString(), any());
+
+        film.ownMusicGone = true;
+        film.musicTrack = "sad-a";
+        assertThat(views.of(film.content()).musicUrl()).isNull();
+    }
+
+    @Test
+    void musicThatCannotBeLookedUpOrSignedLeavesTheRestOfTheFilmReadable() {
+        signs();
+        film.storyboard();
+        film.ownMusic = UUID.randomUUID();
+        when(media.filmPicture(film.owner, film.ownMusic)).thenThrow(new IllegalStateException("unreachable"));
+        assertReadableWithoutAMusicLink();
+
+        film.ownMusic = null;
+        film.musicTrack = "sad-a";
+        doThrow(new IllegalStateException("no keys")).when(files)
+                .signForDay(anyString(), eq("content/film-music/sad-a.mp3"), any(), anyString(), any());
+        assertReadableWithoutAMusicLink();
+    }
+
+    private void assertReadableWithoutAMusicLink() {
+        FilmView view = views.of(film.content());
+        assertThat(view.musicUrl()).isNull();
+        assertThat(view.music()).isNotNull();
+        assertThat(view.scenes().getFirst().picture().url()).isEqualTo("INLINE/scene-1.png");
     }
 
     @Test
@@ -537,8 +595,8 @@ class FilmViewsTest {
             return new AssetFileLink("signed-for-" + day,
                     day.atStartOfDay(AssetFiles.DAY_ZONE).toInstant().plus(Duration.ofHours(25)));
         });
-        FilmViews one = new FilmViews(files, prices, runs, properties, music, clock);
-        FilmViews other = new FilmViews(files, prices, runs, properties, music, clock);
+        FilmViews one = new FilmViews(files, prices, runs, properties, music, media, "media", clock);
+        FilmViews other = new FilmViews(files, prices, runs, properties, music, media, "media", clock);
 
         assertThat(pictureUrl(one)).isEqualTo("signed-for-2026-12-28").isEqualTo(pictureUrl(other));
 

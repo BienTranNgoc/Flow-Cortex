@@ -10,6 +10,7 @@ import com.flowcortex.film.domain.SceneTakes;
 import com.flowcortex.media.api.AssetFiles;
 import com.flowcortex.media.api.AssetFiles.Disposition;
 import com.flowcortex.media.api.AssetFileLink;
+import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.workflow.api.SystemRuns;
 import java.time.Clock;
 import java.time.Duration;
@@ -23,33 +24,42 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.IntStream;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /** Computes the view of a film from its rows, its two prices and links to its files. */
 @Component
 public class FilmViews {
 
+    private static final Logger LOG = LoggerFactory.getLogger(FilmViews.class);
     /** A link is handed out again while it has at least this long to live, so a page does not reload its files. */
     private static final Duration STILL_GOOD = Duration.ofMinutes(5);
     private static final int KEPT_LINKS = 5000;
     private static final String OWN_MUSIC = "own";
+    private static final String MUSIC_FILE_NAME = "music";
 
     private final AssetFiles files;
     private final FilmPrices prices;
     private final SystemRuns runs;
     private final FilmProperties properties;
     private final FilmMusic music;
+    private final MediaJobs media;
+    private final String mediaBucket;
     private final Clock clock;
     /** Keyed by the day too: after midnight yesterday's link still lives, but every server must give today's. */
     private final Map<List<String>, AssetFileLink> links = new ConcurrentHashMap<>();
 
     FilmViews(AssetFiles files, FilmPrices prices, SystemRuns runs, FilmProperties properties, FilmMusic music,
-            Clock clock) {
+            MediaJobs media, @Value("${flowcortex.media.s3.bucket}") String mediaBucket, Clock clock) {
         this.files = files;
         this.prices = prices;
         this.runs = runs;
         this.properties = properties;
         this.music = music;
+        this.media = media;
+        this.mediaBucket = mediaBucket;
         this.clock = clock;
     }
 
@@ -104,7 +114,8 @@ public class FilmViews {
                 now.working() && film.turnSince() != null
                         && content.takes().stream().noneMatch(FilmSituation::open),
                 properties.voices().stream().map(voice -> new FilmView.Voice(voice.id(), voice.gender())).toList(),
-                music(film), rebuild(content, now, rebuild), SceneTakes.choosable(content, now.shootPrice()));
+                music(film), musicUrl(film), rebuild(content, now, rebuild),
+                SceneTakes.choosable(content, now.shootPrice()));
     }
 
     /** The scenes that have a clip, also while another one is made. */
@@ -131,6 +142,24 @@ public class FilmViews {
     private String music(Film film) {
         return film.ownMusicToPlay() != null ? OWN_MUSIC
                 : music.find(film.trackToPlay()).map(FilmMusic.Track::mood).orElse(null);
+    }
+
+    /** The address that plays the film's music. Music that cannot be had is left out; the film is read all the same. */
+    private String musicUrl(Film film) {
+        try {
+            if (film.ownMusicToPlay() != null) {
+                return media.filmPicture(film.ownerId(), film.ownMusicToPlay())
+                        .map(own -> musicLink(own.input().bucket(), own.input().objectKey())).orElse(null);
+            }
+            return music.find(film.trackToPlay()).map(track -> musicLink(mediaBucket, track.key())).orElse(null);
+        } catch (RuntimeException e) {
+            LOG.warn("Music of a film gets no link: film={}", film.id(), e);
+            return null;
+        }
+    }
+
+    private String musicLink(String bucket, String objectKey) {
+        return link(new FilmTake.Output(bucket, objectKey, null), Disposition.INLINE, MUSIC_FILE_NAME);
     }
 
     /** When the engine last heard from the runs of the clips under way. */

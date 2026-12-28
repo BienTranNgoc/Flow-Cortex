@@ -356,6 +356,7 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         UUID copy = store.find(filmId).orElseThrow().ownMusic();
 
         assertThat(board.path("music").asString()).isEqualTo("own");
+        assertThat(board.path("musicUrl").asString()).contains("content/film/" + copy + "?");
         assertThat(board.path("spentCredits").asLong()).isEqualTo(plain.path("spentCredits").asLong());
         assertThat(board.path("shootCredits").asLong()).isEqualTo(plain.path("shootCredits").asLong());
         assertThat(retention("content/film/" + copy)).isEqualTo("content");
@@ -379,6 +380,7 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         assertThat(job("compose_dub").path("inputs")).extracting(input -> input.path("key").asString())
                 .containsExactlyInAnyOrder("video", "voice");
         assertThat(silent.path("music").isString()).isFalse();
+        assertThat(silent.path("musicUrl").isString()).isFalse();
         assertThat(silent.path("spentCredits").asLong()).isEqualTo(done.path("spentCredits").asLong());
         assertThat(runsLike(owner, "film:%:MIX:%")).isEqualTo(2);
 

@@ -220,27 +220,32 @@ export function failedScene(film: Film): number | null {
 
 const LINE_LEAD_SECONDS = 0.25;
 const LINE_GAP_SECONDS = 0.2;
+const LINE_TAIL_SECONDS = 0.4;
+const SILENT_LINE_SECONDS = 1.5;
+const CHARACTERS_READ_A_SECOND = 14;
 
 /**
- * When each line of a scene starts on the storyboard, and how long the scene lasts there: as in the
- * finished film. While a line's length is unknown the lines share the scene equally.
+ * When each line of a scene starts on the storyboard and how long it lasts, and how long the scene
+ * lasts there: longer than planned when its lines need it. A line without a sound is shown for as
+ * long as it takes to read.
  */
-export function boardTimes(scene: FilmScene): { seconds: number; starts: number[] } {
-  const lengths = scene.lines.flatMap((line) => (line.durationMs ? [line.durationMs / 1000] : []));
-  if (lengths.length < scene.lines.length) {
-    const share = scene.seconds / scene.lines.length;
-    return { seconds: scene.seconds, starts: scene.lines.map((_, index) => index * share) };
-  }
+export function boardTimes(scene: FilmScene) {
+  const lengths = scene.lines.map((line) =>
+    line.durationMs
+      ? line.durationMs / 1000
+      : Math.max(SILENT_LINE_SECONDS, line.words.length / CHARACTERS_READ_A_SECOND),
+  );
   let next = LINE_LEAD_SECONDS;
   const starts = lengths.map((length) => {
     const start = next;
     next += length + LINE_GAP_SECONDS;
     return start;
   });
-  return { seconds: Math.max(scene.seconds, next - LINE_GAP_SECONDS), starts };
+  const end = next - LINE_GAP_SECONDS + LINE_TAIL_SECONDS;
+  return { seconds: Math.max(scene.seconds, end), starts, lengths };
 }
 
-/** The scene at `time` seconds of `scenes` played in a row, and the time within it. */
+/** The scene at `time` seconds of `scenes` played in a row, its start and the time within it. */
 export function sceneAt<Scene extends { readonly seconds: number }>(
   scenes: readonly Scene[],
   time: number,
@@ -248,11 +253,38 @@ export function sceneAt<Scene extends { readonly seconds: number }>(
   let start = 0;
   for (const [index, scene] of scenes.entries()) {
     if (time < start + scene.seconds || index === scenes.length - 1) {
-      return { scene, into: time - start };
+      return { scene, start, into: time - start };
     }
     start += scene.seconds;
   }
   return undefined;
+}
+
+type TimedScene = Pick<FilmScene, 'id'> & ReturnType<typeof boardTimes>;
+
+/** A line that its own sound puts at its start must not fall just before it. */
+const ROUNDING_SECONDS = 0.001;
+
+/** The last line of the scene that has begun `into` it, by index; -1 before the first one. */
+export function lineAt(scene: TimedScene, into: number): number {
+  return scene.starts.filter((from) => into + ROUNDING_SECONDS >= from).length - 1;
+}
+
+/** Where the moment `time` of the board `before` lies on the board `after`: in the same line. */
+export function samePlace(
+  before: readonly TimedScene[],
+  after: readonly TimedScene[],
+  time: number,
+): number {
+  const was = sceneAt(before, time);
+  const index = after.findIndex((scene) => scene.id === was?.scene.id);
+  const scene = after[index];
+  if (!was || !scene) return 0;
+  const start = after.slice(0, index).reduce((sum, { seconds }) => sum + seconds, 0);
+  if (was.into + ROUNDING_SECONDS >= was.scene.seconds) return start + scene.seconds;
+  const line = lineAt(was.scene, was.into);
+  const moved = (scene.starts[line] ?? 0) - (was.scene.starts[line] ?? 0);
+  return start + Math.min(was.into + moved, scene.starts[line + 1] ?? scene.seconds);
 }
 
 export function clock(seconds: number): string {

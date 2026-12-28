@@ -8,6 +8,7 @@ import java.util.UUID;
 /**
  * The captions of a film, worked out from the words of its lines and from where each line is heard, without listening
  * to it: every syllable of a line has an equal share of the line's time, and in Vietnamese a written word is one.
+ * The page splits the captions of a storyboard by the same rule in {@code filmCaptions.ts}: change both together.
  */
 public final class Captions {
 
