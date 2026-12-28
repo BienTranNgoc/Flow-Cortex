@@ -23,6 +23,8 @@ import org.gradle.testing.jacoco.tasks.JacocoReport
 object FlowCortexJacoco {
 
     const val MANIFEST_SCHEMA_VERSION = "1"
+    const val BOOT_APP_PATH = ":boot:app"
+    const val MANIFEST_SUFFIX = ".manifest.properties"
     const val OPENAPI_SNAPSHOT_TEST_CLASS = "com.flowcortex.app.openapi.OpenApiSnapshotTest"
     const val EXTRA_GATE_SOURCE = "flowcortexJacocoGateSource"
     const val EXTRA_SHARD_INDEX = "flowcortexShardIndex"
@@ -188,7 +190,7 @@ object FlowCortexJacoco {
     }
 
     fun configuredLineMinimum(project: Project, mergedMode: Boolean): BigDecimal {
-        val taskName = if (project.path == ":boot:app" && mergedMode) {
+        val taskName = if (project.path == BOOT_APP_PATH && mergedMode) {
             "jacocoMergedCoverageVerification"
         } else {
             "jacocoTestCoverageVerification"
@@ -216,7 +218,7 @@ object FlowCortexJacoco {
             null
         }
         if (!explicit.isNullOrBlank()) return explicit
-        if (project.path == ":boot:app") {
+        if (project.path == BOOT_APP_PATH) {
             return if (mergedMode) "standalone (app merged)" else "standalone (app local)"
         }
         return GATE_SOURCE_STANDALONE
@@ -251,7 +253,7 @@ object FlowCortexJacoco {
         val taskName = testTaskProvider.name
         val manifestTaskName = manifestTaskNameFor(taskName)
         val runMetaFileProvider = project.layout.buildDirectory.file("jacoco/$taskName.run.properties")
-        val manifestFileProvider = project.layout.buildDirectory.file("jacoco/$taskName.manifest.properties")
+        val manifestFileProvider = project.layout.buildDirectory.file("jacoco/$taskName$MANIFEST_SUFFIX")
         val execFileProvider = project.layout.buildDirectory.file("jacoco/$taskName.exec")
 
         val manifestTask = project.tasks.register(manifestTaskName, WriteJacocoManifestTask::class.java) {
@@ -319,9 +321,18 @@ object FlowCortexJacoco {
                 capturedClassDirs = mainClassDirsProvider.get()
             }
             addTestListener(object : TestListener {
-                override fun beforeSuite(suite: TestDescriptor) {}
-                override fun beforeTest(testDescriptor: TestDescriptor) {}
-                override fun afterTest(testDescriptor: TestDescriptor, result: TestResult) {}
+                override fun beforeSuite(suite: TestDescriptor) {
+                    // Metadata is recorded once for the root suite in afterSuite.
+                }
+
+                override fun beforeTest(testDescriptor: TestDescriptor) {
+                    // Metadata is recorded once for the root suite in afterSuite.
+                }
+
+                override fun afterTest(testDescriptor: TestDescriptor, result: TestResult) {
+                    // Metadata is recorded once for the root suite in afterSuite.
+                }
+
                 override fun afterSuite(suite: TestDescriptor, result: TestResult) {
                     if (suite.parent != null) return
                     val classification = classifyTestExecution(project, testTask)
@@ -361,7 +372,7 @@ object FlowCortexJacoco {
         project.extensions.extraProperties.set(EXTRA_GATE_SOURCE, GATE_SOURCE_COMBINED_APP)
         val mergedMode = useMergedAppJacoco(project)
         val ownExecFile = project.provider { File(moduleJacocoDir(project, mergedMode), "test.exec") }
-        val appProject = project.project(":boot:app")
+        val appProject = project.project(BOOT_APP_PATH)
         val manifestTask = project.tasks.named(manifestTaskNameFor("test"))
 
         // Running `:modules:<m>:test` alone stays fast and does not boot `:boot:app:test`.
@@ -439,55 +450,73 @@ object FlowCortexJacoco {
         val openapiExcluded: Boolean,
     )
 
-    private fun classifyTestExecution(project: Project, testTask: Test): ExecutionClassification {
+    private data class ShardMetadata(
+        val index: Int?,
+        val total: Int?,
+        val openapiExcluded: Boolean,
+    )
+
+    private fun readShardMetadata(testTask: Test): ShardMetadata {
         val extraProps = testTask.extensions.extraProperties
         val shardIndex = if (extraProps.has(EXTRA_SHARD_INDEX)) extraProps.get(EXTRA_SHARD_INDEX) as? Int else null
         val shardTotal = if (extraProps.has(EXTRA_SHARD_TOTAL)) extraProps.get(EXTRA_SHARD_TOTAL) as? Int else null
-        val openapiExcluded = if (extraProps.has(EXTRA_OPENAPI_EXCLUDED)) {
+        val openapiExcluded = extraProps.has(EXTRA_OPENAPI_EXCLUDED) &&
             (extraProps.get(EXTRA_OPENAPI_EXCLUDED) as? Boolean) == true
-        } else {
-            false
-        }
+        return ShardMetadata(shardIndex, shardTotal, openapiExcluded)
+    }
 
-        val cliIncludes = commandLineIncludePatterns(testTask)
-            ?: return ExecutionClassification(SLICE_FILTERED, true, listOf("unknown CLI filters"), shardIndex, shardTotal, openapiExcluded)
-        val filterIncludes = testTask.filter.includePatterns
-        val filterExcludes = testTask.filter.excludePatterns
-        val allFilterIncludes = (cliIncludes + filterIncludes).sorted()
-        val hasExtraIncludes = shardTotal == null && testTask.includes.isNotEmpty()
-        val hasExtraExcludes = testTask.excludes.isNotEmpty()
-        val hasFilterPatterns = allFilterIncludes.isNotEmpty() || filterExcludes.isNotEmpty()
+    private fun collectFilterPatterns(
+        allFilterIncludes: List<String>,
+        filterExcludes: Set<String>,
+        testTask: Test,
+        hasExtraIncludes: Boolean,
+        hasExtraExcludes: Boolean,
+    ): List<String> = buildList {
+        addAll(allFilterIncludes)
+        filterExcludes.sorted().forEach { add("exclude:$it") }
+        if (hasExtraIncludes) testTask.includes.sorted().forEach { add("include:$it") }
+        if (hasExtraExcludes) testTask.excludes.sorted().forEach { add("excludeFile:$it") }
+    }
 
-        val allPatterns = buildList {
-            addAll(allFilterIncludes)
-            filterExcludes.sorted().forEach { add("exclude:$it") }
-            if (hasExtraIncludes) testTask.includes.sorted().forEach { add("include:$it") }
-            if (hasExtraExcludes) testTask.excludes.sorted().forEach { add("excludeFile:$it") }
-        }
-
-        if (shardIndex != null && shardTotal != null) {
-            return if (hasFilterPatterns || hasExtraExcludes) {
-                ExecutionClassification(SLICE_FILTERED, true, allPatterns, shardIndex, shardTotal, openapiExcluded)
-            } else {
-                ExecutionClassification(SLICE_SHARD, false, emptyList(), shardIndex, shardTotal, openapiExcluded)
-            }
-        }
-
-        if (project.path == ":boot:app" &&
+    private fun isOpenApiOnlyRun(
+        project: Project,
+        testTask: Test,
+        allFilterIncludes: List<String>,
+        noOtherFilters: Boolean,
+    ): Boolean =
+        project.path == BOOT_APP_PATH &&
             testTask.name == "test" &&
             allFilterIncludes == listOf(OPENAPI_SNAPSHOT_TEST_CLASS) &&
-            filterExcludes.isEmpty() &&
-            !hasExtraIncludes &&
-            !hasExtraExcludes
-        ) {
+            noOtherFilters
+
+    private fun classifyTestExecution(project: Project, testTask: Test): ExecutionClassification {
+        val shard = readShardMetadata(testTask)
+        val cliIncludes = commandLineIncludePatterns(testTask)
+            ?: return ExecutionClassification(SLICE_FILTERED, true, listOf("unknown CLI filters"), shard.index, shard.total, shard.openapiExcluded)
+
+        val filterExcludes = testTask.filter.excludePatterns
+        val allFilterIncludes = (cliIncludes + testTask.filter.includePatterns).sorted()
+        val hasExtraIncludes = shard.total == null && testTask.includes.isNotEmpty()
+        val hasExtraExcludes = testTask.excludes.isNotEmpty()
+        val hasFilterPatterns = allFilterIncludes.isNotEmpty() || filterExcludes.isNotEmpty()
+        val allPatterns = collectFilterPatterns(allFilterIncludes, filterExcludes, testTask, hasExtraIncludes, hasExtraExcludes)
+
+        if (shard.index != null && shard.total != null) {
+            val filtered = hasFilterPatterns || hasExtraExcludes
+            val kind = if (filtered) SLICE_FILTERED else SLICE_SHARD
+            val patterns = if (filtered) allPatterns else emptyList()
+            return ExecutionClassification(kind, filtered, patterns, shard.index, shard.total, shard.openapiExcluded)
+        }
+
+        val noOtherFilters = filterExcludes.isEmpty() && !hasExtraIncludes && !hasExtraExcludes
+        if (isOpenApiOnlyRun(project, testTask, allFilterIncludes, noOtherFilters)) {
             return ExecutionClassification(SLICE_OPENAPI_ONLY, true, allPatterns, null, null, false)
         }
 
-        if (hasFilterPatterns || hasExtraIncludes || hasExtraExcludes) {
-            return ExecutionClassification(SLICE_FILTERED, true, allPatterns, null, null, false)
-        }
-
-        return ExecutionClassification(SLICE_FULL, false, emptyList(), null, null, false)
+        val isFiltered = hasFilterPatterns || hasExtraIncludes || hasExtraExcludes
+        val kind = if (isFiltered) SLICE_FILTERED else SLICE_FULL
+        val patterns = if (isFiltered) allPatterns else emptyList()
+        return ExecutionClassification(kind, isFiltered, patterns, null, null, false)
     }
 
     private fun commandLineIncludePatterns(testTask: Test): Set<String>? =

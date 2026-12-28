@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { AuthFormField } from './AuthFormField';
 import { AuthLink } from './AuthLink';
-import { joinDescribedBy, notifyAuthValidationError, passwordChecklistLabels } from './authToast';
+import { notifyAuthValidationError, passwordChecklistLabels } from './authToast';
 import { useAuthPose } from './authPose';
 import { nodiPeekState } from './nodiPeekState';
-import { PasswordRevealButton } from './PasswordRevealButton';
 import { PasswordResetGate, RequestResetForm } from './RequestResetForm';
 import { resetPasswordSchema, type ResetPasswordFormValues } from './registerSchema';
 import {
@@ -116,7 +116,6 @@ function ResetPasswordForm({ token, onLinkInvalid }: Readonly<ResetPasswordFormP
   const { t } = useTranslation();
   const navigate = useNavigate();
   const reset = useResetPasswordMutation();
-  const [shownFields, setShownFields] = useState<Record<string, boolean>>({});
   const [focused, setFocused] = useState<'password' | null>(null);
   const [passwordFocused, setPasswordFocused] = useState(false);
   const [editedSinceSubmit, setEditedSinceSubmit] = useState(false);
@@ -201,9 +200,7 @@ function ResetPasswordForm({ token, onLinkInvalid }: Readonly<ResetPasswordFormP
 
       <form onSubmit={onSubmit} noValidate aria-label={t('auth.reset.password.formLabel')}>
         {FIELDS.map(({ name, labelKey, placeholderKey }) => {
-          const id = `reset-password-${name}`;
           const error = errors[name];
-          const shown = Boolean(shownFields[name]);
           const field = register(name, {
             onChange: () => {
               if (name === 'password') passwordEditVersion.current += 1;
@@ -213,51 +210,25 @@ function ResetPasswordForm({ token, onLinkInvalid }: Readonly<ResetPasswordFormP
           // Schema messages are locale keys; a server refusal arrives already worded and is shown as is.
           const message =
             error?.message && (error.type === 'server' ? error.message : t(error.message));
+          const isPrimaryPassword = name === 'password';
           return (
-            <div className="auth-field" key={name}>
-              <label htmlFor={id} className="auth-label">
-                {t(labelKey)}
-              </label>
-              <div
-                className="auth-control"
-                onFocus={name === 'password' ? () => setPasswordFocused(true) : undefined}
-                onBlur={
-                  name === 'password'
-                    ? (event) => {
-                        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-                          setPasswordFocused(false);
-                        }
-                      }
-                    : undefined
-                }
-              >
-                <input
-                  id={id}
-                  type={shown ? 'text' : 'password'}
-                  className="auth-input"
-                  autoComplete="new-password"
-                  placeholder={t(placeholderKey)}
-                  aria-invalid={message ? 'true' : 'false'}
-                  aria-describedby={joinDescribedBy(
-                    message ? `${id}-error` : undefined,
-                    name === 'password' && showPasswordChecklist
-                      ? 'reset-password-checklist'
-                      : undefined,
-                  )}
-                  {...field}
-                  onFocus={() => setFocused('password')}
-                  onBlur={(event) => {
-                    setFocused(null);
-                    return field.onBlur(event);
-                  }}
-                />
-                <PasswordRevealButton
-                  shown={shown}
-                  controlsId={id}
-                  onToggle={() => setShownFields((prev) => ({ ...prev, [name]: !prev[name] }))}
-                />
-              </div>
-              {name === 'password' && (
+            <AuthFormField
+              key={name}
+              id={`reset-password-${name}`}
+              label={t(labelKey)}
+              type="password"
+              autoComplete="new-password"
+              placeholder={t(placeholderKey)}
+              errorMessage={message}
+              describedById={
+                isPrimaryPassword && showPasswordChecklist ? 'reset-password-checklist' : undefined
+              }
+              field={field}
+              onInputFocus={() => setFocused('password')}
+              onInputBlur={() => setFocused(null)}
+              onFocusWithinChange={isPrimaryPassword ? setPasswordFocused : undefined}
+            >
+              {isPrimaryPassword && (
                 <PasswordPolicyChecklist
                   id="reset-password-checklist"
                   password={passwordValue}
@@ -266,12 +237,7 @@ function ResetPasswordForm({ token, onLinkInvalid }: Readonly<ResetPasswordFormP
                   labels={passwordChecklistLabels(t)}
                 />
               )}
-              {message && (
-                <p id={`${id}-error`} role="alert" className="auth-error">
-                  {message}
-                </p>
-              )}
-            </div>
+            </AuthFormField>
           );
         })}
         {serverError && (

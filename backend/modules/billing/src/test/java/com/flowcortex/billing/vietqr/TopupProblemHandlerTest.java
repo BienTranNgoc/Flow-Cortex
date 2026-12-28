@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Instant;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.StaticMessageSource;
@@ -34,12 +35,14 @@ class TopupProblemHandlerTest {
 
         @GetMapping("/same-plan")
         void samePlan() {
-            throw new PlanRefusedException(true, "pro", ENDS_AT);
+            throw new PlanRefusedException(PlanRefusedException.Reason.ALREADY_ACTIVE,
+                    Map.of("planId", "pro", "endsAt", ENDS_AT.toString()));
         }
 
         @GetMapping("/lower-plan")
         void lowerPlan() {
-            throw new PlanRefusedException(false, "ultra", ENDS_AT);
+            throw new PlanRefusedException(PlanRefusedException.Reason.CHANGE_NOT_ALLOWED,
+                    Map.of("planId", "ultra", "endsAt", ENDS_AT.toString()));
         }
 
         @GetMapping("/open-order")
@@ -58,6 +61,7 @@ class TopupProblemHandlerTest {
         messages.addMessage("billing.noNoticeToResend", Locale.ENGLISH, "No notice stored");
         messages.addMessage("billing.planAlreadyActive", Locale.ENGLISH, "Plan already active");
         messages.addMessage("billing.planChangeNotAllowed", Locale.ENGLISH, "Plan change not allowed");
+        messages.addMessage("billing.noRunningPlan", Locale.ENGLISH, "No running plan");
         messages.addMessage("billing.openOrderExists", Locale.ENGLISH, "Another order is open");
         return new TopupProblemHandler(messages, new FixedLocaleResolver(Locale.ENGLISH));
     }
@@ -95,17 +99,27 @@ class TopupProblemHandlerTest {
         assertThat(noNotice.getStatus()).isEqualTo(409);
         assertThat(noNotice.getProperties()).containsEntry("code", "no_notice_to_resend");
 
-        ProblemDetail samePlan = handler.planRefused(new PlanRefusedException(true, "pro", ENDS_AT), request);
+        ProblemDetail samePlan = handler.planRefused(
+                new PlanRefusedException(PlanRefusedException.Reason.ALREADY_ACTIVE,
+                        Map.of("planId", "pro", "endsAt", ENDS_AT.toString())),
+                request);
         assertThat(samePlan.getProperties())
                 .containsEntry("code", "plan_already_active")
                 .containsEntry("planId", "pro")
                 .containsEntry("endsAt", ENDS_AT.toString());
 
-        ProblemDetail lowerPlan = handler.planRefused(new PlanRefusedException(false, "ultra", ENDS_AT), request);
+        ProblemDetail lowerPlan = handler.planRefused(
+                new PlanRefusedException(PlanRefusedException.Reason.CHANGE_NOT_ALLOWED,
+                        Map.of("planId", "ultra", "endsAt", ENDS_AT.toString())),
+                request);
         assertThat(lowerPlan.getProperties())
                 .containsEntry("code", "plan_change_not_allowed")
                 .containsEntry("planId", "ultra")
                 .containsEntry("endsAt", ENDS_AT.toString());
+
+        ProblemDetail noRunning = handler.planRefused(
+                new PlanRefusedException(PlanRefusedException.Reason.NO_RUNNING_PLAN), request);
+        assertThat(noRunning.getProperties()).containsEntry("code", "no_running_plan");
 
         ProblemDetail openOrder = handler.openOrderExists(new OpenOrderExistsException(openOrderFixture()), request);
         assertThat(openOrder.getProperties())

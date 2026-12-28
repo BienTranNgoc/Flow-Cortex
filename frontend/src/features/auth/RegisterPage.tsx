@@ -6,9 +6,9 @@ import { Trans, useTranslation } from 'react-i18next';
 import { Navigate } from 'react-router-dom';
 import { oauthEnabled } from '../../app/featureFlags';
 import { OAuthButton } from '../../app/OAuthButton';
+import { AuthFormField } from './AuthFormField';
 import { AuthLink } from './AuthLink';
 import {
-  joinDescribedBy,
   notifyAuthValidationError,
   notifyServerFieldOrFallback,
   passwordChecklistLabels,
@@ -17,7 +17,6 @@ import { useAuthPose } from './authPose';
 import { ResendConfirmation } from './ConfirmEmailPage';
 import { nodiPeekState, type NodiPeekInput } from './nodiPeekState';
 import { googleAuthorizeUrl } from './oauth';
-import { PasswordRevealButton } from './PasswordRevealButton';
 import { registerSchema, type RegisterFormValues } from './registerSchema';
 import {
   failureMessage,
@@ -68,61 +67,25 @@ function Field({
   children,
 }: Readonly<FieldProps>) {
   const { t } = useTranslation();
-  const [shown, setShown] = useState(false);
-  const id = `register-${name}`;
   const error = errors[name];
   // Schema messages are locale keys; a server refusal arrives already worded and is shown as is.
   const message = error?.message && (error.type === 'server' ? error.message : t(error.message));
-  const field = register(name, { onChange: onEdited });
-  const isPassword = type === 'password';
   return (
-    <div className="auth-field">
-      <label htmlFor={id} className="auth-label">
-        {t(`auth.register.${name}Label`)}
-      </label>
-      <div
-        className="auth-control"
-        onFocus={onFocusWithinChange ? () => onFocusWithinChange(true) : undefined}
-        onBlur={
-          onFocusWithinChange
-            ? (event) => {
-                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-                  onFocusWithinChange(false);
-                }
-              }
-            : undefined
-        }
-      >
-        <input
-          id={id}
-          type={isPassword && shown ? 'text' : type}
-          className="auth-input"
-          autoComplete={autoComplete}
-          placeholder={t(`auth.register.${name}Placeholder`)}
-          aria-invalid={message ? 'true' : 'false'}
-          aria-describedby={joinDescribedBy(message ? `${id}-error` : undefined, describedById)}
-          {...field}
-          onFocus={() => onFocused(focusAs)}
-          onBlur={(event) => {
-            onFocused(null);
-            return field.onBlur(event);
-          }}
-        />
-        {isPassword && (
-          <PasswordRevealButton
-            shown={shown}
-            controlsId={id}
-            onToggle={() => setShown((prev) => !prev)}
-          />
-        )}
-      </div>
+    <AuthFormField
+      id={`register-${name}`}
+      label={t(`auth.register.${name}Label`)}
+      type={type}
+      autoComplete={autoComplete}
+      placeholder={t(`auth.register.${name}Placeholder`)}
+      errorMessage={message}
+      describedById={describedById}
+      field={register(name, { onChange: onEdited })}
+      onInputFocus={() => onFocused(focusAs)}
+      onInputBlur={() => onFocused(null)}
+      onFocusWithinChange={onFocusWithinChange}
+    >
       {children}
-      {message && (
-        <p id={`${id}-error`} role="alert" className="auth-error">
-          {message}
-        </p>
-      )}
-    </div>
+    </AuthFormField>
   );
 }
 

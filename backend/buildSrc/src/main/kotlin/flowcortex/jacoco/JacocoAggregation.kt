@@ -4,11 +4,29 @@ import java.io.File
 import java.nio.charset.StandardCharsets
 import org.gradle.api.GradleException
 import org.gradle.api.Project
+import org.gradle.api.file.Directory
 import org.gradle.api.file.RegularFile
 import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.api.tasks.testing.Test
 import org.gradle.testing.jacoco.tasks.JacocoReport
+
+private class AggregationState(var latestVerification: VerificationResult? = null)
+
+private class SnapshotRegistry(
+    val standaloneXmlByProject: MutableMap<String, Provider<RegularFile>> = linkedMapOf(),
+    val gateXmlByProject: MutableMap<String, Provider<RegularFile>> = linkedMapOf(),
+    val snapshotTasks: MutableList<TaskProvider<JacocoReport>> = mutableListOf(),
+)
+
+private class AggregationContext(
+    val root: Project,
+    val javaProjects: List<Project>,
+    val mergedMode: Boolean,
+    val requireFull: Boolean,
+    val reportDir: Provider<Directory>,
+    val state: AggregationState,
+)
 
 fun Project.configureJacocoAggregation() {
     val root = this
@@ -47,117 +65,136 @@ fun Project.configureJacocoAggregation() {
             throw GradleException("No Java subprojects with production sources found for JaCoCo aggregation.")
         }
 
+        val ctx = AggregationContext(root, javaProjects, mergedMode, requireFull, reportDir, AggregationState())
         val testTaskCollections = javaProjects.map { it.tasks.withType(Test::class.java) }
         val manifestTaskCollections = javaProjects.map { it.tasks.withType(WriteJacocoManifestTask::class.java) }
+        val mustRunAfterTasks = testTaskCollections + manifestTaskCollections
 
-        var latestVerification: VerificationResult? = null
+        configureVerifyManifestsTask(ctx, verifyManifests, mustRunAfterTasks)
 
-        verifyManifests.configure {
-            dependsOn(javaProjects.map { it.tasks.named("classes") })
-            mustRunAfter(testTaskCollections)
-            mustRunAfter(manifestTaskCollections)
-            doLast {
-                for (sub in javaProjects) {
-                    File(sub.layout.buildDirectory.asFile.get(), "reports/jacoco/aggregated-inputs").deleteRecursively()
-                }
-                val result = JacocoManifestVerifier.verifyAll(root, javaProjects, mergedMode)
-                latestVerification = result
-                if (result.verdict == CoverageVerdict.INVALID) {
-                    val markdown = writeSummaryFiles(reportDir.get().asFile, result, emptyList())
-                    logger.error(markdown)
-                    throw GradleException(
-                        "JaCoCo verification INVALID (${result.invalidReasons.size} issue(s)): " +
-                            result.invalidReasons.joinToString("; "),
-                    )
-                }
-            }
-        }
-
-        val standaloneXmlByProject = linkedMapOf<String, Provider<RegularFile>>()
-        val gateXmlByProject = linkedMapOf<String, Provider<RegularFile>>()
-        val snapshotTasks = mutableListOf<TaskProvider<JacocoReport>>()
-
-        val verifiedExecsFor: (Project) -> List<File> = { sub ->
-            latestVerification?.projectByPath(sub.path)?.standaloneExecFiles ?: emptyList()
-        }
-        val allVerifiedExecs: () -> List<File> = {
-            latestVerification?.allValidExecFiles ?: emptyList()
-        }
-
+        val snapshots = SnapshotRegistry()
         for (sub in javaProjects) {
-            val inputsDir = sub.layout.buildDirectory.dir("reports/jacoco/aggregated-inputs")
-            val standaloneXml = inputsDir.map { it.file("standalone.xml") }
-            standaloneXmlByProject[sub.path] = standaloneXml
-
-            snapshotTasks.add(
-                registerXmlSnapshotTask(
-                    sub = sub,
-                    name = "jacocoStandaloneSnapshotReport",
-                    taskDescription = "Generates no-test standalone XML coverage snapshot for ${sub.path}.",
-                    verifyManifests = verifyManifests,
-                    xmlFile = standaloneXml,
-                    execFiles = { verifiedExecsFor(sub) },
-                ),
-            )
-            if (FlowCortexJacoco.gateSourceLabel(sub, mergedMode) == FlowCortexJacoco.GATE_SOURCE_COMBINED_APP) {
-                val gateXml = inputsDir.map { it.file("gate.xml") }
-                gateXmlByProject[sub.path] = gateXml
-                snapshotTasks.add(
-                    registerXmlSnapshotTask(
-                        sub = sub,
-                        name = "jacocoGateSourceSnapshotReport",
-                        taskDescription = "Generates no-test gate-source (own + :boot:app) XML coverage snapshot for ${sub.path}.",
-                        verifyManifests = verifyManifests,
-                        xmlFile = gateXml,
-                        execFiles = {
-                            val verification = latestVerification
-                            val pv = verification?.projectByPath(sub.path)
-                            val appPv = verification?.projectByPath(":boot:app")
-                            if (pv != null && appPv != null && (!pv.hasOwnTests || pv.hasStandaloneExec) && appPv.hasStandaloneExec) {
-                                pv.standaloneExecFiles + appPv.standaloneExecFiles
-                            } else {
-                                emptyList()
-                            }
-                        },
-                    ),
-                )
-            } else {
-                gateXmlByProject[sub.path] = standaloneXml
-            }
+            registerProjectSnapshots(sub, verifyManifests, ctx, snapshots)
         }
 
-        aggregatedReport.configure {
-            dependsOn(javaProjects.map { it.tasks.named("classes") })
-            dependsOn(snapshotTasks)
-            mustRunAfter(testTaskCollections)
-            mustRunAfter(manifestTaskCollections)
-
-            sourceDirectories.setFrom(javaProjects.map { FlowCortexJacoco.mainSourceDirs(it) })
-            classDirectories.setFrom(javaProjects.map { FlowCortexJacoco.filteredMainClassTrees(it) })
-            executionData.setFrom(root.files(root.provider(allVerifiedExecs)))
-
-            doLast {
-                val verification = latestVerification ?: JacocoManifestVerifier.verifyAll(root, javaProjects, mergedMode)
-                val rows = JacocoSummaryRenderer.buildRows(
-                    verification = verification,
-                    standaloneXmlByProject = standaloneXmlByProject.mapValues { it.value.get().asFile },
-                    gateXmlByProject = gateXmlByProject.mapValues { it.value.get().asFile },
-                )
-                val markdown = writeSummaryFiles(reportDir.get().asFile, verification, rows)
-                logger.lifecycle(markdown)
-
-                if (requireFull && verification.verdict != CoverageVerdict.FULL) {
-                    throw GradleException(
-                        "JaCoCo coverage status is ${verification.verdict}; FULL coverage data is required. " +
-                            "Gaps: ${verification.gaps.joinToString("; ")}",
-                    )
-                }
-            }
-        }
+        configureAggregatedReportTask(ctx, aggregatedReport, snapshots, mustRunAfterTasks)
 
         aggregatedTestReport.configure {
             dependsOn(testTaskCollections)
             dependsOn(manifestTaskCollections)
+        }
+    }
+}
+
+private fun configureVerifyManifestsTask(
+    ctx: AggregationContext,
+    verifyManifests: TaskProvider<*>,
+    mustRunAfterTasks: List<Any>,
+) {
+    verifyManifests.configure {
+        dependsOn(ctx.javaProjects.map { it.tasks.named("classes") })
+        mustRunAfter(mustRunAfterTasks)
+        doLast {
+            ctx.javaProjects.forEach { sub ->
+                File(sub.layout.buildDirectory.asFile.get(), "reports/jacoco/aggregated-inputs").deleteRecursively()
+            }
+            val result = JacocoManifestVerifier.verifyAll(ctx.root, ctx.javaProjects, ctx.mergedMode)
+            ctx.state.latestVerification = result
+            if (result.verdict == CoverageVerdict.INVALID) {
+                val markdown = writeSummaryFiles(ctx.reportDir.get().asFile, result, emptyList())
+                logger.error(markdown)
+                throw GradleException(
+                    "JaCoCo verification INVALID (${result.invalidReasons.size} issue(s)): " +
+                        result.invalidReasons.joinToString("; "),
+                )
+            }
+        }
+    }
+}
+
+private fun registerProjectSnapshots(
+    sub: Project,
+    verifyManifests: TaskProvider<*>,
+    ctx: AggregationContext,
+    snapshots: SnapshotRegistry,
+) {
+    val inputsDir = sub.layout.buildDirectory.dir("reports/jacoco/aggregated-inputs")
+    val standaloneXml = inputsDir.map { it.file("standalone.xml") }
+    snapshots.standaloneXmlByProject[sub.path] = standaloneXml
+    snapshots.snapshotTasks.add(
+        registerXmlSnapshotTask(
+            sub = sub,
+            name = "jacocoStandaloneSnapshotReport",
+            taskDescription = "Generates no-test standalone XML coverage snapshot for ${sub.path}.",
+            verifyManifests = verifyManifests,
+            xmlFile = standaloneXml,
+            execFiles = { ctx.state.latestVerification?.projectByPath(sub.path)?.standaloneExecFiles ?: emptyList() },
+        ),
+    )
+
+    if (FlowCortexJacoco.gateSourceLabel(sub, ctx.mergedMode) != FlowCortexJacoco.GATE_SOURCE_COMBINED_APP) {
+        snapshots.gateXmlByProject[sub.path] = standaloneXml
+        return
+    }
+
+    val gateXml = inputsDir.map { it.file("gate.xml") }
+    snapshots.gateXmlByProject[sub.path] = gateXml
+    snapshots.snapshotTasks.add(
+        registerXmlSnapshotTask(
+            sub = sub,
+            name = "jacocoGateSourceSnapshotReport",
+            taskDescription = "Generates no-test gate-source (own + :boot:app) XML coverage snapshot for ${sub.path}.",
+            verifyManifests = verifyManifests,
+            xmlFile = gateXml,
+            execFiles = { combinedAppExecFiles(sub, ctx.state) },
+        ),
+    )
+}
+
+private fun combinedAppExecFiles(sub: Project, state: AggregationState): List<File> {
+    val verification = state.latestVerification ?: return emptyList()
+    val pv = verification.projectByPath(sub.path) ?: return emptyList()
+    val appPv = verification.projectByPath(FlowCortexJacoco.BOOT_APP_PATH) ?: return emptyList()
+    val ownReady = !pv.hasOwnTests || pv.hasStandaloneExec
+    return if (ownReady && appPv.hasStandaloneExec) {
+        pv.standaloneExecFiles + appPv.standaloneExecFiles
+    } else {
+        emptyList()
+    }
+}
+
+private fun configureAggregatedReportTask(
+    ctx: AggregationContext,
+    aggregatedReport: TaskProvider<JacocoReport>,
+    snapshots: SnapshotRegistry,
+    mustRunAfterTasks: List<Any>,
+) {
+    aggregatedReport.configure {
+        dependsOn(ctx.javaProjects.map { it.tasks.named("classes") })
+        dependsOn(snapshots.snapshotTasks)
+        mustRunAfter(mustRunAfterTasks)
+
+        sourceDirectories.setFrom(ctx.javaProjects.map { FlowCortexJacoco.mainSourceDirs(it) })
+        classDirectories.setFrom(ctx.javaProjects.map { FlowCortexJacoco.filteredMainClassTrees(it) })
+        executionData.setFrom(ctx.root.files(ctx.root.provider { ctx.state.latestVerification?.allValidExecFiles ?: emptyList() }))
+
+        doLast {
+            val verification = ctx.state.latestVerification
+                ?: JacocoManifestVerifier.verifyAll(ctx.root, ctx.javaProjects, ctx.mergedMode)
+            val rows = JacocoSummaryRenderer.buildRows(
+                verification = verification,
+                standaloneXmlByProject = snapshots.standaloneXmlByProject.mapValues { it.value.get().asFile },
+                gateXmlByProject = snapshots.gateXmlByProject.mapValues { it.value.get().asFile },
+            )
+            val markdown = writeSummaryFiles(ctx.reportDir.get().asFile, verification, rows)
+            logger.lifecycle(markdown)
+
+            if (ctx.requireFull && verification.verdict != CoverageVerdict.FULL) {
+                throw GradleException(
+                    "JaCoCo coverage status is ${verification.verdict}; FULL coverage data is required. " +
+                        "Gaps: ${verification.gaps.joinToString("; ")}",
+                )
+            }
         }
     }
 }

@@ -50,9 +50,8 @@ object JacocoSummaryRenderer {
         if (!xmlFile.isFile || xmlFile.length() == 0L) return null
         val factory = DocumentBuilderFactory.newInstance().apply {
             setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
-            setFeature("http://xml.org/sax/features/external-general-entities", false)
-            setFeature("http://xml.org/sax/features/external-parameter-entities", false)
-            setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
+            setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "")
+            setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "")
             isXIncludeAware = false
             isExpandEntityReferences = false
         }
@@ -96,7 +95,7 @@ object JacocoSummaryRenderer {
             }
 
             val appIncomplete = pv.gateSource == FlowCortexJacoco.GATE_SOURCE_COMBINED_APP &&
-                verification.projectByPath(":boot:app")?.let { it.gaps.isNotEmpty() || it.hasFilteredEntry } == true
+                verification.projectByPath(FlowCortexJacoco.BOOT_APP_PATH)?.let { it.gaps.isNotEmpty() || it.hasFilteredEntry } == true
 
             val status = when {
                 pv.invalidReasons.isNotEmpty() -> "INVALID"
@@ -179,7 +178,7 @@ object JacocoSummaryRenderer {
 
     private fun hasGateEvidence(pv: ProjectVerification, verification: VerificationResult): Boolean {
         if (pv.gateSource == FlowCortexJacoco.GATE_SOURCE_COMBINED_APP) {
-            val appVerification = verification.projects.firstOrNull { it.projectPath == ":boot:app" }
+            val appVerification = verification.projects.firstOrNull { it.projectPath == FlowCortexJacoco.BOOT_APP_PATH }
             val ownSatisfied = !pv.hasOwnTests || pv.hasStandaloneExec
             return ownSatisfied && (appVerification?.hasStandaloneExec == true)
         }

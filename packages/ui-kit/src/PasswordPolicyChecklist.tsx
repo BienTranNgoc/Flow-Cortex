@@ -80,44 +80,7 @@ function stateAnnouncement(state: CriterionState, labels: PasswordPolicyChecklis
 }
 
 function CriterionIcon({ state }: Readonly<{ state: CriterionState }>) {
-  if (state === 'met') {
-    return (
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 16 16"
-        width="12"
-        height="12"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-        className="shrink-0"
-      >
-        <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
-      </svg>
-    );
-  }
-  if (state === 'invalid') {
-    return (
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 16 16"
-        width="12"
-        height="12"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-        className="shrink-0"
-      >
-        <path d="M4.5 4.5 11.5 11.5M11.5 4.5 4.5 11.5" />
-      </svg>
-    );
-  }
+  const isIdle = state === 'idle';
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -126,11 +89,15 @@ function CriterionIcon({ state }: Readonly<{ state: CriterionState }>) {
       height="12"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.6"
+      strokeWidth={isIdle ? '1.6' : '2.2'}
+      strokeLinecap={isIdle ? undefined : 'round'}
+      strokeLinejoin={isIdle ? undefined : 'round'}
       aria-hidden="true"
       className="shrink-0"
     >
-      <circle cx="8" cy="8" r="4" />
+      {state === 'met' && <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />}
+      {state === 'invalid' && <path d="M4.5 4.5 11.5 11.5M11.5 4.5 4.5 11.5" />}
+      {isIdle && <circle cx="8" cy="8" r="4" />}
     </svg>
   );
 }

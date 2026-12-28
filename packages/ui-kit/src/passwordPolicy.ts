@@ -3,7 +3,7 @@ export const PASSWORD_MAX_UTF8_BYTES = 72;
 
 const HAS_UPPERCASE = /[A-Z]/;
 const HAS_LOWERCASE = /[a-z]/;
-const HAS_DIGIT = /[0-9]/;
+const HAS_DIGIT = /\d/;
 const HAS_SPECIAL = /[\p{P}\p{S}]/u;
 
 const utf8Encoder = new TextEncoder();

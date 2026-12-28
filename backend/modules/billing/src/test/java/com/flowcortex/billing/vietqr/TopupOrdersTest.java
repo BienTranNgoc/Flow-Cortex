@@ -22,6 +22,7 @@ import com.flowcortex.billing.ledger.ProviderAnswerApplier;
 import com.flowcortex.billing.plan.PlanPeriodRepository;
 import com.flowcortex.billing.plan.PlanPeriodRepository.Period;
 import com.flowcortex.billing.plan.PlanPeriodRepository.PlanOrderFacts;
+import com.flowcortex.billing.plan.RenewalWindow;
 import com.flowcortex.billing.provider.PaymentProviders;
 import com.flowcortex.billing.vietqr.VietqrOrderRepository.DecidedNotice;
 import com.flowcortex.shared.web.ConflictException;
@@ -76,8 +77,12 @@ class TopupOrdersTest {
     }
 
     private static Period period(String tierId, int position, Instant endsAt) {
+        return period(tierId, position, NOW.minus(Duration.ofDays(5)), endsAt, false);
+    }
+
+    private static Period period(String tierId, int position, Instant startedAt, Instant endsAt, boolean boughtAhead) {
         return new Period(UUID.randomUUID(), tierId, tierId, tierId, position, UUID.randomUUID(),
-                NOW.minus(Duration.ofDays(5)), endsAt);
+                startedAt, endsAt, boughtAhead);
     }
 
     private static PlanRow planRow(String id, String name, long priceVnd, long credits, SaleRow sale) {
@@ -189,42 +194,101 @@ class TopupOrdersTest {
         PlanRow pro = planRow("pro", "Pro", 799_000L, 500L, sale);
         when(catalogue.readPlans()).thenReturn(List.of(free, starter, pro));
 
-        assertThatThrownBy(() -> sut.openPlan(member, "unknown", null))
+        assertThatThrownBy(() -> sut.openPlan(member, "unknown", false, null))
                 .isInstanceOfSatisfying(NotFoundException.class, e -> assertThat(e.getCode()).isEqualTo("plan_not_found"));
-        assertThatThrownBy(() -> sut.openPlan(member, "free", null))
+        assertThatThrownBy(() -> sut.openPlan(member, "free", false, null))
                 .isInstanceOfSatisfying(NotFoundException.class, e -> assertThat(e.getCode()).isEqualTo("plan_not_found"));
 
         Instant endsAt = NOW.plus(Duration.ofDays(25));
-        when(periods.running(member, NOW)).thenReturn(Optional.of(period("pro", 3, endsAt)));
+        when(periods.unended(member, NOW)).thenReturn(List.of(period("pro", 3, endsAt)));
         when(periods.position("starter")).thenReturn(2);
 
-        assertThatThrownBy(() -> sut.openPlan(member, "pro", null))
+        assertThatThrownBy(() -> sut.openPlan(member, "pro", false, null))
                 .isInstanceOfSatisfying(PlanRefusedException.class, e -> {
-                    assertThat(e.samePlan()).isTrue();
-                    assertThat(e.planId()).isEqualTo("pro");
-                    assertThat(e.endsAt()).isEqualTo(endsAt);
+                    assertThat(e.reason()).isEqualTo(PlanRefusedException.Reason.ALREADY_ACTIVE);
+                    assertThat(e.properties())
+                            .containsEntry("planId", "pro")
+                            .containsEntry("endsAt", endsAt.toString())
+                            .containsEntry("renewalOpensAt", RenewalWindow.opensAt(endsAt).toString());
                 });
-        assertThatThrownBy(() -> sut.openPlan(member, "starter", null))
+        assertThatThrownBy(() -> sut.openPlan(member, "starter", false, null))
                 .isInstanceOfSatisfying(PlanRefusedException.class, e -> {
-                    assertThat(e.samePlan()).isFalse();
-                    assertThat(e.planId()).isEqualTo("pro");
+                    assertThat(e.reason()).isEqualTo(PlanRefusedException.Reason.CHANGE_NOT_ALLOWED);
+                    assertThat(e.properties())
+                            .containsEntry("planId", "pro")
+                            .containsEntry("endsAt", endsAt.toString());
                 });
 
-        when(periods.running(member, NOW)).thenReturn(Optional.of(period("starter", 2, endsAt)));
+        Period waiting = period("ultra", 4, endsAt, endsAt.plus(Duration.ofDays(30)), true);
+        when(periods.unended(member, NOW)).thenReturn(List.of(period("starter", 2, endsAt), waiting));
         when(periods.position("pro")).thenReturn(3);
+        assertThatThrownBy(() -> sut.openPlan(member, "pro", false, null))
+                .isInstanceOfSatisfying(PlanRefusedException.class, e -> {
+                    assertThat(e.reason()).isEqualTo(PlanRefusedException.Reason.NEXT_PLAN_WAITING);
+                    assertThat(e.properties())
+                            .containsEntry("planId", "ultra")
+                            .containsEntry("startsAt", endsAt.toString());
+                });
+
+        when(periods.unended(member, NOW)).thenReturn(List.of(period("starter", 2, endsAt)));
         UUID createdId = UUID.randomUUID();
         VietqrOrder created = planOrder(createdId, "pro", "pending", NOW.plus(LIFETIME), null);
         when(orders.findPending(member)).thenReturn(Optional.empty());
         when(ledger.open(any())).thenReturn(new OpenedPayment(createdId, "ord-p", "req-p"));
         when(orders.find(member, createdId)).thenReturn(Optional.of(created));
 
-        assertThat(sut.openPlan(member, "pro", null)).isEqualTo(created);
+        assertThat(sut.openPlan(member, "pro", false, null)).isEqualTo(created);
 
         ArgumentCaptor<OpenPayment> opened = ArgumentCaptor.forClass(OpenPayment.class);
         verify(ledger).open(opened.capture());
         assertThat(opened.getValue().kind()).isEqualTo(VietqrOrder.PLAN_KIND);
         assertThat(opened.getValue().itemRef()).isEqualTo("pro:monthly");
         assertThat(opened.getValue().amountVnd()).isEqualTo(449_000L);
+    }
+
+    @Test
+    void openPlanForNextPeriodChecksRunningWaitingAndRenewalWindow() {
+        TopupOrders sut = enabledService();
+        PlanRow pro = planRow("pro", "Pro", 799_000L, 500L, null);
+        when(catalogue.readPlans()).thenReturn(List.of(pro));
+
+        when(periods.unended(member, NOW)).thenReturn(List.of());
+        assertThatThrownBy(() -> sut.openPlan(member, "pro", true, null))
+                .isInstanceOfSatisfying(PlanRefusedException.class,
+                        e -> assertThat(e.reason()).isEqualTo(PlanRefusedException.Reason.NO_RUNNING_PLAN));
+
+        Instant farEnd = NOW.plus(Duration.ofDays(25));
+        Period waiting = period("pro", 3, farEnd, farEnd.plus(Duration.ofDays(30)), true);
+        when(periods.unended(member, NOW)).thenReturn(List.of(period("pro", 3, farEnd), waiting));
+        assertThatThrownBy(() -> sut.openPlan(member, "pro", true, null))
+                .isInstanceOfSatisfying(PlanRefusedException.class,
+                        e -> assertThat(e.reason()).isEqualTo(PlanRefusedException.Reason.NEXT_PLAN_WAITING));
+
+        when(periods.unended(member, NOW)).thenReturn(List.of(period("pro", 3, farEnd)));
+        assertThatThrownBy(() -> sut.openPlan(member, "pro", true, null))
+                .isInstanceOfSatisfying(PlanRefusedException.class, e -> {
+                    assertThat(e.reason()).isEqualTo(PlanRefusedException.Reason.RENEWAL_NOT_OPEN);
+                    assertThat(e.properties())
+                            .containsEntry("opensAt", RenewalWindow.opensAt(farEnd).toString())
+                            .containsEntry("endsAt", farEnd.toString());
+                });
+
+        Instant nearEnd = NOW.plus(Duration.ofDays(2));
+        UUID createdId = UUID.randomUUID();
+        VietqrOrder created = new VietqrOrder(createdId, VietqrOrder.PLAN_KIND, "pro" + VietqrOrder.NEXT_PLAN_SUFFIX,
+                "Gói Pro (1 tháng, kỳ tiếp theo)", 799_000L, 500L, "pending", "ord-n", "req-n",
+                "FCZYXWVTSR98", NOW.plus(LIFETIME), null, null, null);
+        when(periods.unended(member, NOW)).thenReturn(List.of(period("pro", 3, nearEnd)));
+        when(orders.findPending(member)).thenReturn(Optional.empty());
+        when(ledger.open(any())).thenReturn(new OpenedPayment(createdId, "ord-n", "req-n"));
+        when(orders.find(member, createdId)).thenReturn(Optional.of(created));
+
+        assertThat(sut.openPlan(member, "pro", true, null)).isEqualTo(created);
+
+        ArgumentCaptor<OpenPayment> opened = ArgumentCaptor.forClass(OpenPayment.class);
+        verify(ledger).open(opened.capture());
+        assertThat(opened.getValue().itemRef()).isEqualTo("pro:monthly-next");
+        assertThat(opened.getValue().amountVnd()).isEqualTo(799_000L);
     }
 
     @Test
@@ -255,15 +319,21 @@ class TopupOrdersTest {
         VietqrOrder paidPlan = planOrder(planOrderId, "pro", "succeeded", NOW.plus(LIFETIME), NOW.minusSeconds(10));
         when(orders.hasNotice(planOrderId)).thenReturn(true);
         Instant activeEnd = NOW.plus(Duration.ofDays(30));
+        Instant scheduledStart = NOW.plus(Duration.ofDays(5));
+        Instant scheduledEnd = NOW.plus(Duration.ofDays(35));
         when(periods.orderPlan(planOrderId, "pro"))
-                .thenReturn(new PlanOrderFacts("Pro", "Pro EN", activeEnd, false))
-                .thenReturn(new PlanOrderFacts("Pro", "Pro EN", null, true))
-                .thenReturn(new PlanOrderFacts("Pro", "Pro EN", null, false));
+                .thenReturn(new PlanOrderFacts("Pro", "Pro EN", null, activeEnd, false))
+                .thenReturn(new PlanOrderFacts("Pro", "Pro EN", scheduledStart, scheduledEnd, false))
+                .thenReturn(new PlanOrderFacts("Pro", "Pro EN", null, null, true))
+                .thenReturn(new PlanOrderFacts("Pro", "Pro EN", null, null, false));
 
         TopupOrderResponse activeView = sut.view(paidPlan, "Test Bank");
         assertThat(activeView.mismatch()).isNull();
         assertThat(activeView.packageId()).isNull();
-        assertThat(activeView.plan()).isEqualTo(new TopupOrderResponse.OrderPlan("pro", "Pro", "Pro EN", "active", activeEnd));
+        assertThat(activeView.plan()).isEqualTo(
+                new TopupOrderResponse.OrderPlan("pro", "Pro", "Pro EN", "active", activeEnd, null));
+        assertThat(sut.view(paidPlan, "Test Bank").plan()).isEqualTo(
+                new TopupOrderResponse.OrderPlan("pro", "Pro", "Pro EN", "scheduled", scheduledEnd, scheduledStart));
         assertThat(sut.view(paidPlan, "Test Bank").plan().outcome()).isEqualTo("held");
         assertThat(sut.view(paidPlan, "Test Bank").plan().outcome()).isEqualTo("waiting");
     }
