@@ -12,6 +12,7 @@ import com.flowcortex.shared.web.ConflictException;
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.workflow.api.SystemRuns;
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -123,17 +124,58 @@ public class FilmActions {
             runs.requireClipRegion();
         }
         long total = FilmSituation.spent(content, shoot) + price;
-        Item failed = Stream.of(FilmSituation.storyboardItems(content), FilmSituation.shootItems(content))
+        List<UUID> failed = Stream.of(FilmSituation.storyboardItems(content), FilmSituation.shootItems(content))
                 .flatMap(List::stream)
                 .filter(item -> FilmSituation.state(content, item) == FilmSituation.ItemState.FAILED)
-                .findFirst().orElse(null);
-        if (failed == null) {
+                .map(item -> FilmSituation.newest(content, item).orElseThrow().id())
+                .toList();
+        if (failed.isEmpty()) {
             store.agree(filmId, shoot, total, clock.instant());
         } else {
-            FilmTake last = FilmSituation.newest(content, failed).orElseThrow();
-            store.retake(filmId, shoot, total, last, clock.instant());
+            store.askAgain(filmId, shoot, total, failed, clock.instant());
         }
         runner.advance(filmId);
+    }
+
+    /**
+     * Shoots failed scenes again while others go on: offered, price, balance, clip region, then the wish. The agreed
+     * total stays, as the failed tries were given back. A scene a first press already took adds nothing.
+     */
+    public void reshoot(UUID ownerId, UUID filmId, List<UUID> sceneIds, Long agreedCredits) {
+        Film.Content content = films.get(ownerId, filmId);
+        if (content.film().shootStartedAt() == null || sceneIds == null || sceneIds.isEmpty()) {
+            throw notOffered();
+        }
+        Long shootPrice = views.situation(content, true).shootPrice();
+        List<UUID> failed = new ArrayList<>();
+        for (UUID sceneId : sceneIds.stream().distinct().toList()) {
+            if (content.scenes().stream().noneMatch(scene -> scene.id().equals(sceneId))) {
+                throw notOffered();
+            }
+            Item clip = new Item(FilmTake.Kind.CLIP, sceneId);
+            if (FilmSituation.reshootable(content, sceneId, shootPrice)) {
+                failed.add(FilmSituation.newest(content, clip).orElseThrow().id());
+            } else if (!alreadyTaken(content, clip)) {
+                throw notOffered();
+            }
+        }
+        if (failed.isEmpty()) {
+            return;
+        }
+        Long one = views.clipPrice(content.film());
+        requireBalance(ownerId, agreed(one == null ? null : one * failed.size(), agreedCredits));
+        runs.requireClipRegion();
+        store.askAgain(filmId, true, null, failed, clock.instant());
+        runner.advance(filmId);
+    }
+
+    /** Waiting, under way, or made by a later try; a scene made at its first try was never offered. */
+    private static boolean alreadyTaken(Film.Content content, Item clip) {
+        return switch (FilmSituation.state(content, clip)) {
+            case PENDING, RUNNING -> true;
+            case DONE -> FilmSituation.newest(content, clip).orElseThrow().tryNumber() > 1;
+            case FAILED -> false;
+        };
     }
 
     private static long agreed(Long price, Long agreedCredits) {

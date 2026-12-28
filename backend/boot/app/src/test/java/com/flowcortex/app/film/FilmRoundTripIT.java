@@ -18,11 +18,13 @@ import com.flowcortex.llm.api.image.ImageGeneration;
 import com.flowcortex.llm.api.image.ImageOutcome;
 import com.flowcortex.llm.api.image.ImageRequest;
 import com.flowcortex.user.api.UserView;
+import com.flowcortex.workflow.application.StepClosingTestConfig;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -32,7 +34,6 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
 import javax.imageio.ImageIO;
@@ -47,6 +48,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
@@ -65,9 +67,11 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = {
         "flowcortex.film.enabled=true",
         "flowcortex.credits.enabled=true",
+        "flowcortex.film.clips-at-once=6",
         "flowcortex.llm.gemini.api-key=",
         "flowcortex.workflow.reaper-interval-ms=3600000"})
 @AutoConfigureTestRestTemplate
+@Import(StepClosingTestConfig.class)
 class FilmRoundTripIT extends AbstractWorkflowHttpIT {
 
     private static final Duration WAIT = Duration.ofSeconds(90);
@@ -117,13 +121,15 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
 
     private final List<JsonNode> received = new ArrayList<>();
     private boolean failNextClip;
-    private UUID emptyAtNextClip;
     private boolean holdClips;
     private final List<JsonNode> held = new ArrayList<>();
     private Object properties;
 
     @Autowired
     private FilmStore store;
+
+    @Autowired
+    private StepClosingTestConfig.StepCloser stepCloser;
 
     /** A real 16:9 picture: the server reads it to see that a clip can open on it. */
     private static byte[] picture() {
@@ -194,15 +200,18 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         }
         JsonNode stopped = work(token, id, film -> offers(film, "RESUME"));
         assertThat(stopped.path("status").asString()).isEqualTo("STORYBOARD");
-        assertThat(stopped.path("scenes").get(0).path("clip").path("state").asString()).isEqualTo("FAILED");
-        assertThat(runsLike(owner, "film:%:CLIP:%")).isEqualTo(1);
+        // The failed clip stops no other: the three beside it are made.
+        assertThat(stopped.path("progress").path("clipsDone").asInt()).isEqualTo(3);
+        assertThat(stopped.path("scenes")).extracting(scene -> scene.path("clip").path("state").asString())
+                .containsOnlyOnce("FAILED");
+        assertThat(runsLike(owner, "film:%:CLIP:%")).isEqualTo(4);
 
         // Switched off, the routes refuse and the work already agreed to is still finished.
         long left = stopped.path("shootCredits").asLong();
         assertThat(post("/api/v1/films/" + id + "/resume", token, Map.of("credits", left), String.class)
                 .getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
         ReflectionTestUtils.setField(films, "properties", new FilmProperties(false, "nano-banana-2-lite",
-                "vertical_ad_clip_v2", "720p", "vi_voice_v1", List.of(), 3, 2, 20));
+                "vertical_ad_clip_v2", "720p", "vi_voice_v1", List.of(), 3, 4, 2, 20));
         assertThat(get("/api/v1/films/" + id, token, String.class).getStatusCode())
                 .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
         assertThat(post("/api/v1/films", token, Map.of("requestKey", "off", "story", "s"), String.class)
@@ -289,29 +298,82 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         assertThat(ledger(owner)).isEqualTo(done.path("spentCredits").asLong());
     }
 
+    /** The script with three more scenes: one more clip than a film makes at once. */
+    private static String sevenScenes() {
+        String scene = ",{\"place\":\"yard\",\"seconds\":4,\"time\":\"night\",\"summary\":\"Thêm\","
+                + "\"picture\":\"A frame\",\"motion\":\"Slowly\",\"cast\":[\"girl\"],\"lines\":[]}";
+        String script = SCRIPT.strip();
+        return script.substring(0, script.length() - 2) + scene.repeat(3) + "]}";
+    }
+
     @Test
-    void aStoredStartGoesOnWithoutAnotherPressAlsoWhenARunsNumberWasLost() throws Exception {
+    void aRestartInTheMiddleOfSixClipsLosesNoneAndPaysNoneTwice() throws Exception {
+        when(llm.generateJson(any(com.flowcortex.llm.api.LlmSlotRequest.class)))
+                .thenReturn(new LlmJsonResult.Answered(sevenScenes(), "fake", 1, 1));
         UserView owner = fundedMember("film-killed", 100_000);
         String token = loginAs(owner);
         String id = create(token, Map.of("requestKey", "k", "story", "Bà làm đèn cho Na.",
                 "ceilingCredits", 100_000));
+        UUID filmId = UUID.fromString(id);
         long shoot = work(token, id, film -> offers(film, "SHOOT")).path("shootCredits").asLong();
+        String clips = "SELECT count(*) FROM film_take t JOIN film f ON f.id = t.film_id "
+                + "WHERE f.owner_id = ? AND t.item_kind = 'clip' AND t.run_id IS NOT NULL AND t.status = ";
 
         // The server stops right after the start is stored: only the sweep is left to carry it out.
         holdClips = true;
-        assertThat(store.markShootStarted(owner.id(), UUID.fromString(id), shoot, Instant.now())).isTrue();
-        workUntil(() -> !held.isEmpty() && count("SELECT count(*) FROM film_take t JOIN film f ON f.id = t.film_id "
-                + "WHERE f.owner_id = ? AND t.item_kind = 'clip' AND t.status = 'running' AND t.run_id IS NOT NULL",
-                owner.id()) == 1);
-        // And again between a run's start and the write of its number.
-        assertThat(jdbc.update("UPDATE film_take SET run_id = NULL, status = 'starting' WHERE film_id = ? "
-                + "AND item_kind = 'clip' AND status = 'running'", UUID.fromString(id))).isEqualTo(1);
+        assertThat(store.markShootStarted(owner.id(), filmId, shoot, Instant.now())).isTrue();
+        workUntil(() -> held.size() == 6 && count(clips + "'running'", owner.id()) == 6);
         holdClips = false;
-        answer(held.getFirst());
+        answer(held.removeFirst());
+        answer(held.removeFirst());
+        holdClips = true;
+        workUntil(() -> held.size() == 5 && count(clips + "'succeeded'", owner.id()) == 2);
+
+        // It stops again between a run's start and the write of its number, and one clip is given up as silent.
+        JsonNode lost = held.removeFirst();
+        JsonNode silent = held.removeFirst();
+        assertThat(jdbc.update("UPDATE film_take SET run_id = NULL, status = 'starting' WHERE film_id = ? "
+                + "AND run_id = ?", filmId, UUID.fromString(lost.path("runId").asString()))).isEqualTo(1);
+        // Its worker took the job and was never heard again: the engine's own pass closes the step and refunds it.
+        String silentStep = silent.path("jobId").asString();
+        Instant now = Instant.now();
+        assertThat(jdbc.update("UPDATE run_step SET picked_up_at = ?, lease_until = ?, run_deadline = ? "
+                + "WHERE id = ?", Timestamp.from(now.minusSeconds(200)), Timestamp.from(now.minusSeconds(1)),
+                Timestamp.from(now.plusSeconds(600)), UUID.fromString(silentStep))).isEqualTo(1);
+        stepCloser.reap();
+        assertThat(jdbc.queryForObject("SELECT error_code FROM run_step WHERE id = ?", String.class,
+                UUID.fromString(silentStep))).isEqualTo("lease_expired");
+        holdClips = false;
+        answer(lost);
+        for (JsonNode job : held) {
+            answer(job);
+        }
+        JsonNode stopped = work(token, id, film -> offers(film, "RESUME"));
+
+        assertThat(stopped.path("progress").path("clipsDone").asInt()).isEqualTo(6);
+        List<JsonNode> offered = new ArrayList<>();
+        stopped.path("scenes").forEach(scene -> {
+            if (scene.path("clip").path("retryCredits").isNumber()) {
+                offered.add(scene);
+            }
+        });
+        assertThat(offered).singleElement()
+                .satisfies(scene -> assertThat(scene.path("clip").path("state").asString()).isEqualTo("FAILED"));
+        assertThat(runsLike(owner, "film:%:CLIP:%")).isEqualTo(7);
+        assertThat(ledger(owner)).isEqualTo(stopped.path("spentCredits").asLong());
+        assertThat(count("SELECT count(*) FROM film_take t JOIN film f ON f.id = t.film_id WHERE f.owner_id = ? "
+                + "AND t.status IN ('starting', 'running')", owner.id())).isZero();
+
+        Map<String, Object> reshoot = Map.of("sceneIds", List.of(offered.getFirst().path("id").asString()),
+                "credits", offered.getFirst().path("clip").path("retryCredits").asLong());
+        assertThat(post("/api/v1/films/" + id + "/scenes/reshoot", token, reshoot, String.class).getStatusCode())
+                .isEqualTo(HttpStatus.ACCEPTED);
         JsonNode done = work(token, id, film -> "DONE".equals(film.path("status").asString()));
 
-        assertThat(runsLike(owner, "film:%:CLIP:%")).isEqualTo(SECONDS.size());
+        assertThat(runsLike(owner, "film:%:CLIP:%")).isEqualTo(8);
         assertThat(ledger(owner)).isEqualTo(done.path("spentCredits").asLong());
+        assertThat(jdbc.queryForObject("SELECT shoot_agreed_credits FROM film WHERE id = ?", Long.class, filmId))
+                .isEqualTo(shoot);
     }
 
     @Test
@@ -320,16 +382,22 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         String token = loginAs(owner);
         String id = create(token, Map.of("requestKey", "k", "story", "Bà làm đèn cho Na.",
                 "ceilingCredits", 100_000));
-        long shoot = work(token, id, film -> offers(film, "SHOOT")).path("shootCredits").asLong();
+        JsonNode storyboard = work(token, id, film -> offers(film, "SHOOT"));
+        long shoot = storyboard.path("shootCredits").asLong();
+        long clip = storyboard.path("shootClipCredits").asLong() / SECONDS.size();
 
-        emptyAtNextClip = owner.id();
-        assertThat(post("/api/v1/films/" + id + "/shoot", token, Map.of("credits", shoot), String.class)
-                .getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+        // The shoot is accepted and, before its clips start, all but two clips' worth is spent elsewhere. Stored as
+        // the press stores it, so that no start runs ahead of the change of the wallet.
+        jdbc.update("UPDATE credit_wallet SET balance = ? WHERE user_id = ?", 2 * clip, owner.id());
+        assertThat(store.markShootStarted(owner.id(), UUID.fromString(id), shoot, Instant.now())).isTrue();
         JsonNode stopped = work(token, id, film -> offers(film, "RESUME"));
 
         assertThat(stopped.path("status").asString()).isEqualTo("STORYBOARD");
         assertThat(stopped.path("failureCode").asString()).isEqualTo("insufficient_credits");
-        assertThat(stopped.path("progress").path("clipsDone").asInt()).isEqualTo(1);
+        assertThat(stopped.path("progress").path("clipsDone").asInt()).isEqualTo(2);
+        assertThat(ledger(owner)).isEqualTo(stopped.path("spentCredits").asLong());
+        assertThat(jdbc.queryForObject("SELECT balance FROM credit_wallet WHERE user_id = ?", Long.class,
+                owner.id())).isZero();
 
         jdbc.update("UPDATE credit_wallet SET balance = 100000 WHERE user_id = ?", owner.id());
         assertThat(post("/api/v1/films/" + id + "/resume", token,
@@ -348,11 +416,10 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
     void aScenePictureNoClipCanOpenOnIsNotPaidFor() throws Exception {
         UserView owner = fundedMember("film-unfit", 100_000);
         String token = loginAs(owner);
-        AtomicBoolean upright = new AtomicBoolean(true);
         when(images.generate(anyString(), any())).thenAnswer(call -> {
             ImageRequest asked = call.getArgument(1);
-            // Only a scene picture is drawn from reference pictures; the first one comes out upright.
-            boolean unfit = !asked.referenceImages().isEmpty() && upright.getAndSet(false);
+            // Only a scene picture is drawn from reference pictures; every one comes out upright, its repeat too.
+            boolean unfit = !asked.referenceImages().isEmpty();
             return new ImageOutcome.Generated(
                     List.of(new GeneratedImage(unfit ? ImageFixtures.png(36, 64) : picture(), "image/png")));
         });
@@ -368,7 +435,7 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
                 + "WHERE f.owner_id = ? AND t.failure_code = 'picture_unfit'", owner.id())).isZero();
         assertThat(count("SELECT count(*) FROM credit_ledger l JOIN film_take t ON t.run_id = l.run_id "
                 + "JOIN film f ON f.id = t.film_id WHERE f.owner_id = ? AND t.failure_code = 'picture_unfit' "
-                + "AND l.kind <> 'debit'", owner.id())).isEqualTo(1);
+                + "AND l.kind <> 'debit'", owner.id())).isEqualTo(2L * SECONDS.size());
     }
 
     private long ledger(UserView owner) {
@@ -436,11 +503,6 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
                 if (holdClips) {
                     held.add(job);
                     return;
-                }
-                // This clip is already charged; the next one finds nothing.
-                if (emptyAtNextClip != null) {
-                    jdbc.update("UPDATE credit_wallet SET balance = 0 WHERE user_id = ?", emptyAtNextClip);
-                    emptyAtNextClip = null;
                 }
                 if (failNextClip) {
                     failNextClip = false;

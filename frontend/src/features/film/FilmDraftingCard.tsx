@@ -38,6 +38,7 @@ export function FilmDraftingCard({ film }: Readonly<{ film: Film }>) {
           );
         })}
       </ol>
+      {film.waitingForTurn && <p>{t('film.progress.waiting')}</p>}
       <p className="film-muted">{t('film.drafting.notShot')}</p>
     </section>
   );

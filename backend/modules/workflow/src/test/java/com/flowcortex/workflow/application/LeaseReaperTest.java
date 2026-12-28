@@ -50,7 +50,7 @@ class LeaseReaperTest {
             new RunStepTransactions(runStepRepository, workflowRunRepository, mock(CreditAccounts.class),
                     mock(RunUpdates.class), mock(ApplicationEventPublisher.class), mock(ChildRuns.class)),
             new StepExecutorRegistry(mediaJobs, Clock.systemUTC()), advancer, meters,
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            Clock.fixed(NOW, ZoneOffset.UTC), NOW.minus(Duration.ofHours(1)));
 
     private final UUID runId = UUID.randomUUID();
     private final WorkflowRun run = new WorkflowRun(runId, UUID.randomUUID(), UUID.randomUUID(), "in", NOW);
@@ -151,7 +151,7 @@ class LeaseReaperTest {
                 new RunStepTransactions(runStepRepository, workflowRunRepository, mock(CreditAccounts.class),
                         mock(RunUpdates.class), mock(ApplicationEventPublisher.class), mock(ChildRuns.class)),
                 new StepExecutorRegistry(List.of(new IterateStepExecutor(runStepRepository))), advancer, meters,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                Clock.fixed(NOW, ZoneOffset.UTC), NOW.minus(Duration.ofHours(1)));
         RunStep step = new RunStep(UUID.randomUUID(), runId, (short) 1, "iterate");
         step.markRunning(NOW.minusSeconds(3600), NOW.plusSeconds(1000));
         step.recordPickup(NOW.minusSeconds(600), NOW.plusSeconds(60), NOW.minusSeconds(60), (short) 0);
@@ -169,6 +169,27 @@ class LeaseReaperTest {
         step.recordPickup(NOW.minusSeconds(400), NOW.minusSeconds(100), NOW.minusSeconds(10), (short) 0);
         givenReapable(List.of(step), 1);
 
+        reaper.reap();
+
+        verify(runStepRepository).failIfRunning(eq(step.getId()), eq(runId), eq((short) 1), eq("lease_expired"),
+                any(), eq(NOW));
+    }
+
+    @Test
+    void noStepIsClosedWithinOneLeaseOfTheServersStartAndStalledRunsStillMove() {
+        RunStep step = claimed(NOW.plusSeconds(1000));
+        step.recordPickup(NOW.minusSeconds(400), NOW.minusSeconds(100), NOW.plusSeconds(100), (short) 0);
+        givenReapable(List.of(step), 1);
+        UUID stalled = UUID.randomUUID();
+        when(workflowRunRepository.findStalledRunIds(any(Pageable.class))).thenReturn(List.of(stalled));
+
+        reaper.startedAt(NOW.minusSeconds(10));
+        reaper.reap();
+
+        verify(runStepRepository, never()).failIfRunning(any(), any(), anyShort(), any(), any(), any());
+        verify(advancer).advance(stalled);
+
+        reaper.startedAt(NOW.minusSeconds(121));
         reaper.reap();
 
         verify(runStepRepository).failIfRunning(eq(step.getId()), eq(runId), eq((short) 1), eq("lease_expired"),
@@ -272,7 +293,7 @@ class LeaseReaperTest {
                 new RunStepTransactions(runStepRepository, workflowRunRepository, mock(CreditAccounts.class),
                         mock(RunUpdates.class), mock(ApplicationEventPublisher.class), mock(ChildRuns.class)),
                 new StepExecutorRegistry(mediaJobs, Clock.systemUTC()), advancer, meters,
-                Clock.fixed(NOW, ZoneOffset.UTC), true);
+                Clock.fixed(NOW, ZoneOffset.UTC), NOW.minus(Duration.ofHours(1)), true);
         givenReapable(List.of(), 1);
         UUID partialParallel = UUID.randomUUID();
         when(workflowRunRepository.findStalledRunIdsWithParallelClips(any(Pageable.class)))

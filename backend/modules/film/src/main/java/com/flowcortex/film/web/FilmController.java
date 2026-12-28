@@ -9,6 +9,7 @@ import com.flowcortex.film.application.FilmViews;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -29,6 +30,11 @@ class FilmController {
 
     /** The price the member saw on the button pressed. */
     record FilmAgreement(@Schema(requiredMode = RequiredMode.REQUIRED) Long credits) {
+    }
+
+    /** The failed scenes to shoot again and the price of their clips. */
+    record FilmReshoot(@Schema(requiredMode = RequiredMode.REQUIRED) List<UUID> sceneIds,
+            @Schema(requiredMode = RequiredMode.REQUIRED) Long credits) {
     }
 
     record FilmCreated(@Schema(requiredMode = RequiredMode.REQUIRED) UUID id) {
@@ -85,6 +91,14 @@ class FilmController {
     @Operation(operationId = "resumeFilm")
     FilmView resume(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @RequestBody FilmAgreement agreement) {
         actions.resume(owner(jwt), id, agreement.credits());
+        return view(owner(jwt), id);
+    }
+
+    @PostMapping("/{id}/scenes/reshoot")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @Operation(operationId = "reshootFilmScenes")
+    FilmView reshoot(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @RequestBody FilmReshoot reshoot) {
+        actions.reshoot(owner(jwt), id, reshoot.sceneIds(), reshoot.credits());
         return view(owner(jwt), id);
     }
 

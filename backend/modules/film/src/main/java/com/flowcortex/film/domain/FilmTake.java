@@ -10,9 +10,11 @@ import java.util.UUID;
  *                   and its finished cut
  * @param output     the stored file, only for a succeeded try
  * @param durationMs the file's length, for a sound or a video whose length is known
+ * @param again      a press asked for the next try of this failed one
  */
 public record FilmTake(UUID id, Kind kind, UUID itemId, int tryNumber, Status status, UUID runId, String failureCode,
-        String failureMessage, Output output, Integer durationMs, Long credits, Instant createdAt, Instant finishedAt) {
+        String failureMessage, Output output, Integer durationMs, Long credits, Instant createdAt, Instant finishedAt,
+        boolean again) {
 
     /** {@code TRACK} is the voice track and {@code CUT} the finished film joined under it. */
     public enum Kind {

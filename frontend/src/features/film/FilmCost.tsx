@@ -26,7 +26,11 @@ function ShootProgress({ film }: Readonly<{ film: Film }>) {
       </div>
       {running > 0 && <p>{t('film.progress.running', { count: running })}</p>}
       {failed > 0 && <p>{t('film.progress.failed', { count: failed })}</p>}
-      <p className="film-muted">{t('film.progress.close')}</p>
+      {film.waitingForTurn ? (
+        <p>{t('film.progress.waiting')}</p>
+      ) : (
+        <p className="film-muted">{t('film.progress.close')}</p>
+      )}
     </section>
   );
 }
@@ -36,6 +40,13 @@ export function FilmCost({ film }: Readonly<{ film: Film }>) {
   const { t } = useTranslation();
   const wallet = useBalance();
   if (film.status === 'SHOOTING') return <ShootProgress film={film} />;
+  if (film.waitingForTurn) {
+    return (
+      <section className="film-card film-cost">
+        <p>{t('film.progress.waiting')}</p>
+      </section>
+    );
+  }
   if (film.status === 'FINISHING') {
     return (
       <section className="film-card film-cost">

@@ -51,9 +51,11 @@ class FilmStoreIT extends AbstractPostgresBootTest {
 
     @AfterEach
     void releaseTheSweep() {
-        // Clips count against one limit across all films: none is left open for the next test.
+        // Clips and pictures count against limits across all films, and waiting films come before others: no open try
+        // and no wait is left for the next test.
         jdbc.update("UPDATE film_take SET status = 'failed', finished_at = now() "
-                + "WHERE item_kind = 'clip' AND status IN ('starting', 'running')");
+                + "WHERE status IN ('starting', 'running')");
+        jdbc.update("UPDATE film SET turn_since = NULL");
         jdbc.update("UPDATE scheduled_job SET next_run_at = now() WHERE name = 'film.drive'");
     }
 
@@ -140,12 +142,105 @@ class FilmStoreIT extends AbstractPostgresBootTest {
         int limit = openClips() + 1;
 
         List<Optional<UUID>> taken = atOnce(2,
-                i -> store.startClip(films.get(i).id(), items.get(i), 1, limit, NOW));
+                i -> takeClip(films.get(i), items.get(i), limit, NOW));
 
         assertThat(taken).filteredOn(Optional::isPresent).hasSize(1);
         int first = taken.get(0).isPresent() ? 0 : 1;
         store.failStart(taken.get(first).orElseThrow(), "start_lost", NOW);
-        assertThat(store.startClip(films.get(1 - first).id(), items.get(1 - first), 1, limit, NOW)).isPresent();
+        assertThat(takeClip(films.get(1 - first), items.get(1 - first), limit, NOW)).isPresent();
+    }
+
+    private Optional<UUID> takeClip(Film.New film, UUID item, int atOnce, Instant now) {
+        return store.takeTurn(film.id(), FilmTake.Kind.CLIP, item, 1, atOnce, now);
+    }
+
+    /** Two films that have clips to make; films of other tests of this class wait no more. */
+    private List<Film.New> shooting(int count) {
+        jdbc.update("UPDATE film SET turn_since = NULL");
+        return IntStream.range(0, count).mapToObj(i -> {
+            Film.New film = film(UUID.randomUUID(), "k");
+            store.insert(film);
+            written(film);
+            store.markShootStarted(film.ownerId(), film.id(), 1000, NOW);
+            return film;
+        }).toList();
+    }
+
+    @Test
+    void theFreedPlaceGoesToTheFilmThatWaitsAndTheOneThatHadItGoesToTheBack() {
+        List<Film.New> films = shooting(2);
+        Film.New a = films.get(0);
+        Film.New b = films.get(1);
+        int limit = openClips() + 1;
+        UUID held = takeClip(a, UUID.randomUUID(), limit, NOW).orElseThrow();
+        assertThat(takeClip(b, UUID.randomUUID(), limit, NOW)).isEmpty();
+        store.failStart(held, "start_lost", NOW);
+
+        assertThat(takeClip(a, UUID.randomUUID(), limit, NOW.plusSeconds(1))).isEmpty();
+        assertThat(takeClip(b, UUID.randomUUID(), limit, NOW.plusSeconds(2))).isPresent();
+        assertThat(takeClip(a, UUID.randomUUID(), limit, NOW.plusSeconds(3))).isEmpty();
+    }
+
+    @Test
+    void freePlacesAreKeptForTheFilmsThatWaitLonger() {
+        List<Film.New> films = shooting(3);
+        int full = openClips();
+        takeClip(films.get(1), UUID.randomUUID(), full, NOW);
+        takeClip(films.get(2), UUID.randomUUID(), full, NOW.plusSeconds(1));
+
+        assertThat(takeClip(films.get(0), UUID.randomUUID(), full + 2, NOW.plusSeconds(2))).isEmpty();
+        assertThat(takeClip(films.get(2), UUID.randomUUID(), full + 2, NOW.plusSeconds(3))).isPresent();
+    }
+
+    @Test
+    void aWaitingFilmThatDoesNotAskOrRestsHoldsNobodyUp() {
+        List<Film.New> films = shooting(3);
+        int full = openClips();
+        takeClip(films.get(0), UUID.randomUUID(), full, NOW);
+
+        assertThat(takeClip(films.get(1), UUID.randomUUID(), full + 1, NOW.plusSeconds(61))).isPresent();
+
+        takeClip(films.get(2), UUID.randomUUID(), openClips(), NOW.plusSeconds(62));
+        store.rest(films.get(2).id(), store.find(films.get(2).id()).orElseThrow().updatedAt());
+        assertThat(store.find(films.get(2).id()).orElseThrow().turnSince()).isNull();
+        assertThat(takeClip(films.get(0), UUID.randomUUID(), openClips() + 1, NOW.plusSeconds(63))).isPresent();
+    }
+
+    @Test
+    void aStartingTryOfThreeMinutesNoLongerHoldsAPlace() {
+        List<Film.New> films = shooting(2);
+        int full = openClips();
+        store.startTake(films.get(0).id(), FilmTake.Kind.CLIP, UUID.randomUUID(), 1,
+                NOW.minus(3, ChronoUnit.MINUTES)).orElseThrow();
+
+        assertThat(takeClip(films.get(1), UUID.randomUUID(), full + 1, NOW)).isPresent();
+    }
+
+    @Test
+    void picturesOfSheetsPlacesAndScenesShareOneLimitOfFour() throws Exception {
+        Film.New film = film(UUID.randomUUID(), "k");
+        store.insert(film);
+        jdbc.update("UPDATE film SET turn_since = NULL");
+        List<FilmTake.Kind> kinds = List.of(FilmTake.Kind.CHARACTER, FilmTake.Kind.PLACE, FilmTake.Kind.PICTURE);
+
+        List<Optional<UUID>> taken = atOnce(16,
+                i -> store.takeTurn(film.id(), kinds.get(i % 3), UUID.randomUUID(), 1, 4, NOW));
+
+        assertThat(taken).filteredOn(Optional::isPresent).hasSize(4);
+    }
+
+    @Test
+    void twoPressesAtOnceAskForOneNewTry() throws Exception {
+        Film.New film = film(UUID.randomUUID(), "k");
+        store.insert(film);
+        UUID take = store.startTake(film.id(), FilmTake.Kind.CLIP, UUID.randomUUID(), 1, NOW).orElseThrow();
+        store.failStart(take, "start_lost", NOW);
+
+        List<Integer> marked = atOnce(2, i -> store.askAgain(film.id(), true, null, List.of(take), NOW));
+
+        assertThat(marked).containsExactlyInAnyOrder(0, 1);
+        assertThat(store.content(store.find(film.id()).orElseThrow()).takes()).singleElement()
+                .satisfies(found -> assertThat(found.again()).isTrue());
     }
 
     private int openClips() {
@@ -162,7 +257,7 @@ class FilmStoreIT extends AbstractPostgresBootTest {
         store.startTake(stuck.id(), FilmTake.Kind.CLIP, UUID.randomUUID(), 1, NOW.minus(2, ChronoUnit.HOURS))
                 .orElseThrow();
 
-        assertThat(store.startClip(next.id(), UUID.randomUUID(), 1, openClips() + 1, NOW)).isPresent();
+        assertThat(takeClip(next, UUID.randomUUID(), openClips() + 1, NOW)).isPresent();
     }
 
     @Test

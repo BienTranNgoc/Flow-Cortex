@@ -116,7 +116,8 @@
     "running": "{{count, number}} cảnh đang quay",
     "failed": "{{count, number}} cảnh chưa quay được",
     "close": "Bạn có thể đóng trang, phim vẫn quay tiếp.",
-    "finishing": "Đang ghép phim"
+    "finishing": "Đang ghép phim",
+    "waiting": "Phim đang chờ tới lượt. Tới lượt phim tự chạy tiếp, bạn có thể đóng trang."
   },
   "player": {
     "label": "Màn hình xem phim",
@@ -141,7 +142,9 @@
     "shooting": "Đang quay",
     "shot": "Đã quay",
     "shootFailed": "Chưa quay được",
-    "waiting": "Chưa quay"
+    "waiting": "Chưa quay",
+    "queued": "Đang chờ máy",
+    "heard": "Tín hiệu lần cuối: {{time}}"
   },
   "times": {
     "morning": "buổi sáng",
@@ -170,7 +173,11 @@
     "openScene": "Mở cảnh {{n}}",
     "characters": "Nhân vật",
     "places": "Bối cảnh",
-    "inScenes": "Cảnh {{list}}"
+    "inScenes": "Cảnh {{list}}",
+    "reshoot": "Quay lại cảnh {{n}}",
+    "reshooting": "Đang quay lại cảnh {{n}}",
+    "joins": "Đủ cảnh thì phim tự ghép, trong mức bạn đã đồng ý.",
+    "silentSince": "Mất tín hiệu, đã dừng lúc {{time}}."
   },
   "failure": {
     "script_rejected": "Chưa viết được kịch bản đạt yêu cầu. Hãy thử lại hoặc viết câu chuyện khác.",

@@ -4,6 +4,7 @@ import com.flowcortex.film.domain.FilmSituation;
 import com.flowcortex.film.domain.LineTrack;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -17,6 +18,7 @@ import java.util.UUID;
  * @param ceilingCredits what the storyboard may cost, {@code null} when the owner agreed to no price
  * @param spentCredits what the made and failed tries have cost so far
  * @param film        the finished film, only when the status is {@code DONE}
+ * @param waitingForTurn nothing of the film is under way because other films have the places
  */
 @Schema(name = "Film")
 public record FilmView(
@@ -39,7 +41,8 @@ public record FilmView(
         Long ceilingCredits,
         @Schema(requiredMode = RequiredMode.REQUIRED) long spentCredits,
         @Schema(requiredMode = RequiredMode.REQUIRED) List<Offer> offers,
-        Finished film) {
+        Finished film,
+        @Schema(requiredMode = RequiredMode.REQUIRED) boolean waitingForTurn) {
 
     /** A character or a place with its picture. */
     @Schema(name = "FilmEntry")
@@ -49,12 +52,19 @@ public record FilmView(
             @Schema(requiredMode = RequiredMode.REQUIRED) Item picture) {
     }
 
-    /** A thing to be made: its state and, once made, the address of its file. */
+    /**
+     * A thing to be made: its state and, once made, the address of its file.
+     *
+     * @param retryCredits the price of shooting this failed clip again on its own, {@code null} when not offered
+     * @param heardAt      when a clip under way was last heard from, or a silent one was given up
+     */
     @Schema(name = "FilmItem")
     public record Item(
             @Schema(requiredMode = RequiredMode.REQUIRED) FilmSituation.ItemState state,
             String url,
-            String failureCode) {
+            String failureCode,
+            Long retryCredits,
+            Instant heardAt) {
     }
 
     /** {@code lineFit} is {@code null} until every line of the scene has its sound. */

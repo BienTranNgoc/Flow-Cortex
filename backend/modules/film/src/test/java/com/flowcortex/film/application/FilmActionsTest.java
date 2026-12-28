@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -24,6 +25,8 @@ import com.flowcortex.shared.web.ConflictException;
 import com.flowcortex.workflow.api.ClipRegionBlockedException;
 import com.flowcortex.workflow.api.SystemRuns;
 import java.time.Clock;
+import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -38,7 +41,7 @@ class FilmActionsTest {
     private final CreditAccounts credits = mock(CreditAccounts.class);
     private final FilmRunner runner = mock(FilmRunner.class);
     private final FilmActions actions = new FilmActions(films, store,
-            new FilmViews(mock(AssetFiles.class), prices, Clock.systemUTC()), runs, credits, runner,
+            new FilmViews(mock(AssetFiles.class), prices, runs, Clock.systemUTC()), runs, credits, runner,
             new FilmScripts(store, Limits.of(2, 20), Clock.systemUTC()), Clock.systemUTC());
 
     @BeforeEach
@@ -104,15 +107,66 @@ class FilmActionsTest {
     }
 
     @Test
-    void resumeTakesTheNextTryOfTheFailedItemAtANewlyAgreedPrice() {
-        FilmTake failed = film.take(FilmTake.Kind.CHARACTER, film.girl.id(), 1, FilmTake.Status.FAILED, 7L, null);
+    void resumeAsksForTheNextTryOfEveryFailedItemAtANewlyAgreedPrice() {
+        FilmTake sheet = film.take(FilmTake.Kind.CHARACTER, film.girl.id(), 2, FilmTake.Status.FAILED, 7L, null);
+        FilmTake place = film.take(FilmTake.Kind.PLACE, film.yard.id(), 2, FilmTake.Status.FAILED, 0L, null);
+        film.done(FilmTake.Kind.LINE, film.line.id());
+        film.done(FilmTake.Kind.LINE, film.told.id());
         read();
 
         actions.resume(film.owner, film.id, 100L);
 
-        verify(store).retake(eq(film.id), eq(false), eq(107L), eq(failed), any());
+        verify(store).askAgain(eq(film.id), eq(false), eq(127L), eq(List.of(sheet.id(), place.id())), any());
         verify(runner).advance(film.id);
         verifyNoInteractions(runs);
+    }
+
+    @Test
+    void aFailedClipIsShotAgainAloneAtItsOwnPriceWhileAnotherRunsAndTheTotalStays() {
+        film.storyboard();
+        film.shootAgreed = 500L;
+        FilmTake failed = film.take(FilmTake.Kind.CLIP, film.first.id(), 1, FilmTake.Status.FAILED, 0L, null);
+        film.take(FilmTake.Kind.CLIP, film.second.id(), 1, FilmTake.Status.RUNNING, null, null);
+        when(prices.clip(any(), anyBoolean())).thenReturn(200L);
+        read();
+        List<UUID> scene = List.of(film.first.id());
+
+        assertThatThrownBy(() -> actions.reshoot(film.owner, film.id, scene, 199L)).isInstanceOfSatisfying(
+                FilmPriceChangedException.class, refused -> assertThat(refused.credits()).isEqualTo(200L));
+        when(credits.balance(film.owner)).thenReturn(199L);
+        assertThatThrownBy(() -> actions.reshoot(film.owner, film.id, scene, 200L))
+                .isInstanceOf(InsufficientCreditsException.class);
+        when(credits.balance(film.owner)).thenReturn(200L);
+        doThrow(new ClipRegionBlockedException()).when(runs).requireClipRegion();
+        assertThatThrownBy(() -> actions.reshoot(film.owner, film.id, scene, 200L))
+                .isInstanceOf(ClipRegionBlockedException.class);
+        verify(store, never()).askAgain(any(), anyBoolean(), any(), any(), any());
+
+        org.mockito.Mockito.reset(runs);
+        actions.reshoot(film.owner, film.id, scene, 200L);
+        verify(store).askAgain(eq(film.id), eq(true), isNull(), eq(List.of(failed.id())), any());
+
+        // The other scene is under way: a press for it adds nothing.
+        actions.reshoot(film.owner, film.id, List.of(film.second.id()), 200L);
+        verify(runner).advance(film.id);
+    }
+
+    @Test
+    void aSceneMadeAtItsFirstTryAnUnknownOneAndAShootNotBegunAreNotOffered() {
+        film.storyboard();
+        read();
+        assertCode(() -> actions.reshoot(film.owner, film.id, List.of(film.first.id()), 0L),
+                "FILM_ACTION_NOT_OFFERED");
+
+        film.shootAgreed = 1000L;
+        film.done(FilmTake.Kind.CLIP, film.first.id());
+        read();
+        assertCode(() -> actions.reshoot(film.owner, film.id, List.of(film.first.id()), 0L),
+                "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> actions.reshoot(film.owner, film.id, List.of(UUID.randomUUID()), 0L),
+                "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> actions.reshoot(film.owner, film.id, List.of(), 0L), "FILM_ACTION_NOT_OFFERED");
+        verifyNoInteractions(store, runner);
     }
 
     @Test
@@ -147,13 +201,14 @@ class FilmActionsTest {
         film.storyboard();
         film.shootAgreed = 1000L;
         film.take(FilmTake.Kind.CLIP, film.first.id(), 1, FilmTake.Status.FAILED, 0L, null);
+        film.done(FilmTake.Kind.CLIP, film.second.id());
         read();
         doThrow(new ClipRegionBlockedException()).when(runs).requireClipRegion();
 
         assertThatThrownBy(() -> actions.resume(film.owner, film.id, 500L))
                 .isInstanceOf(ClipRegionBlockedException.class);
 
-        verify(store, never()).retake(any(), anyBoolean(), anyLong(), any(), any());
+        verify(store, never()).askAgain(any(), anyBoolean(), any(), any(), any());
     }
 
     @Test

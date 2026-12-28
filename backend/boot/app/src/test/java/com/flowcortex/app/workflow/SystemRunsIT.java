@@ -191,6 +191,13 @@ class SystemRunsIT extends AbstractWorkflowHttpIT {
         assertThat(first.path("params").path("payload").path("aspectRatio").asString()).isEqualTo("16:9");
         assertThat(first.path("params").path("payload").path("fitFirstFrame").asBoolean()).isTrue();
         assertOnePicture(first, "runs/" + runId + "/inputs/picture");
+        // Nothing is heard until a worker takes the job; then it is the end of the lease less one lease.
+        assertThat(systemRuns.lastHeard(owner.id(), List.of(runId))).isEmpty();
+        Instant heard = Instant.parse("2026-12-24T08:00:00Z");
+        jdbc.update("UPDATE run_step SET picked_up_at = ?, lease_until = ? WHERE run_id = ?",
+                java.sql.Timestamp.from(heard), java.sql.Timestamp.from(heard.plusSeconds(120)), runId);
+        assertThat(systemRuns.lastHeard(owner.id(), List.of(runId))).containsExactly(Map.entry(runId, heard));
+        assertThat(systemRuns.lastHeard(newUser("system-unheard").id(), List.of(runId))).isEmpty();
         fail(runId, first);
         SystemRunState failed = awaitState(owner.id(), runId, "error");
         assertThat(failed.failureCode()).isEqualTo("run_timeout");

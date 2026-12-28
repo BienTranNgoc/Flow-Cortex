@@ -17,6 +17,7 @@ import com.flowcortex.shared.web.UnprocessableEntityException;
 import com.flowcortex.workflow.api.RunStepView;
 import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.api.WorkflowView;
+import com.flowcortex.workflow.application.StepClosingTestConfig;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.validation.ConstraintViolationException;
 import java.sql.Timestamp;
@@ -32,6 +33,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.ProblemDetail;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
@@ -52,6 +54,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
     "flowcortex.jobs.runner.enabled=true",
     "flowcortex.jobs.poll-interval=100ms"})
 @DirtiesContext
+// Only to end the reaper's grace after a start: the seeded steps are past their bounds at once.
+@Import(StepClosingTestConfig.class)
 class WorkflowRunEngineIT extends AbstractWorkflowModuleIT {
 
     @Autowired

@@ -98,6 +98,12 @@
   min-height: var(--hit-min);
 }
 
+.film-reshoot {
+  display: grid;
+  justify-items: start;
+  gap: var(--sp-2);
+}
+
 .film-btn[aria-disabled='true'] {
   background: var(--paper-3);
   color: var(--ink-4);

@@ -4,12 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.flowcortex.film.domain.FilmSituation.Action;
 import com.flowcortex.film.domain.FilmSituation.Item;
+import com.flowcortex.film.domain.FilmSituation.ItemState;
 import com.flowcortex.film.domain.FilmSituation.Move;
 import com.flowcortex.film.domain.FilmSituation.Offer;
 import com.flowcortex.film.domain.FilmSituation.Status;
 import com.flowcortex.film.domain.FilmTake.Kind;
-import java.util.ArrayList;
-import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /** What may start next, what a film's status is and what a member may press. */
@@ -21,38 +20,102 @@ class FilmSituationTest {
         return FilmSituation.of(film.content(), 100L, 500L);
     }
 
-    @Test
-    void itemsStartOneAfterAnotherSheetsPlacesPicturesThenLines() {
-        List<Item> started = new ArrayList<>();
-        for (FilmSituation next = now(); next.move() == Move.START; next = now()) {
-            started.add(next.next());
-            film.done(next.next().kind(), next.next().id());
-        }
+    private Item sheet() {
+        return new Item(Kind.CHARACTER, film.girl.id());
+    }
 
-        assertThat(started).containsExactly(new Item(Kind.CHARACTER, film.girl.id()),
-                new Item(Kind.PLACE, film.yard.id()), new Item(Kind.PICTURE, film.first.id()),
-                new Item(Kind.PICTURE, film.second.id()), new Item(Kind.LINE, film.line.id()),
-                new Item(Kind.LINE, film.told.id()));
-        assertThat(now().status()).isEqualTo(Status.STORYBOARD);
-        assertThat(now().offers()).containsExactly(new Offer(Action.SHOOT, 500L));
+    private Item place() {
+        return new Item(Kind.PLACE, film.yard.id());
+    }
+
+    private Item picture(Film.Scene scene) {
+        return new Item(Kind.PICTURE, scene.id());
+    }
+
+    private Item line(Film.Line line) {
+        return new Item(Kind.LINE, line.id());
+    }
+
+    private Item clip(Film.Scene scene) {
+        return new Item(Kind.CLIP, scene.id());
     }
 
     @Test
-    void anOpenTryIsWaitedFor() {
+    void everythingWhoseSourcesAreMadeStartsSideBySideAndPicturesWaitForTheirSheetsAndPlace() {
+        assertThat(now().next()).containsExactly(sheet(), place(), line(film.line), line(film.told));
+
+        film.done(Kind.CHARACTER, film.girl.id());
+        assertThat(now().next()).containsExactly(place(), line(film.line), line(film.told));
+
+        film.done(Kind.PLACE, film.yard.id());
+        assertThat(now().next()).containsExactly(picture(film.first), picture(film.second), line(film.line),
+                line(film.told));
+    }
+
+    @Test
+    void anItemUnderWayIsNotStartedAgainAndTheOthersStartBesideIt() {
         film.take(Kind.CHARACTER, film.girl.id(), 1, FilmTake.Status.RUNNING, null, null);
 
-        assertThat(now().move()).isEqualTo(Move.WAIT);
+        assertThat(now().move()).isEqualTo(Move.START);
+        assertThat(now().next()).containsExactly(place(), line(film.line), line(film.told));
         assertThat(now().status()).isEqualTo(Status.DRAFTING);
         assertThat(now().offers()).isEmpty();
     }
 
     @Test
-    void aFailedItemStopsTheFilmAndCanBeResumed() {
-        film.take(Kind.CHARACTER, film.girl.id(), 1, FilmTake.Status.FAILED, 0L, null);
+    void aWholeStoryboardOffersTheShoot() {
+        film.storyboard();
+
+        assertThat(now().status()).isEqualTo(Status.STORYBOARD);
+        assertThat(now().offers()).containsExactly(new Offer(Action.SHOOT, 500L));
+    }
+
+    @Test
+    void aStoryboardItemIsRepeatedOnceByItselfThenItsPicturesWaitAndTheRestGoesOn() {
+        film.failed(Kind.PLACE, film.yard.id(), 1, "run_timeout", true, false);
+
+        assertThat(FilmSituation.state(film.content(), place())).isEqualTo(ItemState.PENDING);
+        assertThat(now().next()).contains(place());
+
+        film.failed(Kind.PLACE, film.yard.id(), 2, "run_timeout", true, false);
+        film.done(Kind.CHARACTER, film.girl.id());
+
+        assertThat(FilmSituation.state(film.content(), place())).isEqualTo(ItemState.FAILED);
+        assertThat(now().next()).containsExactly(line(film.line), line(film.told));
+
+        film.done(Kind.LINE, film.line.id());
+        film.done(Kind.LINE, film.told.id());
 
         assertThat(now().move()).isEqualTo(Move.REST);
         assertThat(now().status()).isEqualTo(Status.STORYBOARD);
         assertThat(now().offers()).containsExactly(new Offer(Action.RESUME, 100L));
+    }
+
+    @Test
+    void aTryThatNeverGotARunIsNotRepeatedByItself() {
+        film.failed(Kind.PLACE, film.yard.id(), 1, "source_missing", false, false);
+
+        assertThat(FilmSituation.state(film.content(), place())).isEqualTo(ItemState.FAILED);
+        assertThat(now().next()).containsExactly(sheet(), line(film.line), line(film.told));
+    }
+
+    @Test
+    void missingCreditsARisenPriceOrALostStartStartNothingNew() {
+        for (String code : new String[] {"insufficient_credits", "price_changed", "start_lost"}) {
+            film.takes.clear();
+            film.failed(Kind.PLACE, film.yard.id(), 1, code, !"start_lost".equals(code), false);
+
+            assertThat(now().next()).as(code).isEmpty();
+            assertThat(now().offers()).as(code).containsExactly(new Offer(Action.RESUME, 100L));
+        }
+    }
+
+    @Test
+    void aTryAPressAskedForAgainStartsLikeAFirstOne() {
+        film.failed(Kind.PLACE, film.yard.id(), 2, "insufficient_credits", true, true);
+
+        assertThat(FilmSituation.state(film.content(), place())).isEqualTo(ItemState.PENDING);
+        assertThat(now().next()).contains(place());
     }
 
     @Test
@@ -83,38 +146,74 @@ class FilmSituationTest {
     }
 
     @Test
-    void afterTheShootClipsComeOneAfterAnotherThenTheFinishingRun() {
+    void afterTheShootTheClipsStartTogetherThenTheFinishingRuns() {
         film.storyboard();
         film.shootAgreed = 1000L;
 
-        assertThat(now().next()).isEqualTo(new Item(Kind.CLIP, film.first.id()));
+        assertThat(now().next()).containsExactly(clip(film.first), clip(film.second));
         assertThat(now().status()).isEqualTo(Status.SHOOTING);
         film.done(Kind.CLIP, film.first.id());
-        assertThat(now().next()).isEqualTo(new Item(Kind.CLIP, film.second.id()));
+        assertThat(now().next()).containsExactly(clip(film.second));
         film.done(Kind.CLIP, film.second.id());
-        assertThat(now().next()).isEqualTo(new Item(Kind.TRACK, film.id));
+        assertThat(now().next()).containsExactly(new Item(Kind.TRACK, film.id));
         assertThat(now().status()).isEqualTo(Status.FINISHING);
         film.done(Kind.TRACK, film.id);
-        assertThat(now().next()).isEqualTo(new Item(Kind.CUT, film.id));
+        assertThat(now().next()).containsExactly(new Item(Kind.CUT, film.id));
         film.done(Kind.CUT, film.id);
         assertThat(now().status()).isEqualTo(Status.DONE);
         assertThat(now().offers()).isEmpty();
     }
 
     @Test
-    void aFailedClipRestsAtTheStoryboardAndAFailedFinishFailsTheFilm() {
+    void aFailedClipIsNeverRepeatedAndLeavesTheOthersStartable() {
         film.storyboard();
         film.shootAgreed = 1000L;
         film.take(Kind.CLIP, film.first.id(), 1, FilmTake.Status.FAILED, 0L, null);
+
+        assertThat(now().next()).containsExactly(clip(film.second));
+        assertThat(now().status()).isEqualTo(Status.SHOOTING);
+
+        film.done(Kind.CLIP, film.second.id());
         assertThat(now().status()).isEqualTo(Status.STORYBOARD);
         assertThat(now().offers()).containsExactly(new Offer(Action.RESUME, 500L));
+    }
 
+    /** Holds without the limits of this change: a result wins over a later failure. */
+    @Test
+    void aResultSurvivesALaterFailure() {
+        film.done(Kind.PLACE, film.yard.id());
+        film.failed(Kind.PLACE, film.yard.id(), 2, "run_timeout", true, false);
+
+        assertThat(FilmSituation.state(film.content(), place())).isEqualTo(ItemState.DONE);
+    }
+
+    @Test
+    void aFailedFinishFailsTheFilm() {
+        film.storyboard();
+        film.shootAgreed = 1000L;
         film.done(Kind.CLIP, film.first.id());
         film.done(Kind.CLIP, film.second.id());
         film.done(Kind.TRACK, film.id);
         film.take(Kind.CUT, film.id, 1, FilmTake.Status.FAILED, 0L, null);
+
         assertThat(now().status()).isEqualTo(Status.FAILED);
         assertThat(now().offers()).containsExactly(new Offer(Action.RESUME, 500L));
+    }
+
+    @Test
+    void aFailedClipCanBeShotAgainOnlyWhileNothingStopsTheFilmAndTheTotalCoversIt() {
+        film.storyboard();
+        film.shootAgreed = 500L;
+        film.take(Kind.CLIP, film.first.id(), 1, FilmTake.Status.FAILED, 0L, null);
+        film.take(Kind.CLIP, film.second.id(), 1, FilmTake.Status.RUNNING, null, null);
+
+        assertThat(FilmSituation.reshootable(film.content(), film.first.id(), 500L)).isTrue();
+        assertThat(FilmSituation.reshootable(film.content(), film.first.id(), 501L)).isFalse();
+        assertThat(FilmSituation.reshootable(film.content(), film.second.id(), 500L)).isFalse();
+
+        film.takes.removeIf(take -> take.status() == FilmTake.Status.RUNNING);
+        film.failed(Kind.CLIP, film.second.id(), 1, "insufficient_credits", false, false);
+        assertThat(FilmSituation.reshootable(film.content(), film.first.id(), 500L)).isFalse();
     }
 
     @Test

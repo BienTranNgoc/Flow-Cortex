@@ -187,6 +187,22 @@ public interface RunStepRepository extends JpaRepository<RunStep, UUID> {
             + "FROM RunStep r WHERE r.id = :id")
     Optional<Timing> findTimingById(@Param("id") UUID id);
 
+    /** A run and the latest end of the leases of its steps under way. */
+    interface RunLease {
+
+        UUID getRunId();
+
+        Instant getLeaseUntil();
+    }
+
+    /** Of the owner's runs of one workflow among {@code runIds}; a step nobody picked up yet has no lease. */
+    @Query("SELECT r.runId AS runId, max(r.leaseUntil) AS leaseUntil FROM RunStep r WHERE r.runId IN :runIds "
+            + "AND r.status = com.flowcortex.workflow.domain.RunStepStatus.RUNNING AND r.pickedUpAt IS NOT NULL "
+            + "AND EXISTS (SELECT 1 FROM WorkflowRun w WHERE w.id = r.runId AND w.ownerId = :ownerId "
+            + "AND w.workflowId = :workflowId) GROUP BY r.runId")
+    List<RunLease> findLeases(@Param("ownerId") UUID ownerId, @Param("workflowId") UUID workflowId,
+            @Param("runIds") Collection<UUID> runIds);
+
     /** Top-level steps of the run that are not {@code completed}; the items of an iterate step do not count. */
     @Query("SELECT count(r) FROM RunStep r WHERE r.runId = :runId AND r.parentStepId IS NULL "
             + "AND r.status <> com.flowcortex.workflow.domain.RunStepStatus.COMPLETED")

@@ -5,8 +5,10 @@ import com.flowcortex.media.application.MediaProperties;
 import com.flowcortex.shared.web.LocalizedMessage;
 import java.io.InputStream;
 import java.net.URI;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -23,6 +25,9 @@ import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
 import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.http.SdkHttpRequest;
+import software.amazon.awssdk.http.auth.aws.signer.AwsV4FamilyHttpSigner.AuthLocation;
+import software.amazon.awssdk.http.auth.aws.signer.AwsV4HttpSigner;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3ClientBuilder;
@@ -57,12 +62,16 @@ public class S3MediaStore implements AutoCloseable {
     private final S3Client client;
     private final S3Presigner presigner;
     private final Duration copyTimeout;
+    private final Region region;
+    private final AwsCredentialsProvider credentials;
+    private final boolean fixedKeys;
 
     public S3MediaStore(MediaProperties properties) {
         MediaProperties.S3 s3 = properties.s3();
         this.copyTimeout = s3.copyTimeout();
-        Region region = Region.of(s3.region());
-        AwsCredentialsProvider credentials = credentials(s3);
+        this.region = Region.of(s3.region());
+        this.credentials = credentials(s3);
+        this.fixedKeys = hasFixedKeys(s3);
         S3Configuration addressing = S3Configuration.builder().pathStyleAccessEnabled(s3.pathStyle()).build();
 
         S3ClientBuilder clientBuilder = S3Client.builder()
@@ -109,6 +118,42 @@ public class S3MediaStore implements AutoCloseable {
                 .signatureDuration(ttl)
                 .getObjectRequest(get -> get.bucket(bucket).key(key).responseContentDisposition(contentDisposition)));
         return new PresignedGet(signed.url().toString(), signed.expiration());
+    }
+
+    /** Whether the store signs with configured keys; a role's keys change and may end before a day does. */
+    public boolean signsForDay() {
+        return fixedKeys;
+    }
+
+    /**
+     * As {@link #presignGet}, but signed as of {@code dayStart} and working for {@code life} from then, so every
+     * server hands out the same address for one object all day. Only where {@link #signsForDay}.
+     */
+    public PresignedGet presignGetForDay(String bucket, String key, String contentDisposition, Instant dayStart,
+            Duration life) {
+        // The presigner builds the address but always signs as of now: drop its signature and sign again.
+        SdkHttpRequest signedNow = presigner.presignGetObject(request -> request
+                        .signatureDuration(life)
+                        .getObjectRequest(get -> get.bucket(bucket).key(key)
+                                .responseContentDisposition(contentDisposition)))
+                .httpRequest();
+        SdkHttpRequest.Builder unsigned = signedNow.toBuilder();
+        signedNow.rawQueryParameters().keySet().stream()
+                .filter(name -> name.startsWith("X-Amz-"))
+                .forEach(unsigned::removeQueryParameter);
+        SdkHttpRequest signed = AwsV4HttpSigner.create().sign(request -> request
+                        .identity(credentials.resolveCredentials())
+                        .request(unsigned.build())
+                        .putProperty(AwsV4HttpSigner.SERVICE_SIGNING_NAME, "s3")
+                        .putProperty(AwsV4HttpSigner.REGION_NAME, region.id())
+                        .putProperty(AwsV4HttpSigner.AUTH_LOCATION, AuthLocation.QUERY_STRING)
+                        .putProperty(AwsV4HttpSigner.EXPIRATION_DURATION, life)
+                        .putProperty(AwsV4HttpSigner.SIGNING_CLOCK, Clock.fixed(dayStart, ZoneOffset.UTC))
+                        .putProperty(AwsV4HttpSigner.PAYLOAD_SIGNING_ENABLED, false)
+                        .putProperty(AwsV4HttpSigner.DOUBLE_URL_ENCODE, false)
+                        .putProperty(AwsV4HttpSigner.NORMALIZE_PATH, false))
+                .request();
+        return new PresignedGet(signed.getUri().toString(), dayStart.plus(life));
     }
 
     /**
@@ -274,10 +319,14 @@ public class S3MediaStore implements AutoCloseable {
     }
 
     private static AwsCredentialsProvider credentials(MediaProperties.S3 s3) {
-        if (s3.accessKey() == null || s3.accessKey().isBlank()) {
+        if (!hasFixedKeys(s3)) {
             return DefaultCredentialsProvider.builder().build();
         }
         return StaticCredentialsProvider.create(AwsBasicCredentials.create(s3.accessKey(), s3.secretKey()));
+    }
+
+    private static boolean hasFixedKeys(MediaProperties.S3 s3) {
+        return s3.accessKey() != null && !s3.accessKey().isBlank();
     }
 
     private static Optional<URI> endpoint(String value) {

@@ -12,13 +12,13 @@ else (Không)
   stop
 endif
 :Vẽ nhân vật, bối cảnh, hình cảnh và đọc lời thoại;
-note right: Một phần lỗi thì dừng, chờ thành viên làm tiếp
+note right: Các phần làm song song; phần lỗi được tự làm lại một lần, phần khác vẫn làm tiếp
 |Thành viên|
 :Xem bảng phân cảnh, giá và số dư;
 :Bấm quay với đúng giá đang hiện;
 |Hệ thống|
 if (Giá còn đúng và đủ điểm?) then (Có)
-  :Quay lần lượt từng cảnh;
+  :Quay các cảnh song song, cảnh lỗi chờ quay lại;
   :Ghép clip và lời thoại;
 else (Không)
   :Báo giá mới hoặc thiếu điểm;

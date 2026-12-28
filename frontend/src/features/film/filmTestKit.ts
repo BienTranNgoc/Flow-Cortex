@@ -63,6 +63,25 @@ export function film(over: Partial<Film> = {}): Film {
     ceilingCredits: NONE,
     spentCredits: 130,
     offers: [{ action: 'SHOOT', credits: 540 }],
+    waitingForTurn: false,
     ...over,
   };
+}
+
+/** A clip that failed and is offered alone at 270 credits. */
+export const failedAlone = {
+  state: 'FAILED',
+  url: NONE,
+  failureCode: 'provider_timeout',
+  retryCredits: 270,
+} as const;
+
+/** A film being shot: scene 1 failed and can be re-shot, scene 2 is still in the making. */
+export function shootingWithAFailure(over: Partial<Film> = {}): Film {
+  return film({
+    status: 'SHOOTING',
+    offers: [],
+    scenes: [scene(1, { clip: failedAlone }), scene(2, { clip: { state: 'RUNNING' } })],
+    ...over,
+  });
 }

@@ -1,4 +1,5 @@
 import type { Film } from '@flow-cortex/api-client';
+import { formatDateTime } from '@flow-cortex/i18n';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderRoute, stubApi, type Handler } from '../../test/fakeApi';
@@ -148,5 +149,57 @@ describe('FilmPage', () => {
 
   it('keeps reading a finished film while something is still made', () => {
     expect(pollInterval(film({ status: 'DONE', scenes: clips('DONE', 'RUNNING') }))).toBe(4000);
+  });
+
+  it('shows the last sign of life of a clip, or that it waits for a machine', async () => {
+    const heardAt = new Date(Date.now() - 3 * 60_000).toISOString();
+    open(
+      ok(
+        film({
+          status: 'SHOOTING',
+          offers: [],
+          scenes: [
+            scene(1, { clip: { state: 'RUNNING', heardAt } }),
+            scene(2, { clip: { state: 'RUNNING' } }),
+          ],
+        }),
+      ),
+    );
+
+    expect(await screen.findByRole('button', { name: /^Scene 1/ })).toHaveTextContent(
+      'Last signal: 3 minutes ago',
+    );
+    expect(screen.getByRole('button', { name: /^Scene 2/ })).toHaveTextContent(
+      'Waiting for a machine',
+    );
+  });
+
+  it('says since when a clip that was given up had been silent', async () => {
+    const heardAt = '2026-12-28T07:30:00Z';
+    open(
+      ok(
+        film({
+          failureCode: 'lease_expired',
+          scenes: [
+            scene(1, { clip: { state: 'FAILED', failureCode: 'lease_expired', heardAt } }),
+            scene(2),
+          ],
+        }),
+      ),
+    );
+    const since = formatDateTime(heardAt, 'en', { dateStyle: 'short', timeStyle: 'short' });
+
+    // The page's text is matched with its spaces normalised, as the time may hold a narrow one.
+    const line = `The signal was lost, stopped at ${since}.`.replace(/\s+/g, ' ');
+    expect(await screen.findByText(line)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['SHOOTING', clips('DONE', 'DONE')],
+    ['DRAFTING', []],
+  ] as const)('says that a %s film waits for its turn', async (status, scenes) => {
+    open(ok(film({ status, scenes: [...scenes], offers: [], waitingForTurn: true })));
+
+    expect(await screen.findByText(/waiting for its turn/)).toBeInTheDocument();
   });
 });

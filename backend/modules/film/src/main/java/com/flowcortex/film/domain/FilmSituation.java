@@ -1,8 +1,12 @@
 package com.flowcortex.film.domain;
 
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -10,12 +14,16 @@ import java.util.stream.Stream;
  * Where a film stands, read from its rows and two prices and stored nowhere: its status, what may start next and
  * what its owner may press. The driver, the view and the presses all ask here.
  *
- * @param next            the item to start, only when {@code move} is {@code START}
+ * @param next            the items that may start now, in the order they are made; empty unless {@code move} is
+ *                        {@code START}
  * @param storyboardPrice the price of the storyboard items not made yet, or {@code null} when unknown
  * @param shootPrice      the price of the clips not made yet and the finishing run, or {@code null} when unknown
  */
-public record FilmSituation(Status status, Move move, Item next, List<Offer> offers, Long storyboardPrice,
+public record FilmSituation(Status status, Move move, List<Item> next, List<Offer> offers, Long storyboardPrice,
         Long shootPrice) {
+
+    /** A failure with one of these stops new starts: the next item would most likely fail the same way. */
+    private static final Set<String> STOP_CODES = Set.of("insufficient_credits", "price_changed", "start_lost");
 
     public enum Status {
         DRAFTING, STORYBOARD, SHOOTING, FINISHING, DONE, FAILED
@@ -79,6 +87,7 @@ public record FilmSituation(Status status, Move move, Item next, List<Offer> off
         return tries(content, item).stream().max(Comparator.comparingInt(FilmTake::tryNumber));
     }
 
+    /** A failed try that the item's own repeat, or a press, is going to follow reads as not made yet. */
     public static ItemState state(Film.Content content, Item item) {
         Optional<FilmTake> newest = newest(content, item);
         if (newest.filter(FilmSituation::open).isPresent()) {
@@ -87,7 +96,21 @@ public record FilmSituation(Status status, Move move, Item next, List<Offer> off
         if (result(content, item).isPresent()) {
             return ItemState.DONE;
         }
-        return newest.isPresent() ? ItemState.FAILED : ItemState.PENDING;
+        return newest.filter(take -> !take.again() && !repeatsByItself(take)).isPresent()
+                ? ItemState.FAILED : ItemState.PENDING;
+    }
+
+    /**
+     * One repeat for a storyboard item, never for a clip or a finishing run. A try that never got a run is not
+     * repeated: its start may still be under way on another server, and both would be paid.
+     */
+    private static boolean repeatsByItself(FilmTake take) {
+        return !take.kind().ofShoot() && take.tryNumber() == 1 && take.status() == FilmTake.Status.FAILED
+                && take.runId() != null && take.finishedAt() != null && !stopCode(take.failureCode());
+    }
+
+    private static boolean stopCode(String code) {
+        return code != null && STOP_CODES.contains(code);
     }
 
     public static boolean open(FilmTake take) {
@@ -114,13 +137,78 @@ public record FilmSituation(Status status, Move move, Item next, List<Offer> off
         return agreed != null && price != null && spent(content, shoot) + price <= agreed;
     }
 
+    /** How many items of a kind one film makes at once. */
+    private static int atOnce(FilmTake.Kind kind) {
+        return switch (kind) {
+            case CHARACTER, PLACE -> 4;
+            case PICTURE -> 8;
+            case LINE -> 3;
+            case CLIP -> 6;
+            case TRACK, CUT -> 1;
+        };
+    }
+
+    /** Whether everything the item is made from is made. */
+    private static boolean sourcesMade(Film.Content content, Item item) {
+        return switch (item.kind()) {
+            case CHARACTER, PLACE, LINE -> true;
+            case PICTURE -> content.scenes().stream()
+                    .filter(scene -> scene.id().equals(item.id()))
+                    .allMatch(scene -> made(content, FilmTake.Kind.PLACE, scene.placeId())
+                            && scene.characterIds().stream()
+                                    .allMatch(id -> made(content, FilmTake.Kind.CHARACTER, id)));
+            case CLIP -> made(content, FilmTake.Kind.PICTURE, item.id());
+            case TRACK -> content.scenes().stream()
+                    .allMatch(scene -> made(content, FilmTake.Kind.CLIP, scene.id()));
+            case CUT -> made(content, FilmTake.Kind.TRACK, item.id());
+        };
+    }
+
+    private static boolean made(Film.Content content, FilmTake.Kind kind, UUID id) {
+        return result(content, new Item(kind, id)).isPresent();
+    }
+
+    private static boolean stopped(Film.Content content, List<Item> items) {
+        return items.stream().anyMatch(item -> state(content, item) == ItemState.FAILED
+                && newest(content, item).filter(take -> stopCode(take.failureCode())).isPresent());
+    }
+
+    /** The items that may start beside what is under way: sources made, no try still to be read, within the limits. */
+    private static List<Item> startable(Film.Content content, List<Item> items) {
+        if (stopped(content, items)) {
+            return List.of();
+        }
+        Map<FilmTake.Kind, Integer> taken = new EnumMap<>(FilmTake.Kind.class);
+        content.takes().stream().filter(FilmSituation::unsettled)
+                .forEach(take -> taken.merge(take.kind(), 1, Integer::sum));
+        List<Item> startable = new ArrayList<>();
+        for (Item item : items) {
+            if (taken.getOrDefault(item.kind(), 0) < atOnce(item.kind())
+                    && state(content, item) == ItemState.PENDING
+                    && tries(content, item).stream().noneMatch(FilmSituation::unsettled)
+                    && sourcesMade(content, item)) {
+                startable.add(item);
+                taken.merge(item.kind(), 1, Integer::sum);
+            }
+        }
+        return List.copyOf(startable);
+    }
+
+    /** Whether the failed clip of a scene can be shot again on its own, within the total already agreed to. */
+    public static boolean reshootable(Film.Content content, UUID sceneId, Long shootPrice) {
+        return content.film().shootStartedAt() != null
+                && state(content, new Item(FilmTake.Kind.CLIP, sceneId)) == ItemState.FAILED
+                && !stopped(content, shootItems(content))
+                && covered(content, true, shootPrice);
+    }
+
     public static FilmSituation of(Film.Content content, Long storyboardPrice, Long shootPrice) {
         Film film = content.film();
         if (film.scriptState() == Film.ScriptState.WRITING) {
-            return new FilmSituation(Status.DRAFTING, Move.WRITE, null, List.of(), storyboardPrice, shootPrice);
+            return new FilmSituation(Status.DRAFTING, Move.WRITE, List.of(), List.of(), storyboardPrice, shootPrice);
         }
         if (film.scriptState() == Film.ScriptState.FAILED) {
-            return new FilmSituation(Status.FAILED, Move.REST, null, List.of(new Offer(Action.RESUME, 0L)),
+            return new FilmSituation(Status.FAILED, Move.REST, List.of(), List.of(new Offer(Action.RESUME, 0L)),
                     storyboardPrice, shootPrice);
         }
         boolean shoot = film.shootStartedAt() != null;
@@ -130,30 +218,27 @@ public record FilmSituation(Status status, Move move, Item next, List<Offer> off
                 .allMatch(item -> state(content, item) == ItemState.DONE);
         Status working = !shoot ? Status.DRAFTING : clipsMade ? Status.FINISHING : Status.SHOOTING;
         Status stopped = clipsMade ? Status.FAILED : Status.STORYBOARD;
+        List<Item> next = startable(content, items);
         Status status;
         Move move = Move.REST;
-        Item next = null;
         Offer offer = null;
-        if (content.takes().stream().anyMatch(FilmSituation::open)) {
+        if (!next.isEmpty() && covered(content, shoot, price)) {
+            status = working;
+            move = Move.START;
+        } else if (content.takes().stream().anyMatch(FilmSituation::open)) {
             status = working;
             move = Move.WAIT;
         } else if (items.stream().anyMatch(item -> state(content, item) == ItemState.FAILED)) {
             status = stopped;
             offer = new Offer(Action.RESUME, price);
+        } else if (items.stream().allMatch(item -> state(content, item) == ItemState.DONE)) {
+            status = shoot ? Status.DONE : Status.STORYBOARD;
+            offer = shoot ? null : new Offer(Action.SHOOT, shootPrice);
         } else {
-            next = items.stream().filter(item -> state(content, item) == ItemState.PENDING).findFirst().orElse(null);
-            if (next == null) {
-                status = shoot ? Status.DONE : Status.STORYBOARD;
-                offer = shoot ? null : new Offer(Action.SHOOT, shootPrice);
-            } else if (covered(content, shoot, price)) {
-                status = working;
-                move = Move.START;
-            } else {
-                status = stopped;
-                offer = new Offer(shoot ? Action.RESUME : Action.STORYBOARD, price);
-            }
+            status = stopped;
+            offer = new Offer(shoot ? Action.RESUME : Action.STORYBOARD, price);
         }
-        return new FilmSituation(status, move, move == Move.START ? next : null,
+        return new FilmSituation(status, move, move == Move.START ? next : List.of(),
                 offer == null ? List.of() : List.of(offer), storyboardPrice, shootPrice);
     }
 

@@ -15,8 +15,10 @@ import com.flowcortex.media.api.AssetFileLink;
 import com.flowcortex.media.api.AssetFiles;
 import com.flowcortex.media.api.MediaStoreUnavailableException;
 import com.flowcortex.media.infrastructure.S3MediaStore;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -30,6 +32,9 @@ class AssetFilesImplTest {
     private static final Duration TTL = Duration.ofMinutes(15);
     private static final Instant EXPIRES = Instant.parse("2026-11-15T10:15:00Z");
 
+    /** 00:30 on the 16th in Vietnam, still the 15th in UTC. */
+    private static final Instant NOW = Instant.parse("2026-11-15T17:30:00Z");
+
     private final S3MediaStore store = mock(S3MediaStore.class);
     private final MediaProperties properties = mock(MediaProperties.class, RETURNS_DEEP_STUBS);
     private final AssetFiles files;
@@ -37,7 +42,7 @@ class AssetFilesImplTest {
     AssetFilesImplTest() {
         when(properties.s3().bucket()).thenReturn(BUCKET);
         when(properties.presignTtl()).thenReturn(TTL);
-        files = new AssetFilesImpl(store, properties);
+        files = new AssetFilesImpl(store, properties, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     private String signedDisposition(AssetFiles.Disposition disposition, String fileName) {
@@ -131,6 +136,40 @@ class AssetFilesImplTest {
     @Test
     void signRefusesABlankFileName() {
         assertThatThrownBy(() -> files.sign(BUCKET, KEY, AssetFiles.Disposition.INLINE, " ", "video/mp4"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void aLinkForTheDayIsSignedFromTheStartOfTheVietnamDayFor25Hours() {
+        when(store.signsForDay()).thenReturn(true);
+        when(store.presignGetForDay(anyString(), anyString(), anyString(), any(), any()))
+                .thenReturn(new S3MediaStore.PresignedGet("http://localhost:9000/x?X-Amz-Signature=abc", EXPIRES));
+
+        files.signForDay(BUCKET, KEY, AssetFiles.Disposition.INLINE, "a.mp4", "video/mp4");
+
+        verify(store).presignGetForDay(BUCKET, KEY, "inline; filename=\"a.mp4\"; filename*=UTF-8''a.mp4",
+                Instant.parse("2026-11-15T17:00:00Z"), Duration.ofHours(25));
+    }
+
+    @Test
+    void withoutFixedStoreKeysALinkForTheDayIsAnOrdinaryLink() {
+        when(store.presignGet(anyString(), anyString(), anyString(), any()))
+                .thenReturn(new S3MediaStore.PresignedGet("http://localhost:9000/x?X-Amz-Signature=abc", EXPIRES));
+
+        AssetFileLink link = files.signForDay(BUCKET, KEY, AssetFiles.Disposition.INLINE, "a.mp4", "video/mp4");
+
+        assertThat(link.expiresAt()).isEqualTo(EXPIRES);
+        verify(store).presignGet(eq(BUCKET), eq(KEY), anyString(), eq(TTL));
+        verify(store, never()).presignGetForDay(anyString(), anyString(), anyString(), any(), any());
+    }
+
+    @Test
+    void aLinkForTheDayRefusesWhatAnOrdinaryLinkRefuses() {
+        when(store.signsForDay()).thenReturn(true);
+
+        assertThatThrownBy(() -> files.signForDay("flowcortex-uploads", KEY, AssetFiles.Disposition.INLINE, "a.mp4",
+                "video/mp4")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> files.signForDay(BUCKET, KEY, AssetFiles.Disposition.INLINE, " ", "video/mp4"))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
