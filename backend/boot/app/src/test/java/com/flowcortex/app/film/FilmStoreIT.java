@@ -955,7 +955,8 @@ class FilmStoreIT extends AbstractPostgresBootTest {
         assertThat(takes(film)).filteredOn(take -> take.chosenOver() != null).hasSize(1);
         assertThat(choose(film, first)).isTrue();
         assertThat(ask(film, second)).isTrue();
-        assertThat(clipInUse(film, scene)).isEqualTo(madeClip(film, scene, 3));
+        UUID third = madeClip(film, scene, 3);
+        assertThat(clipInUse(film, scene)).isEqualTo(third);
     }
 
     @Test
