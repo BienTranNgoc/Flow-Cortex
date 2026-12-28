@@ -42,7 +42,12 @@ export function pollInterval(film: Film): number | false {
 }
 
 export function shootBegan(film: Film): boolean {
-  return film.scenes.some((scene) => scene.clip.state !== 'PENDING');
+  return film.scenes.some((scene) => scene.clip.state !== 'PENDING' || scene.takes.length > 0);
+}
+
+/** Nothing was heard of the clip yet, so it waits for its turn or a machine. */
+export function clipWaits({ clip }: FilmScene): boolean {
+  return clip.state === 'PENDING' || (clip.state === 'RUNNING' && !clip.heardAt);
 }
 
 export function isMaking({ state }: FilmItem): boolean {
@@ -68,7 +73,8 @@ export function showing(film: Film, id: string) {
 
 /**
  * The items a press is judged by: `picture:` or `clip:` with a scene's id, `line:`, `voice:`,
- * `sheet:` or `look:` with a subject's id, or `all` for the scene pictures already tried.
+ * `sheet:` or `look:` with a subject's id, or `all` for the scene pictures already tried. The
+ * choice of a take, `take:`, is judged by `takeInUse`.
  */
 export function keyItems(film: Film, key: string): FilmItem[] {
   const [kind, id = ''] = key.split(':');
@@ -87,6 +93,10 @@ export function keyItems(film: Film, key: string): FilmItem[] {
   return film.scenes
     .filter((scene) => scene.id === id)
     .map((scene) => (kind === 'clip' ? scene.clip : scene.picture));
+}
+
+export function takeInUse(film: Film, sceneId: string): string | undefined {
+  return film.scenes.find((scene) => scene.id === sceneId)?.takes.find((take) => take.inUse)?.id;
 }
 
 /** The items a finished press is announced by: a look is done once its pictures are drawn too. */

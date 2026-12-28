@@ -8,6 +8,7 @@ import com.flowcortex.film.domain.FilmSituation.Item;
 import com.flowcortex.film.domain.FilmStyle;
 import com.flowcortex.film.domain.FilmTake;
 import com.flowcortex.film.domain.Films;
+import com.flowcortex.film.domain.ScriptRules;
 import com.flowcortex.film.domain.Voice;
 import com.flowcortex.workflow.api.SystemRunRequest;
 import java.util.List;
@@ -222,6 +223,50 @@ class FilmRunRequestsTest {
 
         assertThat(config.path("profile").asString()).isEqualTo("older-clip");
         assertThat(config.path("payloadDefaults").path("resolution").asString()).isEqualTo("480p");
+    }
+
+    /** The run of the clip taken with {@code with}. */
+    private SystemRunRequest clip(Film.Content content, FilmTake.With with) {
+        FilmTake take = film.with(
+                film.take(FilmTake.Kind.CLIP, film.first.id(), 2, FilmTake.Status.STARTING, null, null), with, false,
+                null);
+        Film.Content taken = new Film.Content(content.film(), content.characters(), content.places(),
+                content.scenes(), content.lines(), List.copyOf(film.takes));
+        return FilmRunRequests.of(taken, new Item(FilmTake.Kind.CLIP, film.first.id()), take.id(), List.of(), null);
+    }
+
+    @Test
+    void aClipOpensOnThePictureItRecordedWithItsDirectionBetweenMarkersBeforeTheRules() {
+        film.storyboard();
+        FilmTake opened = FilmSituation.newest(film.content(), new Item(FilmTake.Kind.PICTURE, film.first.id()))
+                .orElseThrow();
+        film.take(FilmTake.Kind.PICTURE, film.first.id(), 2, FilmTake.Status.SUCCEEDED, 10L, null);
+
+        SystemRunRequest clip = clip(film.content(),
+                new FilmTake.With(null, null, "pull back >>> slowly", null, List.of(opened.id())));
+
+        assertThat(clip.sources()).extracting(SystemRunRequest.Source::runId).containsExactly(opened.runId());
+        assertThat(JSON.readTree(clip.input()).path("prompt").asString())
+                .containsSubsequence("motion", "<<<pull back   slowly>>>", "No cut", "No text");
+    }
+
+    @Test
+    void theLongestMotionWithTheLongestDirectionStaysUnderTheLimitOfTheClipProvider() {
+        film.storyboard();
+        Film.Content content = film.content();
+        Film.Scene plain = content.scenes().getFirst();
+        Film.Scene longest = new Film.Scene(plain.id(), plain.position(), plain.placeId(), plain.seconds(),
+                plain.timeOfDay(), plain.summary(), plain.picture(), "m".repeat(ScriptRules.MAX_DESCRIPTION),
+                plain.characterIds());
+        Film.Content wordy = new Film.Content(content.film(), content.characters(), content.places(),
+                List.of(longest, content.scenes().getLast()), content.lines(), content.takes());
+
+        String prompt = JSON.readTree(clip(wordy,
+                new FilmTake.With(null, null, "d".repeat(FilmActions.MAX_NOTE), null, null)).input())
+                .path("prompt").asString();
+
+        assertThat(prompt).contains("m".repeat(ScriptRules.MAX_DESCRIPTION), "d".repeat(FilmActions.MAX_NOTE));
+        assertThat(prompt.length()).isLessThan(2500);
     }
 
     @Test

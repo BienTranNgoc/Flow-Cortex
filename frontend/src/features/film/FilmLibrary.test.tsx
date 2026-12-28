@@ -7,7 +7,7 @@ import { stubModalDialog } from '../../test/modalDialog';
 import { FilmMenu } from './FilmMenu';
 import { FilmSamplePage } from './FilmSamplePage';
 import { FilmStartPage } from './FilmStartPage';
-import { film, FILM_PATH, scene } from './filmTestKit';
+import { film, FILM_PATH, finishedFilm, scene, shotScene } from './filmTestKit';
 
 let restoreDialog: () => void;
 beforeEach(() => {
@@ -80,6 +80,22 @@ describe('film shelves, menu and samples', () => {
     await user.click(await screen.findByRole('menuitem', { name: 'Move to Trash' }));
 
     expect(screen.getByText(/charged as usual/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['RUNNING', true],
+    // It has not started, so it will not be made nor charged.
+    ['PENDING', false],
+  ] as const)('of a finished film warns of a clip that is %s: %s', async (state, warns) => {
+    stubApi(TRASH_OPEN);
+    const again = finishedFilm({ scenes: [shotScene(1, 1, 1, { state }), shotScene(2)] });
+    renderRoute('/', '/', <FilmMenu film={again} />);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Move to Trash' }));
+
+    expect(screen.queryByText(/charged as usual/) !== null).toBe(warns);
   });
 
   it('offers only the rename while the Trash is closed, and starts in the name', async () => {

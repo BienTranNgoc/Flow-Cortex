@@ -132,7 +132,7 @@ public class FilmStore {
                     rs.getString("output_key"), rs.getString("output_mime")),
             rs.getObject("duration_ms", Integer.class), rs.getObject("credits", Long.class),
             instant(rs, "created_at"), instant(rs, "finished_at"), rs.getBoolean("again"),
-            with(rs.getString("made_with")), with(rs.getString("asked")));
+            with(rs.getString("made_with")), with(rs.getString("asked")), rs.getObject("chosen_over", Integer.class));
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -597,7 +597,43 @@ public class FilmStore {
         return live ? mark(filmId, wishes) : 0;
     }
 
+    /**
+     * Puts a succeeded try in use, only while the film is as the choice read it, at {@code seenUpdatedAt}; false, with
+     * nothing stored, when it changed meanwhile. What is made or waits to be made of the item until now no longer comes
+     * into use by itself, a try asked for later does. Starts nothing.
+     */
+    @Transactional
+    public boolean choose(UUID filmId, UUID takeId, Instant seenUpdatedAt, Instant now) {
+        MapSqlParameterSource of = params("film", filmId).addValue("take", takeId)
+                .addValue("seen", Timestamp.from(seenUpdatedAt)).addValue("now", Timestamp.from(now));
+        // The film row before the take rows, as in startTake, and touched: a press decided before decides again.
+        boolean chosen = jdbc.update("UPDATE film SET updated_at = :now "
+                + "WHERE id = :film AND updated_at = :seen AND deleted_at IS NULL", of) == 1
+                // Only the newest try can still be followed by the one it is wished to be followed by.
+                && jdbc.update("""
+                        UPDATE film_take t SET chosen_over = CASE WHEN t.id = c.id THEN (
+                            SELECT n.try_number + CASE WHEN n.again THEN 1 ELSE 0 END FROM film_take n
+                            WHERE n.item_id = c.item_id AND n.item_kind = c.item_kind
+                            ORDER BY n.try_number DESC LIMIT 1) END
+                        FROM film_take c
+                        WHERE c.id = :take AND c.film_id = :film AND c.status = 'succeeded'
+                          AND t.item_id = c.item_id AND t.item_kind = c.item_kind""", of) > 0;
+        if (!chosen) {
+            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+        }
+        return chosen;
+    }
+
     private int mark(UUID filmId, List<Wish> wishes) {
+        // A choice also counts a try that waited then and was given up before it was made. The one asked for now gets
+        // that number, and must come into use.
+        wishes.forEach(wish -> jdbc.update("""
+                UPDATE film_take c SET chosen_over = t.try_number FROM film_take t
+                WHERE t.film_id = :film AND t.id = :take AND NOT t.again
+                  AND c.item_id = t.item_id AND c.item_kind = t.item_kind AND c.chosen_over > t.try_number
+                  AND NOT EXISTS (SELECT 1 FROM film_take n WHERE n.item_id = t.item_id
+                                  AND n.item_kind = t.item_kind AND n.try_number > t.try_number)""",
+                params("film", filmId).addValue("take", wish.takeId())));
         return wishes.stream().mapToInt(wish -> jdbc.update("""
                 UPDATE film_take t SET again = TRUE, asked = CAST(:asked AS jsonb)
                 WHERE t.film_id = :film AND t.id = :take AND t.status = :saw AND NOT t.again

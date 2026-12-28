@@ -2,7 +2,7 @@ import type { Film, FilmLine, FilmScene } from '@flow-cortex/api-client';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FilmControls } from './FilmControls';
-import { boardTimes, filmLang, sceneAt, speakerName } from './filmModel';
+import { boardTimes, filmLang, sceneAt, speakerName, takeInUse } from './filmModel';
 import { FilmPicture } from './FilmPicture';
 import { useBoardStop } from './useBoardStop';
 import { useStableUrl } from './useStableUrl';
@@ -190,10 +190,11 @@ export function FilmPlayer({ film, picked, onWhole, onExpired }: FilmPlayerProps
         onExpired={onExpired}
       />
     );
-  } else if (scene?.clip.state === 'DONE' && scene.clip.url) {
+  } else if (scene?.clip.url) {
+    // The clip in use also plays while another one is made.
     screen = (
       <VideoScreen
-        key={scene.id}
+        key={`${scene.id}:${takeInUse(film, scene.id)}`}
         url={scene.clip.url}
         posterUrl={scene.picture.url}
         label={t('film.player.clip', { n: scene.position })}

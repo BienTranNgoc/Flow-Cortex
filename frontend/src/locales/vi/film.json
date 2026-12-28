@@ -237,6 +237,9 @@
     "shot": "Đã quay",
     "shootFailed": "Chưa quay được",
     "waiting": "Chưa quay",
+    "shootingAgain": "Đang quay lại",
+    "waitingAgain": "Chờ quay lại",
+    "againFailed": "Chưa quay lại được",
     "queued": "Đang chờ máy",
     "heard": "Tín hiệu lần cuối: {{time}}"
   },
@@ -284,6 +287,23 @@
     "faster": "Lời hơi dài, sẽ được đọc nhanh hơn một chút.",
     "cutWords": "Lời dài hơn cảnh, hãy bớt chữ.",
     "behind": "Nhân vật hoặc bối cảnh đã được vẽ lại sau hình này. Hình này vẫn dùng được."
+  },
+  "takes": {
+    "title": "Các lần quay",
+    "number": "Lần {{take}}",
+    "clip": "Lần quay {{take}} của cảnh {{n}}",
+    "inUse": "Đang dùng",
+    "use": "Dùng lần {{take}}",
+    "ofScene": "của cảnh {{n}}",
+    "free": "Đổi sang lần quay khác không trừ điểm.",
+    "shooting": "Cảnh này đang quay.",
+    "waiting": "Cảnh này đang chờ quay lại.",
+    "stillCharged": "Nếu bạn chọn lần quay khác bây giờ, clip đang quay vẫn được tính điểm nhưng không thay lựa chọn của bạn.",
+    "building": "Chờ phim ghép xong rồi mới quay thêm hoặc chọn lần quay khác được.",
+    "direction": "Chỉ dẫn cho lần quay mới, không bắt buộc",
+    "example": "Ví dụ: máy quay lùi chậm hơn",
+    "keeps": "Lần quay mới được dùng ngay khi xong. Các lần trước vẫn còn.",
+    "again": "Quay thêm một lần"
   },
   "look": {
     "open": "Thay đổi {{who}}",
@@ -353,7 +373,9 @@
       "all": "Đã đổi xong các hình cảnh.",
       "picture": "Đã vẽ lại hình cảnh {{n}}.",
       "line": "Đã đọc lại câu của {{who}}, cảnh {{n}}.",
-      "voice": "Đã đổi giọng của {{who}}."
+      "voice": "Đã đổi giọng của {{who}}.",
+      "clip": "Đã quay lại xong cảnh {{n}}.",
+      "take": "Đã đổi lần quay đang dùng của cảnh {{n}}."
     },
     "notDone": {
       "sheet": "Chưa vẽ lại được ảnh mẫu của {{who}}.",
@@ -361,7 +383,8 @@
       "all": "Chưa đổi được hết các hình cảnh.",
       "picture": "Chưa vẽ lại được hình cảnh {{n}}.",
       "line": "Chưa đọc lại được câu của {{who}}, cảnh {{n}}.",
-      "voice": "Chưa đổi được giọng của {{who}}."
+      "voice": "Chưa đổi được giọng của {{who}}.",
+      "clip": "Chưa quay lại được cảnh {{n}}."
     }
   },
   "failure": {

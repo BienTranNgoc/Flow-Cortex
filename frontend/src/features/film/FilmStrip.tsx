@@ -2,12 +2,17 @@ import type { Film, FilmScene } from '@flow-cortex/api-client';
 import { WarningCircle } from '@phosphor-icons/react/dist/csr/WarningCircle';
 import { useTranslation } from 'react-i18next';
 import { formatFactTime } from '../chat/memory/factTime';
-import { clipFailed } from './filmModel';
+import { clipFailed, clipWaits, isMaking } from './filmModel';
 import { FilmPicture } from './FilmPicture';
 
 const CLIP_STATES = { RUNNING: 'shooting', DONE: 'shot', FAILED: 'shootFailed' } as const;
 
 function stateKey(film: Film, scene: FilmScene) {
+  if (scene.takes.length > 0) {
+    if (isMaking(scene.clip)) return clipWaits(scene) ? 'waitingAgain' : 'shootingAgain';
+    // The last try failed and the earlier clip stays in use.
+    return scene.clip.failureCode ? 'againFailed' : 'shot';
+  }
   // A clip nothing was heard of yet waits in the queue.
   if (scene.clip.state === 'RUNNING' && !scene.clip.heardAt) return 'queued';
   if (scene.clip.state === 'FAILED' && !clipFailed(scene)) return 'waiting';
@@ -18,7 +23,12 @@ function stateKey(film: Film, scene: FilmScene) {
   return scene.lines.some((line) => line.sound.state === 'FAILED') ? 'lineFailed' : undefined;
 }
 
-const FAILED_STATES: ReadonlySet<string> = new Set(['shootFailed', 'drawFailed', 'lineFailed']);
+const FAILED_STATES: ReadonlySet<string> = new Set([
+  'againFailed',
+  'shootFailed',
+  'drawFailed',
+  'lineFailed',
+]);
 
 interface FilmStripProps {
   readonly film: Film;

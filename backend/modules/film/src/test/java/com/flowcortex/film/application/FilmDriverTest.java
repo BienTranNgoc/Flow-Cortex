@@ -505,10 +505,54 @@ class FilmDriverTest {
 
         // Refused once, the film asks for no other place in this pass.
         verify(store).takeTurn(any(), any(), any(), anyInt(), any(), anyInt(), any());
-        verify(store).takeTurn(film.id, FilmTake.Kind.CLIP, film.first.id(), 1, NOTHING, 3, Films.NOW);
+        verify(store).takeTurn(film.id, FilmTake.Kind.CLIP, film.first.id(), 1, new FilmTake.With(null, null, null,
+                null, List.of(result(FilmTake.Kind.PICTURE, film.first.id()).id())), 3, Films.NOW);
         verify(store, never()).startTake(any(), any(), any(), anyInt(), any(), any());
         verify(store, never()).rest(any(), any());
         verify(runs, never()).start(any(), any(), anyLong(), anyString());
+    }
+
+    @Test
+    void aLineAndAClipOfAFinishedFilmStartInOnePassEachWithinItsOwnTotal() {
+        film.recipeVersion = 2;
+        film.finished();
+        film.wished(FilmTake.Kind.LINE, film.line.id());
+        film.wished(FilmTake.Kind.CLIP, film.first.id());
+        when(prices.remaining(any(), eq(false), anyBoolean())).thenReturn(7L);
+        when(prices.remaining(any(), eq(true), anyBoolean())).thenReturn(200L);
+        // Sixty were spent on the storyboard, 220 on the shoot.
+        film.ceiling = 67L;
+        film.shootAgreed = 420L;
+        RunView started = run(UUID.randomUUID());
+        when(runs.start(any(), any(), anyLong(), anyString())).thenReturn(started);
+        storeTakes();
+
+        driver.advance(film.id);
+
+        verify(runs).start(eq(film.owner), any(), eq(7L),
+                eq("film:" + film.id + ":LINE:" + film.line.id() + ":2"));
+        verify(runs).start(eq(film.owner), any(), eq(7L),
+                eq("film:" + film.id + ":CLIP:" + film.first.id() + ":2"));
+        verify(runs, times(2)).start(any(), any(), anyLong(), anyString());
+    }
+
+    @Test
+    void aClipAboveTheTotalOfTheShootIsNotPaidFromTheTotalOfTheLines() {
+        film.recipeVersion = 2;
+        film.finished();
+        film.wished(FilmTake.Kind.CLIP, film.first.id());
+        when(prices.remaining(any(), eq(false), anyBoolean())).thenReturn(0L);
+        when(prices.remaining(any(), eq(true), anyBoolean())).thenReturn(200L);
+        film.ceiling = 5000L;
+        film.shootAgreed = 419L;
+        when(runs.start(any(), any(), eq(-1L), anyString()))
+                .thenThrow(new ConflictException(new LocalizedMessage("film.notFound"), "CHANGED"));
+        storeTakes();
+
+        driver.advance(film.id);
+
+        verify(store).failStart(any(), eq("price_changed"), any());
+        verify(runs, never()).quote(any(), any());
     }
 
     @Test

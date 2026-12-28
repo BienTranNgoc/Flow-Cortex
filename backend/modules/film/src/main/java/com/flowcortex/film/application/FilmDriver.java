@@ -110,14 +110,19 @@ public class FilmDriver {
         // Every round takes an item or passes one, so no more rounds than items are needed.
         int rounds = FilmSituation.storyboardItems(content).size() + FilmSituation.shootItems(content).size();
         for (int round = 0; round < rounds; round++) {
-            // Changes of the storyboard of a shot film come first, against the storyboard's total.
-            boolean shoot = film.shootStartedAt() != null && !FilmSituation.boardAtWork(content);
-            Long price = prices.remaining(content, shoot, true);
-            FilmSituation now = FilmSituation.of(content, shoot ? null : price, shoot ? price : null);
+            // Changes of the storyboard of a shot film come first, against the storyboard's total. A finished film
+            // works on both stages, each against its own.
+            boolean finished = FilmSituation.finished(content);
+            boolean shoot = finished || film.shootStartedAt() != null && !FilmSituation.boardAtWork(content);
+            boolean board = finished || !shoot;
+            Long boardPrice = board ? prices.remaining(content, false, true) : null;
+            Long shootPrice = shoot ? prices.remaining(content, true, true) : null;
+            boolean priced = (!board || boardPrice != null) && (!shoot || shootPrice != null);
+            FilmSituation now = FilmSituation.of(content, boardPrice, shootPrice);
             if (now.move() == FilmSituation.Move.REST) {
                 // A price the engine could not give for now is no reason to leave the film, and neither is a run
                 // still to be read. A film in the Trash needs no price to be left.
-                if ((price != null || film.deletedAt() != null)
+                if ((priced || film.deletedAt() != null)
                         && content.takes().stream().noneMatch(FilmSituation::unsettled)) {
                     store.rest(filmId, film.updatedAt());
                 }

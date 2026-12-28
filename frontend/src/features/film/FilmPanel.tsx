@@ -19,6 +19,7 @@ import { FilmAllScenes, FilmLookChange } from './FilmLookChange';
 import { FilmPicture } from './FilmPicture';
 import { FilmPictureRedo } from './FilmPictureRedo';
 import { RedoFailed } from './FilmRedoParts';
+import { FilmTakes } from './FilmTakes';
 import { FilmVoiceChange } from './FilmVoiceChange';
 import type { useFilmPress } from './useFilm';
 import { useFilmDrafts, type Drafts } from './useFilmDrafts';
@@ -169,13 +170,23 @@ function SceneTab({
           })}
         </p>
       )}
-      <Reshoot
-        film={film}
-        scene={scene}
-        pressing={pressing}
-        onReshoot={onReshoot}
-        changing={changing}
-      />
+      {scene.takes.length > 0 ? (
+        <FilmTakes
+          film={film}
+          scene={scene}
+          pressing={pressing}
+          drafts={drafts}
+          onExpired={onExpired}
+        />
+      ) : (
+        <Reshoot
+          film={film}
+          scene={scene}
+          pressing={pressing}
+          onReshoot={onReshoot}
+          changing={changing}
+        />
+      )}
       <FilmPictureRedo film={film} scene={scene} pressing={pressing} drafts={drafts} />
       <h3>{t('film.panel.lines')}</h3>
       {scene.lines.length === 0 ? (

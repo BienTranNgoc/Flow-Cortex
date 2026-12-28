@@ -366,7 +366,7 @@ describe('FilmPage re-shoot of one scene', () => {
     expect(button).toHaveAttribute('aria-disabled', 'true');
     expect(button).toHaveFocus();
     expect(sceneButton()).toHaveAttribute('aria-pressed', 'true');
-    expect(posts(calls)).toEqual([{ sceneIds: ['s1'], credits: 270 }]);
+    expect(posts(calls)).toEqual([{ scenes: [{ sceneId: 's1', after: 1 }], credits: 270 }]);
     expect(timeout).toHaveBeenCalledWith(60_000);
   });
 
@@ -402,7 +402,7 @@ describe('FilmPage re-shoot of one scene', () => {
     await user.click(await again());
 
     await waitFor(() => expect(posts(calls)).toHaveLength(2));
-    expect(posts(calls)[1]).toEqual({ sceneIds: ['s1'], credits: 300 });
+    expect(posts(calls)[1]).toEqual({ scenes: [{ sceneId: 's1', after: 1 }], credits: 300 });
   });
 
   it('says nothing when a lost press was carried out', async () => {

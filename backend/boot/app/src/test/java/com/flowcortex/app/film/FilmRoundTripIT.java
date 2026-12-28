@@ -38,6 +38,7 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -784,7 +785,8 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
                 "/shoot", Map.of("credits", credits),
                 "/resume", Map.of("credits", credits),
                 "/rebuild", Map.of("after", 4, "credits", credits),
-                "/scenes/reshoot", Map.of("sceneIds", List.of(picture), "credits", credits),
+                "/scenes/reshoot", Map.of("scenes", List.of(Map.of("sceneId", picture, "after", 1)), "credits",
+                        credits),
                 "/items/" + picture + "/redo", Map.of("kind", "PICTURE", "after", 1, "credits", credits),
                 "/looks", Map.of("change", "Áo đỏ", "credits", credits));
         presses.forEach((path, body) -> assertThat(call(HttpMethod.POST, root + path, token, body)).as(path)
@@ -793,6 +795,8 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
                 Map.of("words", "Lời khác", "after", 1, "credits", credits))).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(call(HttpMethod.PUT, root + "/speakers/narrator/voice", token,
                 Map.of("voice", "v2", "credits", credits))).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(call(HttpMethod.PUT, root + "/scenes/" + picture + "/take", token,
+                Map.of("takeId", UUID.randomUUID()))).isEqualTo(HttpStatus.NOT_FOUND);
     }
 
     private HttpStatusCode call(HttpMethod method, String path, String token, Object body) {
@@ -927,10 +931,7 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         assertThat(count("SELECT count(*) FROM film_take t JOIN film f ON f.id = t.film_id WHERE f.owner_id = ? "
                 + "AND t.status IN ('starting', 'running')", owner.id())).isZero();
 
-        Map<String, Object> reshoot = Map.of("sceneIds", List.of(offered.getFirst().path("id").asString()),
-                "credits", offered.getFirst().path("clip").path("retryCredits").asLong());
-        assertThat(post("/api/v1/films/" + id + "/scenes/reshoot", token, reshoot, String.class).getStatusCode())
-                .isEqualTo(HttpStatus.ACCEPTED);
+        assertThat(reshoot(token, stopped, offered.getFirst(), null)).isEqualTo(HttpStatus.ACCEPTED);
         JsonNode done = work(token, id, film -> "DONE".equals(film.path("status").asString()));
 
         assertThat(runsLike(owner, "film:%:CLIP:%")).isEqualTo(8);
@@ -1231,10 +1232,7 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
                 .filter(it -> it.path("id").asString().equals(failed.path("id").asString()))
                 .findFirst().orElseThrow();
         received.clear();
-        assertThat(post("/api/v1/films/" + id + "/scenes/reshoot", token,
-                Map.of("sceneIds", List.of(scene.path("id").asString()), "credits",
-                        scene.path("clip").path("retryCredits").asLong()), String.class).getStatusCode())
-                .isEqualTo(HttpStatus.ACCEPTED);
+        assertThat(reshoot(token, drawn, scene, null)).isEqualTo(HttpStatus.ACCEPTED);
         JsonNode done = work(token, id, film -> "DONE".equals(film.path("status").asString()));
 
         JsonNode frame = job("generate_video").path("inputs").get(0);
@@ -1242,6 +1240,157 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
                 + "AND item_kind = 'picture' AND item_id = ? AND try_number = 2", String.class, filmId,
                 UUID.fromString(scene.path("id").asString()));
         assertThat(bytes(frame.path("objectKey").asString())).isEqualTo(bytes(made));
+        assertThat(ledger(owner)).isEqualTo(done.path("spentCredits").asLong());
+    }
+
+    /** The press for another clip of the scene as {@code film} shows it. */
+    private HttpStatusCode reshoot(String token, JsonNode film, JsonNode scene, String direction) {
+        JsonNode clip = scene.path("clip");
+        Map<String, Object> again = new HashMap<>();
+        again.put("sceneId", scene.path("id").asString());
+        again.put("after", clip.path("tries").asInt());
+        again.put("note", direction);
+        return call(HttpMethod.POST, "/api/v1/films/" + film.path("id").asString() + "/scenes/reshoot", token,
+                Map.of("scenes", List.of(again), "credits", clip.path("retryCredits").asLong()));
+    }
+
+    private HttpStatusCode choose(String token, JsonNode film, JsonNode scene, JsonNode take) {
+        return call(HttpMethod.PUT, "/api/v1/films/" + film.path("id").asString() + "/scenes/"
+                + scene.path("id").asString() + "/take", token, Map.of("takeId", take.path("id").asString()));
+    }
+
+    private static JsonNode firstScene(JsonNode film) {
+        return film.path("scenes").get(0);
+    }
+
+    private static String clipFile(JsonNode film) {
+        return firstScene(film).path("clip").path("url").asString().split("\\?")[0];
+    }
+
+    /** Whether the newest join was made from this take. */
+    private boolean joined(JsonNode film, JsonNode take) {
+        return jdbc.queryForObject("SELECT made_with::text FROM film_take WHERE film_id = ? AND item_kind = 'join' "
+                + "ORDER BY try_number DESC LIMIT 1", String.class, UUID.fromString(film.path("id").asString()))
+                .contains(take.path("id").asString());
+    }
+
+    @Test
+    void aSceneOfAFinishedFilmIsShotOnceMoreBesideALineAndTheEarlierClipIsPutBackForNothing() throws Exception {
+        UserView owner = fundedMember("film-retake", 100_000);
+        String token = loginAs(owner);
+        JsonNode done = shot(token, storyboard(token));
+        String id = done.path("id").asString();
+        long clip = firstScene(done).path("clip").path("retryCredits").asLong();
+        long reading = firstLine(done).path("sound").path("retryCredits").asLong();
+        assertThat(clip).isPositive();
+        received.clear();
+        held.clear();
+        holdClips = true;
+
+        assertThat(reshoot(token, done, firstScene(done), "Máy lùi chậm")).isEqualTo(HttpStatus.ACCEPTED);
+        assertThat(reshoot(token, done, firstScene(done), "Máy lùi chậm")).isEqualTo(HttpStatus.CONFLICT);
+        workUntil(() -> held.size() == 1);
+        JsonNode making = read(get("/api/v1/films/" + id, token, String.class));
+        assertThat(making.path("status").asString()).isEqualTo("DONE");
+        assertThat(clipFile(making)).isEqualTo(clipFile(done));
+        assertThat(playedFile(making)).isEqualTo(playedFile(done));
+        assertThat(call(HttpMethod.POST, "/api/v1/films/" + id + "/items/" + firstLine(done).path("id").asString()
+                + "/redo", token, Map.of("kind", "LINE", "after", 1, "credits", reading)))
+                .isEqualTo(HttpStatus.ACCEPTED);
+        work(token, id, film -> firstLine(film).path("sound").path("tries").asInt() == 2
+                && "DONE".equals(firstLine(film).path("sound").path("state").asString()));
+        holdClips = false;
+        answer(held.getFirst());
+        JsonNode changed = work(token, id, film -> offers(film, "REBUILD"));
+
+        JsonNode takes = firstScene(changed).path("takes");
+        assertThat(takes).extracting(take -> take.path("inUse").asBoolean()).containsExactly(false, true);
+        assertThat(takes.get(1).path("note").asString()).isEqualTo("Máy lùi chậm");
+        assertThat(job("generate_video").path("params").path("payload").path("prompt").asString())
+                .contains("<<<Máy lùi chậm>>>");
+        assertThat(clipFile(changed)).isNotEqualTo(clipFile(done));
+        assertThat(runsLike(owner, "film:%:CLIP:%")).isEqualTo(SECONDS.size() + 1);
+        assertThat(changed.path("spentCredits").asLong())
+                .isEqualTo(done.path("spentCredits").asLong() + clip + reading);
+        assertThat(ledger(owner)).isEqualTo(changed.path("spentCredits").asLong());
+        assertThat(reshoot(token, done, firstScene(done), null)).as("the first press once more")
+                .isEqualTo(HttpStatus.CONFLICT);
+
+        assertThat(rebuild(token, changed)).isEqualTo(HttpStatus.ACCEPTED);
+        assertThat(choose(token, changed, firstScene(changed), takes.get(0))).as("while it is put together")
+                .isEqualTo(HttpStatus.CONFLICT);
+        JsonNode rebuilt = work(token, id, FilmRoundTripIT::upToDate);
+        assertThat(joined(rebuilt, takes.get(1))).isTrue();
+
+        JsonNode other = rebuilt.path("scenes").get(1);
+        assertThat(choose(token, rebuilt, firstScene(rebuilt), other.path("takes").get(0)))
+                .as("a take of another scene").isEqualTo(HttpStatus.CONFLICT);
+        assertThat(choose(token, rebuilt, firstScene(rebuilt), takes.get(0))).isEqualTo(HttpStatus.OK);
+        JsonNode back = read(get("/api/v1/films/" + id, token, String.class));
+        assertThat(clipFile(back)).isEqualTo(clipFile(done));
+        assertThat(offers(back, "REBUILD")).isTrue();
+        assertThat(back.path("rebuild").path("credits").asLong()).isEqualTo(150);
+        assertThat(choose(token, rebuilt, firstScene(rebuilt), takes.get(1))).isEqualTo(HttpStatus.OK);
+        assertThat(upToDate(read(get("/api/v1/films/" + id, token, String.class)))).isTrue();
+        assertThat(ledger(owner)).isEqualTo(rebuilt.path("spentCredits").asLong());
+        assertThat(runsLike(owner, "film:%:CLIP:%")).isEqualTo(SECONDS.size() + 1);
+    }
+
+    @Test
+    void aClipThatFailsWhenShotAgainIsGivenBackAndTheEarlierOneStaysWithTheReason() throws Exception {
+        UserView owner = fundedMember("film-retake-failed", 100_000);
+        String token = loginAs(owner);
+        JsonNode done = shot(token, storyboard(token));
+        String id = done.path("id").asString();
+        failNextClip = true;
+
+        assertThat(reshoot(token, done, firstScene(done), null)).isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode failed = work(token, id,
+                film -> firstScene(film).path("clip").path("failureCode").isString());
+
+        assertThat(firstScene(failed).path("clip").path("state").asString()).isEqualTo("DONE");
+        assertThat(clipFile(failed)).isEqualTo(clipFile(done));
+        assertThat(upToDate(failed)).isTrue();
+        assertThat(failed.path("spentCredits").asLong()).isEqualTo(done.path("spentCredits").asLong());
+        assertThat(ledger(owner)).isEqualTo(done.path("spentCredits").asLong());
+
+        assertThat(reshoot(token, failed, firstScene(failed), null)).isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode changed = work(token, id, film -> offers(film, "REBUILD"));
+        assertThat(firstScene(changed).path("clip").path("tries").asInt()).isEqualTo(3);
+        assertThat(ledger(owner)).isEqualTo(changed.path("spentCredits").asLong());
+        assertThat(jdbc.queryForObject("SELECT count(DISTINCT made_with -> 'sources') FROM film_take "
+                + "WHERE film_id = ? AND item_kind = 'clip' AND item_id = ?", Long.class, UUID.fromString(id),
+                UUID.fromString(firstScene(done).path("id").asString()))).as("each opened on the same picture")
+                .isEqualTo(1);
+    }
+
+    @Test
+    void aFilmThatStoppedAtItsMixIsResumedWithTheClipShotAgain() throws Exception {
+        UserView owner = fundedMember("film-retake-resumed", 100_000);
+        String token = loginAs(owner);
+        JsonNode board = storyboard(token);
+        String id = board.path("id").asString();
+        failOnce = "compose_dub";
+        assertThat(call(HttpMethod.POST, "/api/v1/films/" + id + "/shoot", token,
+                Map.of("credits", board.path("shootCredits").asLong()))).isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode stopped = work(token, id, film -> offers(film, "RESUME"));
+        assertThat(stopped.path("status").asString()).isEqualTo("FAILED");
+
+        assertThat(reshoot(token, stopped, firstScene(stopped), null)).isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode shot = work(token, id, film -> offers(film, "RESUME")
+                && firstScene(film).path("takes").size() == 2);
+        long rest = shot.path("shootCredits").asLong();
+        assertThat(rest).as("join, mix and captions").isEqualTo(150);
+        assertThat(runsLike(owner, "film:%:JOIN:%")).as("nothing goes on without a press").isEqualTo(1);
+
+        assertThat(call(HttpMethod.POST, "/api/v1/films/" + id + "/resume", token, Map.of("credits", rest)))
+                .isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode done = work(token, id, FilmRoundTripIT::upToDate);
+
+        assertThat(joined(done, firstScene(done).path("takes").get(1))).isTrue();
+        assertThat(runsLike(owner, "film:%:TRACK:%")).isEqualTo(1);
+        assertThat(runsLike(owner, "film:%:JOIN:%")).isEqualTo(2);
+        assertThat(done.path("spentCredits").asLong()).isEqualTo(shot.path("spentCredits").asLong() + rest);
         assertThat(ledger(owner)).isEqualTo(done.path("spentCredits").asLong());
     }
 

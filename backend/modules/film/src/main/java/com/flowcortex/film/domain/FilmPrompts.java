@@ -69,8 +69,10 @@ public final class FilmPrompts {
         return text.replaceAll("<{3,}|>{3,}", " ");
     }
 
-    public static String clip(Film.Scene scene) {
+    /** {@code direction} is what the member asked of this clip, or {@code null}; the rules come after it. */
+    public static String clip(Film.Scene scene, String direction) {
         return "One continuous shot that starts from the given picture and keeps its characters, place and style. "
-                + scene.motion() + " No cut, no new person, no change of place." + NO_TEXT;
+                + scene.motion() + asked("Direction asked for this shot", direction)
+                + " No cut, no new person, no change of place." + NO_TEXT;
     }
 }

@@ -52,7 +52,7 @@ class LayoutTest {
         assertThat(sheet).startsWith(FilmStyle.THREE_D.drawing()).contains("yellow dress", "whole figure", "No text");
         assertThat(place).startsWith(FilmStyle.THREE_D.drawing()).contains("No people", "No text");
         assertThat(picture).startsWith(FilmStyle.THREE_D.drawing()).contains("Bé Na", "No text");
-        assertThat(sheet + place + picture + FilmPrompts.clip(layout.scenes().get(0)))
+        assertThat(sheet + place + picture + FilmPrompts.clip(layout.scenes().get(0), null))
                 .doesNotContain("syllable", "leftOut", "JSON");
     }
 

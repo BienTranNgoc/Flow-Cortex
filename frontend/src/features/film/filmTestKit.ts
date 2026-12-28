@@ -23,6 +23,7 @@ export function scene(position: number, over: Partial<FilmScene> = {}): FilmScen
       behind: false,
     },
     clip: { state: 'PENDING', url: NONE, failureCode: NONE, tries: 0, behind: false },
+    takes: [],
     lineFit: NONE,
     lines: [
       {
@@ -82,6 +83,7 @@ export function film(over: Partial<Film> = {}): Film {
     voices: [],
     music: NONE,
     rebuild: NONE,
+    choosable: false,
     ...over,
   };
 }
@@ -98,6 +100,50 @@ export function changedFilm(over: Partial<Film> = {}): Film {
       downloadUrl: 'https://files.test/film.mp4?dl=1',
     },
     rebuild: { credits: 150, after: 4, failureCode: NONE },
+    ...over,
+  });
+}
+
+/** A shot scene with `count` made clips of which `used` is in use; another one costs 270 credits. */
+export function shotScene(
+  position: number,
+  count = 1,
+  used = count,
+  clip: Partial<FilmScene['clip']> = {},
+): FilmScene {
+  const url = (number: number) => `https://files.test/scene-${position}-${number}.mp4?sig=1`;
+  return scene(position, {
+    clip: {
+      state: 'DONE',
+      url: url(used),
+      failureCode: NONE,
+      retryCredits: 270,
+      tries: count,
+      behind: false,
+      ...clip,
+    },
+    takes: Array.from({ length: count }, (_, index) => ({
+      id: `t${position}-${index + 1}`,
+      number: index + 1,
+      url: url(index + 1),
+      note: index === 0 ? NONE : `Direction ${index + 1}`,
+      inUse: index + 1 === used,
+    })),
+  });
+}
+
+/** A finished film whose scenes can be shot again. */
+export function finishedFilm(over: Partial<Film> = {}): Film {
+  return film({
+    status: 'DONE',
+    offers: [],
+    scenes: [shotScene(1), shotScene(2)],
+    film: {
+      playUrl: 'https://files.test/film.mp4?sig=1',
+      downloadUrl: 'https://files.test/film.mp4?dl=1',
+    },
+    progress: { storyboardDone: 6, storyboardTotal: 6, clipsDone: 2, clipsTotal: 2 },
+    choosable: true,
     ...over,
   });
 }

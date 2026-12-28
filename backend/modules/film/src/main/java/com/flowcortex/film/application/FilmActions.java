@@ -8,6 +8,7 @@ import com.flowcortex.film.domain.FilmSituation.Action;
 import com.flowcortex.film.domain.FilmSituation.Item;
 import com.flowcortex.film.domain.FilmSituation.ItemState;
 import com.flowcortex.film.domain.FilmTake;
+import com.flowcortex.film.domain.SceneTakes;
 import com.flowcortex.film.domain.ScriptCheck;
 import com.flowcortex.film.domain.ScriptRules;
 import com.flowcortex.film.infrastructure.FilmStore;
@@ -15,11 +16,15 @@ import com.flowcortex.shared.web.ConflictException;
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.UnprocessableEntityException;
 import com.flowcortex.workflow.api.SystemRuns;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
@@ -41,6 +46,23 @@ public class FilmActions {
     /** What can be made again on its own; a scene's id names its picture as well as its clip. */
     public enum Redone {
         PICTURE, LINE, CHARACTER, PLACE
+    }
+
+    /**
+     * A scene to shoot again; {@code after} is the number of tries the page shows for its clip. {@code note} is the
+     * direction of the new clip: {@code null} keeps that of the clip in use, an empty one removes it.
+     */
+    @Schema(name = "FilmRetake")
+    public record Retake(
+            @Schema(requiredMode = RequiredMode.REQUIRED) UUID sceneId,
+            @Schema(requiredMode = RequiredMode.REQUIRED) Integer after,
+            String note) {
+
+        /** Without the member's words, so that no log line holds them. */
+        @Override
+        public String toString() {
+            return "Retake[sceneId=" + sceneId + ", after=" + after + "]";
+        }
     }
 
     /** One item to be made again, and what with. */
@@ -141,7 +163,8 @@ public class FilmActions {
             if (offer == null) {
                 // At work on another item alone, the failed ones this press is for would stay failed.
                 boolean left = (content.film().shootStartedAt() == null ? FilmSituation.storyboardItems(content)
-                        : FilmSituation.boardAtWork(content) ? FilmSituation.shootItems(content) : List.<Item>of())
+                        : FilmSituation.boardAtWork(content) || SceneTakes.begun(content)
+                                ? FilmSituation.shootItems(content) : List.<Item>of())
                         .stream().anyMatch(item -> FilmSituation.state(content, item) == ItemState.FAILED);
                 if (now.working() && !left) {
                     return true;
@@ -172,14 +195,12 @@ public class FilmActions {
                                     && FilmSituation.stale(content, item))
                     .map(item -> wish(content, item, null))
                     .toList();
-            if (!shoot) {
-                if (!store.change(filmId, total, content.film().updatedAt(), failed, clock.instant())) {
-                    return false;
-                }
-            } else if (failed.isEmpty()) {
-                store.agree(filmId, true, total, clock.instant());
-            } else {
-                store.askAgain(filmId, true, total, failed, clock.instant());
+            Instant seen = content.film().updatedAt();
+            // On the reading it was decided on: a scene shot again or another clip chosen meanwhile changes the price.
+            boolean stored = shoot ? store.changeShoot(filmId, total, seen, failed, clock.instant())
+                    : store.change(filmId, total, seen, failed, clock.instant());
+            if (!stored) {
+                return false;
             }
             runner.advance(filmId);
             return true;
@@ -222,19 +243,110 @@ public class FilmActions {
     }
 
     /**
+     * Shoots scenes again, all of them in one press for one price or, when one of them cannot be, none. While the film
+     * is shot for the first time only failed scenes are.
+     */
+    public void reshoot(UUID ownerId, UUID filmId, List<Retake> scenes, Long agreedCredits) {
+        decide(() -> {
+            Film.Content content = films.get(ownerId, filmId);
+            if (content.film().shootStartedAt() == null || scenes == null || scenes.isEmpty()
+                    || !scenes.stream().allMatch(asked -> asked != null && content.scenes().stream()
+                            .anyMatch(scene -> scene.id().equals(asked.sceneId())))) {
+                throw notOffered();
+            }
+            if (SceneTakes.begun(content)) {
+                return shootMore(content, scenes, agreedCredits);
+            }
+            if (scenes.stream().anyMatch(asked -> asked.note() != null)) {
+                throw notOffered();
+            }
+            shootFailed(content, scenes, agreedCredits);
+            return true;
+        });
+    }
+
+    /**
+     * One more clip of each scene: offered, at rest, seen, price, balance, clip region, then the wishes. The next clip
+     * opens on the picture the one in use opened on. False when the film changed meanwhile.
+     */
+    private boolean shootMore(Film.Content content, List<Retake> scenes, Long agreedCredits) {
+        FilmSituation now = views.situation(content, true);
+        if (!SceneTakes.open(content, now.shootPrice())
+                || scenes.stream().map(Retake::sceneId).distinct().count() != scenes.size()) {
+            throw notOffered();
+        }
+        List<FilmStore.Wish> wishes = new ArrayList<>();
+        for (Retake asked : scenes) {
+            if (SceneTakes.changing(content, asked.sceneId())) {
+                throw running();
+            }
+            Item clip = new Item(FilmTake.Kind.CLIP, asked.sceneId());
+            requireSeen(content, clip, asked.after());
+            UUID picture = FilmSituation.result(content, clip).flatMap(used -> SceneTakes.openedOn(content, used))
+                    .orElseThrow(FilmActions::notOffered).id();
+            wishes.add(wish(content, clip, new FilmTake.With(null, null,
+                    note(asked.note(), FilmSituation.with(content, clip).note()), null, List.of(picture))));
+        }
+        Long one = views.clipPrice(content.film());
+        long price = agreed(one == null ? null : one * scenes.size(), agreedCredits);
+        requireBalance(content.film().ownerId(), price);
+        runs.requireClipRegion();
+        UUID filmId = content.film().id();
+        long total = FilmSituation.spent(content, true) + leftOfShoot(content, now) + price;
+        if (!store.changeShoot(filmId, total, content.film().updatedAt(), wishes, clock.instant())) {
+            return false;
+        }
+        runner.advance(filmId);
+        return true;
+    }
+
+    /**
+     * What is left to pay of the shoot beside a new clip. Of a film not finished yet also the steps made from its
+     * clips: they go out of date with the first new clip, and must not use up the price of the next one.
+     */
+    private long leftOfShoot(Film.Content content, FilmSituation now) {
+        Long left = now.shootPrice();
+        if (!FilmSituation.finished(content)) {
+            for (Item step : FilmSituation.finishingItems(content)) {
+                if (left != null && step.kind() != FilmTake.Kind.TRACK && !FilmSituation.left(content, step)) {
+                    Long one = views.itemPrice(content, step);
+                    left = one == null ? null : left + one;
+                }
+            }
+        }
+        if (left == null) {
+            throw new FilmPriceChangedException(null);
+        }
+        return left;
+    }
+
+    /**
+     * Puts a made clip of a scene in use, for nothing; one on its way no longer replaces it by itself. The film is
+     * then offered to be put together again where it no longer matches.
+     */
+    public void choose(UUID ownerId, UUID filmId, UUID sceneId, UUID takeId) {
+        decide(() -> {
+            Film.Content content = films.get(ownerId, filmId);
+            if (SceneTakes.made(content, sceneId).stream().noneMatch(take -> take.id().equals(takeId))
+                    || !SceneTakes.choosable(content, views.situation(content, true).shootPrice())) {
+                throw notOffered();
+            }
+            return store.choose(filmId, takeId, content.film().updatedAt(), clock.instant());
+        });
+    }
+
+    /**
      * Shoots failed scenes again while others go on: offered, price, balance, clip region, then the wish. The agreed
      * total stays, as the failed tries were given back. A scene a first press already took adds nothing.
      */
-    public void reshoot(UUID ownerId, UUID filmId, List<UUID> sceneIds, Long agreedCredits) {
-        Film.Content content = films.get(ownerId, filmId);
-        if (content.film().shootStartedAt() == null || sceneIds == null || sceneIds.isEmpty()) {
-            throw notOffered();
-        }
+    private void shootFailed(Film.Content content, List<Retake> scenes, Long agreedCredits) {
         Long shootPrice = views.situation(content, true).shootPrice();
         List<FilmStore.Wish> failed = new ArrayList<>();
-        for (UUID sceneId : sceneIds.stream().distinct().toList()) {
-            if (content.scenes().stream().noneMatch(scene -> scene.id().equals(sceneId))) {
-                throw notOffered();
+        Set<UUID> named = new HashSet<>();
+        for (Retake asked : scenes) {
+            UUID sceneId = asked.sceneId();
+            if (!named.add(sceneId)) {
+                continue;
             }
             Item clip = new Item(FilmTake.Kind.CLIP, sceneId);
             if (FilmSituation.changing(content, new Item(FilmTake.Kind.PICTURE, sceneId))) {
@@ -242,6 +354,8 @@ public class FilmActions {
                 throw running();
             }
             if (FilmSituation.reshootable(content, sceneId, shootPrice)) {
+                // A late press for an earlier failure must not start one more try.
+                requireSeen(content, clip, asked.after());
                 failed.add(wish(content, clip, null));
             } else if (!alreadyTaken(content, clip)) {
                 throw notOffered();
@@ -251,10 +365,19 @@ public class FilmActions {
             return;
         }
         Long one = views.clipPrice(content.film());
-        requireBalance(ownerId, agreed(one == null ? null : one * failed.size(), agreedCredits));
+        requireBalance(content.film().ownerId(), agreed(one == null ? null : one * failed.size(), agreedCredits));
         runs.requireClipRegion();
-        store.askAgain(filmId, true, null, failed, clock.instant());
-        runner.advance(filmId);
+        store.askAgain(content.film().id(), true, null, failed, clock.instant());
+        runner.advance(content.film().id());
+    }
+
+    /** The note typed, cleaned: {@code null} keeps the one in use, an empty one removes it. */
+    private static String note(String typed, String inUse) {
+        if (typed == null) {
+            return inUse;
+        }
+        String cleaned = ScriptCheck.typed(typed, MAX_NOTE);
+        return cleaned.isEmpty() ? null : cleaned;
     }
 
     /**
@@ -288,13 +411,8 @@ public class FilmActions {
                 throw unprocessable(new LocalizedMessage("film.note.notTaken"), "FILM_NOTE_NOT_TAKEN");
             }
             FilmTake.With with = FilmSituation.with(content, item);
-            String asked = with.note();
-            if (note != null) {
-                String typed = ScriptCheck.typed(note, MAX_NOTE);
-                asked = typed.isEmpty() ? null : typed;
-            }
-            return change(content, now, List.of(new Change(item,
-                    new FilmTake.With(with.words(), with.voice(), asked, with.all(), null))), agreedCredits);
+            return change(content, now, List.of(new Change(item, new FilmTake.With(with.words(), with.voice(),
+                    note(note, with.note()), with.all(), null))), agreedCredits);
         });
     }
 
@@ -458,7 +576,10 @@ public class FilmActions {
         return ids.filter(id -> id.equals(wanted)).findFirst().orElseThrow(FilmActions::notOffered);
     }
 
-    /** Once the shoot began, the storyboard is changed only while no clip or finishing run is under way. */
+    /**
+     * Once the shoot began, the storyboard is changed only while no clip or finishing run is under way; that of a
+     * finished film also beside its clips.
+     */
     private static void requireShootRested(Film.Content content, FilmSituation now) {
         if (content.film().shootStartedAt() != null && FilmSituation.shootAtWork(content, now.shootPrice())) {
             throw notOffered();
