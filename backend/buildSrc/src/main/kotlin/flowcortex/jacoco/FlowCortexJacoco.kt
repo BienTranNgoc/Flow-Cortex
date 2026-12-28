@@ -84,7 +84,7 @@ object FlowCortexJacoco {
                     project.fileTree(dir) { exclude(EXCLUSIONS) }
                 }
             },
-        )
+        ).builtBy(project.tasks.named("classes"))
     }
 
     fun mainSourceDirs(project: Project): FileCollection {

@@ -26,5 +26,15 @@ dependencies {
     // @Operation / @Schema give the routes their operation ids and required fields in the OpenAPI snapshot;
     // :boot:app brings springdoc at runtime, so compile-only here.
     compileOnly("org.springdoc:springdoc-openapi-starter-common:${providers.gradleProperty("springdocVersion").get()}")
+
     testCompileOnly("org.springdoc:springdoc-openapi-starter-common:${providers.gradleProperty("springdocVersion").get()}")
+    testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
+    testImplementation(platform("org.testcontainers:testcontainers-bom:${providers.gradleProperty("testcontainersVersion").get()}"))
+    testImplementation("org.testcontainers:postgresql")
+}
+
+tasks.withType<Test> {
+    val migrations = rootProject.projectDir.resolve("boot/app/src/main/resources/db/migration")
+    systemProperty("flowcortex.migrations.dir", migrations.absolutePath)
+    inputs.dir(migrations).withPropertyName("migrations").withPathSensitivity(PathSensitivity.RELATIVE)
 }

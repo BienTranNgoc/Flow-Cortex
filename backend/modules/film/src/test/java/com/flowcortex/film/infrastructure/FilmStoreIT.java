@@ -1,17 +1,18 @@
-package com.flowcortex.app.film;
+package com.flowcortex.film.infrastructure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.flowcortex.AbstractPostgresBootTest;
 import com.flowcortex.film.domain.Film;
 import com.flowcortex.film.domain.FilmTake;
 import com.flowcortex.film.domain.Layout;
-import com.flowcortex.film.infrastructure.FilmStore;
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -22,22 +23,80 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.IntFunction;
 import java.util.stream.IntStream;
+import javax.sql.DataSource;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.containers.PostgreSQLContainer;
 
 /** The film tables: one film per request key, one winner for every step, and a read that gives back what was saved. */
-@Testcontainers
-@SpringBootTest
-class FilmStoreIT extends AbstractPostgresBootTest {
+@SpringJUnitConfig(FilmStoreIT.Config.class)
+class FilmStoreIT {
 
     private static final Instant NOW = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+    private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine");
+
+    static {
+        POSTGRES.start();
+    }
+
+    @Configuration
+    @EnableTransactionManagement
+    static class Config {
+
+        @Bean(destroyMethod = "close")
+        DataSource dataSource() {
+            HikariConfig config = new HikariConfig();
+            config.setJdbcUrl(POSTGRES.getJdbcUrl());
+            config.setUsername(POSTGRES.getUsername());
+            config.setPassword(POSTGRES.getPassword());
+            config.setMaximumPoolSize(12);
+            HikariDataSource dataSource = new HikariDataSource(config);
+            try {
+                String migrationsDir = System.getProperty("flowcortex.migrations.dir");
+                Flyway.configure()
+                        .configuration(Map.of("flyway.postgresql.transactional.lock", "false"))
+                        .dataSource(dataSource)
+                        .locations("filesystem:" + migrationsDir)
+                        .load()
+                        .migrate();
+            } catch (RuntimeException e) {
+                dataSource.close();
+                throw e;
+            }
+            return dataSource;
+        }
+
+        @Bean
+        JdbcTemplate jdbcTemplate(DataSource dataSource) {
+            return new JdbcTemplate(dataSource);
+        }
+
+        @Bean
+        NamedParameterJdbcTemplate namedParameterJdbcTemplate(JdbcTemplate jdbcTemplate) {
+            return new NamedParameterJdbcTemplate(jdbcTemplate);
+        }
+
+        @Bean
+        PlatformTransactionManager transactionManager(DataSource dataSource) {
+            return new DataSourceTransactionManager(dataSource);
+        }
+
+        @Bean
+        FilmStore filmStore(NamedParameterJdbcTemplate jdbc) {
+            return new FilmStore(jdbc);
+        }
+    }
 
     @Autowired
     private FilmStore store;
@@ -48,13 +107,6 @@ class FilmStoreIT extends AbstractPostgresBootTest {
     @Autowired
     private PlatformTransactionManager transactions;
 
-    // A cached context of another class may run a live job runner over the shared database.
-    @BeforeEach
-    void holdTheSweep() {
-        jdbc.update("UPDATE scheduled_job SET next_run_at = now() + interval '1 day', lease_token = NULL, "
-                + "lease_owner = NULL, lease_until = NULL WHERE name = 'film.drive'");
-    }
-
     @AfterEach
     void releaseTheSweep() {
         // Clips and pictures count against limits across all films, and waiting films come before others: no open try
@@ -62,7 +114,6 @@ class FilmStoreIT extends AbstractPostgresBootTest {
         jdbc.update("UPDATE film_take SET status = 'failed', finished_at = now() "
                 + "WHERE status IN ('starting', 'running')");
         jdbc.update("UPDATE film SET turn_since = NULL");
-        jdbc.update("UPDATE scheduled_job SET next_run_at = now() WHERE name = 'film.drive'");
     }
 
     /** Runs the calls at the same moment, each on its own connection, as two servers would. */
