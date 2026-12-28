@@ -58,7 +58,7 @@ class RbacCatalogSeedIT extends AbstractUserModuleIT {
 
         List<String> orderedKeys = jdbc.queryForList("SELECT key FROM permission ORDER BY sort_order", String.class);
         assertThat(orderedKeys).isEqualTo(Arrays.stream(Permission.values()).map(Permission::key).toList());
-        assertThat(orderedKeys).hasSize(50);
+        assertThat(orderedKeys).hasSize(51);
         assertThat(orderedKeys.subList(40, 43)).containsExactly(
                 "system.audit_log.view", "system.audit_log.export", "user.account.view_pii");
     }
