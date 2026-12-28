@@ -199,6 +199,132 @@ class ScriptCheckTest {
         assertThat(result.script()).isNull();
     }
 
+    private static final String MIDNIGHT = "Nửa đêm, nước sông dâng cao.";
+    private static final String CAST_RULE = "its cast names at least one";
+    private static final String PLACE_RULE = "never the first or the last scene";
+
+    private static void cards(ObjectNode script, int... places) {
+        for (int place : places) {
+            ScriptAnswers.card(script, place, 3, MIDNIGHT);
+        }
+    }
+
+    private static void cast(ObjectNode scene, String who) {
+        ((ArrayNode) scene.path("cast")).removeAll().add(who);
+    }
+
+    private static void says(ObjectNode scene, String speaker) {
+        ((ArrayNode) scene.path("lines")).addObject().put("speaker", speaker).put("text", "Nước lên rồi.");
+    }
+
+    static Stream<Arguments> acceptedMixes() {
+        return Stream.of(
+                mutation("cast scenes only", s -> { }),
+                mutation("a cast scene of 4 seconds", s -> scene(s, 0).put("seconds", 4)),
+                mutation("a card in the middle", s -> cards(s, 2)),
+                mutation("two cards apart", s -> cards(s, 1, 3)),
+                mutation("three cards", s -> cards(s, 1, 3, 5)),
+                mutation("60 characters", s -> ScriptAnswers.card(s, 2, 8, "ế".repeat(60))),
+                mutation("60 letters with separate accents", s -> ScriptAnswers.card(s, 2, 3,
+                        Normalizer.normalize("ế".repeat(60), Normalizer.Form.NFD))));
+    }
+
+    static Stream<Arguments> refusedMixes() {
+        return Stream.of(
+                refused("four cards", s -> {
+                    extraScenes(s, 5);
+                    cards(s, 1, 3, 5, 7);
+                }, "at most 3 cards"),
+                refused("a card first", s -> cards(s, 0), PLACE_RULE),
+                refused("a card last", s -> cards(s, 4), PLACE_RULE),
+                refused("only a card", s -> {
+                    list(s, "scenes").removeAll();
+                    cards(s, 0);
+                }, "4 to 21 scenes", "1 to 40 lines", PLACE_RULE),
+                refused("two cards side by side", s -> cards(s, 2, 3), PLACE_RULE),
+                refused("a cast scene of 3 seconds", s -> scene(s, 0).put("seconds", 3), "4 to 8"),
+                refused("a cast scene without a cast", s -> scene(s, 0).putArray("cast"), CAST_RULE),
+                refused("a cast of spaces", s -> cast(scene(s, 0), "  "), CAST_RULE),
+                refused("a card with a character", s -> cast(ScriptAnswers.card(s, 2, 3, MIDNIGHT), "girl"),
+                        "a card names no character"),
+                // Both are cast scenes, because models fill an optional field with nothing.
+                refused("a card without a text", s -> ScriptAnswers.card(s, 2, 4, ""), CAST_RULE, "motion"),
+                refused("a card of spaces", s -> ScriptAnswers.card(s, 2, 4, " \n\u00a0 "), CAST_RULE, "motion"),
+                refused("61 characters", s -> ScriptAnswers.card(s, 2, 3, "ế".repeat(61)), "1 to 60"),
+                refused("a card with a line break", s -> ScriptAnswers.card(s, 2, 3, "Nửa đêm\nnước dâng"),
+                        "line break"),
+                refused("a card of 2 seconds", s -> ScriptAnswers.card(s, 2, 2, MIDNIGHT), "3 to 8"),
+                refused("a card of 9 seconds", s -> ScriptAnswers.card(s, 2, 9, MIDNIGHT), "3 to 8"));
+    }
+
+    private static Arguments refused(String name, Consumer<ObjectNode> change, String... rules) {
+        return Arguments.of(Named.of(name, change), rules);
+    }
+
+    @ParameterizedTest
+    @MethodSource("acceptedMixes")
+    void castScenesAndUpToThreeCardsBetweenThemAreAccepted(Consumer<ObjectNode> change) {
+        assertThat(check(change).broken()).isEmpty();
+    }
+
+    /** The rules are named too: before there were cards most of these were refused for having no cast. */
+    @ParameterizedTest
+    @MethodSource("refusedMixes")
+    void aMixThatBreaksARuleOfCardsIsRefusedForThatRuleAlone(Consumer<ObjectNode> change, String[] rules) {
+        ScriptCheck.Result result = check(change);
+
+        assertThat(result.script()).isNull();
+        assertThat(result.broken()).hasSameSizeAs(rules);
+        for (int i = 0; i < rules.length; i++) {
+            assertThat(result.broken().get(i)).contains(rules[i]);
+        }
+    }
+
+    @Test
+    void onlyTheNarratorSpeaksOverACardAndThenItLastsFourSeconds() {
+        assertThat(check(s -> says(ScriptAnswers.card(s, 2, 4, MIDNIGHT), "narrator")).broken()).isEmpty();
+
+        assertThat(check(s -> says(ScriptAnswers.card(s, 2, 3, MIDNIGHT), "narrator")).broken())
+                .singleElement().asString().contains("with a line 4 to 8");
+        assertThat(check(s -> says(ScriptAnswers.card(s, 2, 4, MIDNIGHT), "girl")).broken())
+                .singleElement().asString().contains("only narrator speaks over a card");
+    }
+
+    @Test
+    void aCardIsKeptWithTheTextTheFilmWillShow() {
+        Script.Scene card = check(s -> ScriptAnswers.card(s, 2, 3, " {Nửa đêm} 🌅,  nước  dâng \\ ")).script()
+                .scenes().get(2);
+
+        assertThat(card.cardText()).isEqualTo("Nửa đêm , nước dâng");
+        assertThat(card.cast()).isEmpty();
+        assertThat(card.seconds()).isEqualTo(3);
+    }
+
+    @Test
+    void aCardTheFilmCouldNotShowIsRefusedWithoutRepeatingItsText() {
+        for (String text : new String[] {"🌅", "{}", "Sông ‖ núi"}) {
+            assertThat(check(s -> ScriptAnswers.card(s, 2, 3, text)).broken())
+                    .singleElement().asString().startsWith("Scene 3: its cardText").doesNotContain(text);
+        }
+    }
+
+    @Test
+    void aWordForNothingInACastSceneIsAnsweredWithTheFieldToLeaveOut() {
+        assertThat(check(s -> scene(s, 1).put("cardText", "none")).broken())
+                .anyMatch(rule -> rule.contains("a scene that is no card has no cardText"));
+    }
+
+    @Test
+    void aFilledInButEmptyCardTextLeavesACastSceneAsItWas() {
+        ScriptCheck.Result without = check(s -> { });
+        assertThat(without.script().scenes()).extracting(Script.Scene::cardText).containsOnlyNulls();
+
+        assertThat(check(s -> list(s, "scenes").forEach(n -> ((ObjectNode) n).put("cardText", " "))))
+                .isEqualTo(without);
+        assertThat(check(s -> list(s, "scenes").forEach(n -> ((ObjectNode) n).putNull("cardText"))))
+                .isEqualTo(without);
+    }
+
     @Test
     void aScriptInACodeFenceIsJudgedAsTheBareScript() {
         String fenced = "```json\n" + ScriptAnswers.accepted() + "\n```";

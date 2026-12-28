@@ -38,7 +38,8 @@ def font_dir() -> Path:
 
 
 def clean_text(text: str) -> str:
-    """`text` as one line without emoji and invisible characters, which the font does not draw."""
+    """`text` as one line without emoji and invisible characters, which the font does not draw.
+    `CardText.java` cleans a text the same way before it is stored: change both together."""
     kept = "".join(char for char in clean_word(text) if not _dropped(char))
     return " ".join(kept.split())
 

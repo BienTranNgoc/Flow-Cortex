@@ -136,7 +136,7 @@ describe('a card of a film', () => {
         ],
       }),
     );
-    await user.click(await screen.findByRole('tab', { name: 'Cast' }));
+    await user.click(await screen.findByRole('tab', { name: 'Cast and places' }));
 
     expect(
       screen.getByRole('button', { name: /^Try it in scenes: 2 of Bến Sậy/, hidden: true }),

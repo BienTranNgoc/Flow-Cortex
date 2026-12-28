@@ -1,6 +1,7 @@
 package com.flowcortex.film.domain;
 
 import java.util.List;
+import java.util.regex.Pattern;
 
 /** The numbers of a script. The writer's schema, both instructions and the answer check read them from here. */
 public final class ScriptRules {
@@ -17,6 +18,18 @@ public final class ScriptRules {
     public static final int MAX_LINES = 40;
     public static final int MIN_SCENE_SECONDS = 4;
     public static final int MAX_SCENE_SECONDS = 8;
+
+    /** A card is a scene with a text and without people; with a line it lasts as long as a cast scene. */
+    public static final int MAX_CARDS = 3;
+    public static final int MIN_CARD_SECONDS = 3;
+    public static final int MAX_CARD_TEXT = 60;
+    /**
+     * What the text of a card may hold: printable ASCII without the signs the film leaves out, the Vietnamese letters
+     * and a few signs. The font of the cards has them all and the worker knows how wide each is, so 60 of them always
+     * fit; the join fails on a text that does not, or on a character the font lacks.
+     */
+    static final Pattern CARD_CHARACTERS =
+            Pattern.compile("[ -\\[\\]-z|~À-ÃÈ-ÊÌÍÒ-ÕÙÚÝà-ãè-êìíò-õùúýĂăĐđĨĩŨũƠơƯưẠ-ỹ“”‘’–—…°]*");
 
     public static final int MAX_KEY = 40;
     public static final int MAX_SUMMARY = 160;

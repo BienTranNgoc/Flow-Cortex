@@ -38,8 +38,9 @@ public record Script(String title, List<Role> characters, List<Role> places, Str
                 .toList();
     }
 
+    /** {@code cardText} is the text of a card, a scene without a cast, and {@code null} for every other scene. */
     public record Scene(String place, int seconds, String time, String summary, List<String> cast, String picture,
-            String motion, List<Line> lines) {
+            String motion, List<Line> lines, String cardText) {
     }
 
     public record Line(String speaker, String text, String manner) {

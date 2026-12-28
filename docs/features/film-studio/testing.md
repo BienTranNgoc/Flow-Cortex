@@ -121,6 +121,13 @@ Danh mục ca tiêu biểu cho [UC-FS-01](README.md#uc-fs-01--từ-câu-chuyện
 | FS-IT-111 | Xóa phim lúc đang soát: không kết quả nào được lưu, token đã trả vẫn được đếm, kể cả sau khi xóa vĩnh viễn; khôi phục không tự soát | [SceneCheckStoreIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/SceneCheckStoreIT.java), [FilmRoundTripIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmRoundTripIT.java) |
 | FS-IT-112 | Soát phim khi hết điểm: không dòng sổ điểm, phim như cũ; quay lại với chỉ dẫn đang hiện gửi đúng chữ đó và trừ một clip | [FilmRoundTripIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmRoundTripIT.java) |
 | FS-IT-113 | Nhà cung cấp lỗi: mọi clip là chưa soát được, tối đa 3 lần; giới hạn ngày, phim của người khác và mô hình tắt bị từ chối | [FilmRoundTripIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmRoundTripIT.java) |
+| FS-UT-130 | 22 kịch bản có và không có cảnh chữ: 7 được nhận, 15 bị từ chối, mỗi kịch bản sai nêu đúng luật của nó | [ScriptCheckTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/domain/ScriptCheckTest.java) |
+| FS-UT-131 | Chỉ người dẫn chuyện đọc trên cảnh chữ, và cảnh đó dài ít nhất 4 giây; `cardText` trống để nguyên cảnh có người | [ScriptCheckTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/domain/ScriptCheckTest.java) |
+| FS-UT-132 | Chữ được làm sạch như worker, cùng bảng ví dụ ở hai bên; chỉ có biểu tượng cảm xúc, có xuống dòng, quá 60 ký tự hoặc có ký tự lạ thì bị từ chối | [CardTextTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/domain/CardTextTest.java), [test_caption_card](../../../worker/tests/test_caption_card.py) |
+| FS-UT-133 | Phông của cảnh chữ có đủ mọi ký tự được phép, và worker biết độ rộng của từng ký tự | [CardTextTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/domain/CardTextTest.java) |
+| FS-UT-134 | Người viết và người soát được dặn cùng luật cảnh chữ, và khuôn trả lời cho phép cảnh chữ | [ScriptWriterTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/application/ScriptWriterTest.java) |
+| FS-UT-135 | Cảnh chữ được xếp vào phim với chữ và câu của người dẫn chuyện, không có nhân vật | [LayoutTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/domain/LayoutTest.java) |
+| FS-IT-120 | Kịch bản có một cảnh chữ thành phim: bớt một clip, bước ghép nhận hình và chữ đã làm sạch, bảng phân cảnh không vượt giá cao nhất, sổ điểm bằng số điểm phim đã tiêu | [FilmRoundTripIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmRoundTripIT.java) |
 
 ## Worker
 
@@ -211,4 +218,4 @@ Danh mục ca tiêu biểu cho [UC-FS-01](README.md#uc-fs-01--từ-câu-chuyện
 
 **Không kiểm tra được:** không ai kiểm tra câu trả lời «Không có» người thật có đúng hay không. Các ca trên chỉ chứng minh câu hỏi phải được trả lời và lời xác nhận được lưu.
 
-**Chưa tự động hóa:** kiểm tra bằng mắt ở 375 px và hai giao diện sáng, tối; một phim thật từ đầu tới cuối với công tắc bật; nghe một bảng phân cảnh thật trên máy tính và trên điện thoại; mô hình có chọn đúng ảnh cho từng nhân vật và có giữ khuôn mặt trong ảnh hay không.
+**Chưa tự động hóa:** kiểm tra bằng mắt ở 375 px và hai giao diện sáng, tối; một phim thật từ đầu tới cuối với công tắc bật; nghe một bảng phân cảnh thật trên máy tính và trên điện thoại; mô hình có chọn đúng ảnh cho từng nhân vật và có giữ khuôn mặt trong ảnh hay không; mô hình dùng cảnh chữ thường xuyên đến đâu và có đúng chỗ hay không.

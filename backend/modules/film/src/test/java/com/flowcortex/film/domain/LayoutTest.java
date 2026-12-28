@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 class LayoutTest {
 
@@ -26,6 +28,25 @@ class LayoutTest {
         assertThat(layout.lines().get(1).speakerId()).isEqualTo(layout.characters().get(1).id());
         assertThat(layout.narratorVoice()).isEqualTo("v3");
         assertThat(layout.characters()).allSatisfy(character -> assertThat(character.voice()).isNotNull());
+    }
+
+    @Test
+    void aCardIsLaidOutWithItsTextAndTheNarratorsLineAndNobodyInIt() {
+        ObjectNode answer = ScriptAnswers.accepted();
+        ((ArrayNode) ScriptAnswers.card(answer, 2, 4, "Nửa đêm.").path("lines")).addObject()
+                .put("speaker", "narrator").put("text", "Rồi nước lên.");
+        Script script = ScriptCheck.check(answer.toString()).script();
+
+        Layout layout = Layout.of(script, Voices.assign(script, ScriptAnswers.voices()));
+
+        assertThat(layout.scenes()).extracting(Film.Scene::cardText)
+                .containsExactly(null, null, "Nửa đêm.", null, null);
+        Film.Scene card = layout.scenes().get(2);
+        assertThat(card.characterIds()).isEmpty();
+        assertThat(card.placeId()).isEqualTo(layout.places().get(1).id());
+        assertThat(layout.lines()).filteredOn(line -> line.sceneId().equals(card.id())).singleElement()
+                .satisfies(line -> assertThat(line.speakerId()).isNull());
+        assertThat(layout.lines()).extracting(Film.Line::position).containsExactly(1, 2, 3, 4, 5);
     }
 
     @Test

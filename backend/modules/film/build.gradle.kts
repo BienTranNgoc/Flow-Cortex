@@ -28,3 +28,11 @@ dependencies {
     compileOnly("org.springdoc:springdoc-openapi-starter-common:${providers.gradleProperty("springdocVersion").get()}")
     testCompileOnly("org.springdoc:springdoc-openapi-starter-common:${providers.gradleProperty("springdocVersion").get()}")
 }
+
+tasks.withType<Test>().configureEach {
+    // The widths the worker breaks the text of a card by (the repo root is backend/'s parent). Declared as an input
+    // too, or an edit of the table alone would be served from the build cache.
+    val widths = rootProject.projectDir.parentFile.resolve("worker/fonts/glyph-advances.json")
+    systemProperty("flowcortex.glyph-advances", widths.absolutePath)
+    inputs.file(widths).withPropertyName("glyphAdvances").withPathSensitivity(PathSensitivity.RELATIVE)
+}
