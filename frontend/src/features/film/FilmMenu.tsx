@@ -1,11 +1,13 @@
 import { authHeaders, deleteFilm, renameFilm, unwrap, type Film } from '@flow-cortex/api-client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { ConfirmDialog } from '../../app/ConfirmDialog';
+import { useFeatures } from '../../app/useFeatures';
 import { problemDetailOf } from '../../lib/problemMessage';
 import { ActionsMenu } from '../assets/components/ActionsMenu';
+import { filmItems } from './filmModel';
 import { FILM_LIST_KEY } from './FilmShelves';
 
 const MAX_TITLE = 120;
@@ -18,6 +20,8 @@ export function FilmMenu({ film }: Readonly<{ film: Film }>) {
   const [asked, setAsked] = useState<'rename' | 'delete' | null>(null);
   const [title, setTitle] = useState('');
   const inputId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const { trash } = useFeatures();
   const rename = useMutation({
     mutationFn: (name: string) => unwrap(renameFilm(film.id, { title: name }, authHeaders())),
     onSuccess: async () => {
@@ -35,7 +39,10 @@ export function FilmMenu({ film }: Readonly<{ film: Film }>) {
       void queryClient.invalidateQueries({ queryKey: ['trash'] });
     },
   });
-  const shooting = film.status === 'SHOOTING' || film.status === 'FINISHING';
+  const running =
+    film.status === 'SHOOTING' ||
+    film.status === 'FINISHING' ||
+    filmItems(film).some((item) => item.state === 'RUNNING');
   const save = () => {
     const name = title.trim();
     if (name && !rename.isPending) rename.mutate(name);
@@ -55,15 +62,20 @@ export function FilmMenu({ film }: Readonly<{ film: Film }>) {
               setAsked('rename');
             },
           },
-          {
-            key: 'delete',
-            label: t('film.menu.delete'),
-            danger: true,
-            onSelect: () => {
-              remove.reset();
-              setAsked('delete');
-            },
-          },
+          // Without the Trash a member could not get the film back.
+          ...(trash
+            ? [
+                {
+                  key: 'delete',
+                  label: t('film.menu.delete'),
+                  danger: true,
+                  onSelect: () => {
+                    remove.reset();
+                    setAsked('delete');
+                  },
+                },
+              ]
+            : []),
         ]}
       />
       <ConfirmDialog
@@ -73,18 +85,20 @@ export function FilmMenu({ film }: Readonly<{ film: Film }>) {
         confirmLabel={t('film.rename.save')}
         busyLabel={t('film.rename.saving')}
         busy={rename.isPending}
+        initialFocus={inputRef}
         onCancel={() => setAsked(null)}
         onConfirm={save}
       >
         <label htmlFor={inputId}>{t('film.rename.name')}</label>
         <input
           id={inputId}
-          className="film-rename"
+          ref={inputRef}
+          className="film-field"
           maxLength={MAX_TITLE}
           value={title}
           onChange={(event) => setTitle(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === 'Enter') save();
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing) save();
           }}
         />
         {rename.isError && (
@@ -104,7 +118,8 @@ export function FilmMenu({ film }: Readonly<{ film: Film }>) {
         onCancel={() => setAsked(null)}
         onConfirm={() => remove.mutate()}
       >
-        <p>{t(shooting ? 'film.delete.shooting' : 'film.delete.body')}</p>
+        {running && <p>{t('film.delete.running')}</p>}
+        <p>{t('film.delete.body')}</p>
         {remove.isError && (
           <p role="alert" className="film-bad">
             {problemDetailOf(remove.error) ?? t('film.delete.failed')}

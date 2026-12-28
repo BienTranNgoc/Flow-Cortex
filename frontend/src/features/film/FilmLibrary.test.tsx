@@ -1,13 +1,13 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 
 import userEvent from '@testing-library/user-event';
 import { Route } from 'react-router-dom';
-import { renderRoute, stubApi } from '../../test/fakeApi';
+import { renderRoute, settled, stubApi } from '../../test/fakeApi';
 import { stubModalDialog } from '../../test/modalDialog';
 import { FilmMenu } from './FilmMenu';
 import { FilmSamplePage } from './FilmSamplePage';
 import { FilmStartPage } from './FilmStartPage';
-import { film, FILM_PATH } from './filmTestKit';
+import { film, FILM_PATH, scene } from './filmTestKit';
 
 let restoreDialog: () => void;
 beforeEach(() => {
@@ -19,12 +19,14 @@ const SAMPLE = {
   id: 'f9',
   name: 'Chuyến tàu',
   story: 'A train at harvest time',
-  style: '3d',
-  frame: '16:9',
+  style: 'folk',
+  frame: '9:16',
   characters: [],
   places: [],
   scenes: [],
 };
+
+const TRASH_OPEN = { 'GET /api/v1/features': { status: 200, body: { trash: true } } };
 
 describe('film shelves, menu and samples', () => {
   it('lists the samples and the films with their status', async () => {
@@ -50,7 +52,7 @@ describe('film shelves, menu and samples', () => {
   });
 
   it('warns before moving a film being shot to Trash and then leaves its page', async () => {
-    const calls = stubApi({ [`DELETE ${FILM_PATH}`]: { status: 204 } });
+    const calls = stubApi({ ...TRASH_OPEN, [`DELETE ${FILM_PATH}`]: { status: 204 } });
     renderRoute(
       '/films/:id',
       '/films/f1',
@@ -60,15 +62,51 @@ describe('film shelves, menu and samples', () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole('button', { name: 'More actions' }));
-    await user.click(screen.getByRole('menuitem', { name: 'Move to Trash' }));
-    expect(screen.getByText(/Scenes not started will not be shot/)).toBeInTheDocument();
+    await user.click(await screen.findByRole('menuitem', { name: 'Move to Trash' }));
+    expect(screen.getByText(/charged as usual/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Move to Trash' }));
 
     expect(await screen.findByText('start page')).toBeInTheDocument();
     expect(calls.map((call) => call.method)).toContain('DELETE');
   });
 
-  it('hands the story of a sample to the start form', async () => {
+  it('says that a storyboard item being made is still charged', async () => {
+    stubApi(TRASH_OPEN);
+    const making = scene(1, { picture: { ...scene(1).picture, state: 'RUNNING' } });
+    renderRoute('/', '/', <FilmMenu film={film({ status: 'STORYBOARD', scenes: [making] })} />);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Move to Trash' }));
+
+    expect(screen.getByText(/charged as usual/)).toBeInTheDocument();
+  });
+
+  it('offers only the rename while the Trash is closed, and starts in the name', async () => {
+    const calls = stubApi({
+      'GET /api/v1/features': { status: 200, body: { trash: false } },
+      [`PATCH ${FILM_PATH}`]: { status: 200, body: film() },
+    });
+    const { queryClient } = renderRoute('/', '/', <FilmMenu film={film()} />);
+    await settled(queryClient);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(screen.queryByRole('menuitem', { name: 'Move to Trash' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('menuitem', { name: 'Rename' }));
+    const name = screen.getByRole('textbox', { name: 'Film name' });
+    expect(name).toHaveFocus();
+    await user.clear(name);
+    await user.type(name, 'Bến sông{Enter}');
+
+    await waitFor(() =>
+      expect(calls).toContainEqual(
+        expect.objectContaining({ method: 'PATCH', body: { title: 'Bến sông' } }),
+      ),
+    );
+  });
+
+  it('hands the story, style and frame of a sample to the start form', async () => {
     stubApi({ 'GET /api/v1/films/samples/f9': { status: 200, body: SAMPLE } });
     renderRoute(
       '/films/samples/:id',
@@ -80,5 +118,7 @@ describe('film shelves, menu and samples', () => {
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Use this story' }));
 
     expect(screen.getByRole('textbox', { name: 'Story' })).toHaveValue('A train at harvest time');
+    expect(screen.getByRole('button', { name: 'Style: Folk print' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /9:16/ })).toBeInTheDocument();
   });
 });

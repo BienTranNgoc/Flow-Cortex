@@ -132,7 +132,7 @@ function FilmView({ film, read }: Readonly<{ film: Film; read: () => Promise<Fil
 
   return (
     <div
-      className="film-page"
+      className={film.frame === '9:16' ? 'film-page film-page--upright' : 'film-page'}
       onPlayCapture={onlyOneSounds}
       onFocus={(event) => (focused.current = event.target)}
     >

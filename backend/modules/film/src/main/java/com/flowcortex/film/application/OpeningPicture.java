@@ -1,5 +1,6 @@
 package com.flowcortex.film.application;
 
+import com.flowcortex.film.domain.FilmFrame;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -16,15 +17,13 @@ import javax.imageio.stream.MemoryCacheImageInputStream;
  */
 final class OpeningPicture {
 
-    /** The size of a 16:9 clip at 720p. */
-    private static final double CLIP_RATIO = 1344.0 / 768;
     private static final double TOLERANCE = 0.06;
     private static final long MAX_PIXELS = 25_000_000L;
 
     private OpeningPicture() {
     }
 
-    static boolean usable(byte[] bytes) {
+    static boolean usable(byte[] bytes, FilmFrame frame) {
         try (ImageInputStream in = new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
             Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
             if (!readers.hasNext()) {
@@ -38,7 +37,7 @@ final class OpeningPicture {
                 long width = reader.getWidth(0);
                 long height = reader.getHeight(0);
                 return width * height <= MAX_PIXELS
-                        && Math.abs((double) width / height / CLIP_RATIO - 1) <= TOLERANCE
+                        && Math.abs((double) width / height / frame.clipRatio() - 1) <= TOLERANCE
                         && opaque(reader.read(0));
             } finally {
                 reader.dispose();

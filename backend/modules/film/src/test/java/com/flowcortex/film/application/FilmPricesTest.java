@@ -2,17 +2,20 @@ package com.flowcortex.film.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.flowcortex.film.domain.Films;
+import com.flowcortex.workflow.api.SystemRunRequest;
 import com.flowcortex.workflow.api.SystemRuns;
 import com.flowcortex.workflow.api.WorkflowEstimateView;
 import java.time.Clock;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 class FilmPricesTest {
 
@@ -41,6 +44,31 @@ class FilmPricesTest {
         verify(runs, times(3)).quote(any(), any());
         assertThat(prices.remaining(film.content(), true, false)).isEqualTo(20);
         verify(runs, times(3)).quote(any(), any());
+    }
+
+    /** The quotes asked for a film, without the one thing that may differ between the frames. */
+    private List<String> asked(String style, String frame) {
+        film.style = style;
+        film.frame = frame;
+        SystemRuns recorded = mock(SystemRuns.class);
+        when(recorded.quote(any(), any())).thenReturn(new WorkflowEstimateView(5, true, List.of()));
+        FilmPrices fresh = new FilmPrices(recorded, Clock.systemUTC());
+        fresh.remaining(film.content(), false, true);
+        fresh.shoot(film.content(), true);
+        ArgumentCaptor<SystemRunRequest> requests = ArgumentCaptor.forClass(SystemRunRequest.class);
+        verify(recorded, atLeastOnce()).quote(any(), requests.capture());
+        return requests.getAllValues().stream()
+                .map(request -> request.steps().toString().replace(frame, "frame"))
+                .toList();
+    }
+
+    @Test
+    void neitherStyleNorFrameChangesWhatIsPriced() {
+        film.recipeVersion = 2;
+
+        assertThat(asked("live", "9:16")).isNotEmpty();
+        assertThat(asked("live", "9:16").stream().map(steps -> steps.replace("16:9", "frame")).toList())
+                .isEqualTo(asked("3d", "16:9"));
     }
 
     @Test

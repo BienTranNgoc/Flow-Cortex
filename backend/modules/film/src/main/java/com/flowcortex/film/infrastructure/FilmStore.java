@@ -328,11 +328,11 @@ public class FilmStore {
                         .addValue("now", Timestamp.from(now)));
     }
 
-    /** False when there is no such film outside the Trash. */
+    /** Also in the Trash, so that a restored film is no sample again; false when there is no such film. */
     public boolean unmarkSample(UUID filmId) {
         return jdbc.update("""
                 UPDATE film SET sample_at = NULL, sample_by = NULL, sample_name = NULL
-                WHERE id = :film AND deleted_at IS NULL""", params("film", filmId)) == 1;
+                WHERE id = :film""", params("film", filmId)) == 1;
     }
 
     /**

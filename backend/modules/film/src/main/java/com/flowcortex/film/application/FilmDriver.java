@@ -2,6 +2,7 @@ package com.flowcortex.film.application;
 
 import com.flowcortex.credit.api.InsufficientCreditsException;
 import com.flowcortex.film.domain.Film;
+import com.flowcortex.film.domain.FilmFrame;
 import com.flowcortex.film.domain.FilmSituation;
 import com.flowcortex.film.domain.FilmSituation.Item;
 import com.flowcortex.film.domain.FilmTake;
@@ -79,7 +80,9 @@ public class FilmDriver {
                     if (take.runId() != null) {
                         settle(film, take);
                     } else {
-                        start(content, take, prices.remaining(content, take.kind().ofShoot(), true));
+                        // Read again: the tries settled before this one count as spent, and a deletion is seen.
+                        Film.Content now = store.read(filmId).orElseThrow();
+                        start(now, take, prices.remaining(now, take.kind().ofShoot(), true));
                     }
                 } catch (RuntimeException e) {
                     LOG.warn("Try of a film not read; a later pass tries again: take={} kind={}", take.id(),
@@ -203,7 +206,10 @@ public class FilmDriver {
                 return true;
             } catch (ConflictException changed) {
                 if (agreed < 0 && remaining != null) {
-                    fail(take, "price_changed");
+                    // Without an agreed total a deletion took it back, and no price rose.
+                    boolean takenBack = shoot ? Long.valueOf(0).equals(film.shootAgreedCredits())
+                            : film.ceilingCredits() == null;
+                    fail(take, takenBack ? "film_deleted" : "price_changed");
                 } else {
                     retryOrGiveUp(take, changed);
                 }
@@ -251,7 +257,7 @@ public class FilmDriver {
             return;
         }
         FilmTake.Settled end = switch (state.status()) {
-            case "completed" -> succeeded(film.ownerId(), take.kind(), state);
+            case "completed" -> succeeded(film, take.kind(), state);
             case "error", "cancelled" -> FilmTake.Settled.failed(failureCode(state), state.failureMessage(),
                     state.creditsCharged());
             default -> null;
@@ -279,7 +285,8 @@ public class FilmDriver {
         return FilmTake.Settled.failed(code, null, 0L);
     }
 
-    private FilmTake.Settled succeeded(UUID ownerId, FilmTake.Kind kind, SystemRunState state) {
+    private FilmTake.Settled succeeded(Film film, FilmTake.Kind kind, SystemRunState state) {
+        UUID ownerId = film.ownerId();
         // The item is what the run's last step made.
         SystemRunState.Step last = state.steps().getLast();
         RunResultView.Output output = last.outputs().stream()
@@ -310,7 +317,7 @@ public class FilmDriver {
                 LOG.warn("Made file of a film is gone: run={}", state.runId(), gone);
                 return unusable(ownerId, state, "output_missing");
             }
-            if (!OpeningPicture.usable(picture)) {
+            if (!OpeningPicture.usable(picture, FilmFrame.of(film.frame()).orElseThrow())) {
                 return unusable(ownerId, state, "picture_unfit");
             }
         }

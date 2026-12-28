@@ -7,9 +7,7 @@ import static org.mockito.Mockito.when;
 
 import com.flowcortex.app.media.ImageFixtures;
 import com.flowcortex.app.workflow.AbstractWorkflowHttpIT;
-import com.flowcortex.film.application.FilmLibrary;
 import com.flowcortex.film.application.FilmProperties;
-import com.flowcortex.film.application.FilmSamples;
 import com.flowcortex.film.application.FilmService;
 import com.flowcortex.film.domain.Film;
 import com.flowcortex.film.domain.FilmSituation;
@@ -22,6 +20,8 @@ import com.flowcortex.llm.api.image.GeneratedImage;
 import com.flowcortex.llm.api.image.ImageGeneration;
 import com.flowcortex.llm.api.image.ImageOutcome;
 import com.flowcortex.llm.api.image.ImageRequest;
+import com.flowcortex.trash.application.TrashItemActions;
+import com.flowcortex.trash.domain.TrashRequestRules.ItemRef;
 import com.flowcortex.user.api.UserView;
 import com.flowcortex.workflow.application.StepClosingTestConfig;
 import java.awt.image.BufferedImage;
@@ -148,9 +148,13 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
     }
 
     private static byte[] picture(int width) {
+        return picture(width, width * 9 / 16);
+    }
+
+    private static byte[] picture(int width, int height) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try {
-            ImageIO.write(new BufferedImage(width, width * 9 / 16, BufferedImage.TYPE_INT_RGB), "png", out);
+            ImageIO.write(new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB), "png", out);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -311,6 +315,35 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
+    void anUprightFilmReachesItsCutAtThePriceOfAWideOne() throws Exception {
+        when(images.generate(anyString(), any())).thenAnswer(call -> {
+            boolean upright = "9:16".equals(call.<ImageRequest>getArgument(1).aspectRatio());
+            return new ImageOutcome.Generated(List.of(
+                    new GeneratedImage(upright ? picture(768, 1344) : picture(), "image/png")));
+        });
+        UserView owner = fundedMember("film-upright", 100_000);
+        String token = loginAs(owner);
+        JsonNode wide = storyboard(token);
+        JsonNode board = work(token, create(token, Map.of("requestKey", "upright", "story", "Bà làm đèn cho Na.",
+                "style", "live", "frame", "9:16", "ceilingCredits", 100_000)), film -> offers(film, "SHOOT"));
+        assertThat(board.path("frame").asString()).isEqualTo("9:16");
+        assertThat(board.path("shootCredits").asLong()).isEqualTo(wide.path("shootCredits").asLong());
+        assertThat(board.path("spentCredits").asLong()).isEqualTo(wide.path("spentCredits").asLong());
+        String id = board.path("id").asString();
+
+        assertThat(post("/api/v1/films/" + id + "/shoot", token,
+                Map.of("credits", board.path("shootCredits").asLong()), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.ACCEPTED);
+        work(token, id, film -> "DONE".equals(film.path("status").asString()));
+
+        assertThat(job("generate_video").path("params").path("payload").path("aspectRatio").asString())
+                .isEqualTo("9:16");
+        assertThat(job("concat_video").path("params").path("aspectRatio").asString()).isEqualTo("9:16");
+        assertThat(job("caption_burn").path("params").path("style").path("maxSyllablesPerLine").asInt())
+                .isEqualTo(5);
+    }
+
+    @Test
     void withoutAnAgreedPriceNothingIsChargedUntilTheStoryboardPress() throws Exception {
         UserView owner = fundedMember("film-no-ceiling", 100_000);
         String token = loginAs(owner);
@@ -358,10 +391,7 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
     }
 
     @Autowired
-    private FilmLibrary library;
-
-    @Autowired
-    private FilmSamples samples;
+    private TrashItemActions trash;
 
     @Test
     void aFilmDeletedMidShootPaysOnlyWhatRanAndStartsNothingByItselfAfterARestore() throws Exception {
@@ -372,20 +402,21 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         String id = create(token, Map.of("requestKey", "k", "story", "Bà làm đèn cho Na.",
                 "ceilingCredits", 100_000));
         UUID filmId = UUID.fromString(id);
-        long shoot = work(token, id, film -> offers(film, "SHOOT")).path("shootCredits").asLong();
+        JsonNode board = work(token, id, film -> offers(film, "SHOOT"));
+        long shoot = board.path("shootCredits").asLong();
         holdClips = true;
         assertThat(post("/api/v1/films/" + id + "/shoot", token, Map.of("credits", shoot), String.class)
                 .getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
         workUntil(() -> held.size() == 6 && count("SELECT count(*) FROM film_take t JOIN film f ON f.id = t.film_id "
                 + "WHERE f.owner_id = ? AND t.item_kind = 'clip' AND t.status = 'running'", owner.id()) == 6);
+        String stranger = loginAs(newUser("film-deleted-stranger"));
+        assertThat(call(HttpMethod.DELETE, "/api/v1/films/" + id, stranger, null)).isEqualTo(HttpStatus.NOT_FOUND);
 
-        library.delete(owner.id(), filmId);
+        assertThat(call(HttpMethod.DELETE, "/api/v1/films/" + id, token, null)).isEqualTo(HttpStatus.NO_CONTENT);
 
-        assertThat(get("/api/v1/films/" + id, token, String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        for (String press : List.of("shoot", "resume", "storyboard")) {
-            assertThat(post("/api/v1/films/" + id + "/" + press, token, Map.of("credits", shoot), String.class)
-                    .getStatusCode()).as(press).isEqualTo(HttpStatus.NOT_FOUND);
-        }
+        assertEveryRouteIsNotFound(token, board, shoot);
+        ItemRef trashed = new ItemRef("film", id);
+        assertThat(trash.purge(owner.id(), trashed).status()).isEqualTo(TrashItemActions.Status.BLOCKED);
         holdClips = false;
         for (JsonNode job : held) {
             answer(job);
@@ -393,7 +424,7 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         workUntil(() -> count("SELECT count(*) FROM film WHERE owner_id = ? AND moving", owner.id()) == 0);
         assertThat(runsLike(owner, "film:%:CLIP:%")).isEqualTo(6);
 
-        assertThat(store.restore(owner.id(), filmId, Instant.now())).isTrue();
+        assertThat(trash.restore(owner.id(), trashed).status()).isEqualTo(TrashItemActions.Status.SUCCEEDED);
         ClusterJob sweep = jobs.stream().filter(job -> job.name().equals("film.drive")).findFirst().orElseThrow();
         for (int pass = 0; pass < 3; pass++) {
             sweep.run();
@@ -411,6 +442,39 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         JsonNode done = work(token, id, film -> "DONE".equals(film.path("status").asString()));
         assertThat(runsLike(owner, "film:%:CLIP:%")).isEqualTo(7);
         assertThat(ledger(owner)).isEqualTo(done.path("spentCredits").asLong());
+
+        assertThat(call(HttpMethod.DELETE, "/api/v1/films/" + id, token, null)).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(trash.purge(owner.id(), trashed).status()).isEqualTo(TrashItemActions.Status.SUCCEEDED);
+        assertThat(store.read(filmId)).isEmpty();
+        assertThat(ledger(owner)).isEqualTo(done.path("spentCredits").asLong());
+    }
+
+    private void assertEveryRouteIsNotFound(String token, JsonNode film, long credits) {
+        String root = "/api/v1/films/" + film.path("id").asString();
+        JsonNode scene = film.path("scenes").get(0);
+        String picture = scene.path("id").asString();
+        assertThat(call(HttpMethod.GET, root, token, null)).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(call(HttpMethod.DELETE, root, token, null)).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(call(HttpMethod.PATCH, root, token, Map.of("title", "Tên"))).isEqualTo(HttpStatus.NOT_FOUND);
+        Map<String, Object> presses = Map.of(
+                "/storyboard", Map.of("credits", credits),
+                "/shoot", Map.of("credits", credits),
+                "/resume", Map.of("credits", credits),
+                "/scenes/reshoot", Map.of("sceneIds", List.of(picture), "credits", credits),
+                "/items/" + picture + "/redo", Map.of("kind", "PICTURE", "after", 1, "credits", credits),
+                "/looks", Map.of("change", "Áo đỏ", "credits", credits));
+        presses.forEach((path, body) -> assertThat(call(HttpMethod.POST, root + path, token, body)).as(path)
+                .isEqualTo(HttpStatus.NOT_FOUND));
+        assertThat(call(HttpMethod.PUT, root + "/lines/" + scene.path("lines").get(0).path("id").asString(), token,
+                Map.of("words", "Lời khác", "after", 1, "credits", credits))).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(call(HttpMethod.PUT, root + "/speakers/narrator/voice", token,
+                Map.of("voice", "v2", "credits", credits))).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    private HttpStatusCode call(HttpMethod method, String path, String token, Object body) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        return restTemplate.exchange(path, method, new HttpEntity<>(body, headers), String.class).getStatusCode();
     }
 
     @Test
@@ -424,9 +488,16 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
                 Map.of("credits", board.path("shootCredits").asLong()), String.class).getStatusCode())
                 .isEqualTo(HttpStatus.ACCEPTED);
         work(token, id, film -> "DONE".equals(film.path("status").asString()));
-        samples.mark(UUID.randomUUID(), filmId);
+        String viewer = loginAs(userService.createUser(owner.id(), uniqueEmail("film-sample-viewer"), "password123",
+                "Viewer", "MEMBER"));
+        String mark = "/api/v1/admin/films/" + id + "/sample";
+        assertThat(call(HttpMethod.PUT, mark, viewer, null)).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(call(HttpMethod.DELETE, mark, viewer, null)).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(call(HttpMethod.PUT, mark, token, null)).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(jdbc.queryForList("SELECT resource_id FROM admin_audit_event WHERE actor_user_id = ? "
+                + "AND action = 'film_sample.mark' AND status = 'success'", String.class, owner.id()))
+                .containsExactly(id);
         String row = jdbc.queryForObject("SELECT film::text FROM film WHERE id = ?", String.class, filmId);
-        String viewer = loginAs(newUser("film-sample-viewer"));
 
         for (int read = 0; read < 10; read++) {
             assertThat(get("/api/v1/films/samples/" + id, viewer, String.class).getStatusCode())
@@ -445,7 +516,22 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         assertThat(post("/api/v1/films/" + id + "/resume", viewer, Map.of("credits", 1), String.class)
                 .getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
 
-        library.delete(owner.id(), filmId);
+        String root = "/api/v1/films/" + id;
+        for (String refused : List.of(" ", "Hai\ndòng", "a".repeat(121))) {
+            assertThat(call(HttpMethod.PATCH, root, token, Map.of("title", refused)))
+                    .isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        }
+        assertThat(call(HttpMethod.PATCH, root, token, Map.of("title", "Tên khác"))).isEqualTo(HttpStatus.OK);
+        assertThat(read(get(root, token, String.class)).path("title").asString()).isEqualTo("Tên khác");
+        assertThat(read(get("/api/v1/films/samples/" + id, viewer, String.class)).path("name").asString())
+                .isEqualTo("Chiếc đèn lồng của bà");
+
+        assertThat(call(HttpMethod.DELETE, root, token, null)).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(get("/api/v1/films/samples/" + id, viewer, String.class).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(call(HttpMethod.DELETE, mark, token, null)).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(trash.restore(owner.id(), new ItemRef("film", id)).status())
+                .isEqualTo(TrashItemActions.Status.SUCCEEDED);
         assertThat(get("/api/v1/films/samples/" + id, viewer, String.class).getStatusCode())
                 .isEqualTo(HttpStatus.NOT_FOUND);
     }
@@ -922,7 +1008,8 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
                 publish("provider", job, "completed", "\"outputs\":[" + stored(job, "clip.mp4", "video/mp4")
                         + "],\"data\":{\"profile\":\"vertical_ad_clip_v2\",\"durationSeconds\":"
                         + job.path("params").path("payload").path("durationSeconds").asInt()
-                        + ",\"provider\":\"fixture\",\"model\":\"fixture\",\"aspectRatio\":\"16:9\","
+                        + ",\"provider\":\"fixture\",\"model\":\"fixture\",\"aspectRatio\":\""
+                        + job.path("params").path("payload").path("aspectRatio").asString() + "\","
                         + "\"resolution\":\"720p\",\"sourceRevisionId\":\"" + source + "\",\"idempotencyKey\":\""
                         + "a".repeat(64) + "\",\"providerTaskId\":\"task\",\"format\":\"mp4\"}");
             }

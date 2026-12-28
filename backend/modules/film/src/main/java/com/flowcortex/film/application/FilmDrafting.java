@@ -1,6 +1,7 @@
 package com.flowcortex.film.application;
 
 import com.flowcortex.film.domain.Film;
+import com.flowcortex.film.domain.FilmStyle;
 import com.flowcortex.film.domain.Layout;
 import com.flowcortex.film.domain.Voices;
 import com.flowcortex.film.infrastructure.FilmStore;
@@ -111,7 +112,8 @@ public class FilmDrafting {
         if (properties.voices().isEmpty()) {
             return fail(filmId, claim, FilmFailure.WRITER_UNAVAILABLE, "no voice is configured");
         }
-        return switch (writer.write(film.input(), properties.voices())) {
+        FilmStyle style = FilmStyle.of(film.style()).orElseThrow();
+        return switch (writer.write(film.input(), style, properties.voices())) {
             case ScriptWriter.Outcome.Written written -> {
                 Layout layout = Layout.of(written.script(), Voices.assign(written.script(), properties.voices()));
                 // A film of the first recipe has no mix to hold music.

@@ -41,6 +41,7 @@ class FilmDraftingTest {
     @BeforeEach
     void film() {
         when(film.input()).thenReturn(new Film.Input("Story", "", null, null));
+        when(film.style()).thenReturn("3d");
         when(store.find(ID)).thenReturn(Optional.of(film));
         when(writer.worstCase()).thenReturn(Duration.ofMinutes(20));
     }
@@ -52,7 +53,7 @@ class FilmDraftingTest {
     @Test
     void anUnexpectedErrorGivesTheClaimBack() {
         claimed(1);
-        when(writer.write(any(), any())).thenThrow(new IllegalStateException("broken"));
+        when(writer.write(any(), any(), any())).thenThrow(new IllegalStateException("broken"));
 
         assertThatThrownBy(() -> drafting.write(ID)).isInstanceOf(IllegalStateException.class);
 
@@ -63,20 +64,20 @@ class FilmDraftingTest {
     @Test
     void theThirdAttemptThatBreaksFailsTheFilmAndALaterOneAsksNoModel() {
         claimed(3);
-        when(writer.write(any(), any())).thenThrow(new IllegalStateException("broken"));
+        when(writer.write(any(), any(), any())).thenThrow(new IllegalStateException("broken"));
         assertThatThrownBy(() -> drafting.write(ID)).isInstanceOf(IllegalStateException.class);
         verify(store).failScript(eq(ID), any(), eq("writer_busy"), any());
 
         claimed(4);
         when(store.failScript(eq(ID), any(), any(), any())).thenReturn(true);
         assertThat(drafting.write(ID)).isEqualTo(FilmDrafting.Result.FAILED);
-        verify(writer, times(1)).write(any(), any());
+        verify(writer, times(1)).write(any(), any(), any());
     }
 
     @Test
     void aStoppingServerGivesBackTheClaimsItHolds() {
         claimed(1);
-        when(writer.write(any(), any())).thenAnswer(call -> {
+        when(writer.write(any(), any(), any())).thenAnswer(call -> {
             drafting.releaseAll();
             return new ScriptWriter.Outcome.Broken(List.of("late"));
         });
@@ -92,13 +93,13 @@ class FilmDraftingTest {
 
         assertThat(drafting.write(ID)).isEqualTo(FilmDrafting.Result.SKIPPED);
 
-        verify(writer, never()).write(any(), any());
+        verify(writer, never()).write(any(), any(), any());
     }
 
     @Test
     void anAcceptedScriptIsSavedUnderTheClaim() {
         claimed(1);
-        when(writer.write(any(), any())).thenReturn(new ScriptWriter.Outcome.Written(
+        when(writer.write(any(), any(), any())).thenReturn(new ScriptWriter.Outcome.Written(
                 ScriptCheck.check(ScriptAnswers.accepted().toString()).script()));
         when(store.saveStoryboard(eq(ID), any(), any(), any(), any())).thenReturn(true);
 
@@ -115,7 +116,7 @@ class FilmDraftingTest {
     @Test
     void aTrackWithoutItsFileIsNotPromisedAndAStoreThatCannotBeAskedLosesNoScript() {
         claimed(1);
-        when(writer.write(any(), any())).thenReturn(new ScriptWriter.Outcome.Written(
+        when(writer.write(any(), any(), any())).thenReturn(new ScriptWriter.Outcome.Written(
                 ScriptCheck.check(ScriptAnswers.accepted().toString()).script()));
         when(store.saveStoryboard(eq(ID), any(), any(), any(), any())).thenReturn(true);
         when(film.captioned()).thenReturn(true);
@@ -132,7 +133,7 @@ class FilmDraftingTest {
     @Test
     void aBrokenScriptFailsTheFilm() {
         claimed(1);
-        when(writer.write(any(), any())).thenReturn(new ScriptWriter.Outcome.Broken(List.of("rule")));
+        when(writer.write(any(), any(), any())).thenReturn(new ScriptWriter.Outcome.Broken(List.of("rule")));
         when(store.failScript(eq(ID), any(), any(), any())).thenReturn(true);
 
         assertThat(drafting.write(ID)).isEqualTo(FilmDrafting.Result.FAILED);

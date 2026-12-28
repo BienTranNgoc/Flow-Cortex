@@ -11,8 +11,6 @@ import java.util.UUID;
  */
 public final class Captions {
 
-    static final int MOST_WORDS_A_LINE = 7;
-
     /** A word on screen from {@code start} to {@code end}, in seconds; {@code lineBreak} ends its caption. */
     public record Word(String word, double start, double end, boolean lineBreak) {
     }
@@ -27,9 +25,10 @@ public final class Captions {
      * @param placed  in film order
      * @param words   what each line was read with, by line id
      * @param soundMs the length of each line's sound by line id
+     * @param most    the most words a caption holds
      */
     public static List<Word> of(List<LineTrack.Placed> placed, Map<UUID, String> words, Map<UUID, Integer> soundMs,
-            int filmSeconds) {
+            int filmSeconds, int most) {
         List<Word> captions = new ArrayList<>();
         for (int i = 0; i < placed.size(); i++) {
             LineTrack.Placed line = placed.get(i);
@@ -38,20 +37,20 @@ public final class Captions {
                 end = Math.min(end, placed.get(i + 1).start());
             }
             if (end > line.start()) {
-                add(captions, spoken(words.get(line.lineId())), line.start(), end);
+                add(captions, spoken(words.get(line.lineId())), line.start(), end, most);
             }
         }
         return captions;
     }
 
     /** As few captions as hold the words, of nearly equal length, so that no word is left over on its own. */
-    private static void add(List<Word> captions, List<String> words, double start, double end) {
+    private static void add(List<Word> captions, List<String> words, double start, double end, int most) {
         int count = words.size();
         if (count == 0) {
             return;
         }
         double each = (end - start) / count;
-        int groups = Math.ceilDiv(count, MOST_WORDS_A_LINE);
+        int groups = Math.ceilDiv(count, most);
         int group = 0;
         int inGroup = 0;
         for (int i = 0; i < count; i++) {

@@ -354,8 +354,9 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
      * left to start, and the press on an item agrees to a total again.
      */
     private static boolean restoredWhole(Film.Content content) {
-        return content.film().ceilingCredits() == null
-                && storyboardItems(content).stream().allMatch(item -> state(content, item) == ItemState.DONE);
+        List<Item> board = storyboardItems(content);
+        return content.film().ceilingCredits() == null && !board.isEmpty()
+                && board.stream().allMatch(item -> state(content, item) == ItemState.DONE);
     }
 
     /** A picture whose scene has no clip yet, or a line while the voice track is not made. */

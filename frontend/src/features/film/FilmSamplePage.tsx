@@ -57,7 +57,6 @@ function Sample({ sample }: Readonly<{ sample: FilmSample }>) {
           type="button"
           className="cortex-btn cortex-btn--primary film-btn"
           onClick={() =>
-            // The start form takes what it has a field for.
             navigate('/films', {
               state: { story: sample.story, style: sample.style, frame: sample.frame },
             })

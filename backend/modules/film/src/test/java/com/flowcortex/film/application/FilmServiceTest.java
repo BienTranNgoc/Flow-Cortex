@@ -120,6 +120,19 @@ class FilmServiceTest {
     }
 
     @Test
+    void aStartStoresTheStyleAndFrameThatWereChosen() {
+        when(writer.available()).thenReturn(true);
+        when(store.insertCounted(any(), any(), anyInt(), anyInt())).thenReturn(FilmStore.ScriptStart.STARTED);
+
+        service(true).start(OWNER, new FilmStart("key-1", "s", null, "folk", "9:16", null, null, null));
+
+        ArgumentCaptor<Film.New> film = ArgumentCaptor.forClass(Film.New.class);
+        verify(store).insertCounted(film.capture(), any(), eq(2), eq(20));
+        assertThat(film.getValue().style()).isEqualTo("folk");
+        assertThat(film.getValue().frame()).isEqualTo("9:16");
+    }
+
+    @Test
     void theSameKeyAnswersWithTheFirstFilmAndTheLoserOfARaceToo() {
         UUID first = UUID.randomUUID();
         when(store.findIdByRequestKey(OWNER, "key-1")).thenReturn(Optional.of(first));
@@ -144,8 +157,8 @@ class FilmServiceTest {
     @Test
     void inputOutsideTheLimitsIsRefused() {
         for (FilmStart bad : List.of(start(" "), start("a".repeat(50_000)),
-                new FilmStart("key-1", "s", null, "2d", null, null, null, null),
-                new FilmStart("key-1", "s", null, null, "9:16", null, null, null),
+                new FilmStart("key-1", "s", null, "clay", null, null, null, null),
+                new FilmStart("key-1", "s", null, null, "4:5", null, null, null),
                 new FilmStart(" ", "s", null, null, null, null, null, null),
                 new FilmStart("key-1", "s", null, null, null, null, null, -1L))) {
             assertThatThrownBy(() -> service(true).start(OWNER, bad))

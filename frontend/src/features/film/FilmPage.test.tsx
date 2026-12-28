@@ -23,6 +23,17 @@ const clips = (first: 'DONE' | 'RUNNING', second: 'DONE' | 'RUNNING') => [
 ];
 
 describe('FilmPage', () => {
+  it.each([
+    ['16:9', false],
+    ['9:16', true],
+  ])('shapes the page of a %s film by its frame', async (frame, upright) => {
+    open(ok(film({ frame })));
+
+    const heading = await screen.findByRole('heading', { level: 1 });
+
+    expect(heading.closest('.film-page')?.classList.contains('film-page--upright')).toBe(upright);
+  });
+
   it('shows only the progress while the storyboard is being made', async () => {
     open(ok(film({ status: 'DRAFTING', scenes: [], characters: [], places: [], offers: [] })));
 

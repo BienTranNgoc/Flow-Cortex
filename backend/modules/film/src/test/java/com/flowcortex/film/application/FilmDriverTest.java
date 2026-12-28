@@ -23,6 +23,8 @@ import com.flowcortex.film.infrastructure.FilmStore;
 import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.media.api.MediaObjectMissingException;
 import com.flowcortex.media.api.MediaStoreUnavailableException;
+import com.flowcortex.shared.web.ConflictException;
+import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.workflow.api.RunResultView;
 import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.api.SystemRunRequest;
@@ -105,6 +107,18 @@ class FilmDriverTest {
 
         verify(store).failStart(take.id(), "film_deleted", Films.NOW);
         verify(runs, never()).start(any(), any(), anyLong(), anyString());
+    }
+
+    @Test
+    void aTryOfARestoredFilmWithoutAnAgreedTotalDoesNotSpeakOfAPrice() {
+        film.ceiling = null;
+        FilmTake take = film.take(FilmTake.Kind.CHARACTER, film.girl.id(), 1, FilmTake.Status.STARTING, null, null);
+        when(runs.start(any(), any(), eq(-1L), anyString()))
+                .thenThrow(new ConflictException(new LocalizedMessage("film.notFound"), "CHANGED"));
+
+        driver.advance(film.id);
+
+        verify(store).failStart(take.id(), "film_deleted", Films.NOW);
     }
 
     /** Takes a try in the film's rows, as the store would. */

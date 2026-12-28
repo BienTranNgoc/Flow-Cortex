@@ -3,6 +3,7 @@ package com.flowcortex.film.application;
 import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.credit.api.InsufficientCreditsException;
 import com.flowcortex.film.domain.Film;
+import com.flowcortex.film.domain.FilmFrame;
 import com.flowcortex.film.domain.FilmStyle;
 import com.flowcortex.film.domain.ScriptRules;
 import com.flowcortex.film.infrastructure.FilmStore;
@@ -24,7 +25,6 @@ public class FilmService {
 
     static final int MAX_INPUT = 50_000;
     static final int MAX_REQUEST_KEY = 100;
-    static final String FRAME = "16:9";
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     /** {@code created} is false when the key had already made this film. */
@@ -88,10 +88,11 @@ public class FilmService {
             throw unavailable(new LocalizedMessage("film.writer.unavailable"));
         }
         requireBalance(ownerId);
+        String frame = Objects.requireNonNullElse(start.frame(), FilmFrame.LANDSCAPE.key());
         Film.New film = new Film.New(UUID.randomUUID(), ownerId, start.requestKey(), given,
                 new Film.Input(start.story().strip(), Objects.requireNonNullElse(start.note(), "").strip(),
                         start.wishedSecondsMin(), start.wishedSecondsMax()),
-                style.key(), FRAME, models(), ScriptRules.RECIPE_VERSION, start.ceilingCredits(), clock.instant());
+                style.key(), frame, models(), ScriptRules.RECIPE_VERSION, start.ceilingCredits(), clock.instant());
         if (scripts.start(film)) {
             runner.write(film.id());
             return new Started(film.id(), true);
@@ -141,7 +142,7 @@ public class FilmService {
         if (start.story().indexOf('\0') >= 0 || start.note() != null && start.note().indexOf('\0') >= 0) {
             throw refused(new LocalizedMessage("film.input.characters"), "FILM_INPUT_CHARACTERS");
         }
-        if (start.frame() != null && !FRAME.equals(start.frame())) {
+        if (start.frame() != null && FilmFrame.of(start.frame()).isEmpty()) {
             throw refused(new LocalizedMessage("film.input.frame"), "FILM_FRAME");
         }
         if (start.ceilingCredits() != null && start.ceilingCredits() < 0) {

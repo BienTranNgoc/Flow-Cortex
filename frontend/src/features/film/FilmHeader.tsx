@@ -82,8 +82,8 @@ export function FilmHeader(props: FilmHeaderProps) {
           {wallet && <strong>{t('film.page.balance', { price: price(wallet.balance) })}</strong>}
         </p>
       </div>
+      <FilmMenu film={film} />
       <div className="film-head__action">
-        <FilmMenu film={film} />
         {(offer || waiting || changing) && (
           <button
             type="button"

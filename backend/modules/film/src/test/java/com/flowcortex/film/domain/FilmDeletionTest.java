@@ -2,6 +2,7 @@ package com.flowcortex.film.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class FilmDeletionTest {
@@ -28,6 +29,15 @@ class FilmDeletionTest {
         assertThat(FilmSituation.boardOpen(film.content(), 0L)).isTrue();
         assertThat(now.move()).isEqualTo(FilmSituation.Move.REST);
         assertThat(now.offer(FilmSituation.Action.SHOOT)).isPresent();
+    }
+
+    @Test
+    void aFilmWithoutAScriptHasNoOpenStoryboard() {
+        film.ceiling = null;
+        Film.Content empty = new Film.Content(film.content().film(), List.of(), List.of(), List.of(), List.of(),
+                List.of());
+
+        assertThat(FilmSituation.boardOpen(empty, null)).isFalse();
     }
 
     @Test

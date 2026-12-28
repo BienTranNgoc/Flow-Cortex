@@ -37,7 +37,7 @@ function Samples() {
               <Picture url={sample.pictureUrl} />
               <strong>{sample.name}</strong>
               <span className="film-muted">
-                {t(`film.sample.style.${sample.style}`, { defaultValue: sample.style })}
+                {t(`film.styles.${sample.style}`, { defaultValue: sample.style })}
                 {' · '}
                 {t('film.page.seconds', { count: sample.seconds })}
               </span>

@@ -49,7 +49,15 @@ public final class FilmPrompts {
 
     /** A member's text, marked off as such. */
     private static String asked(String what, String text) {
-        return text == null ? "" : " " + what + ": <<<" + text + ">>>.";
+        return text == null ? "" : " " + what + ": <<<" + unmarked(text) + ">>>.";
+    }
+
+    /**
+     * A text as it goes between the markers of a prompt: it cannot hold one, so it cannot end its own part. A space
+     * stands where the marker was, so that the characters around it do not make a new one.
+     */
+    public static String unmarked(String text) {
+        return text.replaceAll("<{3,}|>{3,}", " ");
     }
 
     public static String clip(Film.Scene scene) {

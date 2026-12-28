@@ -20,18 +20,12 @@
   "delete": {
     "title": "Chuyển phim vào Thùng rác?",
     "body": "Bạn lấy lại được phim cùng hình, clip và các lần quay từ Thùng rác.",
-    "shooting": "Phim đang quay. Cảnh chưa bắt đầu sẽ không quay nữa, cảnh đang quay vẫn chạy nốt và tính điểm như thường.",
+    "running": "Phần đang làm vẫn chạy nốt và tính điểm như thường. Phần chưa bắt đầu sẽ không làm nữa.",
     "keep": "Giữ lại",
     "deleting": "Đang chuyển",
     "failed": "Chưa chuyển được phim. Bạn có thể bấm lại."
   },
   "sample": {
-    "style": {
-      "3d": "Hoạt hình 3D",
-      "2d": "Minh hoạ 2D",
-      "folk": "Tranh dân gian",
-      "live": "Người đóng"
-    },
     "story": "Câu chuyện",
     "use": "Dùng cốt truyện này",
     "notFound": "Không có phim mẫu này.",
@@ -51,8 +45,11 @@
     "story": "Câu chuyện",
     "placeholder": "Ví dụ: Một cô bé mang ngọn đèn ra bến sông trong đêm mưa…",
     "options": "Phong cách và khung hình",
-    "style": "Phong cách: hoạt hình 3D",
-    "frame": "Khung hình: ngang 16:9",
+    "style": "Phong cách: {{name}}",
+    "frame": "Khung hình: {{name}}",
+    "styleList": "Phong cách",
+    "frameList": "Khung hình",
+    "beta": "Thử nghiệm",
     "submit": "Làm bảng phân cảnh",
     "sending": "Đang gửi câu chuyện",
     "needStory": "Hãy kể câu chuyện của bạn trước.",
@@ -62,6 +59,16 @@
     "provider": "Câu chuyện của bạn được gửi tới nhà cung cấp mô hình AI bên ngoài để viết kịch bản, vẽ hình và đọc lời thoại.",
     "lost": "Chưa chắc phim đã được tạo. Bạn cứ bấm lại: cùng một lần gửi không bao giờ tạo hai phim.",
     "examples": "Truyện gợi ý"
+  },
+  "styles": {
+    "3d": "Hoạt hình 3D",
+    "2d": "Minh hoạ 2D",
+    "folk": "Tranh dân gian",
+    "live": "Người đóng"
+  },
+  "frames": {
+    "wide": "Ngang 16:9",
+    "tall": "Dọc 9:16"
   },
   "ideas": {
     "lamp": {
