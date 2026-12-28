@@ -109,7 +109,7 @@ class MediaTopologyConfigTest {
     @Test
     void aCapabilityWithoutALaneLandsOnTheDefaultQueue() {
         for (MediaCapability capability : List.of(MediaCapability.INSPECT, MediaCapability.CONTACT_SHEET,
-                MediaCapability.DETECT_SHOTS)) {
+                MediaCapability.DETECT_SHOTS, MediaCapability.CLIP_FRAMES)) {
             assertThat(MediaTopologyConfig.mediaJobKey(capability)).as(capability.value()).isEqualTo("job");
         }
     }

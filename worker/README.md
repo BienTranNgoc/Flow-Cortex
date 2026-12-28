@@ -51,6 +51,34 @@ not start when the variable names a capability it does not know.
 `eval/hear_speech_eval.py` measures it on a folder of sounds with their written lines; the usage is
 at the top of the script. It runs inside the audio image and needs no network.
 
+The workflow `hear-speech-eval` measures it on the voices of a film: the local speech engine
+(`infra/tts`) reads the lines of `eval/hear_speech_lines.json` through the worker's own adapter
+(`eval/read_test_lines.py`), then the script above says how many right readings are called wrong, how
+many changed texts go unnoticed, how much two readings of the same words differ, and the seconds and
+memory of a line, for Vietnamese and English apart. No pull request runs it; start it by hand on
+GitHub (Actions, `hear-speech-eval`, Run workflow), which GitHub offers once the workflow file is on
+the default branch. The summary page of the run shows the numbers and every line that was not
+`GOOD`; the sounds, the lists and the full logs are its artifact for 14 days.
+
+**Frames of a clip** — `clip_frames` takes one input `video` (at most 60 s and 4096 pixels on a
+side) and the param `atMs`, 2 to 6 rising whole numbers, and answers `{"frames": 4}` with the file
+`frames.jpg`: the frame on screen at each time, at half the clip's size, with flat grey bars of
+24 px between them and nothing drawn on the picture. The frames read left to right and then down:
+two columns for a wide (or square) clip, one row for an upright one. With 3 or 5 wide frames the
+last place has the colour of the bars. A time after the end of the clip is left out.
+- **No picture** — fewer than 2 frames is a success with `frames` 0 or 1 and no file. That is the
+  answer for a damaged file, one that is no video, one with sound only and a clip shorter than the
+  times.
+- **Nobody looked** — everything else fails the job. Retried: a tool stopped from outside, no
+  memory, no disk, a read error. Not retried: a clip over a limit (`duration_exceeded`,
+  `input_rejected`), a list of files (never followed) or a video that is not
+  mp4/mov or webm/mkv, a missing decoder
+  (`probe_failed`) and the time limit (`run_timeout`, `FLOWCORTEX_MEDIA_MAX_RUNTIME_CLIP_FRAMES`).
+- **Who runs it** — any worker on `media.jobs` without a `WORKER_CAPABILITIES` list, so the compose
+  service `worker`; one with a list must name it. It is free, also for a member without credits,
+  and only runs the server makes use it, like `hear_speech`. **Deploy the worker before the
+  backend**: an older worker answers its jobs with `contract_violation`.
+
 **Render lane** — `render-worker` runs the `media-runtime` image on `media.render.jobs` and accepts
 `render_video`, `compose_dub`, `still`, `flip`, `grade_match`, `concat_video` and `caption_burn`:
 the whole-clip encodes, so none waits behind a probe or an audio job. Pool size:

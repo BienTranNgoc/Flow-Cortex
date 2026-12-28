@@ -212,6 +212,13 @@ final class MediaStepParamSchemas {
                 outputInputs());
     }
 
+    /** {@code handlers/clip_frames.py}: the worker checks that the times are 2 or more rising whole numbers. */
+    static StepParamSchema clipFrames() {
+        return StepParamSchema.open(
+                ParamField.list("atMs", false).asRequired().withMaxItems(6),
+                outputInputs());
+    }
+
     /**
      * {@code handlers/caption_burn.py}, {@code captions/ass.py}, {@code captions/style.py}. The reader skips a word
      * without a numeric {@code start} and {@code end}, turns {@code word} into text and {@code lineBreak} and

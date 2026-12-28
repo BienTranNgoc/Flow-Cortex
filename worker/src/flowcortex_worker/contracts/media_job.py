@@ -58,6 +58,7 @@ class MediaJob(BaseModel):
             "compose_sales_dub",
             "timeline_audio",
             "hear_speech",
+            "clip_frames",
         ],
         Field(title="MediaCapability"),
     ]

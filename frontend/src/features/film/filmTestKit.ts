@@ -83,6 +83,7 @@ export function film(over: Partial<Film> = {}): Film {
     waitingForTurn: false,
     voices: [],
     music: NONE,
+    musicUrl: NONE,
     rebuild: NONE,
     choosable: false,
     ...over,

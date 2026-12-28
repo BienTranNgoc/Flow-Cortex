@@ -21,6 +21,7 @@ import java.util.UUID;
  * @param film        the finished film, also while a newer one is put together
  * @param waitingForTurn nothing of the film is under way because other films have the places
  * @param music       the mood of the film's music, {@code own} for the member's own, {@code null} when it gets none
+ * @param musicUrl    where that music plays from, {@code null} without music or when no link can be made
  * @param rebuild     set while the finished film no longer matches its lines and clips
  * @param choosable   whether another made clip of a scene can be put in use now
  */
@@ -49,6 +50,7 @@ public record FilmView(
         @Schema(requiredMode = RequiredMode.REQUIRED) boolean waitingForTurn,
         @Schema(requiredMode = RequiredMode.REQUIRED) List<Voice> voices,
         String music,
+        String musicUrl,
         Rebuild rebuild,
         @Schema(requiredMode = RequiredMode.REQUIRED) boolean choosable) {
 

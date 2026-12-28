@@ -24,6 +24,7 @@ import com.flowcortex.film.domain.Films;
 import com.flowcortex.film.domain.Voice;
 import com.flowcortex.film.infrastructure.FilmStore;
 import com.flowcortex.media.api.AssetFiles;
+import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.shared.web.ConflictException;
 import com.flowcortex.shared.web.UnprocessableEntityException;
 import com.flowcortex.workflow.api.ClipRegionBlockedException;
@@ -49,7 +50,8 @@ class FilmActionsTest {
             "voice", List.of(new Voice("v1", "a girl", "female"), new Voice("v2", "a man", "male"),
                     new Voice("v3", "a woman", "female")), 3, 4, 2, 2, 20, true);
     private final FilmActions actions = new FilmActions(films, store,
-            new FilmViews(mock(AssetFiles.class), prices, runs, properties, FilmMusicTest.set(), Clock.systemUTC()),
+            new FilmViews(mock(AssetFiles.class), prices, runs, properties, FilmMusicTest.set(),
+                    mock(MediaJobs.class), "media", Clock.systemUTC()),
             runs, credits, runner,
             new FilmScripts(store, Limits.of(2, 20), Clock.systemUTC()), properties, Clock.systemUTC());
 

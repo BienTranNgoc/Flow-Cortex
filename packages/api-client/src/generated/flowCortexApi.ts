@@ -681,6 +681,7 @@ export interface Film {
   waitingForTurn: boolean;
   voices: FilmVoice[];
   music?: string;
+  musicUrl?: string;
   rebuild?: FilmRebuild;
   choosable: boolean;
 }

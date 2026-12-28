@@ -272,6 +272,7 @@ def test_compose_dub_capability_validates() -> None:
         "transcribe",
         "compose_sales_dub",
         "hear_speech",
+        "clip_frames",
     ],
 )
 def test_later_capabilities_validate(capability: str) -> None:
