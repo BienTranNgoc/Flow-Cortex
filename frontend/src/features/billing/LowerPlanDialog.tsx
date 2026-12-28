@@ -1,18 +1,53 @@
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { activeLocale } from '../../lib/i18n';
 import { useModalDialog } from '../../lib/useModalDialog';
-import { formatPlanDay } from './plans';
+import { formatPlanDay, localized } from './plans';
 import './billing.css';
 
-/** Why a smaller plan cannot be bought now; `endsAt` is null while the dialog is closed. */
+interface WaitingPlan {
+  readonly name: string;
+  readonly nameEn: string;
+  readonly startsAt: string;
+}
+
+/** Why the pressed plan cannot be bought from here. */
+export type PlanHold =
+  /** A smaller plan before the last days: from which day it can be chosen. */
+  | { readonly kind: 'lower'; readonly renewalOpensAt: string }
+  /** A smaller plan in the last days: the renewal page sells it. */
+  | { readonly kind: 'lowerNow' }
+  /** A smaller or a higher plan while the next period is booked. */
+  | { readonly kind: 'lowerWaiting' | 'upgradeWaiting'; readonly next: WaitingPlan };
+
+/** The explanation for a plan that cannot be bought; `hold` is null while the dialog is closed. */
 export function LowerPlanDialog({
-  endsAt,
+  hold,
+  renewPath,
   onClose,
-}: Readonly<{ endsAt: string | null; onClose: () => void }>) {
+}: Readonly<{ hold: PlanHold | null; renewPath: string; onClose: () => void }>) {
   const { t } = useTranslation();
+  const locale = activeLocale();
   const closeRef = useRef<HTMLButtonElement>(null);
-  const dialogRef = useModalDialog(endsAt !== null, closeRef);
+  const dialogRef = useModalDialog(hold !== null, closeRef);
+
+  const body = () => {
+    if (!hold) return null;
+    if (hold.kind === 'lower') {
+      return t('billing.plans.lower.body', { date: formatPlanDay(hold.renewalOpensAt, locale) });
+    }
+    if (hold.kind === 'lowerNow') return t('billing.plans.lower.now');
+    const name = localized(locale, hold.next.name, hold.next.nameEn);
+    const date = formatPlanDay(hold.next.startsAt, locale);
+    return t(
+      hold.kind === 'upgradeWaiting'
+        ? 'billing.plans.lower.blockedUpgrade'
+        : 'billing.plans.lower.blockedLower',
+      { name, date },
+    );
+  };
+  const booked = hold?.kind === 'lowerWaiting' || hold?.kind === 'upgradeWaiting';
 
   return (
     <dialog
@@ -22,23 +57,26 @@ export function LowerPlanDialog({
       onCancel={onClose}
       onClose={onClose}
     >
-      {endsAt !== null && (
+      {hold && (
         <>
           <h2 className="refund-dialog__title" id="lower-plan-title">
-            {t('billing.plans.lower.title')}
+            {t(booked ? 'billing.plans.notice.scheduledTitle' : 'billing.plans.lower.title')}
           </h2>
-          <p className="refund-dialog__text">
-            {t('billing.plans.lower.body', { date: formatPlanDay(endsAt, activeLocale()) })}
-          </p>
+          <p className="refund-dialog__text">{body()}</p>
           <div className="refund-dialog__actions">
             <button
               ref={closeRef}
               type="button"
-              className="cortex-btn cortex-btn--primary"
+              className={`cortex-btn cortex-btn--${hold.kind === 'lowerNow' ? 'secondary' : 'primary'}`}
               onClick={onClose}
             >
               {t('billing.plans.lower.close')}
             </button>
+            {hold.kind === 'lowerNow' && (
+              <Link to={renewPath} className="cortex-btn cortex-btn--primary">
+                {t('billing.plans.lower.openRenew')}
+              </Link>
+            )}
           </div>
         </>
       )}

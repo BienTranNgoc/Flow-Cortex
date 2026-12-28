@@ -6,7 +6,6 @@
     "saveFailed": "Could not save. Please try again."
   },
   "settings": {
-    "eyebrow": "Chat",
     "title": "Chat settings",
     "description": "Turning chat off takes effect immediately: members cannot send new messages until it is turned back on.",
     "toggle": "Chat",
@@ -17,7 +16,6 @@
     "changedAt": "{{state}} at {{at}}"
   },
   "usage": {
-    "eyebrow": "Chat",
     "title": "Chat usage and cost",
     "description": "Turns, tokens and cost of the member chat. Days follow Vietnam time. Cost is in credits, at the price in force when each turn ran; members are not charged from this table.",
     "from": "From day",
@@ -62,7 +60,6 @@
     "memberNoun_other": "members"
   },
   "log": {
-    "eyebrow": "Chat",
     "title": "Conversation log",
     "description": "Find a member's conversation and read it. Every read needs a reason and is recorded in the audit log with your name.",
     "searchLabel": "Member email, member ID or conversation ID",

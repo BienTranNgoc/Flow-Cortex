@@ -91,6 +91,31 @@ class PlanPurchaseIT extends AbstractTopupIT {
     }
 
     @Test
+    void theNextPeriodIsItsOwnItemAtThePriceOfTheDayAndStartsOnce() {
+        Member member = freeMember();
+        givePlan(member, "basic");
+        jdbc.update("UPDATE member_plan_period SET ends_at = now() + INTERVAL '3 days' WHERE user_id = ?",
+                member.id());
+        String upgrade = openPlan(member, "advanced").get("id").asString();
+
+        ResponseEntity<String> refused = openPlanRaw(member, Map.of("planId", "advanced", "forNextPeriod", true));
+        assertThat(json(refused).get("code").asString()).isEqualTo("open_order_exists");
+
+        sale(Instant.now().minus(Duration.ofDays(2)), Instant.now().minus(Duration.ofDays(1)));
+        JsonNode next = opened(member, openPlanRaw(member,
+                Map.of("planId", "basic", "forNextPeriod", true, "replaceOrderId", upgrade)));
+        assertThat(next.get("amount").asLong()).isEqualTo(799_000);
+
+        String id = next.get("id").asString();
+        pay(id);
+        simulate(member, id, "resend_last");
+        simulate(member, id, "exact");
+
+        assertThat(periods(member)).hasSize(2);
+        assertThat(periods(member).getLast().get("started_at")).isEqualTo(periods(member).getFirst().get("ends_at"));
+    }
+
+    @Test
     void freeAndUnknownPlansAreNotFoundAndStoreNothing() {
         Member member = freeMember();
 
@@ -116,6 +141,7 @@ class PlanPurchaseIT extends AbstractTopupIT {
             assertThat(json(response).get("code").asString()).isEqualTo(refused.getValue());
             assertThat(json(response).get("planId").asString()).isEqualTo("advanced");
             assertThat(json(response).get("endsAt").asString()).isNotBlank();
+            assertThat(json(response).get("renewalOpensAt").asString()).isNotBlank();
         }
         assertThat(orders(member)).isZero();
 
@@ -184,20 +210,26 @@ class PlanPurchaseIT extends AbstractTopupIT {
     }
 
     @Test
-    void moneyForAPlanThatNoLongerFitsIsKeptForAPersonAndChangesNothing() {
+    void aSecondLatePaymentWhileAPlanWaitsIsKeptForAPersonAndChangesNothing() {
         Member member = freeMember();
         String old = openPlan(member, "basic").get("id").asString();
-        String next = opened(member, openPlanRaw(member, Map.of("planId", "advanced", "replaceOrderId", old)))
+        String upgrade = opened(member, openPlanRaw(member, Map.of("planId", "advanced", "replaceOrderId", old)))
                 .get("id").asString();
-        pay(next);
+        String later = opened(member, openPlanRaw(member, Map.of("planId", "basic", "replaceOrderId", upgrade)))
+                .get("id").asString();
+        pay(upgrade);
         awaitGrants(member, 1);
         long plan = planBalance(member);
 
+        // The first late payment becomes the next period, so the second no longer fits.
+        pay(later);
+        assertThat(read(member, later).get("plan").get("outcome").asString()).isEqualTo("scheduled");
         pay(old);
 
         assertThat(row(old)).containsEntry("status", "succeeded");
         assertThat(read(member, old).get("plan").get("outcome").asString()).isEqualTo("held");
-        assertThat(periods(member)).hasSize(1);
+        assertThat(periods(member)).hasSize(2);
+        assertThat(periods(member).getLast().get("started_at")).isEqualTo(periods(member).getFirst().get("ends_at"));
         assertThat(planBalance(member)).isEqualTo(plan);
         assertThat(jdbc.queryForList("SELECT reason FROM payment_review WHERE transaction_id = ?", String.class,
                 UUID.fromString(old))).containsExactly("plan_not_applicable");

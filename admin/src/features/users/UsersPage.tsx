@@ -161,7 +161,6 @@ export function UsersPage() {
   return (
     <div className="cortex-admin-users">
       <PageHeading
-        eyebrow={t('users.eyebrow')}
         title={t('users.title')}
         description={t('users.description')}
         actions={
@@ -242,7 +241,10 @@ export function UsersPage() {
       )}
 
       {stats && (
-        <section className="cortex-admin-metric-grid" aria-label={t('users.stats.label')}>
+        <section
+          className="cortex-admin-metric-grid cortex-admin-metric-grid--six"
+          aria-label={t('users.stats.label')}
+        >
           <MetricCard label={t('users.stats.total')} value={count(stats.total)} />
           <MetricCard label={t('users.stats.active')} value={count(stats.active)} />
           <MetricCard

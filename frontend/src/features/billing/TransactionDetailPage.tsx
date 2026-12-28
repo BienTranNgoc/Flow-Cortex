@@ -14,6 +14,7 @@ import { StatusBlock } from '../../app/StatusBlock';
 import { formatDateTime, formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { paymentName } from './paymentName';
+import { catalogueName, formatPlanDay } from './plans';
 import { RefundBlock } from './RefundBlock';
 import { StatusChip } from './StatusChip';
 import { TOPUPS_PATH } from './topups';
@@ -106,10 +107,21 @@ function TransactionDetails({ transaction }: Readonly<{ transaction: Transaction
   const plans = usePlans(undefined, planId != null);
   // A plan payment that no longer fits added nothing and waits for a person.
   const held = planId != null && transaction.creditStatus === 'held';
+  // A plan booked for the next period: its credits come when it starts.
+  const startsAt =
+    transaction.creditStatus === 'scheduled' ? (transaction.planStartsAt ?? null) : null;
   const carried = useCarriedOver(
     transaction.id,
-    planId != null && transaction.status === 'succeeded' && !held,
+    planId != null && transaction.status === 'succeeded' && !held && startsAt === null,
   );
+  const creditsValue = (added: number) => {
+    if (transaction.status !== 'succeeded') return formatNumber(0, locale);
+    const number = formatNumber(added, locale);
+    return startsAt === null
+      ? t('billing.topup.plus', { credits: number })
+      : t('billing.detail.plusLater', { credits: number, date: formatPlanDay(startsAt, locale) });
+  };
+  const planName = catalogueName(plans.data, planId ?? '', locale) ?? planId ?? '';
   const dateTime = (value: string) => (
     <time dateTime={value}>{formatDateTime(value, locale, EVENT_TIME_FORMAT)}</time>
   );
@@ -124,11 +136,8 @@ function TransactionDetails({ transaction }: Readonly<{ transaction: Transaction
     ...(credits != null
       ? [
           {
-            key: 'credits',
-            value:
-              transaction.status === 'succeeded'
-                ? t('billing.topup.plus', { credits: formatNumber(credits, locale) })
-                : formatNumber(0, locale),
+            key: startsAt === null ? 'credits' : 'creditsLater',
+            value: creditsValue(credits),
           },
         ]
       : []),
@@ -169,6 +178,15 @@ function TransactionDetails({ transaction }: Readonly<{ transaction: Transaction
             ))}
           </dl>
           {held && <p className="topup-note">{t('billing.plans.paid.held')}</p>}
+          {startsAt !== null && (
+            <p className="topup-note">
+              {t('billing.plans.notice.scheduledBody', {
+                name: planName,
+                date: formatPlanDay(startsAt, locale),
+              })}{' '}
+              {t('billing.plans.paid.later', { credits: formatNumber(credits ?? 0, locale) })}
+            </p>
+          )}
           {topups && simulated && transaction.status === 'pending' && (
             <div className="topup-actions">
               <Link

@@ -1,5 +1,4 @@
 {
-  "eyebrow": "Quản trị",
   "title": "Công tắc tính năng",
   "description": "Mọi công tắc tính năng dành cho thành viên. Công tắc thời gian chạy có hiệu lực từ yêu cầu kế tiếp; các công tắc còn lại theo cấu hình máy chủ.",
   "envOnly": "Thay đổi cần khởi động lại máy chủ",

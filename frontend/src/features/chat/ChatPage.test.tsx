@@ -145,7 +145,7 @@ describe('ChatPage', () => {
     await settled(queryClient);
 
     await screen.findByText('Hi');
-    expect(screen.queryByText('Assistant')).not.toBeInTheDocument();
+    expect(within(screen.getByRole('log')).queryByText('Assistant')).not.toBeInTheDocument();
   });
 });
 

@@ -1,9 +1,9 @@
 import type { FeaturesResponse } from '@flow-cortex/api-client';
 import { NodiAvatar } from '@flow-cortex/ui-kit';
-import { ArrowRight, ChatsCircle, Plus, Sparkle, SquaresFour } from '@phosphor-icons/react';
+import { Sparkle, SquaresFour } from '@phosphor-icons/react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import '../../features/chat/chat.css';
 import { chatProblem } from '../../features/chat/chatProblem';
 import { NEW_THREAD } from '../../features/chat/chatStorage';
@@ -43,7 +43,6 @@ export function HomeHero({ greeting, features }: HomeHeroProps) {
         <h1 id="launchpad-hero-heading" className="home-hero__title" tabIndex={-1}>
           {greeting}
         </h1>
-        <p className="home-hero__lede">{t('common.home.lede')}</p>
 
         {chatReady && (
           <div
@@ -92,17 +91,6 @@ export function HomeHero({ greeting, features }: HomeHeroProps) {
                 onStop={() => {}}
                 stopping={false}
               />
-              <div className="home-hero__quick-links">
-                <Link to="/workflows" className="cortex-btn cortex-btn--primary">
-                  <Plus size={16} weight="bold" aria-hidden="true" />
-                  {t('common.home.start')}
-                </Link>
-                <Link to="/chat" className="cortex-btn cortex-btn--ghost">
-                  <ChatsCircle size={16} aria-hidden="true" />
-                  {t('common.home.openAssistant')}
-                  <ArrowRight size={14} weight="bold" aria-hidden="true" />
-                </Link>
-              </div>
             </div>
           ) : (
             <HomeToolsPanel features={features} showPrimaryCta />

@@ -13,7 +13,16 @@ import { RUNNING_PLAN_KEY } from './plans';
 import { TOPUPS_PATH, withReturn } from './topups';
 
 /** What an order buys. */
-export type OrderItem = { readonly packageId: string } | { readonly planId: string };
+export type OrderItem =
+  { readonly packageId: string } | { readonly planId: string; readonly forNextPeriod?: boolean };
+
+/** `busyId` while an order for the next period is being opened: the same plan can also be an upgrade. */
+export const nextPeriodBusyId = (planId: string) => `${planId}:next`;
+
+function busyIdOf(item: OrderItem): string {
+  if ('packageId' in item) return item.packageId;
+  return item.forNextPeriod ? nextPeriodBusyId(item.planId) : item.planId;
+}
 
 export interface OpenOrderConflict {
   readonly item: OrderItem;
@@ -44,7 +53,16 @@ export function useOpenTopup(returnTo: string | null) {
     mutationFn: async ({ item, replaceOrderId }: { item: OrderItem; replaceOrderId?: string }) => {
       const replace = replaceOrderId ? { replaceOrderId } : {};
       return 'planId' in item
-        ? await unwrap(openPlanOrder({ planId: item.planId, ...replace }, authHeaders()))
+        ? await unwrap(
+            openPlanOrder(
+              {
+                planId: item.planId,
+                ...(item.forNextPeriod && { forNextPeriod: true }),
+                ...replace,
+              },
+              authHeaders(),
+            ),
+          )
         : await unwrap(openTopupOrder({ packageId: item.packageId, ...replace }, authHeaders()));
     },
     onMutate: () => setFailure(null),
@@ -73,11 +91,11 @@ export function useOpenTopup(returnTo: string | null) {
   };
 
   return {
-    busyId: busy && ('planId' in busy ? busy.planId : busy.packageId),
+    busyId: busy && busyIdOf(busy),
     failure,
     conflict,
     open: (packageId: string) => start({ packageId }),
-    openPlan: (planId: string) => start({ planId }),
+    openPlan: (planId: string, forNextPeriod = false) => start({ planId, forNextPeriod }),
     close: () => setConflict(null),
     continueOpen: () => conflict && show(conflict.orderId),
     replace: () => {

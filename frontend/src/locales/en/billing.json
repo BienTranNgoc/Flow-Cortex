@@ -211,10 +211,12 @@
     "soon": "Coming soon",
     "soonNamed": "{{name}}: coming soon",
     "orderName": "{{name}} plan (1 month)",
+    "orderNameNext": "{{name}} plan (1 month, next period)",
     "running": {
       "title": "Current plan",
       "ends": "Period ends",
-      "endsValue": "{{date}} ({{days}} days left)",
+      "endsValue_one": "{{date}} ({{count}} day left)",
+      "endsValue_other": "{{date}} ({{count}} days left)",
       "planLeft": "Plan credits left",
       "otherLeft": "Bought and gift credits left",
       "loadError": "Your current plan could not be loaded."
@@ -222,7 +224,47 @@
     "lower": {
       "title": "A smaller plan starts at your renewal",
       "body": "The period you have paid for is still running, so a smaller plan cannot start now. From {{date}} you can choose the plan for your next cycle, smaller ones included. Nothing has been charged.",
-      "close": "Close"
+      "close": "Close",
+      "now": "The period you have paid for is still running, so a smaller plan cannot start now. You choose the plan for your next cycle, smaller ones included, on the Renewal page. Nothing has been charged.",
+      "openRenew": "Open Renewal page",
+      "blockedUpgrade": "You bought the {{name}} plan for the cycle starting {{date}}, so you cannot upgrade right now. Nothing has been charged.",
+      "blockedLower": "You bought the {{name}} plan for the cycle starting {{date}}, so you cannot choose another plan now. Nothing has been charged."
+    },
+    "notice": {
+      "near_one": "Your {{name}} plan expires in {{count}} day ({{date}}).",
+      "near_other": "Your {{name}} plan expires in {{count}} days ({{date}}).",
+      "nearNext": "Buy early — the new plan starts on {{date}}, and you keep your current plan until then.",
+      "renew": "Renew",
+      "scheduledTitle": "Already scheduled for the next period",
+      "scheduledBody": "The {{name}} plan will start on {{date}}, already paid.",
+      "endedTitle": "Your {{name}} plan ended on {{date}}. You are back on the Free plan.",
+      "endedExpired": "{{credits}} unused plan credits have expired.",
+      "endedKept": "Your {{credits}} bought and gift credits are still there and still spendable.",
+      "startTitle": "Your new period has started on the {{name}} plan.",
+      "startExpired": "{{credits}} unused credits from the last period have expired."
+    },
+    "renew": {
+      "title": "Choose your plan for the next period",
+      "badge": "RECOMMENDED",
+      "held": "Keep current",
+      "higher": "Higher plan",
+      "lower": "Lower plan",
+      "keep": "Renew this plan",
+      "compare": "COMPARED TO THE CURRENT PERIOD",
+      "same": "Same credits and price",
+      "creditsUp": "+{{credits}} credits/month",
+      "creditsDown": "-{{credits}} credits/month",
+      "priceUp": "+{{amount}} ₫ per month",
+      "priceDown": "-{{amount}} ₫ per month",
+      "closedTitle": "It is not time to buy your next cycle yet",
+      "closedBody": "The plan you are on is still running. From {{date}} you can buy your next cycle, and any plan will be yours to choose. Nothing has been charged."
+    },
+    "skip": {
+      "text": "Moves your plan dates earlier so you can see the plan near its end and after it. Prices and orders do not change.",
+      "window": "Skip to 7 days before the end",
+      "end": "Skip to the end of the period",
+      "inWindow": "Already in the last 7 days.",
+      "failed": "The time could not be skipped. Please try again."
     },
     "confirm": {
       "title": "Confirm your upgrade",
@@ -244,6 +286,9 @@
     },
     "paid": {
       "lede": "{{name}} plan, 1 month: {{credits}} credits",
+      "ledeNext": "{{name}} plan, 1 month, next period: {{credits}} credits",
+      "later": "{{credits}} credits are added when the new period starts. Your current plan runs until then.",
+      "balanceNow": "Balance: {{balance}} credits",
       "processing": "Money received and being processed.",
       "active": "The {{name}} plan is active.",
       "until": "This period runs until {{date}}.",
@@ -323,12 +368,14 @@
     "loadError": "We could not load this payment.",
     "retry": "Retry",
     "factsLabel": "Payment facts",
+    "plusLater": "+{{credits}} credits from {{date}}",
     "fact": {
       "description": "Description",
       "kind": "Type",
       "amount": "Amount",
       "status": "Status",
       "credits": "Credits added",
+      "creditsLater": "Credits to be added",
       "openedAt": "Opened",
       "paidAt": "Paid",
       "payType": "Pay type",

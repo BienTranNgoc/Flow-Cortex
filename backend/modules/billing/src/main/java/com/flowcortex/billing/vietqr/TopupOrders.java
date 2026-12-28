@@ -11,6 +11,7 @@ import com.flowcortex.billing.payment.PaymentOperationRefs;
 import com.flowcortex.billing.plan.PlanPeriodRepository;
 import com.flowcortex.billing.plan.PlanPeriodRepository.Period;
 import com.flowcortex.billing.plan.PlanPeriodRepository.PlanOrderFacts;
+import com.flowcortex.billing.plan.RenewalWindow;
 import com.flowcortex.billing.provider.PaymentProviders;
 import com.flowcortex.shared.web.ConflictException;
 import com.flowcortex.shared.web.LocalizedMessage;
@@ -19,6 +20,8 @@ import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.QrSvg;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
@@ -93,27 +96,67 @@ class TopupOrders {
     }
 
     /**
-     * The same for a month of a paid plan, at its sale price while a campaign runs.
+     * The same for a month of a paid plan, at its sale price while a campaign runs: for now, or for the period
+     * after the running one.
      *
-     * @throws PlanRefusedException when the running plan is the one asked for, or higher
+     * @throws PlanRefusedException when the member's plan periods rule it out
      */
-    VietqrOrder openPlan(UUID member, String planId, String replaceOrderId) {
+    VietqrOrder openPlan(UUID member, String planId, boolean forNextPeriod, String replaceOrderId) {
         PlanRow plan = catalogue.readPlans().stream().filter(p -> p.id().equals(planId)).findFirst().orElse(null);
         CycleRow monthly = plan == null ? null : plan.cycles().stream()
                 .filter(c -> "monthly".equals(c.billingCycle()) && c.priceVnd() > 0).findFirst().orElse(null);
         if (monthly == null) {
             throw new NotFoundException(new LocalizedMessage("billing.planNotFound"), "plan_not_found");
         }
-        Period running = periods.running(member, clock.instant()).orElse(null);
-        if (running != null) {
-            boolean same = running.tierId().equals(plan.id());
-            if (same || periods.position(plan.id()) <= running.position()) {
-                throw new PlanRefusedException(same, running.tierId(), running.endsAt());
-            }
+        Instant now = clock.instant();
+        List<Period> unended = periods.unended(member, now);
+        Period running = unended.isEmpty() ? null : unended.getFirst();
+        Period waiting = unended.size() > 1 ? unended.get(1) : null;
+        if (forNextPeriod) {
+            requireRenewable(running, waiting, now);
+        } else if (running != null) {
+            requireUpgrade(plan.id(), running, waiting);
         }
         long price = monthly.sale() == null ? monthly.priceVnd() : monthly.sale().priceVnd();
-        return openItem(member, new Item(VietqrOrder.PLAN_KIND, plan.id() + VietqrOrder.PLAN_SUFFIX,
-                "Gói " + plan.name() + " (1 tháng)", price, monthly.includedCreditsPerMonth()), replaceOrderId);
+        String ref = plan.id() + (forNextPeriod ? VietqrOrder.NEXT_PLAN_SUFFIX : VietqrOrder.PLAN_SUFFIX);
+        String description = "Gói " + plan.name() + (forNextPeriod ? " (1 tháng, kỳ tiếp theo)" : " (1 tháng)");
+        return openItem(member, new Item(VietqrOrder.PLAN_KIND, ref, description, price,
+                monthly.includedCreditsPerMonth()), replaceOrderId);
+    }
+
+    /** An order for the next period needs a running one, none waiting yet and its last days. */
+    private static void requireRenewable(Period running, Period waiting, Instant now) {
+        if (running == null) {
+            throw new PlanRefusedException(PlanRefusedException.Reason.NO_RUNNING_PLAN);
+        }
+        if (waiting != null) {
+            throw nextPlanWaiting(waiting);
+        }
+        Instant opensAt = RenewalWindow.opensAt(running.endsAt());
+        if (now.isBefore(opensAt)) {
+            throw new PlanRefusedException(PlanRefusedException.Reason.RENEWAL_NOT_OPEN,
+                    Map.of("opensAt", opensAt.toString(), "endsAt", running.endsAt().toString()));
+        }
+    }
+
+    /** While a plan runs, only a higher one can be bought for now, and only while none waits. */
+    private void requireUpgrade(String planId, Period running, Period waiting) {
+        boolean same = running.tierId().equals(planId);
+        if (same || periods.position(planId) <= running.position()) {
+            throw new PlanRefusedException(
+                    same ? PlanRefusedException.Reason.ALREADY_ACTIVE : PlanRefusedException.Reason.CHANGE_NOT_ALLOWED,
+                    Map.of("planId", running.tierId(), "endsAt", running.endsAt().toString(),
+                            "renewalOpensAt", RenewalWindow.opensAt(running.endsAt()).toString()));
+        }
+        if (waiting != null) {
+            throw nextPlanWaiting(waiting);
+        }
+    }
+
+    private static PlanRefusedException nextPlanWaiting(Period waiting) {
+        return new PlanRefusedException(PlanRefusedException.Reason.NEXT_PLAN_WAITING,
+                Map.of("planId", waiting.tierId(), "name", waiting.name(), "nameEn", waiting.nameEn(),
+                        "startsAt", waiting.startedAt().toString()));
     }
 
     private VietqrOrder openItem(UUID member, Item item, String replaceOrderId) {
@@ -150,9 +193,11 @@ class TopupOrders {
 
     private TopupOrderResponse.OrderPlan planOf(VietqrOrder order) {
         PlanOrderFacts facts = periods.orderPlan(order.id(), order.tierId());
-        String outcome = facts.held() ? "held" : facts.endsAt() != null ? "active" : "waiting";
+        boolean scheduled = facts.startsAt() != null && facts.startsAt().isAfter(clock.instant());
+        String outcome = facts.held() ? "held"
+                : facts.endsAt() == null ? "waiting" : scheduled ? "scheduled" : "active";
         return new TopupOrderResponse.OrderPlan(order.tierId(), facts.name(), facts.nameEn(), outcome,
-                facts.endsAt());
+                facts.endsAt(), scheduled ? facts.startsAt() : null);
     }
 
     /** Runs inside one transaction: what it expires stays expired only if the new order is stored with it. */

@@ -28,7 +28,6 @@ export function SettingsPage() {
   return (
     <main>
       <PageHeading
-        eyebrow={t('settings.eyebrow')}
         title={t('settings.title')}
         description={t('settings.description')}
       />

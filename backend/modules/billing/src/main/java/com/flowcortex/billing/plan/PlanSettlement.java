@@ -7,6 +7,7 @@ import com.flowcortex.billing.plan.PlanPeriodRepository.Period;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -49,17 +50,28 @@ class PlanSettlement {
         // Read after the lock, so a period another payment just started lies in the past.
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         String tier = event.itemRef().substring(0, event.itemRef().indexOf(':'));
-        Period running = periods.unended(event.userId(), now).orElse(null);
-        if (running != null && periods.position(tier) <= running.position()) {
+        List<Period> unended = periods.unended(event.userId(), now);
+        if (unended.size() > 1) {
             reviews.holdPlanPayment(event.transactionId(), event.amountVnd(), event.evidenceRef(), now);
             return;
         }
-        if (running != null) {
+        Period running = unended.isEmpty() ? null : unended.getFirst();
+        boolean upgrade = running != null && event.itemRef().endsWith(":monthly")
+                && periods.position(tier) > running.position();
+        if (running != null && !upgrade) {
+            // Its credits belong to its start, so nothing is announced.
+            periods.insert(event.userId(), tier, event.transactionId(), null, running.endsAt(),
+                    PlanMonth.after(running.endsAt()), now);
+            LOG.info("Plan: outcome=scheduled userId={} paymentId={} tier={} startsAt={}", event.userId(),
+                    event.transactionId(), tier, running.endsAt());
+            return;
+        }
+        if (upgrade) {
             periods.endEarly(running.id(), now);
         }
         Instant endsAt = PlanMonth.after(now);
-        UUID previous = running == null ? null : running.paymentId();
-        periods.insert(event.userId(), tier, event.transactionId(), previous, now, endsAt);
+        UUID previous = upgrade ? running.paymentId() : null;
+        periods.insert(event.userId(), tier, event.transactionId(), previous, now, endsAt, now);
         events.publishEvent(new PlanStartedEvent(event.transactionId(), event.userId(), tier, event.credits(), now,
                 endsAt, previous));
         LOG.info("Plan: outcome=started userId={} paymentId={} tier={} endsAt={}", event.userId(),

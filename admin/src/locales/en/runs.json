@@ -1,6 +1,5 @@
 {
   "title": "Runs",
-  "eyebrow": "Workflow Ops",
   "description": "Inspect progress, timing and errors for workflow runs across the platform.",
   "noun_one": "run",
   "noun_other": "runs",

@@ -23,18 +23,23 @@ function ReadOnlyRow({ feature }: Readonly<{ feature: AdminFeature }>) {
     : t(`featureSwitches.items.${feature.name}.help`, { defaultValue: '' });
 
   return (
-    <li className="cortex-admin-panel settings-item" data-feature={feature.name}>
+    <li className="settings-item" data-feature={feature.name}>
       <div className="settings-item-head">
         <div>
           <p className="settings-item-label">{label}</p>
-          {help && <p className="settings-muted">{help}</p>}
+          {(help || !runtimeKey) && (
+            <p className="settings-muted">
+              {help}
+              {help && !runtimeKey && ' '}
+              {!runtimeKey && <span>{t('featureSwitches.envOnly')}</span>}
+            </p>
+          )}
         </div>
         <StatusPill
           tone={feature.value ? 'success' : 'muted'}
           label={t(feature.value ? 'settings.value.on' : 'settings.value.off')}
         />
       </div>
-      {!runtimeKey && <p className="settings-muted">{t('featureSwitches.envOnly')}</p>}
     </li>
   );
 }
@@ -69,7 +74,6 @@ export function FeatureSwitchesPage() {
   return (
     <main>
       <PageHeading
-        eyebrow={t('featureSwitches.eyebrow')}
         title={t('featureSwitches.title')}
         description={t('featureSwitches.description')}
       />
