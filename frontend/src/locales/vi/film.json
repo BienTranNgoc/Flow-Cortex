@@ -83,6 +83,13 @@
       "confirmation": "Hãy xác nhận bạn được phép dùng hình ảnh người thật."
     }
   },
+  "music": {
+    "add": "Nhạc của bạn",
+    "rights": "Bạn cần có quyền dùng bản nhạc này.",
+    "wait": "Hãy đợi nhạc tải lên xong.",
+    "type": "Chỉ nhận file MP3, WAV hoặc M4A.",
+    "failed": "Chưa tải được nhạc «{{name}}» lên. Hãy thử lại hoặc chọn file khác."
+  },
   "styles": {
     "3d": "Hoạt hình 3D",
     "2d": "Minh hoạ 2D",
@@ -229,7 +236,8 @@
     "calm": "êm dịu",
     "suspense": "hồi hộp",
     "sad": "buồn",
-    "adventure": "phiêu lưu"
+    "adventure": "phiêu lưu",
+    "own": "nhạc của bạn"
   },
   "times": {
     "morning": "buổi sáng",

@@ -83,6 +83,13 @@
       "confirmation": "Confirm that you may use the likeness of the real person."
     }
   },
+  "music": {
+    "add": "Your own music",
+    "rights": "You need the right to use this music.",
+    "wait": "Wait until the music is uploaded.",
+    "type": "Only MP3, WAV or M4A files can be used.",
+    "failed": "The music “{{name}}” could not be uploaded. Try again or pick another file."
+  },
   "styles": {
     "3d": "3D animation",
     "2d": "2D illustration",
@@ -229,7 +236,8 @@
     "calm": "calm",
     "suspense": "suspenseful",
     "sad": "sad",
-    "adventure": "adventurous"
+    "adventure": "adventurous",
+    "own": "your own music"
   },
   "times": {
     "morning": "morning",

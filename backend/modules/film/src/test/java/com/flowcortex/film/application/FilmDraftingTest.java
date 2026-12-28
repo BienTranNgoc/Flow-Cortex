@@ -162,6 +162,22 @@ class FilmDraftingTest {
     }
 
     @Test
+    void aFilmWithItsOwnersMusicIsGivenNoTrackOfTheSet() {
+        claimed(1);
+        when(writer.write(any(), any(), any(), any())).thenReturn(new ScriptWriter.Outcome.Written(
+                ScriptCheck.check(ScriptAnswers.accepted().toString()).script()));
+        when(store.saveStoryboard(eq(ID), any(), any(), any(), any())).thenReturn(true);
+        when(film.captioned()).thenReturn(true);
+        when(film.ownMusic()).thenReturn(UUID.randomUUID());
+        when(media.hasStockSound(any())).thenReturn(true);
+
+        assertThat(drafting.write(ID)).isEqualTo(FilmDrafting.Result.WRITTEN);
+
+        verify(store).saveStoryboard(eq(ID), any(), any(), isNull(), any());
+        verify(media, never()).hasStockSound(any());
+    }
+
+    @Test
     void aTrackWithoutItsFileIsNotPromisedAndAStoreThatCannotBeAskedLosesNoScript() {
         claimed(1);
         when(writer.write(any(), any(), any(), any())).thenReturn(new ScriptWriter.Outcome.Written(

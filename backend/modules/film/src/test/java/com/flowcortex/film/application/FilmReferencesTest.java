@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -13,6 +14,7 @@ import static org.mockito.Mockito.when;
 import com.flowcortex.entity.api.SavedCharacters;
 import com.flowcortex.entity.api.SavedCharacters.SavedCharacter;
 import com.flowcortex.film.domain.Film;
+import com.flowcortex.film.domain.Films;
 import com.flowcortex.film.domain.PeopleConsent;
 import com.flowcortex.film.infrastructure.FilmStore;
 import com.flowcortex.media.api.CheckedUploadImage;
@@ -54,7 +56,67 @@ class FilmReferencesTest {
     }
 
     private static FilmStart start(List<UUID> pictures, List<UUID> characters, FilmStart.RealPeople answer) {
-        return new FilmStart("k", "Story", null, null, null, null, null, null, pictures, characters, answer);
+        return new FilmStart("k", "Story", null, null, null, null, null, null, pictures, characters, answer, null);
+    }
+
+    private static FilmStart withMusic(List<UUID> pictures, UUID music) {
+        return new FilmStart("k", "Story", null, null, null, null, null, null, pictures, null,
+                new FilmStart.RealPeople(false, null, null, null), music);
+    }
+
+    private static UploadRejectedException noSound() {
+        return new UploadRejectedException("uploadId", new LocalizedMessage("upload.again"));
+    }
+
+    @Test
+    void aMusicFileThatIsNoSoundIsRefusedBeforeAnyCopyIsMade() {
+        UUID music = UUID.randomUUID();
+        doThrow(noSound()).when(media).inspectRunSound(OWNER, music);
+
+        assertThatThrownBy(() -> references.copy(OWNER, withMusic(List.of(upload(10)), music)))
+                .isInstanceOfSatisfying(UnprocessableEntityException.class,
+                        refused -> assertThat(refused.getCode()).isEqualTo("FILM_MUSIC"));
+
+        verify(media, never()).putFilmPicture(any(), any());
+        verify(media, never()).copyFilmMusic(any(), any(), any());
+    }
+
+    @Test
+    void theFilmGetsACopyOfTheMusicUnderAnIdOfItsOwn() {
+        UUID given = UUID.randomUUID();
+
+        UUID copy = references.copy(OWNER, withMusic(null, given)).music();
+
+        assertThat(copy).isNotNull().isNotEqualTo(given);
+        verify(media).copyFilmMusic(OWNER, given, copy);
+        assertThat(references.copy(OWNER, nobodyReal(List.of(upload(10)))).music()).isNull();
+    }
+
+    @Test
+    void musicIsKeptWithTheFilmAndLostWithoutFailingItAndAStoreThatFailsSaysNothing() {
+        Films film = new Films();
+        film.ownMusic = UUID.randomUUID();
+        when(media.keepFilmPicture(film.owner, film.ownMusic)).thenReturn(true, false)
+                .thenThrow(new IllegalStateException("unreachable"));
+
+        assertThat(references.keep(film.content().film())).isTrue();
+        verify(store, never()).loseOwnMusic(any());
+        assertThat(references.keep(film.content().film())).isTrue();
+        verify(store).loseOwnMusic(film.id);
+        assertThatThrownBy(() -> references.keep(film.content().film())).isInstanceOf(IllegalStateException.class);
+        verify(store).loseOwnMusic(film.id);
+    }
+
+    @Test
+    void aPurgeGivesUpTheMusicTooEvenOneThatCouldNotBeRead() {
+        Films film = new Films();
+        film.ownMusic = UUID.randomUUID();
+        film.ownMusicGone = true;
+        when(store.find(film.id)).thenReturn(Optional.of(film.content().film()));
+
+        references.releaseOncePurged(film.id);
+
+        verify(events).publishEvent(new FilmPicturesUnused(film.id, List.of(film.ownMusic)));
     }
 
     private static FilmStart nobodyReal(List<UUID> pictures, UUID... characters) {

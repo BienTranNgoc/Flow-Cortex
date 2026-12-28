@@ -45,6 +45,7 @@ public class FilmDriver {
     /** A try whose run cannot be started for this long is given up. */
     static final Duration START_GIVEN_UP = Duration.ofMinutes(15);
     private static final int MAX_PICTURE_BYTES = 32 * 1024 * 1024;
+    private static final String MUSIC = "music";
 
     private final FilmStore store;
     private final SystemRuns runs;
@@ -184,17 +185,17 @@ public class FilmDriver {
                 fail(take, "film_deleted");
                 return false;
             }
-            FilmMusic.Track track = null;
-            if (item.kind() == FilmTake.Kind.MIX && film.musicTrack() != null) {
+            SystemRunRequest.Source sound = null;
+            if (item.kind() == FilmTake.Kind.MIX && (film.trackToPlay() != null || film.ownMusicToPlay() != null)) {
                 // Before the store is asked: a run a crash left without its id is paid and has its music already.
                 Optional<UUID> started = runs.started(film.ownerId(), requestKey(film.id(), take));
                 if (started.isPresent()) {
                     store.takeRunning(take.id(), started.get(), clock.instant());
                     return true;
                 }
-                track = track(film);
+                sound = film.ownMusicToPlay() != null ? ownMusic(film) : track(film);
             }
-            SystemRunRequest request = FilmRunRequests.of(content, item, take.id(), properties.voices(), track);
+            SystemRunRequest request = FilmRunRequests.of(content, item, take.id(), properties.voices(), sound);
             // A price that is no longer covered still finds a run already started, and starts no new one.
             long agreed = -1;
             if (FilmSituation.covered(content, shoot, remaining)) {
@@ -228,14 +229,26 @@ public class FilmDriver {
      * The film's track, looked for before its mix starts. One that is no longer in the list or whose file is gone is
      * dropped for good, so that it never holds the film; a store that cannot be asked throws and is asked again.
      */
-    private FilmMusic.Track track(Film film) {
-        String id = film.musicTrack();
+    private SystemRunRequest.Source track(Film film) {
+        String id = film.trackToPlay();
         FilmMusic.Track track = music.find(id).filter(it -> media.hasStockSound(it.key())).orElse(null);
         if (track == null) {
             LOG.warn("Music of a film cannot be had; it is made without: film={} track={}", film.id(), id);
             store.dropMusic(film.id(), id);
+            return null;
         }
-        return track;
+        return SystemRunRequest.Source.stock(MUSIC, track.key());
+    }
+
+    /** As {@link #track} for the member's own music: one that is gone or refused is given up for good. */
+    private SystemRunRequest.Source ownMusic(Film film) {
+        UUID music = film.ownMusicToPlay();
+        if (!media.hasFilmMusic(film.ownerId(), music)) {
+            LOG.warn("Own music of a film cannot be had; it is made without: film={}", film.id());
+            store.loseOwnMusic(film.id());
+            return null;
+        }
+        return SystemRunRequest.Source.filmPicture(MUSIC, music);
     }
 
     private void retryOrGiveUp(FilmTake take, RuntimeException why) {

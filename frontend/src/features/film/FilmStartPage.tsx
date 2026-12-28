@@ -17,10 +17,12 @@ import { newUuidV4 } from '../support/uuid';
 import { startProblem } from '../workflow/startProblem';
 import { FilmChoice } from './FilmChoice';
 import { FRAME_ART, STYLE_ART } from './filmChoiceArt';
+import { FilmOwnMusicButton, FilmOwnMusicPanel } from './FilmOwnMusic';
 import { FilmReferenceButton, FilmReferencePanel } from './FilmReferencePanel';
 import { FilmSavedCharacters } from './FilmSavedCharacters';
 import { FilmShelves } from './FilmShelves';
 import type { PressProblem } from './useFilm';
+import { useFilmMusic } from './useFilmMusic';
 import { useFilmReferences, type FilmReferenceFields } from './useFilmReferences';
 import './film.css';
 
@@ -36,6 +38,9 @@ const FRAMES = [
   ['9:16', 'tall'],
 ] as const;
 
+/** `music` is the upload of the member's own; undefined is not sent at all. */
+type GivenFiles = FilmReferenceFields & { readonly music: string | undefined };
+
 interface Press {
   body: {
     requestKey: string;
@@ -46,7 +51,7 @@ interface Press {
     wishedSecondsMin: null;
     wishedSecondsMax: null;
     ceilingCredits: number | null;
-  } & FilmReferenceFields;
+  } & GivenFiles;
   /** Nobody knows whether it made a film. */
   lost: boolean;
 }
@@ -88,15 +93,17 @@ async function createOnceMore(press: Press, body = press.body): Promise<string> 
 }
 
 /**
- * What asks for the film of an earlier press. A picture, a saved character or an answer about real
- * people that was taken back since must make no film any more: without a story the server only looks
- * the key up.
+ * What asks for the film of an earlier press. A picture, a saved character, an answer about real
+ * people or a music file that was taken back since must make no film any more: without a story the
+ * server only looks the key up.
  */
-function askFor({ body }: Press, now: FilmReferenceFields): Press['body'] {
+function askFor({ body }: Press, now: GivenFiles): Press['body'] {
   const same =
-    JSON.stringify([body.pictures, body.characters, body.realPeople]) ===
-    JSON.stringify([now.pictures, now.characters, now.realPeople]);
-  return same ? body : { ...body, story: '', pictures: [], characters: [], realPeople: null };
+    JSON.stringify([body.pictures, body.characters, body.realPeople, body.music]) ===
+    JSON.stringify([now.pictures, now.characters, now.realPeople, now.music]);
+  return same
+    ? body
+    : { ...body, story: '', pictures: [], characters: [], realPeople: null, music: undefined };
 }
 
 /** What a sample hands over; it is taken off the history entry, so a reload starts empty. */
@@ -144,9 +151,11 @@ export function FilmStartPage() {
   const price = (amount: number) => formatCredits(amount, activeLocale());
   const { expectedCredits, shootSecondCredits } = estimate.data ?? {};
   const references = useFilmReferences(activeLocale());
+  const music = useFilmMusic();
   const empty = story.trim() === '';
   const { need } = references;
-  const waits = empty || need !== null;
+  const musicOnItsWay = music.file !== null && music.file.id === undefined;
+  const waits = empty || need !== null || musicOnItsWay;
 
   const open = (id: string) => {
     sent.current = undefined;
@@ -162,14 +171,15 @@ export function FilmStartPage() {
     setProblem(null);
     try {
       // Everything the member can set; a press that differs in any of it is a new one.
-      const form = { story, style, frame, ...references.fields };
+      const files: GivenFiles = { ...references.fields, music: music.file?.id };
+      const form = { story, style, frame, ...files };
       const unchanged = (body: Press['body']) =>
         JSON.stringify({ ...body, ...form }) === JSON.stringify(body);
       const earlier = sent.current;
       // An edited form after a lost answer first asks for the film of the old press.
       if (earlier?.lost && !unchanged(earlier.body)) {
         try {
-          open(await createOnceMore(earlier, askFor(earlier, references.fields)));
+          open(await createOnceMore(earlier, askFor(earlier, files)));
           return;
         } catch (error) {
           if (earlier.lost) throw error;
@@ -226,11 +236,20 @@ export function FilmStartPage() {
           placeholder={t('film.start.placeholder')}
           onChange={(event) => setStory(event.target.value)}
         />
-        <FilmReferencePanel references={references} />
+        {/* Nothing can be taken back once it is on its way: a removal would come too late. */}
+        <fieldset className="film-box__given" disabled={sending}>
+          <FilmReferencePanel references={references} />
+          <FilmOwnMusicPanel music={music} />
+        </fieldset>
         <div className="film-box__edge">
-          <div className="film-box__options" role="group" aria-label={t('film.start.options')}>
+          <fieldset
+            className="film-box__options"
+            disabled={sending}
+            aria-label={t('film.start.options')}
+          >
             <FilmReferenceButton references={references} />
             <FilmSavedCharacters references={references} />
+            <FilmOwnMusicButton music={music} />
             <FilmChoice
               name={t('film.start.styleList')}
               buttonLabel={t('film.start.style', { name: t(`film.styles.${style}`) })}
@@ -258,7 +277,7 @@ export function FilmStartPage() {
                 art: FRAME_ART[value],
               }))}
             />
-          </div>
+          </fieldset>
           <button
             type="submit"
             className="cortex-btn cortex-btn--primary film-btn"
@@ -278,6 +297,7 @@ export function FilmStartPage() {
       <div id="film-start-why" className="film-why">
         {empty && <strong>{t('film.start.needStory')}</strong>}
         {need && <strong>{t(`film.references.need.${need}`)}</strong>}
+        {musicOnItsWay && <strong>{t('film.music.wait')}</strong>}
         {expectedCredits != null && (
           <span>{t('film.start.boardPrice', { price: price(expectedCredits) })}</span>
         )}

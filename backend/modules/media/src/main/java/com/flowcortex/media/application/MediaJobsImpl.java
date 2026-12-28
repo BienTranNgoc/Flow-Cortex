@@ -71,7 +71,7 @@ class MediaJobsImpl implements MediaJobs {
     private static final ObjectMapper MAPPER = JsonMapper.builder().build();
     private static final Set<String> PROVIDER_PARAMS_KEYS = Set.of("profile", "payload");
     private static final String CONTENT_PREFIX = "content/";
-    /** The pictures films are drawn from: below the content prefix for its store rights and retention tags. */
+    /** The pictures and music members give their films: below the content prefix for its store rights and tags. */
     private static final String FILM_PICTURE_PREFIX = CONTENT_PREFIX + "film/";
     /** Content copies follow the same lifecycle: pending expires, kept stays. */
     private static final String CONTENT_PENDING = "content-pending";
@@ -333,8 +333,9 @@ class MediaJobsImpl implements MediaJobs {
         if (stored == null) {
             return false;
         }
-        assets.insertIfAbsent(pictureId, ownerId, personalSpaces.personalSpaceOf(ownerId), "image", bucket, key,
-                stored.contentType(), stored.size(), stored.checksum(), Instant.now());
+        assets.insertIfAbsent(pictureId, ownerId, personalSpaces.personalSpaceOf(ownerId),
+                MediaProperties.Upload.kindOf(stored.contentType()), bucket, key, stored.contentType(), stored.size(),
+                stored.checksum(), Instant.now());
         store.retag(bucket, key, CONTENT_KEPT);
         return true;
     }
@@ -357,6 +358,62 @@ class MediaJobsImpl implements MediaJobs {
     @Transactional(readOnly = true)
     public Optional<MediaAssetInput> filmPicture(UUID ownerId, UUID pictureId) {
         return outputAsset(ownerId, properties.s3().bucket(), filmPictureKey(pictureId));
+    }
+
+    @Override
+    public void inspectRunSound(UUID ownerId, UUID uploadId) {
+        String bucket = properties.s3().uploadBucket();
+        String key = purposes.objectKey(UploadPurpose.RUN_INPUT, ownerId, uploadId);
+        S3MediaStore.StoredObject stored = store.head(bucket, key)
+                .orElseThrow(() -> new UploadRejectedException("uploadId", new LocalizedMessage("upload.again")));
+        String contentType = stored.contentType();
+        if (!"audio".equals(MediaProperties.Upload.kindOf(contentType))
+                || !purposes.mimeTypes(UploadPurpose.RUN_INPUT).containsValue(contentType)) {
+            throw new UploadRejectedException("uploadId", invalidContentDetail("audio"));
+        }
+        if (stored.size() < 1 || stored.size() > purposes.maxBytes(UploadPurpose.RUN_INPUT, "audio")) {
+            throw new UploadRejectedException("uploadId", purposes.sizeDetail(UploadPurpose.RUN_INPUT, "audio"));
+        }
+        requireSound(bucket, key);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NEVER)
+    public void copyFilmMusic(UUID ownerId, UUID uploadId, UUID musicId) {
+        String bucket = properties.s3().bucket();
+        String key = filmPictureKey(musicId);
+        store.copy(properties.s3().uploadBucket(), purposes.objectKey(UploadPurpose.RUN_INPUT, ownerId, uploadId),
+                bucket, key, CONTENT_PENDING);
+        requireSound(bucket, key);
+    }
+
+    @Override
+    public boolean hasFilmMusic(UUID ownerId, UUID musicId) {
+        if (filmPicture(ownerId, musicId).isEmpty()) {
+            return false;
+        }
+        try {
+            return isSound(properties.s3().bucket(), filmPictureKey(musicId));
+        } catch (S3Exception e) {
+            if (e.statusCode() != 403) {
+                throw e;
+            }
+            LOG.error("Object store denied reading the music of a film, so the backend's store policy may be "
+                    + "missing a grant", e);
+            return false;
+        }
+    }
+
+    private void requireSound(String bucket, String key) {
+        if (!isSound(bucket, key)) {
+            throw new UploadRejectedException("uploadId", invalidContentDetail("audio"));
+        }
+    }
+
+    /** By its first bytes; false also for a file that is gone. */
+    private boolean isSound(String bucket, String key) {
+        return store.readPrefix(bucket, key, ContentSniffer.PREFIX_LENGTH)
+                .filter(prefix -> ContentSniffer.matches("audio", prefix)).isPresent();
     }
 
     private static String filmPictureKey(UUID pictureId) {

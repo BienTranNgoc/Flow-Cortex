@@ -44,10 +44,9 @@ final class FilmRunRequests {
 
     /**
      * The run that makes {@code item}; every item its sources come from must be made. {@code voices} is the
-     * configured list, for the gender of a line's voice. {@code music} is the track under a mix, {@code null} for none.
+     * configured list, for the gender of a line's voice. {@code music} is the sound under a mix, {@code null} for none.
      */
-    static SystemRunRequest of(Film.Content content, Item item, UUID takeId, List<Voice> voices,
-            FilmMusic.Track music) {
+    static SystemRunRequest of(Film.Content content, Item item, UUID takeId, List<Voice> voices, Source music) {
         Film film = content.film();
         BiFunction<String, Item, Source> made = (name, source) -> output(content, name, source);
         return switch (item.kind()) {
@@ -250,7 +249,7 @@ final class FilmRunRequests {
     }
 
     /** The voice track, brought to the film's loudness, and the music if any, under the joined picture. */
-    private static SystemRunRequest mix(Film.Content content, FilmTake.With with, FilmMusic.Track music) {
+    private static SystemRunRequest mix(Film.Content content, FilmTake.With with, Source music) {
         Film film = content.film();
         List<Source> sources = new ArrayList<>(List.of(
                 output("picture", used(content, new Item(FilmTake.Kind.JOIN, film.id()), with)),
@@ -258,8 +257,8 @@ final class FilmRunRequests {
         List<Map<String, Object>> inputs = new ArrayList<>(List.of(Map.of("source", "picture", "as", "video"),
                 Map.of("source", "voices", "as", "voice")));
         if (music != null) {
-            sources.add(Source.stock("music", music.key()));
-            inputs.add(Map.of("source", "music", "as", "background"));
+            sources.add(music);
+            inputs.add(Map.of("source", music.name(), "as", "background"));
         }
         String config = json("runInput", inputs, "durationPolicy", "match_video", "filmMix", true);
         return run(film, new Step("mix", "compose_dub", config), null, sources);

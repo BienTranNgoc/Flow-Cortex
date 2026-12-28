@@ -53,7 +53,7 @@ public record SystemRunRequest(String title, List<Step> steps, String input, Lis
             return new Source(name, null, 0, null, uploadId, null, null);
         }
 
-        /** A picture kept for a film of the owner; another member's is not found when the run starts. */
+        /** A picture or own music kept for a film of the owner; another member's is not found when the run starts. */
         public static Source filmPicture(String name, UUID pictureId) {
             return new Source(name, null, 0, null, null, null, pictureId);
         }

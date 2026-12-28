@@ -28,6 +28,7 @@ public class FilmViews {
     /** A link is handed out again while it has at least this long to live, so a page does not reload its files. */
     private static final Duration STILL_GOOD = Duration.ofMinutes(5);
     private static final int KEPT_LINKS = 5000;
+    private static final String OWN_MUSIC = "own";
 
     private final AssetFiles files;
     private final FilmPrices prices;
@@ -98,7 +99,12 @@ public class FilmViews {
                 now.working() && film.turnSince() != null
                         && content.takes().stream().noneMatch(FilmSituation::open),
                 properties.voices().stream().map(voice -> new FilmView.Voice(voice.id(), voice.gender())).toList(),
-                music.find(film.musicTrack()).map(FilmMusic.Track::mood).orElse(null));
+                music(film));
+    }
+
+    private String music(Film film) {
+        return film.ownMusicToPlay() != null ? OWN_MUSIC
+                : music.find(film.trackToPlay()).map(FilmMusic.Track::mood).orElse(null);
     }
 
     /** When the engine last heard from the runs of the clips under way. */

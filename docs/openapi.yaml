@@ -23226,6 +23226,9 @@ components:
             format: uuid
         realPeople:
           $ref: "#/components/schemas/FilmRealPeople"
+        music:
+          type: string
+          format: uuid
     FilmCreated:
       type: object
       properties:

@@ -125,8 +125,9 @@ public class FilmDrafting {
             case ScriptWriter.Outcome.Written written -> {
                 Layout layout = Layout.of(written.script(), Voices.assign(written.script(), properties.voices()),
                         given.references());
-                // A film of the first recipe has no mix to hold music.
-                String track = film.captioned() ? track(written.script().mood(), filmId) : null;
+                // A film of the first recipe has no mix to hold music, and the member's own music wins, even one gone.
+                String track = film.captioned() && film.ownMusic() == null
+                        ? track(written.script().mood(), filmId) : null;
                 yield store.saveStoryboard(filmId, claim, layout, track, clock.instant())
                         ? Result.WRITTEN : Result.SKIPPED;
             }

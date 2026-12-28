@@ -14,11 +14,12 @@ import java.util.UUID;
  * @param pictures       the uploads the film is drawn from, in the order they were picked
  * @param characters     the saved characters that play in it, in the order they were picked
  * @param realPeople     the answer about real people, which a start with a picture or a character needs
+ * @param music          the upload of the member's own music, played instead of a track of the product's set
  */
 public record FilmStart(String requestKey, String story, String note, String style, String frame,
         Integer wishedSecondsMin, Integer wishedSecondsMax, Long ceilingCredits,
         @JsonInclude(Include.NON_NULL) List<UUID> pictures, @JsonInclude(Include.NON_NULL) List<UUID> characters,
-        @JsonInclude(Include.NON_NULL) RealPeople realPeople) {
+        @JsonInclude(Include.NON_NULL) RealPeople realPeople, @JsonInclude(Include.NON_NULL) UUID music) {
 
     /**
      * Whether a picture shows a real person. When one does: which of the start's pictures and characters, and the
@@ -32,7 +33,7 @@ public record FilmStart(String requestKey, String story, String note, String sty
     FilmStart(String requestKey, String story, String note, String style, String frame, Integer wishedSecondsMin,
             Integer wishedSecondsMax, Long ceilingCredits) {
         this(requestKey, story, note, style, frame, wishedSecondsMin, wishedSecondsMax, ceilingCredits, null, null,
-                null);
+                null, null);
     }
 
     List<UUID> givenPictures() {
@@ -44,11 +45,11 @@ public record FilmStart(String requestKey, String story, String note, String sty
     }
 
     /** Whether the start brings anything the film keeps a copy of. */
-    boolean hasReferences() {
-        return !givenPictures().isEmpty() || !givenCharacters().isEmpty();
+    boolean bringsFiles() {
+        return !givenPictures().isEmpty() || !givenCharacters().isEmpty() || music != null;
     }
 
-    /** What is kept as the member's own input: the pictures, characters and answer have tables of their own. */
+    /** What is kept as the member's own input: the pictures, characters, answer and music are stored apart from it. */
     FilmStart words() {
         return new FilmStart(requestKey, story, note, style, frame, wishedSecondsMin, wishedSecondsMax,
                 ceilingCredits);

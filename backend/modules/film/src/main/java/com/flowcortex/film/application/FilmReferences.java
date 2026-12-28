@@ -17,24 +17,31 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
 /**
- * The pictures a film is drawn from, those of saved characters among them. A film owns a checked copy of each, so
- * nothing the member changes or deletes later reaches it. A copy is written to expire, and is kept for good only once
- * its film is stored: a start that ends anywhere in between leaves nothing that stays.
+ * What a member gives a film to be made from: the pictures it is drawn from, those of saved characters among them, and
+ * music of their own. A film owns a checked copy of each, so nothing the member changes or deletes later reaches it. A
+ * copy is written to expire, and is kept for good only once its film is stored: a start that ends anywhere in between
+ * leaves nothing that stays.
  */
 @Component
 class FilmReferences {
 
+    private static final Logger LOG = LoggerFactory.getLogger(FilmReferences.class);
     static final int MAX_PICTURES = 6;
     static final int MAX_CHARACTERS = 4;
     /** What the script writer's model is sent at once. */
     static final long MAX_BYTES = 12L * 1024 * 1024;
 
-    /** The copies made for a film that is not stored yet, with the owner's confirmation or {@code null}. */
-    record Copies(List<Film.Reference> references, Film.Confirmation confirmation) {
+    /**
+     * The copies made for a film that is not stored yet, with the owner's confirmation or {@code null}; {@code music}
+     * is {@code null} when none was given.
+     */
+    record Copies(List<Film.Reference> references, Film.Confirmation confirmation, UUID music) {
     }
 
     /** The pictures as the script writer gets them. */
@@ -90,8 +97,8 @@ class FilmReferences {
     }
 
     /**
-     * Copies every picture of a checked start, then that of every saved character, all of them read before the first
-     * is written. Call it outside any transaction.
+     * Copies every picture of a checked start, then that of every saved character, then the music, all of them checked
+     * before the first is written. Call it outside any transaction.
      *
      * @throws UnprocessableEntityException naming the first one that is not the owner's, gone or no usable picture, or
      *                                      when they are too large together; nothing is written
@@ -113,8 +120,23 @@ class FilmReferences {
             bytes = withinLimit(bytes, portrait);
             checked.add(portrait);
         }
+        UUID music = start.music() == null ? null : UUID.randomUUID();
+        if (music != null) {
+            usableMusic(() -> media.inspectRunSound(ownerId, start.music()));
+        }
         checked.forEach(picture -> media.putFilmPicture(picture.reference().id(), picture.image()));
-        return new Copies(checked.stream().map(Checked::reference).toList(), confirmation(start, checked));
+        if (music != null) {
+            usableMusic(() -> media.copyFilmMusic(ownerId, start.music(), music));
+        }
+        return new Copies(checked.stream().map(Checked::reference).toList(), confirmation(start, checked), music);
+    }
+
+    private static void usableMusic(Runnable step) {
+        try {
+            step.run();
+        } catch (UploadRejectedException unusable) {
+            throw refused(new LocalizedMessage("film.music.file"), "FILM_MUSIC");
+        }
     }
 
     private static long withinLimit(long bytes, Checked next) {
@@ -164,13 +186,18 @@ class FilmReferences {
     }
 
     /**
-     * Keeps the pictures of a stored film for good; repeating it changes nothing. False when one of them is gone. A
-     * store that does not answer throws.
+     * Keeps the pictures and the music of a stored film for good; repeating it changes nothing. False when a picture is
+     * gone; a film whose music is gone is made without. A store that does not answer throws.
      */
     boolean keep(Film film) {
         boolean kept = true;
         for (Film.Reference reference : store.references(film.id())) {
             kept &= media.keepFilmPicture(film.ownerId(), reference.id());
+        }
+        UUID music = film.ownMusicToPlay();
+        if (music != null && !media.keepFilmPicture(film.ownerId(), music)) {
+            LOG.warn("Own music of a film is gone; it is made without: film={}", film.id());
+            store.loseOwnMusic(film.id());
         }
         return kept;
     }
@@ -192,13 +219,14 @@ class FilmReferences {
     }
 
     /**
-     * Gives up the film's pictures once it is deleted for good. Call it in the transaction of the purge, before the
-     * film's rows go. Files of a film that turns out to be still there stay.
+     * Gives up the film's pictures and music once it is deleted for good. Call it in the transaction of the purge,
+     * before the film's rows go. Files of a film that turns out to be still there stay.
      */
     void releaseOncePurged(UUID filmId) {
-        List<UUID> pictures = store.references(filmId).stream().map(Film.Reference::id).toList();
-        if (!pictures.isEmpty()) {
-            events.publishEvent(new FilmPicturesUnused(filmId, pictures));
+        List<UUID> copies = new ArrayList<>(store.references(filmId).stream().map(Film.Reference::id).toList());
+        store.find(filmId).map(Film::ownMusic).ifPresent(copies::add);
+        if (!copies.isEmpty()) {
+            events.publishEvent(new FilmPicturesUnused(filmId, copies));
         }
     }
 

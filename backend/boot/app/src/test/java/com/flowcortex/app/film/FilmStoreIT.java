@@ -352,6 +352,25 @@ class FilmStoreIT extends AbstractPostgresBootTest {
     }
 
     @Test
+    void theOwnersMusicKeepsItsIdWhenItIsGone() {
+        Film.New plain = film(UUID.randomUUID(), "plain");
+        UUID music = UUID.randomUUID();
+        Film.New scored = new Film.New(UUID.randomUUID(), plain.ownerId(), "scored", plain.givenInput(),
+                plain.input(), plain.style(), plain.frame(), plain.models(), 2, 50L, NOW, List.of(), null, music);
+        store.insert(plain);
+        store.insert(scored);
+        assertThat(store.find(plain.id()).orElseThrow().ownMusic()).isNull();
+        assertThat(store.find(scored.id()).orElseThrow().ownMusicToPlay()).isEqualTo(music);
+
+        store.loseOwnMusic(plain.id());
+        store.loseOwnMusic(scored.id());
+
+        assertThat(store.find(plain.id()).orElseThrow().ownMusicGone()).isFalse();
+        assertThat(store.find(scored.id()).orElseThrow().ownMusic()).isEqualTo(music);
+        assertThat(store.find(scored.id()).orElseThrow().ownMusicToPlay()).isNull();
+    }
+
+    @Test
     void aFilmWithAnOpenTryDoesNotRest() {
         Film.New film = film(UUID.randomUUID(), "k");
         store.insert(film);

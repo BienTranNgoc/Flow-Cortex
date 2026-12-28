@@ -77,6 +77,14 @@
   border-top: 1px solid var(--card-edge);
 }
 
+.film-box__given,
+.film-box__options {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 .film-box__options {
   display: flex;
   flex-wrap: wrap;

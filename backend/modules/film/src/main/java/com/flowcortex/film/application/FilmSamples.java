@@ -139,10 +139,14 @@ public class FilmSamples {
             throw new UnprocessableEntityException(new LocalizedMessage("film.sample.notFinished"),
                     "FILM_NOT_FINISHED");
         }
-        // Every member sees a sample, and nobody asked the owner whether their pictures may be shown.
+        // Every member sees and hears a sample, and nobody asked the owner whether their files may be shown.
         if (!store.references(filmId).isEmpty()) {
             throw new UnprocessableEntityException(new LocalizedMessage("film.sample.ownPictures"),
                     "FILM_SAMPLE_OWN_PICTURES");
+        }
+        if (content.film().ownMusic() != null) {
+            throw new UnprocessableEntityException(new LocalizedMessage("film.sample.ownMusic"),
+                    "FILM_SAMPLE_OWN_MUSIC");
         }
         store.markSample(filmId, adminId, content.film().title(), clock.instant());
     }
