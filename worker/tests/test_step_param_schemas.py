@@ -44,6 +44,7 @@ from flowcortex_worker.handlers import (
     still,
     transcribe,
 )
+from flowcortex_worker.handlers._assembly_io import flag_param
 from flowcortex_worker.overlay import params as overlay_params
 from flowcortex_worker.render import document
 from flowcortex_worker.runtime import ProcessRunner
@@ -79,7 +80,8 @@ def _handler(module: Any, inputs: dict[str, Path]) -> Callable[[Mapping[str, Any
 
 
 def _caption(params: Mapping[str, Any]) -> None:
-    # caption_burn probes the video before it reads params: drive its pure param readers.
+    # caption_burn probes the video before it reads its words: drive its pure param readers.
+    flag_param(params, "preview")
     try:
         caption_ass.validate_words(params.get("words"), params.get("startOffset"))
         caption_style.resolve_style(params.get("style"), 1920)
