@@ -138,7 +138,6 @@ export function AdminAccountsPage() {
   return (
     <div className="cortex-admin-accounts">
       <PageHeading
-        eyebrow={t('adminAccounts.eyebrow')}
         title={t('adminAccounts.title')}
         description={t('adminAccounts.description')}
       />

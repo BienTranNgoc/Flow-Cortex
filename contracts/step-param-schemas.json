@@ -353,6 +353,18 @@
           "fields" : [ ]
         } ]
       }, {
+        "key" : "preview",
+        "kind" : "boolean",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : null,
+        "maxItems" : null,
+        "default" : true,
+        "closed" : null,
+        "fields" : [ ]
+      }, {
         "key" : "outputInputs",
         "kind" : "list",
         "required" : false,
@@ -605,6 +617,18 @@
         "closed" : null,
         "fields" : [ ]
       }, {
+        "key" : "filmMix",
+        "kind" : "boolean",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : null,
+        "maxItems" : null,
+        "default" : false,
+        "closed" : null,
+        "fields" : [ ]
+      }, {
         "key" : "outputInputs",
         "kind" : "list",
         "required" : false,
@@ -782,6 +806,30 @@
         "maxLength" : null,
         "maxItems" : null,
         "default" : "match_audio",
+        "closed" : null,
+        "fields" : [ ]
+      }, {
+        "key" : "fit",
+        "kind" : "choice",
+        "required" : false,
+        "choices" : [ "pad", "cover" ],
+        "min" : null,
+        "max" : null,
+        "maxLength" : null,
+        "maxItems" : null,
+        "default" : "pad",
+        "closed" : null,
+        "fields" : [ ]
+      }, {
+        "key" : "clipSeconds",
+        "kind" : "json",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : null,
+        "maxItems" : null,
+        "default" : null,
         "closed" : null,
         "fields" : [ ]
       }, {

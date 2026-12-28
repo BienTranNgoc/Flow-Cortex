@@ -1,9 +1,13 @@
 package com.flowcortex.media.api;
 
+import java.time.ZoneId;
 import java.util.OptionalLong;
 
 /** Existence check and signed links for the files of library assets, in the media bucket only. */
 public interface AssetFiles {
+
+    /** The zone whose day {@link #signForDay} signs for. */
+    ZoneId DAY_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     /** How the browser treats the response: saved to disk, or shown in the page. */
     enum Disposition {
@@ -43,4 +47,11 @@ public interface AssetFiles {
      * @throws IllegalArgumentException when {@code bucket} is not the media bucket or {@code fileName} is blank
      */
     AssetFileLink sign(String bucket, String key, Disposition disposition, String fileName, String mimeType);
+
+    /**
+     * As {@link #sign}, but the address is the same all day in {@link #DAY_ZONE}, on every server, and works for
+     * 25 hours from the start of that day. A store without fixed keys cannot keep that and answers as
+     * {@link #sign}.
+     */
+    AssetFileLink signForDay(String bucket, String key, Disposition disposition, String fileName, String mimeType);
 }

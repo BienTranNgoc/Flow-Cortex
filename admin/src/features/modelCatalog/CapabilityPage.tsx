@@ -699,7 +699,6 @@ export function CapabilityPage() {
   return (
     <div className="model-catalog-page">
       <PageHeading
-        eyebrow={t('modelCatalog.eyebrow')}
         title={capability}
         description={t('modelCatalog.capability.description')}
         actions={

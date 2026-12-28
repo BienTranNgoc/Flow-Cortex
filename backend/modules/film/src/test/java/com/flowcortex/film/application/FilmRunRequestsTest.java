@@ -1,0 +1,221 @@
+package com.flowcortex.film.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.flowcortex.film.domain.FilmSituation;
+import com.flowcortex.film.domain.FilmSituation.Item;
+import com.flowcortex.film.domain.FilmStyle;
+import com.flowcortex.film.domain.FilmTake;
+import com.flowcortex.film.domain.Films;
+import com.flowcortex.film.domain.Voice;
+import com.flowcortex.workflow.api.SystemRunRequest;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+class FilmRunRequestsTest {
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    private final Films film = new Films();
+
+    private SystemRunRequest request(FilmTake.Kind kind, UUID item) {
+        return FilmRunRequests.of(film.content(), new Item(kind, item), UUID.randomUUID(),
+                List.of(new Voice("v1", "a girl", "female"), new Voice("v2", "a man", "male")), null);
+    }
+
+    @Test
+    void aSheetAndAPlaceAreDrawnFromTheirPictureAtEveryTryAndASceneNeverIs() {
+        String words = prompt(request(FilmTake.Kind.CHARACTER, film.girl.id()));
+        assertThat(request(FilmTake.Kind.CHARACTER, film.girl.id()).sources()).isEmpty();
+        assertThat(words).doesNotContain("reference picture");
+        film.girlFrom = UUID.randomUUID();
+        film.yardFrom = UUID.randomUUID();
+
+        assertThat(request(FilmTake.Kind.CHARACTER, film.girl.id()).sources())
+                .containsExactly(SystemRunRequest.Source.filmPicture("reference", film.girlFrom));
+        assertThat(prompt(request(FilmTake.Kind.CHARACTER, film.girl.id()))).contains("reference picture");
+        assertThat(request(FilmTake.Kind.PLACE, film.yard.id()).sources())
+                .containsExactly(SystemRunRequest.Source.filmPicture("reference", film.yardFrom));
+
+        film.storyboard();
+        FilmTake again = film.with(film.take(FilmTake.Kind.CHARACTER, film.girl.id(), 2, FilmTake.Status.STARTING,
+                null, null), new FilmTake.With(null, null, "a red dress"), false, null);
+        SystemRunRequest redrawn = FilmRunRequests.of(film.content(),
+                new Item(FilmTake.Kind.CHARACTER, film.girl.id()), again.id(), List.of(), null);
+        assertThat(redrawn.sources())
+                .containsExactly(SystemRunRequest.Source.filmPicture("reference", film.girlFrom));
+        assertThat(prompt(redrawn)).contains("<<<a red dress>>>");
+
+        assertThat(request(FilmTake.Kind.PICTURE, film.second.id()).sources())
+                .extracting(SystemRunRequest.Source::filmPictureId).containsOnlyNulls();
+    }
+
+    @Test
+    void aLineCarriesTheVoiceAndItsGender() {
+        JsonNode input = JSON.readTree(request(FilmTake.Kind.LINE, film.told.id()).input());
+
+        assertThat(input.path("voice").asString()).isEqualTo("v2");
+        assertThat(input.path("voiceGender").asString()).isEqualTo("male");
+    }
+
+    @Test
+    void aLineIsReadWithTheWordsAndVoiceOfItsTry() {
+        FilmTake take = film.with(
+                film.take(FilmTake.Kind.LINE, film.line.id(), 2, FilmTake.Status.STARTING, null, null),
+                new FilmTake.With("Vâng ạ.", "v2", null), false, null);
+
+        JsonNode input = JSON.readTree(FilmRunRequests.of(film.content(),
+                new Item(FilmTake.Kind.LINE, film.line.id()), take.id(), List.of(), null).input());
+
+        assertThat(input.path("script").asString()).isEqualTo("Vâng ạ.");
+        assertThat(input.path("voice").asString()).isEqualTo("v2");
+    }
+
+    @Test
+    void aPictureIsDrawnFromTheTriesItRecordedWithEveryChangeAskedBeforeTheRules() {
+        film.storyboard();
+        Item sheet = new Item(FilmTake.Kind.CHARACTER, film.girl.id());
+        FilmTake first = FilmSituation.newest(film.content(), sheet).orElseThrow();
+        FilmTake place = FilmSituation.newest(film.content(),
+                new Item(FilmTake.Kind.PLACE, film.yard.id())).orElseThrow();
+        FilmTake redrawn = film.with(film.take(FilmTake.Kind.CHARACTER, film.girl.id(), 2,
+                FilmTake.Status.SUCCEEDED, 10L, null), new FilmTake.With(null, null, "a red dress"), false, null);
+
+        SystemRunRequest old = picture(new FilmTake.With(null, null, null, null, List.of(first.id(), place.id())));
+        assertThat(old.sources()).extracting(SystemRunRequest.Source::runId)
+                .containsExactly(first.runId(), place.runId());
+        assertThat(prompt(old)).doesNotContain("<<<");
+
+        SystemRunRequest now = picture(
+                new FilmTake.With(null, null, "a moon", "at dusk", List.of(redrawn.id(), place.id())));
+        assertThat(now.sources()).extracting(SystemRunRequest.Source::runId)
+                .containsExactly(redrawn.runId(), place.runId());
+        assertThat(prompt(now)).containsSubsequence("<<<a moon>>>", "<<<at dusk>>>", "Na now: <<<a red dress>>>",
+                "these characters only", "No text");
+    }
+
+    private SystemRunRequest picture(FilmTake.With with) {
+        FilmTake take = film.with(
+                film.take(FilmTake.Kind.PICTURE, film.first.id(), 2, FilmTake.Status.STARTING, null, null),
+                with, false, null);
+        return FilmRunRequests.of(film.content(), new Item(FilmTake.Kind.PICTURE, film.first.id()), take.id(),
+                List.of(), null);
+    }
+
+    private static String prompt(SystemRunRequest request) {
+        return JSON.readTree(request.steps().getFirst().config()).path("prompt").asString();
+    }
+
+    @Test
+    void theVoiceTrackIsARunOfItsOwnThatTheJoinReadsAsNarration() {
+        film.storyboard();
+        film.done(FilmTake.Kind.CLIP, film.first.id());
+        film.done(FilmTake.Kind.CLIP, film.second.id());
+
+        SystemRunRequest track = request(FilmTake.Kind.TRACK, film.id);
+        assertThat(track.steps()).extracting(SystemRunRequest.Step::type).containsExactly("timeline_audio");
+        assertThat(track.keepResult()).isFalse();
+
+        film.done(FilmTake.Kind.TRACK, film.id);
+        SystemRunRequest join = request(FilmTake.Kind.CUT, film.id);
+        assertThat(join.steps()).extracting(SystemRunRequest.Step::type).containsExactly("concat_video");
+        assertThat(join.keepResult()).isTrue();
+        assertThat(join.sources()).extracting(SystemRunRequest.Source::name)
+                .containsExactly("clip_1", "clip_2", "narration");
+        assertThat(join.sources().getLast().outputName()).isEqualTo("timeline.mp3");
+    }
+
+    /** A step of the finishing taken as the driver takes it, then recorded as made. */
+    private FilmTake finished(FilmTake.Kind kind) {
+        FilmTake.With with = FilmSituation.toMake(film.content(), new Item(kind, film.id));
+        return film.with(film.take(kind, film.id, 1, FilmTake.Status.SUCCEEDED, 50L, null), with, false, null);
+    }
+
+    @Test
+    void aFilmStartedNowIsJoinedMixedAndCaptionedWithTheWordsThatWereRead() {
+        film.recipeVersion = 2;
+        film.storyboard();
+        film.with(film.take(FilmTake.Kind.LINE, film.line.id(), 2, FilmTake.Status.SUCCEEDED, 10L, 1500),
+                new FilmTake.With("Vâng ạ.", "v1", null), false, null);
+        film.done(FilmTake.Kind.CLIP, film.first.id());
+        film.done(FilmTake.Kind.CLIP, film.second.id());
+        finished(FilmTake.Kind.TRACK);
+
+        SystemRunRequest join = request(FilmTake.Kind.JOIN, film.id);
+        assertThat(join.steps()).extracting(SystemRunRequest.Step::type).containsExactly("concat_video");
+        assertThat(config(join).path("dropAudio").asBoolean()).isTrue();
+        assertThat(join.sources()).extracting(SystemRunRequest.Source::name).containsExactly("clip_1", "clip_2");
+        assertThat(join.keepResult()).isFalse();
+
+        finished(FilmTake.Kind.JOIN);
+        SystemRunRequest mix = request(FilmTake.Kind.MIX, film.id);
+        assertThat(mix.steps()).extracting(SystemRunRequest.Step::type).containsExactly("compose_dub");
+        assertThat(config(mix).path("filmMix").asBoolean()).isTrue();
+        assertThat(config(mix).path("durationPolicy").asString()).isEqualTo("match_video");
+        assertThat(mix.keepResult()).isFalse();
+        assertThat(mix.sources()).extracting(SystemRunRequest.Source::name).containsExactly("picture", "voices");
+
+        SystemRunRequest scored = FilmRunRequests.of(film.content(), new Item(FilmTake.Kind.MIX, film.id),
+                UUID.randomUUID(), List.of(),
+                SystemRunRequest.Source.stock("music", "content/film-music/calm-a.mp3"));
+        assertThat(scored.sources().getLast())
+                .isEqualTo(SystemRunRequest.Source.stock("music", "content/film-music/calm-a.mp3"));
+        assertThat(config(scored).path("runInput").get(2).path("as").asString()).isEqualTo("background");
+
+        finished(FilmTake.Kind.MIX);
+        SystemRunRequest cut = request(FilmTake.Kind.CUT, film.id);
+        assertThat(cut.steps()).extracting(SystemRunRequest.Step::type).containsExactly("caption_burn");
+        assertThat(cut.keepResult()).isTrue();
+        assertThat(config(cut).path("preview").asBoolean()).isFalse();
+        assertThat(config(cut).path("style").path("maxSyllablesPerLine").asInt()).isEqualTo(7);
+        assertThat(config(cut).path("style").has("fontSizePct")).isFalse();
+        assertThat(config(cut).path("words")).extracting(word -> word.path("word").asString())
+                .containsExactly("Vâng", "ạ.", "Trời", "tối.");
+        assertThat(config(cut).path("words").get(0).path("start").asDouble()).isEqualTo(0.25);
+        assertThat(config(cut).path("words").get(1).path("lineBreak").asBoolean()).isTrue();
+    }
+
+    @Test
+    void anUprightFilmIsUprightInEveryRunButItsSheets() {
+        film.frame = "9:16";
+        film.recipeVersion = 2;
+        film.storyboard();
+        film.done(FilmTake.Kind.CLIP, film.first.id());
+        film.done(FilmTake.Kind.CLIP, film.second.id());
+
+        assertThat(config(request(FilmTake.Kind.CHARACTER, film.girl.id())).path("aspectRatio").asString())
+                .isEqualTo("16:9");
+        assertThat(config(request(FilmTake.Kind.PLACE, film.yard.id())).path("aspectRatio").asString())
+                .isEqualTo("9:16");
+        assertThat(config(request(FilmTake.Kind.PICTURE, film.first.id())).path("aspectRatio").asString())
+                .isEqualTo("9:16");
+        assertThat(config(request(FilmTake.Kind.CLIP, film.first.id())).path("payloadDefaults")
+                .path("aspectRatio").asString()).isEqualTo("9:16");
+        finished(FilmTake.Kind.TRACK);
+        assertThat(config(request(FilmTake.Kind.JOIN, film.id)).path("aspectRatio").asString()).isEqualTo("9:16");
+        finished(FilmTake.Kind.JOIN);
+        finished(FilmTake.Kind.MIX);
+        JsonNode style = config(request(FilmTake.Kind.CUT, film.id)).path("style");
+        assertThat(style.path("maxSyllablesPerLine").asInt()).isEqualTo(5);
+        assertThat(style.path("fontSizePct").asDouble()).isEqualTo(3.1);
+    }
+
+    @Test
+    void theStyleOfTheFilmLeadsItsSheetsPlacesAndScenes() {
+        film.storyboard();
+        for (FilmStyle style : FilmStyle.values()) {
+            film.style = style.key();
+            assertThat(List.of(prompt(request(FilmTake.Kind.CHARACTER, film.girl.id())),
+                    prompt(request(FilmTake.Kind.PLACE, film.yard.id())),
+                    prompt(request(FilmTake.Kind.PICTURE, film.first.id()))))
+                    .allSatisfy(prompt -> assertThat(prompt).startsWith(style.drawing()));
+        }
+    }
+
+    private static JsonNode config(SystemRunRequest request) {
+        return JSON.readTree(request.steps().getFirst().config());
+    }
+}

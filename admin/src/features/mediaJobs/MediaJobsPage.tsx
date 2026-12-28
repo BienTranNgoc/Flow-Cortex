@@ -51,7 +51,6 @@ export function MediaJobsPage() {
   return (
     <div className="cortex-admin-ops">
       <PageHeading
-        eyebrow={t('mediaJobs.eyebrow')}
         title={t('mediaJobs.title')}
         description={t('mediaJobs.description')}
         actions={

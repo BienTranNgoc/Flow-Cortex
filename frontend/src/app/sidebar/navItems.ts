@@ -2,6 +2,7 @@ import {
   BookOpen,
   ChatsCircle,
   Compass,
+  FilmSlate,
   Folders,
   GearSix,
   House,
@@ -109,6 +110,13 @@ const CHAT_ENTRY: NavEntry = {
   paths: ['/chat'],
 };
 
+const FILM_ENTRY: NavEntry = {
+  to: '/films',
+  labelKey: 'common.nav.filmStudio',
+  icon: FilmSlate,
+  paths: ['/films'],
+};
+
 const MY_SPACE_ENTRY: NavEntry = {
   to: '/workflows',
   labelKey: 'common.nav.mySpace',
@@ -137,6 +145,7 @@ const toItems = (entries: readonly NavEntry[], t: TFunction): readonly PrimaryNa
 interface NavOptions {
   readonly chat?: boolean;
   readonly community?: boolean;
+  readonly filmStudio?: boolean;
 }
 
 /** Grouped sidebar navigation (Workspace, System). */
@@ -151,8 +160,9 @@ export function primaryNavGroups(
       items: toItems(
         [
           HOME_ENTRY,
-          EXPLORE_ENTRY,
           ...(options.chat ? [CHAT_ENTRY] : []),
+          EXPLORE_ENTRY,
+          ...(options.filmStudio ? [FILM_ENTRY] : []),
           MY_SPACE_ENTRY,
           ...(options.community ? [COMMUNITY_ENTRY] : []),
         ],

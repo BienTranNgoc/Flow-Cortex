@@ -22,7 +22,7 @@
     "durationSeconds": { "type": "integer", "minimum": 2, "maximum": 10 },
     "provider": { "enum": ["seedance", "veo", "wan", "minimax", "h3", "kling_lipsync", "fixture"] },
     "model": { "type": "string", "minLength": 1, "maxLength": 200 },
-    "aspectRatio": { "const": "9:16" },
+    "aspectRatio": { "enum": ["9:16", "16:9"] },
     "resolution": { "enum": ["480p", "720p", "768p"] },
     "sourceRevisionId": { "type": "string", "format": "uuid" },
     "idempotencyKey": { "type": "string", "pattern": "^[0-9a-f]{64}$" },

@@ -19,7 +19,7 @@ class ProviderVideoData(BaseModel):
     durationSeconds: Annotated[StrictInt, Field(ge=2, le=10)]
     provider: Literal["seedance", "veo", "wan", "minimax", "h3", "kling_lipsync", "fixture"]
     model: Annotated[StrictStr, Field(max_length=200, min_length=1)]
-    aspectRatio: Literal["9:16"]
+    aspectRatio: Literal["9:16", "16:9"]
     resolution: Literal["480p", "720p", "768p"]
     sourceRevisionId: UUID
     idempotencyKey: Annotated[StrictStr, Field(pattern="^[0-9a-f]{64}$")]

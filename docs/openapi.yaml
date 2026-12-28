@@ -755,6 +755,67 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/films/{id}/speakers/{who}/voice:
+    put:
+      tags:
+      - film-controller
+      operationId: changeFilmVoice
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: who
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilmVoiceChange"
+        required: true
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Film"
+  /api/v1/films/{id}/lines/{lineId}:
+    put:
+      tags:
+      - film-controller
+      operationId: rewriteFilmLine
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: lineId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilmWords"
+        required: true
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Film"
   /api/v1/cv-check/documents/{id}:
     get:
       tags:
@@ -2270,6 +2331,35 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/films/{id}/sample:
+    put:
+      tags:
+      - admin-film-sample-controller
+      operationId: markFilmSample
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+    delete:
+      tags:
+      - admin-film-sample-controller
+      operationId: unmarkFilmSample
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
   /api/v1/admin/content/documents/{slug}:
     get:
       tags:
@@ -6102,6 +6192,199 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/films:
+    get:
+      tags:
+      - film-controller
+      operationId: listFilms
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 12
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FilmList"
+    post:
+      tags:
+      - film-controller
+      operationId: createFilm
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilmStart"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FilmCreated"
+  /api/v1/films/{id}/storyboard:
+    post:
+      tags:
+      - film-controller
+      operationId: startFilmStoryboard
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilmAgreement"
+        required: true
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Film"
+  /api/v1/films/{id}/shoot:
+    post:
+      tags:
+      - film-controller
+      operationId: shootFilm
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilmAgreement"
+        required: true
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Film"
+  /api/v1/films/{id}/scenes/reshoot:
+    post:
+      tags:
+      - film-controller
+      operationId: reshootFilmScenes
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilmReshoot"
+        required: true
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Film"
+  /api/v1/films/{id}/resume:
+    post:
+      tags:
+      - film-controller
+      operationId: resumeFilm
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilmAgreement"
+        required: true
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Film"
+  /api/v1/films/{id}/looks:
+    post:
+      tags:
+      - film-controller
+      operationId: changeFilmLook
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilmLook"
+        required: true
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Film"
+  /api/v1/films/{id}/items/{itemId}/redo:
+    post:
+      tags:
+      - film-controller
+      operationId: redoFilmItem
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilmRedo"
+        required: true
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Film"
   /api/v1/entities:
     get:
       tags:
@@ -7707,6 +7990,42 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/billing/plan/simulated-time:
+    post:
+      tags:
+      - plan-orders-controller
+      summary: "Move the member's own plan dates earlier, to try them"
+      description: "For testing the simulated payment: moves the running period, and\
+        \ the next one with it, to the start of its last seven days or to its end."
+      operationId: skipPlanTime
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SkipPlanTimeRequest"
+        required: true
+      responses:
+        "200":
+          description: The plans after the move
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunningPlanResponse"
+        "401":
+          description: Not signed in
+        "409":
+          description: "No plan is running (code no_running_plan), or its last seven\
+            \ days have begun already (code already_in_renewal_window)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "503":
+          description: Switched off
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/billing/plan-orders:
     post:
       tags:
@@ -7743,7 +8062,10 @@ paths:
         "409":
           description: "Another order is open (code open_order_exists), or the plan\
             \ running is the same (code plan_already_active) or higher (code plan_change_not_allowed),\
-            \ with its planId and endsAt"
+            \ with its planId, endsAt and renewalOpensAt, or a next plan is waiting\
+            \ (code next_plan_waiting, with planId, name, nameEn and startsAt), or\
+            \ for the next period no plan is running (code no_running_plan) or its\
+            \ last days have not begun (code renewal_not_open, with opensAt and endsAt)"
           content:
             application/problem+json:
               schema:
@@ -10948,6 +11270,63 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/films/{id}:
+    get:
+      tags:
+      - film-controller
+      operationId: getFilm
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Film"
+    delete:
+      tags:
+      - film-controller
+      operationId: deleteFilm
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+    patch:
+      tags:
+      - film-controller
+      operationId: renameFilm
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilmRename"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Film"
   /api/v1/entities/{id}:
     get:
       tags:
@@ -13756,6 +14135,49 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthResponse"
+  /api/v1/films/samples:
+    get:
+      tags:
+      - film-sample-controller
+      operationId: listFilmSamples
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FilmSampleList"
+  /api/v1/films/samples/{id}:
+    get:
+      tags:
+      - film-sample-controller
+      operationId: getFilmSample
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FilmSample"
+  /api/v1/films/estimate:
+    get:
+      tags:
+      - film-controller
+      operationId: getFilmEstimate
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FilmEstimate"
   /api/v1/features:
     get:
       tags:
@@ -15272,7 +15694,7 @@ paths:
       operationId: getRunningPlan
       responses:
         "200":
-          description: "The running plan, or null"
+          description: "The running, waiting and ended plan, each or null"
           content:
             application/json:
               schema:
@@ -16820,6 +17242,25 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PageViewMediaJobResponse"
+  /api/v1/admin/films/{id}/people-confirmation:
+    get:
+      tags:
+      - admin-film-confirmation-controller
+      operationId: getFilmPeopleConfirmation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FilmPeopleConfirmation"
   /api/v1/admin/features:
     get:
       tags:
@@ -18366,6 +18807,298 @@ components:
         expiresIn:
           type: integer
           format: int64
+    FilmVoiceChange:
+      type: object
+      properties:
+        voice:
+          type: string
+        credits:
+          type: integer
+          format: int64
+      required:
+      - credits
+      - voice
+    Film:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        status:
+          type: string
+          enum:
+          - DRAFTING
+          - STORYBOARD
+          - SHOOTING
+          - FINISHING
+          - DONE
+          - FAILED
+        failureCode:
+          type: string
+        style:
+          type: string
+        frame:
+          type: string
+        leftOut:
+          type: array
+          items:
+            type: string
+        seconds:
+          type: integer
+          format: int32
+        characters:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmEntry"
+        places:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmEntry"
+        scenes:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmScene"
+        progress:
+          $ref: "#/components/schemas/FilmProgress"
+        storyboardCredits:
+          type: integer
+          format: int64
+        shootCredits:
+          type: integer
+          format: int64
+        shootClipCredits:
+          type: integer
+          format: int64
+        shootFinishCredits:
+          type: integer
+          format: int64
+        ceilingCredits:
+          type: integer
+          format: int64
+        spentCredits:
+          type: integer
+          format: int64
+        offers:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmOffer"
+        film:
+          $ref: "#/components/schemas/FilmFinished"
+        waitingForTurn:
+          type: boolean
+        voices:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmVoice"
+        music:
+          type: string
+      required:
+      - characters
+      - frame
+      - id
+      - leftOut
+      - offers
+      - places
+      - progress
+      - scenes
+      - seconds
+      - spentCredits
+      - status
+      - style
+      - voices
+      - waitingForTurn
+    FilmEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        picture:
+          $ref: "#/components/schemas/FilmItem"
+      required:
+      - id
+      - name
+      - picture
+    FilmFinished:
+      type: object
+      properties:
+        playUrl:
+          type: string
+        downloadUrl:
+          type: string
+        durationMs:
+          type: integer
+          format: int32
+      required:
+      - playUrl
+    FilmItem:
+      type: object
+      properties:
+        state:
+          type: string
+          enum:
+          - PENDING
+          - RUNNING
+          - DONE
+          - FAILED
+        url:
+          type: string
+        failureCode:
+          type: string
+        retryCredits:
+          type: integer
+          format: int64
+        heardAt:
+          type: string
+          format: date-time
+        tries:
+          type: integer
+          format: int32
+        note:
+          type: string
+        behind:
+          type: boolean
+        allScenes:
+          type: string
+      required:
+      - behind
+      - state
+      - tries
+    FilmLine:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        speakerId:
+          type: string
+          format: uuid
+        voice:
+          type: string
+        words:
+          type: string
+        sound:
+          $ref: "#/components/schemas/FilmItem"
+        durationMs:
+          type: integer
+          format: int32
+      required:
+      - id
+      - sound
+      - voice
+      - words
+    FilmOffer:
+      type: object
+      properties:
+        action:
+          type: string
+          enum:
+          - STORYBOARD
+          - SHOOT
+          - RESUME
+        credits:
+          type: integer
+          format: int64
+      required:
+      - action
+    FilmProgress:
+      type: object
+      properties:
+        storyboardDone:
+          type: integer
+          format: int32
+        storyboardTotal:
+          type: integer
+          format: int32
+        clipsDone:
+          type: integer
+          format: int32
+        clipsTotal:
+          type: integer
+          format: int32
+      required:
+      - clipsDone
+      - clipsTotal
+      - storyboardDone
+      - storyboardTotal
+    FilmScene:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        position:
+          type: integer
+          format: int32
+        seconds:
+          type: integer
+          format: int32
+        summary:
+          type: string
+        timeOfDay:
+          type: string
+        placeId:
+          type: string
+          format: uuid
+        characterIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        picture:
+          $ref: "#/components/schemas/FilmItem"
+        clip:
+          $ref: "#/components/schemas/FilmItem"
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmLine"
+        lineFit:
+          type: string
+          enum:
+          - FITS
+          - FASTER
+          - CUT_WORDS
+      required:
+      - characterIds
+      - clip
+      - id
+      - lines
+      - picture
+      - placeId
+      - position
+      - seconds
+      - summary
+      - timeOfDay
+    FilmVoice:
+      type: object
+      properties:
+        id:
+          type: string
+        gender:
+          type: string
+      required:
+      - gender
+      - id
+    FilmWords:
+      type: object
+      properties:
+        words:
+          type: string
+        after:
+          type: integer
+          format: int32
+        credits:
+          type: integer
+          format: int64
+      required:
+      - after
+      - credits
+      - words
     CvItem:
       type: object
       properties:
@@ -19007,6 +19740,8 @@ components:
             - chat.conversation.view
             - user.account.adjust_credit
             - payment.review.view
+            - content.film_sample.manage
+            - content.film_confirmation.view
         adminDisabled:
           type: boolean
         phoneVerificationRequired:
@@ -19659,6 +20394,8 @@ components:
             - chat.conversation.view
             - user.account.adjust_credit
             - payment.review.view
+            - content.film_sample.manage
+            - content.film_confirmation.view
         permissionsVersion:
           type: integer
           format: int32
@@ -22445,6 +23182,126 @@ components:
       required:
       - cancelledAt
       - state
+    FilmRealPeople:
+      type: object
+      properties:
+        shown:
+          type: boolean
+        pictures:
+          type: array
+          items:
+            type: string
+            format: uuid
+        confirmation:
+          type: string
+        language:
+          type: string
+    FilmStart:
+      type: object
+      properties:
+        requestKey:
+          type: string
+        story:
+          type: string
+        note:
+          type: string
+        style:
+          type: string
+        frame:
+          type: string
+        wishedSecondsMin:
+          type: integer
+          format: int32
+        wishedSecondsMax:
+          type: integer
+          format: int32
+        ceilingCredits:
+          type: integer
+          format: int64
+        pictures:
+          type: array
+          items:
+            type: string
+            format: uuid
+        characters:
+          type: array
+          items:
+            type: string
+            format: uuid
+        realPeople:
+          $ref: "#/components/schemas/FilmRealPeople"
+        music:
+          type: string
+          format: uuid
+    FilmCreated:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+      required:
+      - id
+    FilmAgreement:
+      type: object
+      properties:
+        credits:
+          type: integer
+          format: int64
+      required:
+      - credits
+    FilmReshoot:
+      type: object
+      properties:
+        sceneIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        credits:
+          type: integer
+          format: int64
+      required:
+      - credits
+      - sceneIds
+    FilmLook:
+      type: object
+      properties:
+        subjectId:
+          type: string
+          format: uuid
+        change:
+          type: string
+        after:
+          type: integer
+          format: int32
+        credits:
+          type: integer
+          format: int64
+      required:
+      - change
+      - credits
+    FilmRedo:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - PICTURE
+          - LINE
+          - CHARACTER
+          - PLACE
+        note:
+          type: string
+        after:
+          type: integer
+          format: int32
+        credits:
+          type: integer
+          format: int64
+      required:
+      - after
+      - credits
+      - kind
     CreateEntityRequest:
       type: object
       properties:
@@ -23248,7 +24105,13 @@ components:
           - waiting
           - active
           - held
+          - scheduled
         endsAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        startsAt:
           type:
           - string
           - "null"
@@ -23259,6 +24122,7 @@ components:
       - nameEn
       - outcome
       - planId
+      - startsAt
     TopupOrderResponse:
       type: object
       properties:
@@ -23511,6 +24375,109 @@ components:
       - legalName
       - type
       - updatedAt
+    SkipPlanTimeRequest:
+      type: object
+      properties:
+        to:
+          type: string
+          enum:
+          - renewal_window
+          - period_end
+      required:
+      - to
+    EndedPlan:
+      type: object
+      properties:
+        periodId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        nameEn:
+          type: string
+        endedAt:
+          type: string
+          format: date-time
+      required:
+      - endedAt
+      - name
+      - nameEn
+      - periodId
+    NextPlan:
+      type: object
+      properties:
+        planId:
+          type: string
+        name:
+          type: string
+        nameEn:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+      required:
+      - endsAt
+      - name
+      - nameEn
+      - planId
+      - startsAt
+    RunningPlan:
+      type: object
+      properties:
+        planId:
+          type: string
+        name:
+          type: string
+        nameEn:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        paymentId:
+          type: string
+          format: uuid
+        renewalOpensAt:
+          type: string
+          format: date-time
+        boughtAhead:
+          type: boolean
+      required:
+      - boughtAhead
+      - endsAt
+      - name
+      - nameEn
+      - paymentId
+      - planId
+      - renewalOpensAt
+      - startedAt
+    RunningPlanResponse:
+      type: object
+      properties:
+        plan:
+          type:
+          - object
+          - "null"
+          $ref: "#/components/schemas/RunningPlan"
+        next:
+          type:
+          - object
+          - "null"
+          $ref: "#/components/schemas/NextPlan"
+        ended:
+          type:
+          - object
+          - "null"
+          $ref: "#/components/schemas/EndedPlan"
+      required:
+      - ended
+      - next
+      - plan
     OpenPlanOrderRequest:
       type: object
       properties:
@@ -23521,6 +24488,9 @@ components:
           type:
           - string
           - "null"
+        forNextPeriod:
+          type: boolean
+          default: false
       required:
       - planId
     RetryBatchRequest:
@@ -25339,6 +26309,13 @@ components:
           type: boolean
         postLike:
           type: boolean
+    FilmRename:
+      type: object
+      properties:
+        title:
+          type: string
+      required:
+      - title
     UpdateEntityRequest:
       type: object
       properties:
@@ -27852,6 +28829,177 @@ components:
           type: string
           description: Identifier of the service reporting its health.
           example: flow-cortex
+    FilmCard:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        status:
+          type: string
+          enum:
+          - DRAFTING
+          - STORYBOARD
+          - SHOOTING
+          - FINISHING
+          - DONE
+          - FAILED
+        pictureUrl:
+          type: string
+        clipsDone:
+          type: integer
+          format: int32
+        clipsTotal:
+          type: integer
+          format: int32
+      required:
+      - clipsDone
+      - clipsTotal
+      - id
+      - status
+    FilmList:
+      type: object
+      properties:
+        films:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmCard"
+      required:
+      - films
+    FilmSampleCard:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        style:
+          type: string
+        seconds:
+          type: integer
+          format: int32
+        pictureUrl:
+          type: string
+      required:
+      - id
+      - name
+      - seconds
+      - style
+    FilmSampleList:
+      type: object
+      properties:
+        samples:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmSampleCard"
+      required:
+      - samples
+    FilmSample:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        story:
+          type: string
+        style:
+          type: string
+        frame:
+          type: string
+        characters:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmSampleEntry"
+        places:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmSampleEntry"
+        scenes:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmSampleScene"
+        film:
+          $ref: "#/components/schemas/FilmSampleVideo"
+      required:
+      - characters
+      - frame
+      - id
+      - name
+      - places
+      - scenes
+      - story
+      - style
+    FilmSampleEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        pictureUrl:
+          type: string
+      required:
+      - id
+      - name
+    FilmSampleLine:
+      type: object
+      properties:
+        speaker:
+          type: string
+        words:
+          type: string
+      required:
+      - words
+    FilmSampleScene:
+      type: object
+      properties:
+        position:
+          type: integer
+          format: int32
+        seconds:
+          type: integer
+          format: int32
+        summary:
+          type: string
+        pictureUrl:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmSampleLine"
+      required:
+      - lines
+      - position
+      - seconds
+      - summary
+    FilmSampleVideo:
+      type: object
+      properties:
+        playUrl:
+          type: string
+        durationMs:
+          type: integer
+          format: int32
+      required:
+      - playUrl
+    FilmEstimate:
+      type: object
+      properties:
+        expectedCredits:
+          type: integer
+          format: int64
+        highestCredits:
+          type: integer
+          format: int64
+        shootSecondCredits:
+          type: integer
+          format: int64
     FeaturesResponse:
       type: object
       properties:
@@ -27895,6 +29043,8 @@ components:
           type: boolean
         cvStudio:
           type: boolean
+        filmStudio:
+          type: boolean
       required:
       - chat
       - community
@@ -27903,6 +29053,7 @@ components:
       - drive
       - emailConfirmation
       - emailDelivery
+      - filmStudio
       - onboarding
       - passwordReset
       - personalAccessTokens
@@ -28320,6 +29471,11 @@ components:
           - integer
           - "null"
           format: int64
+        expired:
+          type:
+          - integer
+          - "null"
+          format: int64
     CreditLedgerItem:
       type: object
       properties:
@@ -28378,6 +29534,23 @@ components:
         planBalance:
           type: integer
           format: int64
+        lastPlanExpiry:
+          type:
+          - object
+          - "null"
+          $ref: "#/components/schemas/PlanExpiry"
+    PlanExpiry:
+      type: object
+      properties:
+        periodId:
+          type: string
+          format: uuid
+        amount:
+          type: integer
+          format: int64
+      required:
+      - amount
+      - periodId
     LegalIndex:
       type: object
       properties:
@@ -29077,6 +30250,11 @@ components:
           type:
           - string
           - "null"
+        planStartsAt:
+          type:
+          - string
+          - "null"
+          format: date-time
       required:
       - amountVnd
       - credits
@@ -29087,6 +30265,7 @@ components:
       - late
       - openedAt
       - planId
+      - planStartsAt
       - simulated
       - status
       - succeededAt
@@ -29158,6 +30337,7 @@ components:
           - "null"
           enum:
           - held
+          - scheduled
         timeline:
           type: array
           items:
@@ -29175,6 +30355,11 @@ components:
           type:
           - string
           - "null"
+        planStartsAt:
+          type:
+          - string
+          - "null"
+          format: date-time
       required:
       - amountVnd
       - creditStatus
@@ -29189,6 +30374,7 @@ components:
       - orderRef
       - outcomeCode
       - planId
+      - planStartsAt
       - provider
       - providerPayType
       - providerTransactionId
@@ -29530,37 +30716,6 @@ components:
       - campaign
       - percent
       - priceVnd
-    RunningPlan:
-      type: object
-      properties:
-        planId:
-          type: string
-        name:
-          type: string
-        nameEn:
-          type: string
-        startedAt:
-          type: string
-          format: date-time
-        endsAt:
-          type: string
-          format: date-time
-      required:
-      - endsAt
-      - name
-      - nameEn
-      - planId
-      - startedAt
-    RunningPlanResponse:
-      type: object
-      properties:
-        plan:
-          type:
-          - object
-          - "null"
-          $ref: "#/components/schemas/RunningPlan"
-      required:
-      - plan
     ChangeOfMindResponse:
       type: object
       properties:
@@ -30869,6 +32024,8 @@ components:
           - chat.conversation.view
           - user.account.adjust_credit
           - payment.review.view
+          - content.film_sample.manage
+          - content.film_confirmation.view
         module:
           type: string
         feature:
@@ -31106,6 +32263,34 @@ components:
       - page
       - size
       - total
+    FilmPeopleConfirmation:
+      type: object
+      properties:
+        filmId:
+          type: string
+          format: uuid
+        ownerId:
+          type: string
+          format: uuid
+        confirmedAt:
+          type: string
+          format: date-time
+        language:
+          type: string
+        text:
+          type: string
+        pictureIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+      - confirmedAt
+      - filmId
+      - language
+      - ownerId
+      - pictureIds
+      - text
     AdminFeature:
       type: object
       properties:

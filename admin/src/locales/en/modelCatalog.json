@@ -1,6 +1,5 @@
 {
   "title": "Model catalog",
-  "eyebrow": "Credits & billing",
   "description": "The capabilities the workflow engine runs, the models listed for each, and the model facts the platform ships.",
   "tabs": {
     "label": "Model catalog sections",

@@ -9,7 +9,15 @@ import { StatusBlock } from '../../app/StatusBlock';
 import { useFeaturesQuery } from '../../app/useFeatures';
 import { formatNumber } from '../../lib/format';
 import { activeLocale, type Locale } from '../../lib/i18n';
-import { PLANS_PATH, localized, planUpgradePath } from './plans';
+import { useBalance } from '../credits/useBalance';
+import {
+  inRenewalWindow,
+  isNextPeriodOrder,
+  localized,
+  planUpgradePath,
+  PLANS_PATH,
+  RENEW_PATH,
+} from './plans';
 import { paidOutcome, type CreditArrival } from './paidOutcome';
 import { StatusChip } from './StatusChip';
 import { TopupOpenDialog } from './TopupOpenDialog';
@@ -19,6 +27,7 @@ import { useOpenTopup } from './useOpenTopup';
 import { useRunningPlan } from './useRunningPlan';
 import {
   NOTICE_WATCH_MS,
+  useBookedRefresh,
   useTick,
   useTopupCredit,
   useTopupOrder,
@@ -139,11 +148,19 @@ function Payment({ orderId }: Readonly<{ orderId: string }>) {
   let status = order?.status;
   if (status === 'pending' && left <= 0) status = 'expired';
   const plan: OrderPlan | null = order?.plan ?? null;
-  const credit = useTopupCredit(orderId, status === 'succeeded' && plan?.outcome !== 'held');
+  const booked = status === 'succeeded' && plan?.outcome === 'scheduled';
+  // A held or a booked plan adds no credits now, so none are waited for.
+  const credit = useTopupCredit(
+    orderId,
+    status === 'succeeded' && plan?.outcome !== 'held' && !booked,
+  );
+  useBookedRefresh(orderId, booked);
   const running = useRunningPlan(plan !== null);
+  const nextOrder = plan !== null && isNextPeriodOrder(order?.description ?? '');
   const navigate = useNavigate();
   // A plan order goes back to the plans, a top-up to the packages.
-  const backPath = withReturn(plan ? PLANS_PATH : TOPUPS_PATH, returnTo);
+  const planPath = nextOrder && status !== 'succeeded' ? RENEW_PATH : PLANS_PATH;
+  const backPath = withReturn(plan ? planPath : TOPUPS_PATH, returnTo);
   const lost = lookup.isError && order !== undefined;
   const off =
     (!features.isPending && !available) ||
@@ -264,11 +281,17 @@ function Payment({ orderId }: Readonly<{ orderId: string }>) {
                         if (order.packageId) opener.open(order.packageId);
                         return;
                       }
-                      // A member on a plan upgrades only through its confirmation.
                       if (!running.data) navigate(withReturn(PLANS_PATH, returnTo));
-                      else if (running.data.plan) {
+                      else if (!running.data.plan) opener.openPlan(plan.planId);
+                      else if (!nextOrder) {
+                        // A member on a plan upgrades only through its confirmation.
                         navigate(withReturn(planUpgradePath(plan.planId), returnTo));
-                      } else opener.openPlan(plan.planId);
+                      } else if (
+                        !running.data.next &&
+                        inRenewalWindow(running.data.plan, Date.now())
+                      ) {
+                        opener.openPlan(plan.planId, true);
+                      } else navigate(withReturn(RENEW_PATH, returnTo));
                     }}
                   >
                     {opener.busyId === undefined
@@ -423,7 +446,9 @@ function orderLede(order: TopupOrderResponse, t: TFunction, locale: Locale): str
   const credits = formatNumber(order.credits, locale);
   if (plan) {
     const name = localized(locale, plan.name, plan.nameEn);
-    return t('billing.plans.paid.lede', { name, credits });
+    return isNextPeriodOrder(order.description)
+      ? t('billing.plans.paid.ledeNext', { name, credits })
+      : t('billing.plans.paid.lede', { name, credits });
   }
   return locale === 'en' ? t('billing.topup.orderName', { credits }) : order.description;
 }
@@ -440,7 +465,10 @@ function PaidResult({
   const { t } = useTranslation();
   const locale = activeLocale();
   const run = credit !== undefined && returnTo !== null;
-  const { lines, balance } = paidOutcome(order, credit, t, locale);
+  const wallet = useBalance();
+  // A booked plan has no credit arrival; its balance is the wallet as it is.
+  const arrival = order.plan?.outcome === 'scheduled' ? wallet : credit;
+  const { lines, balance } = paidOutcome(order, arrival, t, locale);
   return (
     <section className="page-card topup-paid">
       <h2>{t('billing.topup.paid.title', { amount: formatNumber(order.amount, locale) })}</h2>

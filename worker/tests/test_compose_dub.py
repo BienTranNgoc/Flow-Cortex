@@ -16,6 +16,7 @@ from flowcortex_worker.assembly.compose import EVEN_CROP, audio_graph
 from flowcortex_worker.contracts.media_job import MediaJob
 from flowcortex_worker.errors import PermanentError, TransientError
 from flowcortex_worker.handlers import compose_dub
+from flowcortex_worker.handlers._assembly_io import loudness
 from flowcortex_worker.runtime import ProcessRunner
 
 needs_ffmpeg = pytest.mark.skipif(
@@ -663,6 +664,57 @@ def composed(inputs: dict[str, Path], **params: Any) -> tuple[Path, ProcessRunne
     return file.body, runner
 
 
+def test_a_films_voice_alone_is_measured_and_levelled(tmp_path: Path, build: Build) -> None:
+    inputs = staged(tmp_path, "video", "voice")
+    runner = build(media_for(inputs, voice=Media(video=False, lufs=-24.0)))
+
+    outcome = compose_dub.handle(job_with(filmMix=True), inputs, runner)
+
+    (argv,) = runner.encodes()
+    assert len(runner.measures()) == 1
+    assert "[1:a]volume=8.00dB" in graph_of(argv)
+    assert "alimiter" in graph_of(argv)
+    assert "sidechaincompress" not in graph_of(argv)
+    assert outcome.data["gainsDb"] == {"voice": 8.0}
+
+
+def lufs_of(path: Path) -> float:
+    runner = ProcessRunner()
+    try:
+        measured = loudness(path, "a:0", runner, "compose_failed")
+    finally:
+        runner.close()
+    assert measured is not None
+    return measured
+
+
+def tone_at(directory: Path, lufs: float) -> Path:
+    """A tone of three seconds whose integrated loudness is `lufs`."""
+    plain = tone(directory / "plain.wav", 3.0)
+    path = directory / "voice.wav"
+    gain = f"volume={lufs - lufs_of(plain):.2f}dB"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-i", str(plain), "-af", gain, str(path)], check=True
+    )
+    return path
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize(("source", "heard"), [(-24.0, -16.0), (-30.0, -18.0)])
+def test_a_films_voice_alone_comes_out_at_the_target_as_far_as_the_change_allows(
+    tmp_path: Path, source: float, heard: float
+) -> None:
+    inputs = {
+        "video": film(tmp_path / "video.mp4", 3.0, with_audio=False),
+        "voice": tone_at(tmp_path, source),
+    }
+    output, runner = composed(inputs, durationPolicy="match_video", filmMix=True)
+    try:
+        assert lufs_of(output) == pytest.approx(heard, abs=1.0)
+    finally:
+        runner.close()
+
+
 @needs_ffmpeg
 def test_a_short_voice_does_not_cut_the_background(tmp_path: Path) -> None:
     inputs = {
@@ -754,3 +806,110 @@ def test_an_m4a_with_cover_art_is_not_a_picture(tmp_path: Path) -> None:
         runner.close()
 
     assert failure.value.code == "input_rejected"
+
+
+def test_a_films_music_repeats_is_cut_to_the_film_and_fades_out(
+    tmp_path: Path, build: Build
+) -> None:
+    inputs = staged(tmp_path, "video", "voice", "background")
+    runner = build(media_for(inputs))
+
+    compose_dub.handle(job_with(filmMix=True, durationPolicy="match_video"), inputs, runner)
+
+    (argv,) = runner.encodes()
+    # An input repeated by `-stream_loop` ends the sound early on ffmpeg 7.1 and 8.0.
+    assert "-stream_loop" not in argv
+    assert (
+        "atrim=0:10.000,aloop=loop=-1:size=2147483647,atrim=0:10.000,"
+        "afade=t=out:st=8.000:d=2.000,apad"
+    ) in graph_of(argv)
+
+
+def test_a_dubs_background_is_read_once_and_does_not_fade(tmp_path: Path, build: Build) -> None:
+    inputs = staged(tmp_path, "video", "voice", "background")
+    runner = build(media_for(inputs))
+
+    compose_dub.handle(job_with(durationPolicy="match_video"), inputs, runner)
+
+    (argv,) = runner.encodes()
+    assert "aloop" not in graph_of(argv)
+    assert "afade" not in graph_of(argv)
+
+
+@pytest.mark.parametrize(
+    "music",
+    [
+        Media(video=False, audio=False),
+        Media(video=False, probe_exit=1),
+        Media(video=False, lufs=None),
+        Media(video=False, measure_exit=1),
+    ],
+)
+def test_a_film_leaves_out_music_it_cannot_read(tmp_path: Path, build: Build, music: Media) -> None:
+    inputs = staged(tmp_path, "video", "voice", "background")
+    runner = build(media_for(inputs, background=music))
+
+    outcome = compose_dub.handle(job_with(filmMix=True), inputs, runner)
+
+    (argv,) = runner.encodes()
+    assert str(inputs["background"]) not in argv
+    assert "background" not in outcome.data["gainsDb"]
+
+
+def test_a_signal_while_a_films_music_is_read_is_transient(tmp_path: Path, build: Build) -> None:
+    inputs = staged(tmp_path, "video", "voice", "background")
+    runner = build(media_for(inputs, background=Media(video=False, measure_exit=-9)))
+
+    with pytest.raises(TransientError):
+        compose_dub.handle(job_with(filmMix=True), inputs, runner)
+
+
+def mean_volume(path: Path, start: float, seconds: float) -> float:
+    completed = subprocess.run(
+        [
+            "ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-vn",
+            "-af", f"atrim={start}:{start + seconds},volumedetect", "-f", "null", "-",
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )  # fmt: skip
+    return float(completed.stderr.rpartition("mean_volume:")[2].split()[0])
+
+
+@needs_ffmpeg
+def test_short_music_fills_a_film_and_is_silent_at_its_end(tmp_path: Path) -> None:
+    inputs = {
+        "video": film(tmp_path / "video.mp4", 10.0, with_audio=False),
+        "voice": tone(tmp_path / "voice.wav", 1.0),
+        "background": tone(tmp_path / "background.wav", 3.0, 220),
+    }
+    output, runner = composed(inputs, durationPolicy="match_video", filmMix=True)
+    try:
+        length = float(ffprobe(output, "-show_entries", "format=duration"))
+        sound = float(ffprobe(output, "-select_streams", "a:0", "-show_entries", "stream=duration"))
+        heard = mean_volume(output, 7.0, 0.5)
+        ending = mean_volume(output, 9.7, 0.2)
+    finally:
+        runner.close()
+
+    assert length == pytest.approx(10.0, abs=0.1)
+    assert sound == pytest.approx(10.0, abs=0.1)
+    assert heard > -40
+    assert ending < heard - 15
+
+
+@needs_ffmpeg
+def test_a_film_with_broken_music_keeps_its_voice(tmp_path: Path) -> None:
+    broken = tmp_path / "background.mp3"
+    broken.write_bytes(b"not a sound")
+    inputs = {
+        "video": film(tmp_path / "video.mp4", 3.0, with_audio=False),
+        "voice": tone(tmp_path / "voice.wav", 3.0),
+        "background": broken,
+    }
+    output, runner = composed(inputs, durationPolicy="match_video", filmMix=True)
+    try:
+        assert mean_volume(output, 1.0, 1.0) > -40
+    finally:
+        runner.close()

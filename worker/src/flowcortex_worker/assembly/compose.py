@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from typing import Literal
 
 BG_DUCK = "threshold=0.05:ratio=4:attack=20:release=400"
+# How long a film's repeated music takes to fade out at the end.
+FADE_OUT_SECONDS = 2.0
 # libx264 with yuv420p refuses an odd width or height; cropping loses at most one edge pixel.
 EVEN_CROP = "crop=trunc(iw/2)*2:trunc(ih/2)*2"
 
@@ -29,13 +31,18 @@ def audio_graph(
     effects: bool,
     gains: Mapping[str, float],
     target: float,
+    level_voice: bool = False,
+    repeat_music: bool = False,
 ) -> AudioGraph | None:
-    """None when only the voice plays (the caller maps the voice input as it is).
+    """None when only the voice plays (the caller maps the voice input as it is), unless
+    `level_voice` asks for its gain and the limiter also then.
 
     `gains` carries `voice`, `background` and `effects` in dB. A `video` background reads the
     picture's own audio, so it adds no input. Only the background goes through the sidechain.
+    `repeat_music` repeats a background shorter than `target`, cuts it to `target` and fades it
+    out over its last seconds.
     """
-    if background is None and not effects:
+    if background is None and not effects and not level_voice:
         return None
     roles: list[Role] = ["video"]
     if background == "file":
@@ -57,9 +64,19 @@ def audio_graph(
         source = "[0:a]" if background == "video" else label("background")
         # The background must cover the whole output: a source shorter than the picture leaves a
         # truncated audio stream that some players handle badly.
+        ending = ""
+        if repeat_music:
+            fade = min(FADE_OUT_SECONDS, target)
+            # Repeated here and not by `-stream_loop`: ffmpeg 7.1 and 8.0 end the whole mix early
+            # on an input looped that way (9.36 s of sound for 10 s). aloop holds what it repeats
+            # in memory, so the first atrim bounds it to one output length.
+            ending = (
+                f"atrim=0:{length},aloop=loop=-1:size=2147483647,atrim=0:{length},"
+                f"afade=t=out:st={target - fade:.3f}:d={fade:.3f},"
+            )
         chains.append(
             f"{source}volume={gains['background']:.2f}dB,aformat=channel_layouts=stereo,"
-            f"apad=whole_dur={length}[bg]"
+            f"{ending}apad=whole_dur={length}[bg]"
         )
         chains.append(f"{voice},asplit=2[v1][vsc]")
         # The key must be padded too: sidechaincompress ends with its shortest input, so a voice

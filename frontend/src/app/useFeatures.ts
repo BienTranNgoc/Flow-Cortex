@@ -22,6 +22,7 @@ const ALL_OFF: FeaturesResponse = {
   slackDelivery: false,
   simulatedTopups: false,
   cvStudio: false,
+  filmStudio: false,
 };
 
 /**

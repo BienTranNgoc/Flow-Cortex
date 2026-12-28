@@ -1,0 +1,507 @@
+package com.flowcortex.film.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import com.flowcortex.credit.api.CreditAccounts;
+import com.flowcortex.credit.api.InsufficientCreditsException;
+import com.flowcortex.film.domain.Film;
+import com.flowcortex.film.domain.FilmSituation;
+import com.flowcortex.film.domain.FilmTake;
+import com.flowcortex.film.domain.Films;
+import com.flowcortex.film.domain.Voice;
+import com.flowcortex.film.infrastructure.FilmStore;
+import com.flowcortex.media.api.AssetFiles;
+import com.flowcortex.shared.web.ConflictException;
+import com.flowcortex.shared.web.UnprocessableEntityException;
+import com.flowcortex.workflow.api.ClipRegionBlockedException;
+import com.flowcortex.workflow.api.SystemRuns;
+import java.time.Clock;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/** Each press: what it refuses, what it records and that a repeat adds nothing. */
+class FilmActionsTest {
+
+    private final Films film = new Films();
+    private final FilmService films = mock(FilmService.class);
+    private final FilmStore store = mock(FilmStore.class);
+    private final FilmPrices prices = mock(FilmPrices.class);
+    private final SystemRuns runs = mock(SystemRuns.class);
+    private final CreditAccounts credits = mock(CreditAccounts.class);
+    private final FilmRunner runner = mock(FilmRunner.class);
+    private final FilmProperties properties = new FilmProperties(true, "nano-banana-2-lite", "clip", "720p",
+            "voice", List.of(new Voice("v1", "a girl", "female"), new Voice("v2", "a man", "male"),
+                    new Voice("v3", "a woman", "female")), 3, 4, 2, 2, 20);
+    private final FilmActions actions = new FilmActions(films, store,
+            new FilmViews(mock(AssetFiles.class), prices, runs, properties, FilmMusicTest.set(), Clock.systemUTC()),
+            runs, credits, runner,
+            new FilmScripts(store, Limits.of(2, 20), Clock.systemUTC()), properties, Clock.systemUTC());
+
+    @BeforeEach
+    void prices() {
+        when(prices.remaining(any(), eq(false), anyBoolean())).thenReturn(100L);
+        when(prices.remaining(any(), eq(true), anyBoolean())).thenReturn(500L);
+        when(prices.one(any(), any(), anyBoolean())).thenReturn(7L);
+        when(credits.enabled()).thenReturn(true);
+        when(credits.balance(film.owner)).thenReturn(1000L);
+        when(store.change(any(), any(), any(), any(), any())).thenReturn(true);
+        when(store.markShootStarted(any(), any(), anyLong(), any(), any())).thenReturn(true);
+    }
+
+    private void read() {
+        when(films.get(film.owner, film.id)).thenReturn(film.content());
+    }
+
+    private static void assertCode(Runnable press, String code) {
+        assertThatThrownBy(press::run).isInstanceOfSatisfying(ConflictException.class,
+                refused -> org.assertj.core.api.Assertions.assertThat(refused.getCode()).isEqualTo(code));
+    }
+
+    @Test
+    void theStoryboardPressAgreesToThePriceShown() {
+        film.ceiling = null;
+        read();
+
+        assertCode(() -> actions.storyboard(film.owner, film.id, 99L), "FILM_PRICE_CHANGED");
+        actions.storyboard(film.owner, film.id, 100L);
+
+        verify(store).change(eq(film.id), eq(100L), eq(Films.NOW), eq(List.of()), any());
+        verify(runner).advance(film.id);
+    }
+
+    @Test
+    void theShootPressChecksPriceBalanceAndRegionThenMarksOnce() {
+        film.storyboard();
+        read();
+
+        assertCode(() -> actions.shoot(film.owner, film.id, 499L), "FILM_PRICE_CHANGED");
+        when(credits.balance(film.owner)).thenReturn(499L);
+        assertThatThrownBy(() -> actions.shoot(film.owner, film.id, 500L))
+                .isInstanceOf(InsufficientCreditsException.class);
+        when(credits.balance(film.owner)).thenReturn(500L);
+        doThrow(new ClipRegionBlockedException()).when(runs).requireClipRegion();
+        assertThatThrownBy(() -> actions.shoot(film.owner, film.id, 500L))
+                .isInstanceOf(ClipRegionBlockedException.class);
+        verify(store, never()).markShootStarted(any(), any(), anyLong(), any(), any());
+
+        org.mockito.Mockito.reset(runs);
+        actions.shoot(film.owner, film.id, 500L);
+        verify(store).markShootStarted(eq(film.owner), eq(film.id), eq(500L), eq(Films.NOW), any());
+    }
+
+    @Test
+    void aFilmPlannedAboveTheLimitIsRefusedWithBothNumbersBeforeAnyPrice() {
+        film.storyboard();
+        film.scene(160);
+        read();
+
+        assertThatThrownBy(() -> actions.shoot(film.owner, film.id, 500L))
+                .isInstanceOfSatisfying(ConflictException.class, refused -> {
+                    assertThat(refused.getCode()).isEqualTo("FILM_TOO_LONG");
+                    assertThat(refused.getMessage()).contains("171", "170");
+                });
+
+        verifyNoInteractions(prices, store, runs, runner);
+    }
+
+    @Test
+    void aFilmPlannedAtTheLimitIsShot() {
+        film.storyboard();
+        film.done(FilmTake.Kind.PICTURE, film.scene(157).id());
+        read();
+
+        actions.shoot(film.owner, film.id, 500L);
+
+        verify(store).markShootStarted(eq(film.owner), eq(film.id), eq(500L), eq(Films.NOW), any());
+    }
+
+    @Test
+    void aSecondShootPressAddsNothingAndAnIncompleteStoryboardIsRefused() {
+        read();
+        assertCode(() -> actions.shoot(film.owner, film.id, 500L), "FILM_NOT_READY");
+
+        film.storyboard();
+        film.shootAgreed = 1000L;
+        read();
+        actions.shoot(film.owner, film.id, 500L);
+
+        verifyNoInteractions(store, runs, runner);
+    }
+
+    @Test
+    void resumeIsRefusedWhileOnlyAnotherItemIsMadeAgain() {
+        film.take(FilmTake.Kind.CHARACTER, film.girl.id(), 2, FilmTake.Status.RUNNING, null, null);
+        film.take(FilmTake.Kind.PLACE, film.yard.id(), 2, FilmTake.Status.FAILED, 0L, null);
+        film.done(FilmTake.Kind.LINE, film.line.id());
+        film.done(FilmTake.Kind.LINE, film.told.id());
+        read();
+
+        assertCode(() -> actions.resume(film.owner, film.id, 100L), "FILM_ACTION_NOT_OFFERED");
+
+        verify(store, never()).change(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void resumeAsksForTheNextTryOfEveryFailedItemAtANewlyAgreedPrice() {
+        FilmTake sheet = film.take(FilmTake.Kind.CHARACTER, film.girl.id(), 2, FilmTake.Status.FAILED, 7L, null);
+        FilmTake place = film.take(FilmTake.Kind.PLACE, film.yard.id(), 2, FilmTake.Status.FAILED, 0L, null);
+        film.done(FilmTake.Kind.LINE, film.line.id());
+        film.done(FilmTake.Kind.LINE, film.told.id());
+        read();
+
+        actions.resume(film.owner, film.id, 100L);
+
+        verify(store).change(eq(film.id), eq(127L), eq(Films.NOW),
+                eq(List.of(new FilmStore.Wish(sheet.id(), FilmTake.Status.FAILED, null),
+                        new FilmStore.Wish(place.id(), FilmTake.Status.FAILED, null))), any());
+        verify(runner).advance(film.id);
+        verifyNoInteractions(runs);
+    }
+
+    @Test
+    void aFailedClipIsShotAgainAloneAtItsOwnPriceWhileAnotherRunsAndTheTotalStays() {
+        film.storyboard();
+        film.shootAgreed = 500L;
+        FilmTake failed = film.take(FilmTake.Kind.CLIP, film.first.id(), 1, FilmTake.Status.FAILED, 0L, null);
+        film.take(FilmTake.Kind.CLIP, film.second.id(), 1, FilmTake.Status.RUNNING, null, null);
+        when(prices.clip(any(), anyBoolean())).thenReturn(200L);
+        read();
+        List<UUID> scene = List.of(film.first.id());
+
+        assertThatThrownBy(() -> actions.reshoot(film.owner, film.id, scene, 199L)).isInstanceOfSatisfying(
+                FilmPriceChangedException.class, refused -> assertThat(refused.credits()).isEqualTo(200L));
+        when(credits.balance(film.owner)).thenReturn(199L);
+        assertThatThrownBy(() -> actions.reshoot(film.owner, film.id, scene, 200L))
+                .isInstanceOf(InsufficientCreditsException.class);
+        when(credits.balance(film.owner)).thenReturn(200L);
+        doThrow(new ClipRegionBlockedException()).when(runs).requireClipRegion();
+        assertThatThrownBy(() -> actions.reshoot(film.owner, film.id, scene, 200L))
+                .isInstanceOf(ClipRegionBlockedException.class);
+        verify(store, never()).askAgain(any(), anyBoolean(), any(), any(), any());
+
+        org.mockito.Mockito.reset(runs);
+        actions.reshoot(film.owner, film.id, scene, 200L);
+        verify(store).askAgain(eq(film.id), eq(true), isNull(),
+                eq(List.of(new FilmStore.Wish(failed.id(), FilmTake.Status.FAILED, null))), any());
+
+        // The other scene is under way: a press for it adds nothing.
+        actions.reshoot(film.owner, film.id, List.of(film.second.id()), 200L);
+        verify(runner).advance(film.id);
+    }
+
+    @Test
+    void aSceneMadeAtItsFirstTryAnUnknownOneAndAShootNotBegunAreNotOffered() {
+        film.storyboard();
+        read();
+        assertCode(() -> actions.reshoot(film.owner, film.id, List.of(film.first.id()), 0L),
+                "FILM_ACTION_NOT_OFFERED");
+
+        film.shootAgreed = 1000L;
+        film.done(FilmTake.Kind.CLIP, film.first.id());
+        read();
+        assertCode(() -> actions.reshoot(film.owner, film.id, List.of(film.first.id()), 0L),
+                "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> actions.reshoot(film.owner, film.id, List.of(UUID.randomUUID()), 0L),
+                "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> actions.reshoot(film.owner, film.id, List.of(), 0L), "FILM_ACTION_NOT_OFFERED");
+        verifyNoInteractions(store, runner);
+    }
+
+    @Test
+    void aRefusedPriceCarriesThePriceOfNow() {
+        film.storyboard();
+        read();
+
+        assertThatThrownBy(() -> actions.shoot(film.owner, film.id, 499L)).isInstanceOfSatisfying(
+                FilmPriceChangedException.class, refused -> assertThat(refused.credits()).isEqualTo(500L));
+        when(prices.remaining(any(), eq(true), anyBoolean())).thenReturn(null);
+        assertThatThrownBy(() -> actions.shoot(film.owner, film.id, 500L)).isInstanceOfSatisfying(
+                FilmPriceChangedException.class, refused -> assertThat(refused.credits()).isNull());
+    }
+
+    @Test
+    void aPressRefusedForPriceOrBalanceJoinsTheShootStartedMeanwhile() {
+        film.storyboard();
+        Film.Content before = film.content();
+        film.shootAgreed = 500L;
+        Film.Content started = film.content();
+        when(films.get(film.owner, film.id)).thenReturn(before, started, before, started);
+
+        actions.shoot(film.owner, film.id, 499L);
+        when(credits.balance(film.owner)).thenReturn(0L);
+        actions.shoot(film.owner, film.id, 500L);
+
+        verifyNoInteractions(store, runner);
+    }
+
+    @Test
+    void aResumeWithClipsLeftIsRefusedFromABlockedRegion() {
+        film.storyboard();
+        film.shootAgreed = 1000L;
+        film.take(FilmTake.Kind.CLIP, film.first.id(), 1, FilmTake.Status.FAILED, 0L, null);
+        film.done(FilmTake.Kind.CLIP, film.second.id());
+        read();
+        doThrow(new ClipRegionBlockedException()).when(runs).requireClipRegion();
+
+        assertThatThrownBy(() -> actions.resume(film.owner, film.id, 500L))
+                .isInstanceOf(ClipRegionBlockedException.class);
+
+        verify(store, never()).askAgain(any(), anyBoolean(), any(), any(), any());
+    }
+
+    private FilmTake result(FilmTake.Kind kind, UUID item) {
+        return FilmSituation.newest(film.content(), new FilmSituation.Item(kind, item)).orElseThrow();
+    }
+
+    private void redo(UUID item, FilmActions.Redone kind, String note, int after, long agreed) {
+        actions.redo(film.owner, film.id, item, kind, note, after, agreed);
+    }
+
+    @Test
+    void aMadePictureIsAskedForAgainWithItsNoteAndItsPriceRaisesTheTotal() {
+        film.storyboard();
+        FilmTake made = result(FilmTake.Kind.PICTURE, film.first.id());
+        read();
+        when(prices.remaining(any(), eq(false), anyBoolean())).thenReturn(0L);
+
+        redo(film.first.id(), FilmActions.Redone.PICTURE, "  [x] add a moon ", 1, 7L);
+
+        // Sixty spent, nothing left to make, seven for this picture.
+        verify(store).change(eq(film.id), eq(67L), eq(Films.NOW), eq(List.of(new FilmStore.Wish(made.id(),
+                FilmTake.Status.SUCCEEDED, new FilmTake.With(null, null, "add a moon")))), any());
+        verify(runner).advance(film.id);
+    }
+
+    @Test
+    void aRefusedChangeWritesNothing() {
+        film.storyboard();
+        read();
+        when(prices.remaining(any(), eq(false), anyBoolean())).thenReturn(0L);
+        UUID picture = film.first.id();
+
+        assertCode(() -> redo(picture, FilmActions.Redone.PICTURE, null, 0, 7L), "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> redo(UUID.randomUUID(), FilmActions.Redone.PICTURE, null, 1, 7L),
+                "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> redo(picture, FilmActions.Redone.PICTURE, null, 1, 8L), "FILM_PRICE_CHANGED");
+        assertThatThrownBy(() -> redo(film.line.id(), FilmActions.Redone.LINE, "slower", 1, 7L))
+                .isInstanceOfSatisfying(UnprocessableEntityException.class,
+                        refused -> assertThat(refused.getCode()).isEqualTo("FILM_NOTE_NOT_TAKEN"));
+        for (String same : new String[] {" ", "[khẽ]", "  dạ. "}) {
+            assertThatThrownBy(() -> actions.rewrite(film.owner, film.id, film.line.id(), same, 1, 7L))
+                    .isInstanceOfSatisfying(UnprocessableEntityException.class,
+                            refused -> assertThat(refused.getCode()).isEqualTo("FILM_WORDS_UNCHANGED"));
+        }
+        film.take(FilmTake.Kind.PICTURE, picture, 2, FilmTake.Status.RUNNING, null, null);
+        read();
+        assertCode(() -> redo(picture, FilmActions.Redone.PICTURE, null, 1, 7L), "FILM_ITEM_RUNNING");
+        film.shootAgreed = 1000L;
+        read();
+        assertCode(() -> redo(picture, FilmActions.Redone.PICTURE, null, 2, 7L), "FILM_ACTION_NOT_OFFERED");
+
+        verify(store, never()).change(any(), any(), any(), any(), any());
+        verifyNoInteractions(runner);
+    }
+
+    @Test
+    void aLostWriteReadsTheFilmAgainAndFiveOfThemSayBusy() {
+        film.storyboard();
+        Film.Content before = film.content();
+        film.take(FilmTake.Kind.PICTURE, film.first.id(), 2, FilmTake.Status.RUNNING, null, null);
+        Film.Content running = film.content();
+        when(films.get(film.owner, film.id)).thenReturn(before, running);
+        when(prices.remaining(any(), eq(false), anyBoolean())).thenReturn(0L);
+        when(store.change(any(), any(), any(), any(), any())).thenReturn(false);
+
+        assertCode(() -> redo(film.first.id(), FilmActions.Redone.PICTURE, null, 1, 7L), "FILM_ITEM_RUNNING");
+
+        when(films.get(film.owner, film.id)).thenReturn(before);
+        assertCode(() -> redo(film.first.id(), FilmActions.Redone.PICTURE, null, 1, 7L), "FILM_BUSY");
+        verify(store, times(6)).change(any(), any(), any(), any(), any());
+        verifyNoInteractions(runner);
+    }
+
+    @Test
+    void anotherVoiceReadsOnlyTheLinesThatHaveAnotherOneForTheirPrice() {
+        film.storyboard();
+        read();
+        when(prices.remaining(any(), eq(false), anyBoolean())).thenReturn(0L);
+        FilmTake told = result(FilmTake.Kind.LINE, film.told.id());
+
+        assertCode(() -> actions.voice(film.owner, film.id, "narrator", "v9", 7L), "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> actions.voice(film.owner, film.id, "narrator", "v2", 7L), "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> actions.voice(film.owner, film.id, UUID.randomUUID().toString(), "v3", 7L),
+                "FILM_ACTION_NOT_OFFERED");
+        actions.voice(film.owner, film.id, "narrator", "v3", 7L);
+
+        verify(store).change(eq(film.id), eq(67L), eq(Films.NOW), eq(List.of(new FilmStore.Wish(told.id(),
+                FilmTake.Status.SUCCEEDED, new FilmTake.With("Trời tối.", "v3", null)))), any());
+    }
+
+    private static FilmStore.Wish again(FilmTake made, String note, String all) {
+        return new FilmStore.Wish(made.id(), FilmTake.Status.SUCCEEDED,
+                new FilmTake.With(null, null, note, all, null));
+    }
+
+    @Test
+    void aLookAsksForItsSubjectAndEveryPictureThatShowsItAtOneExactPrice() {
+        film.storyboard();
+        FilmTake sheet = result(FilmTake.Kind.CHARACTER, film.girl.id());
+        FilmTake first = result(FilmTake.Kind.PICTURE, film.first.id());
+        FilmTake second = film.with(result(FilmTake.Kind.PICTURE, film.second.id()),
+                new FilmTake.With(null, null, "add a moon"), false, null);
+        read();
+        when(prices.remaining(any(), eq(false), anyBoolean())).thenReturn(0L);
+
+        assertCode(() -> actions.look(film.owner, film.id, film.girl.id(), "a red dress", 1, 20L),
+                "FILM_PRICE_CHANGED");
+        assertCode(() -> actions.look(film.owner, film.id, film.girl.id(), "a red dress", 0, 21L),
+                "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> actions.look(film.owner, film.id, UUID.randomUUID(), "a red dress", 1, 21L),
+                "FILM_ACTION_NOT_OFFERED");
+        assertLook(" [x] ", "FILM_LOOK_MISSING");
+        verify(store, never()).change(any(), any(), any(), any(), any());
+        actions.look(film.owner, film.id, film.girl.id(), " a  red dress ", 1, 21L);
+
+        // Sixty spent, nothing left to make, three runs of seven.
+        verify(store).change(eq(film.id), eq(81L), eq(Films.NOW), eq(List.of(again(sheet, "a red dress", null),
+                again(first, null, null), again(second, "add a moon", null))), any());
+    }
+
+    private void assertLook(String change, String code) {
+        assertThatThrownBy(() -> actions.look(film.owner, film.id, film.girl.id(), change, 1, 21L))
+                .isInstanceOfSatisfying(UnprocessableEntityException.class,
+                        refused -> assertThat(refused.getCode()).isEqualTo(code));
+    }
+
+    @Test
+    void aChangeOfAllScenesWaitsForAPictureAboutToBeRepeated() {
+        film.done(FilmTake.Kind.CHARACTER, film.girl.id());
+        film.done(FilmTake.Kind.PLACE, film.yard.id());
+        film.done(FilmTake.Kind.LINE, film.line.id());
+        film.done(FilmTake.Kind.LINE, film.told.id());
+        film.done(FilmTake.Kind.PICTURE, film.second.id());
+        film.failed(FilmTake.Kind.PICTURE, film.first.id(), 1, "provider_timeout", true, false);
+        read();
+        when(prices.remaining(any(), eq(false), anyBoolean())).thenReturn(0L);
+
+        assertCode(() -> actions.look(film.owner, film.id, null, "at dusk", null, 14L), "FILM_ITEM_RUNNING");
+
+        verify(store, never()).change(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void aSceneIsNotShotAgainWhileItsPictureIsReplaced() {
+        film.storyboard();
+        film.shootAgreed = 1000L;
+        film.failed(FilmTake.Kind.CLIP, film.first.id(), 1, "provider_timeout", true, false);
+        film.take(FilmTake.Kind.PICTURE, film.first.id(), 2, FilmTake.Status.RUNNING, null, null);
+        read();
+
+        assertCode(() -> actions.reshoot(film.owner, film.id, List.of(film.first.id()), 200L), "FILM_ITEM_RUNNING");
+
+        verify(store, never()).askAgain(any(), anyBoolean(), any(), any(), any());
+    }
+
+    @Test
+    void theSameLookAgainChangesNothing() {
+        film.storyboard();
+        film.with(result(FilmTake.Kind.CHARACTER, film.girl.id()), new FilmTake.With(null, null, "A red dress"),
+                false, null);
+        read();
+        when(prices.remaining(any(), eq(false), anyBoolean())).thenReturn(0L);
+
+        assertLook("a  red DRESS", "FILM_LOOK_UNCHANGED");
+
+        film.with(result(FilmTake.Kind.PICTURE, film.first.id()), new FilmTake.With(null, null, null, "at dusk", null),
+                false, null);
+        FilmTake second = result(FilmTake.Kind.PICTURE, film.second.id());
+        read();
+        actions.look(film.owner, film.id, null, "at dusk", null, 7L);
+        verify(store).change(eq(film.id), eq(67L), eq(Films.NOW), eq(List.of(again(second, null, "at dusk"))), any());
+
+        film.with(second, new FilmTake.With(null, null, null, "at dusk", null), false, null);
+        read();
+        assertThatThrownBy(() -> actions.look(film.owner, film.id, null, "At Dusk", null, 0L))
+                .isInstanceOfSatisfying(UnprocessableEntityException.class,
+                        refused -> assertThat(refused.getCode()).isEqualTo("FILM_LOOK_UNCHANGED"));
+    }
+
+    @Test
+    void aLaterRedoKeepsTheChangeForAllScenesAndASubjectIsRedrawnAloneButNotBesideItsPictures() {
+        film.storyboard();
+        FilmTake picture = film.with(result(FilmTake.Kind.PICTURE, film.first.id()),
+                new FilmTake.With(null, null, "add a moon", "at dusk", List.of()), false, null);
+        FilmTake place = result(FilmTake.Kind.PLACE, film.yard.id());
+        read();
+        when(prices.remaining(any(), eq(false), anyBoolean())).thenReturn(0L);
+
+        redo(film.first.id(), FilmActions.Redone.PICTURE, "", 1, 7L);
+        verify(store).change(eq(film.id), eq(67L), eq(Films.NOW), eq(List.of(again(picture, null, "at dusk"))), any());
+        redo(film.yard.id(), FilmActions.Redone.PLACE, "in the rain", 1, 7L);
+        verify(store).change(eq(film.id), eq(67L), eq(Films.NOW), eq(List.of(again(place, "in the rain", null))),
+                any());
+
+        film.take(FilmTake.Kind.PICTURE, film.first.id(), 2, FilmTake.Status.RUNNING, null, null);
+        read();
+        assertCode(() -> redo(film.yard.id(), FilmActions.Redone.PLACE, null, 1, 7L), "FILM_ITEM_RUNNING");
+        assertCode(() -> actions.look(film.owner, film.id, film.girl.id(), "older", 1, 21L), "FILM_ITEM_RUNNING");
+    }
+
+    @Test
+    void afterTheShootAPictureWithoutAClipIsAskedForAgainAndTheShootStaysAsItIs() {
+        film.storyboard();
+        film.shootAgreed = 1000L;
+        film.take(FilmTake.Kind.CLIP, film.first.id(), 1, FilmTake.Status.FAILED, 0L, null);
+        film.done(FilmTake.Kind.CLIP, film.second.id());
+        FilmTake picture = result(FilmTake.Kind.PICTURE, film.first.id());
+        read();
+        when(prices.remaining(any(), eq(false), anyBoolean())).thenReturn(0L);
+        when(store.changeShot(any(), any(), any(), any(), any())).thenReturn(true);
+
+        redo(film.first.id(), FilmActions.Redone.PICTURE, null, 1, 7L);
+
+        verify(store).changeShot(eq(film.id), eq(67L), eq(Films.NOW), eq(List.of(again(picture, null, null))), any());
+        assertCode(() -> redo(film.second.id(), FilmActions.Redone.PICTURE, null, 1, 7L), "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> redo(film.girl.id(), FilmActions.Redone.CHARACTER, null, 1, 7L), "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> actions.look(film.owner, film.id, null, "at dusk", null, 7L), "FILM_ACTION_NOT_OFFERED");
+        verify(store, never()).change(any(), any(), any(), any(), any());
+        verify(store, never()).agree(any(), anyBoolean(), anyLong(), any());
+    }
+
+    @Test
+    void resumeOfAFailedScriptCostsNothingAndOfAFinishedFilmIsNotOffered() {
+        film.scriptState = Film.ScriptState.FAILED;
+        read();
+        when(store.rewriteCounted(eq(film.owner), eq(film.id), any(), eq(2), eq(20), any()))
+                .thenReturn(FilmStore.ScriptStart.STARTED);
+        actions.resume(film.owner, film.id, 0L);
+        verify(runner).write(film.id);
+
+        film.scriptState = Film.ScriptState.WRITTEN;
+        film.storyboard();
+        film.shootAgreed = 1000L;
+        film.done(FilmTake.Kind.CLIP, film.first.id());
+        film.done(FilmTake.Kind.CLIP, film.second.id());
+        film.done(FilmTake.Kind.TRACK, film.id);
+        film.done(FilmTake.Kind.CUT, film.id);
+        read();
+        assertCode(() -> actions.resume(film.owner, film.id, 0L), "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> actions.storyboard(film.owner, film.id, 0L), "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> actions.shoot(film.owner, film.id, 0L), "FILM_ACTION_NOT_OFFERED");
+    }
+}

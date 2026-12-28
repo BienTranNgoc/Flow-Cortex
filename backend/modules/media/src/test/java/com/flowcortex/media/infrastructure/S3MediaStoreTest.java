@@ -66,7 +66,8 @@ class S3MediaStoreTest {
                         Map.entry("caption_burn", Duration.ofMinutes(15)),
                         Map.entry("clean_overlay", Duration.ofMinutes(10)),
                         Map.entry("transcribe", Duration.ofMinutes(5)),
-                        Map.entry("compose_sales_dub", Duration.ofMinutes(10))),
+                        Map.entry("compose_sales_dub", Duration.ofMinutes(10)),
+                        Map.entry("timeline_audio", Duration.ofMinutes(5))),
                 Duration.ofMinutes(20),
                 Duration.ofMinutes(2), Duration.ofMinutes(5),
                 Duration.ofMinutes(10), Duration.ofMinutes(15),
@@ -82,6 +83,26 @@ class S3MediaStoreTest {
     @AfterEach
     void close() {
         store.close();
+    }
+
+    @Test
+    void aLinkForADayIsTheSameFromTwoServersAndAnotherTheNextDay() {
+        Instant day = Instant.parse("2026-12-27T17:00:00Z");
+        Duration life = Duration.ofHours(25);
+        try (S3MediaStore other = new S3MediaStore(properties("http://minio:9000", Duration.ofSeconds(5),
+                Duration.ofSeconds(2)))) {
+            S3MediaStore.PresignedGet get = store.presignGetForDay("flowcortex-media", "films/a b.mp4", "inline",
+                    day, life);
+
+            assertThat(other.presignGetForDay("flowcortex-media", "films/a b.mp4", "inline", day, life))
+                    .isEqualTo(get);
+            assertThat(get.expiresAt()).isEqualTo(day.plus(life));
+            assertThat(get.url())
+                    .startsWith("http://localhost:9000/flowcortex-media/films/a%20b.mp4?")
+                    .contains("X-Amz-Date=20261227T170000Z", "X-Amz-Expires=90000");
+            assertThat(other.presignGetForDay("flowcortex-media", "films/a b.mp4", "inline",
+                    day.plus(Duration.ofDays(1)), life).url()).isNotEqualTo(get.url());
+        }
     }
 
     @Test

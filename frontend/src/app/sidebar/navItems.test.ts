@@ -15,8 +15,8 @@ describe('primaryNavItems', () => {
 
     expect(items.map((item) => [item.label, item.to, item.icon])).toEqual([
       ['Home', '/', House],
+      ['Assistant', '/chat', ChatsCircle],
       ['Explore', '/explore', Compass],
-      ['Chat', '/chat', ChatsCircle],
       ['My space', '/workflows', Folders],
       ['Community', '/community', UsersThree],
       ['Settings', '/profile', GearSix],
@@ -24,7 +24,15 @@ describe('primaryNavItems', () => {
     expect(DOCS_ICON).toBe(BookOpen);
   });
 
-  it('leaves Chat and Community out while their switches are off', () => {
+  it('adds Film studio only while its switch is on', () => {
+    const to = (filmStudio: boolean) =>
+      primaryNavItems(undefined, { filmStudio }).map((item) => item.to);
+
+    expect(to(true)).toContain('/films');
+    expect(to(false)).not.toContain('/films');
+  });
+
+  it('leaves the assistant and Community out while their switches are off', () => {
     expect(primaryNavItems().map((item) => item.label)).toEqual([
       'Home',
       'Explore',

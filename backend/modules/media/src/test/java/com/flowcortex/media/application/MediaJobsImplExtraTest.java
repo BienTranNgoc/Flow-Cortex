@@ -8,13 +8,16 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.flowcortex.media.api.CheckedUploadImage;
 import com.flowcortex.media.api.MediaAssetInput;
 import com.flowcortex.media.api.MediaCapability;
 import com.flowcortex.media.api.MediaJobInput;
+import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.media.api.MediaLimits;
 import com.flowcortex.media.api.MediaOutput;
 import com.flowcortex.media.api.RunInput;
@@ -30,6 +33,7 @@ import com.flowcortex.space.api.PersonalSpaces;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
@@ -42,6 +46,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 
 class MediaJobsImplExtraTest {
 
@@ -84,6 +89,145 @@ class MediaJobsImplExtraTest {
         UUID runId = UUID.randomUUID();
         return new ProviderJob("1", UUID.randomUUID(), runId, runId, 1, capability, params, List.of(),
                 "runs/" + runId + "/steps/1/attempts/1/", 1, 60, Instant.now());
+    }
+
+    @Test
+    void aFilmPictureExpiresUntilItIsKeptAndAgainOnceItIsReleased() {
+        UUID owner = UUID.randomUUID();
+        UUID space = UUID.randomUUID();
+        UUID picture = UUID.randomUUID();
+        String key = "content/film/" + picture;
+        when(personalSpaces.personalSpaceOf(owner)).thenReturn(space);
+        when(store.head(MEDIA_BUCKET, key)).thenReturn(Optional.empty())
+                .thenReturn(Optional.of(new S3MediaStore.StoredObject(3L, "image/png", "sum")));
+
+        jobs.putFilmPicture(picture, new CheckedUploadImage("image/png", new byte[] {1, 2, 3}, "f"));
+        verify(store).put(MEDIA_BUCKET, key, "image/png", new byte[] {1, 2, 3}, "content-pending");
+
+        assertThat(jobs.keepFilmPicture(owner, picture)).isFalse();
+        verify(store, never()).retag(anyString(), anyString(), anyString());
+
+        assertThat(jobs.keepFilmPicture(owner, picture)).isTrue();
+        verify(assets).insertIfAbsent(eq(picture), eq(owner), eq(space), eq("image"), eq(MEDIA_BUCKET), eq(key),
+                eq("image/png"), eq(3L), eq("sum"), any());
+        verify(store).retag(MEDIA_BUCKET, key, "content");
+
+        jobs.releaseFilmPicture(picture);
+        verify(store).retag(MEDIA_BUCKET, key, "content-pending");
+    }
+
+    @Test
+    void aFilmPictureIsLookedUpWithItsOwner() {
+        UUID owner = UUID.randomUUID();
+        UUID picture = UUID.randomUUID();
+
+        assertThat(jobs.filmPicture(owner, picture)).isEmpty();
+
+        verify(assets).findByOwnerIdAndBucketAndObjectKey(owner, MEDIA_BUCKET, "content/film/" + picture);
+    }
+
+    private static final byte[] SOUND = {'I', 'D', '3', 4, 0, 0, 0, 0, 0, 0};
+    private static final byte[] TEXT = "not a song at all".getBytes(StandardCharsets.UTF_8);
+
+    @Test
+    void anUploadIsTakenAsMusicOnlyWhenItsTypeSizeAndFirstBytesAreThoseOfASound() {
+        UUID owner = UUID.randomUUID();
+        UUID upload = UUID.randomUUID();
+        String key = owner + "/" + upload;
+        when(store.readPrefix(eq(UPLOAD_BUCKET), eq(key), anyInt())).thenReturn(Optional.of(SOUND));
+        when(store.head(UPLOAD_BUCKET, key)).thenReturn(Optional.empty())
+                .thenReturn(Optional.of(new S3MediaStore.StoredObject(10L, "video/mp4")))
+                .thenReturn(Optional.of(new S3MediaStore.StoredObject(0L, "audio/mpeg")))
+                .thenReturn(Optional.of(new S3MediaStore.StoredObject(100_000_001L, "audio/mpeg")))
+                .thenReturn(Optional.of(new S3MediaStore.StoredObject(100_000_000L, "audio/mpeg")));
+
+        for (int refused = 0; refused < 4; refused++) {
+            assertThatThrownBy(() -> jobs.inspectRunSound(owner, upload))
+                    .isInstanceOf(UploadRejectedException.class);
+        }
+        jobs.inspectRunSound(owner, upload);
+
+        when(store.readPrefix(eq(UPLOAD_BUCKET), eq(key), anyInt())).thenReturn(Optional.of(TEXT));
+        assertThatThrownBy(() -> jobs.inspectRunSound(owner, upload)).isInstanceOf(UploadRejectedException.class);
+        verify(store, never()).copy(anyString(), anyString(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void aFilmsMusicIsCopiedToExpireCheckedAgainAndKeptAsASound() {
+        UUID owner = UUID.randomUUID();
+        UUID space = UUID.randomUUID();
+        UUID upload = UUID.randomUUID();
+        UUID music = UUID.randomUUID();
+        String key = "content/film/" + music;
+        when(personalSpaces.personalSpaceOf(owner)).thenReturn(space);
+        when(store.readPrefix(eq(MEDIA_BUCKET), eq(key), anyInt())).thenReturn(Optional.of(TEXT))
+                .thenReturn(Optional.of(SOUND));
+        when(store.head(MEDIA_BUCKET, key))
+                .thenReturn(Optional.of(new S3MediaStore.StoredObject(9L, "audio/mpeg", "sum")));
+
+        assertThatThrownBy(() -> jobs.copyFilmMusic(owner, upload, music))
+                .isInstanceOf(UploadRejectedException.class);
+        jobs.copyFilmMusic(owner, upload, music);
+        verify(store, times(2)).copy(UPLOAD_BUCKET, owner + "/" + upload, MEDIA_BUCKET, key, "content-pending");
+        verify(store, never()).retag(anyString(), anyString(), anyString());
+
+        assertThat(jobs.keepFilmPicture(owner, music)).isTrue();
+        verify(assets).insertIfAbsent(eq(music), eq(owner), eq(space), eq("audio"), eq(MEDIA_BUCKET), eq(key),
+                eq("audio/mpeg"), eq(9L), eq("sum"), any());
+        verify(store).retag(MEDIA_BUCKET, key, "content");
+    }
+
+    @Test
+    void musicThatIsGoneOrDeniedCannotBeHadNorByAnotherMemberAndAStoreThatFailsSaysNeither() {
+        UUID owner = UUID.randomUUID();
+        UUID music = UUID.randomUUID();
+        String key = "content/film/" + music;
+        MediaAsset kept = new MediaAsset(music, owner, UUID.randomUUID(), "audio", MEDIA_BUCKET, key, "audio/mpeg",
+                9L, null, Instant.now());
+        when(assets.findByOwnerIdAndBucketAndObjectKey(owner, MEDIA_BUCKET, key)).thenReturn(Optional.of(kept));
+        when(store.readPrefix(eq(MEDIA_BUCKET), eq(key), anyInt())).thenReturn(Optional.of(SOUND))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(TEXT))
+                .thenThrow(S3Exception.builder().statusCode(403).build())
+                .thenThrow(S3Exception.builder().statusCode(503).build());
+
+        assertThat(jobs.hasFilmMusic(UUID.randomUUID(), music)).isFalse();
+        assertThat(jobs.hasFilmMusic(owner, music)).isTrue();
+        for (int lost = 0; lost < 3; lost++) {
+            assertThat(jobs.hasFilmMusic(owner, music)).isFalse();
+        }
+        assertThatThrownBy(() -> jobs.hasFilmMusic(owner, music)).isInstanceOf(S3Exception.class);
+    }
+
+    @Test
+    void aStoredImageIsReadFromTheMediaBucketOnlyAndAMissingOneIsRefused() {
+        String key = "somebody/file";
+
+        assertThatThrownBy(() -> jobs.inspectStoredImage(UPLOAD_BUCKET, key))
+                .isInstanceOf(UploadRejectedException.class);
+        verify(store, never()).head(anyString(), anyString());
+
+        when(store.head(MEDIA_BUCKET, key)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> jobs.inspectStoredImage(MEDIA_BUCKET, key))
+                .isInstanceOf(UploadRejectedException.class);
+        verify(store).head(MEDIA_BUCKET, key);
+    }
+
+    @Test
+    void aSoundThatIsMissingOrDeniedCannotBeHadAndAStoreThatFailsSaysNeither() {
+        String key = "content/film-music/calm-a.mp3";
+        when(store.head(MEDIA_BUCKET, key))
+                .thenReturn(Optional.of(new S3MediaStore.StoredObject(4L, "audio/mpeg")))
+                .thenReturn(Optional.empty())
+                .thenThrow(S3Exception.builder().statusCode(403).build())
+                .thenThrow(S3Exception.builder().statusCode(503).build());
+
+        assertThat(jobs.hasStockSound(key)).isTrue();
+        assertThat(jobs.hasStockSound(key)).isFalse();
+        assertThat(jobs.hasStockSound(key)).isFalse();
+        assertThatThrownBy(() -> jobs.hasStockSound(key)).isInstanceOf(S3Exception.class);
+        assertThatThrownBy(() -> jobs.hasStockSound("runs/x/inputs/music"))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -360,6 +504,11 @@ class MediaJobsImplExtraTest {
 
         assertThatThrownBy(() -> jobs.bindRunInputs(UUID.randomUUID(), eleven))
                 .isInstanceOf(IllegalArgumentException.class);
+        // A run of sources has its own, larger bound.
+        assertThatThrownBy(() -> jobs.bindRunSources(UUID.randomUUID(),
+                java.util.Collections.nCopies(MediaJobs.MAX_RUN_SOURCES + 1, dummy)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("256");
     }
 
     @Test

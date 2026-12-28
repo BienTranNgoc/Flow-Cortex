@@ -10,6 +10,7 @@ import com.flowcortex.media.api.MediaJobInput;
 import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.media.api.MediaLimits;
 import com.flowcortex.media.api.MediaOutput;
+import com.flowcortex.media.api.MediaObjectMissingException;
 import com.flowcortex.media.api.MediaStoreUnavailableException;
 import com.flowcortex.media.api.RunInput;
 import com.flowcortex.media.api.RunInputsBound;
@@ -53,6 +54,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import software.amazon.awssdk.core.exception.SdkException;
+import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -68,6 +71,8 @@ class MediaJobsImpl implements MediaJobs {
     private static final ObjectMapper MAPPER = JsonMapper.builder().build();
     private static final Set<String> PROVIDER_PARAMS_KEYS = Set.of("profile", "payload");
     private static final String CONTENT_PREFIX = "content/";
+    /** The pictures and music members give their films: below the content prefix for its store rights and tags. */
+    private static final String FILM_PICTURE_PREFIX = CONTENT_PREFIX + "film/";
     /** Content copies follow the same lifecycle: pending expires, kept stays. */
     private static final String CONTENT_PENDING = "content-pending";
     private static final String CONTENT_KEPT = "content";
@@ -262,19 +267,44 @@ class MediaJobsImpl implements MediaJobs {
     @Override
     @Transactional(propagation = Propagation.NEVER)
     public List<MediaAssetInput> copyRunInputs(UUID runId, List<MediaAssetInput> inputs) {
-        return copyRunInputs(runId, inputs, null);
+        return copyRunInputs(runId, inputs, null, MAX_BOUND_INPUTS);
     }
 
     @Override
     @Transactional(propagation = Propagation.NEVER)
     public List<MediaAssetInput> copyDistinctImageRunInputs(UUID runId, List<MediaAssetInput> inputs) {
-        return copyRunInputs(runId, inputs, new HashSet<>());
+        return copyRunInputs(runId, inputs, new HashSet<>(), MAX_BOUND_INPUTS);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NEVER)
+    public List<MediaAssetInput> copyRunSources(UUID runId, List<MediaAssetInput> inputs) {
+        return copyRunInputs(runId, inputs, null, MAX_RUN_SOURCES);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<MediaAssetInput> outputAsset(UUID ownerId, String bucket, String objectKey) {
+        return assets.findByOwnerIdAndBucketAndObjectKey(ownerId, bucket, objectKey)
+                .map(asset -> new MediaAssetInput(asset.getId(),
+                        new MediaJobInput(UPLOAD_INPUT_KEY, bucket, objectKey)));
     }
 
     @Override
     public CheckedUploadImage inspectRunImage(UUID ownerId, UUID uploadId) {
-        String bucket = properties.s3().uploadBucket();
-        String key = purposes.objectKey(UploadPurpose.RUN_INPUT, ownerId, uploadId);
+        return inspectImage(properties.s3().uploadBucket(),
+                purposes.objectKey(UploadPurpose.RUN_INPUT, ownerId, uploadId));
+    }
+
+    @Override
+    public CheckedUploadImage inspectStoredImage(String bucket, String objectKey) {
+        if (!properties.s3().bucket().equals(bucket)) {
+            throw refused(bucket, objectKey, "not the media bucket", new LocalizedMessage("upload.again"));
+        }
+        return inspectImage(bucket, objectKey);
+    }
+
+    private CheckedUploadImage inspectImage(String bucket, String key) {
         S3MediaStore.StoredObject stored = store.head(bucket, key)
                 .orElseThrow(() -> refused(bucket, key, "no object", new LocalizedMessage("upload.again")));
         String contentType = realTypeOf(bucket, key, stored);
@@ -288,8 +318,111 @@ class MediaJobsImpl implements MediaJobs {
         return new CheckedUploadImage(image.contentType(), image.bytes(), image.fingerprint());
     }
 
-    private List<MediaAssetInput> copyRunInputs(UUID runId, List<MediaAssetInput> inputs, Set<String> fingerprints) {
-        requireBindable(inputs);
+    @Override
+    @Transactional(propagation = Propagation.NEVER)
+    public void putFilmPicture(UUID pictureId, CheckedUploadImage image) {
+        store.put(properties.s3().bucket(), filmPictureKey(pictureId), image.mimeType(), image.bytes(),
+                CONTENT_PENDING);
+    }
+
+    @Override
+    public boolean keepFilmPicture(UUID ownerId, UUID pictureId) {
+        String bucket = properties.s3().bucket();
+        String key = filmPictureKey(pictureId);
+        S3MediaStore.StoredObject stored = store.head(bucket, key).orElse(null);
+        if (stored == null) {
+            return false;
+        }
+        assets.insertIfAbsent(pictureId, ownerId, personalSpaces.personalSpaceOf(ownerId),
+                MediaProperties.Upload.kindOf(stored.contentType()), bucket, key, stored.contentType(), stored.size(),
+                stored.checksum(), Instant.now());
+        store.retag(bucket, key, CONTENT_KEPT);
+        return true;
+    }
+
+    @Override
+    public void releaseFilmPicture(UUID pictureId) {
+        String bucket = properties.s3().bucket();
+        String key = filmPictureKey(pictureId);
+        if (store.head(bucket, key).isPresent()) {
+            store.retag(bucket, key, CONTENT_PENDING);
+        }
+    }
+
+    @Override
+    public CheckedUploadImage readFilmPicture(UUID pictureId) {
+        return inspectImage(properties.s3().bucket(), filmPictureKey(pictureId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<MediaAssetInput> filmPicture(UUID ownerId, UUID pictureId) {
+        return outputAsset(ownerId, properties.s3().bucket(), filmPictureKey(pictureId));
+    }
+
+    @Override
+    public void inspectRunSound(UUID ownerId, UUID uploadId) {
+        String bucket = properties.s3().uploadBucket();
+        String key = purposes.objectKey(UploadPurpose.RUN_INPUT, ownerId, uploadId);
+        S3MediaStore.StoredObject stored = store.head(bucket, key)
+                .orElseThrow(() -> new UploadRejectedException("uploadId", new LocalizedMessage("upload.again")));
+        String contentType = stored.contentType();
+        if (!"audio".equals(MediaProperties.Upload.kindOf(contentType))
+                || !purposes.mimeTypes(UploadPurpose.RUN_INPUT).containsValue(contentType)) {
+            throw new UploadRejectedException("uploadId", invalidContentDetail("audio"));
+        }
+        if (stored.size() < 1 || stored.size() > purposes.maxBytes(UploadPurpose.RUN_INPUT, "audio")) {
+            throw new UploadRejectedException("uploadId", purposes.sizeDetail(UploadPurpose.RUN_INPUT, "audio"));
+        }
+        requireSound(bucket, key);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NEVER)
+    public void copyFilmMusic(UUID ownerId, UUID uploadId, UUID musicId) {
+        String bucket = properties.s3().bucket();
+        String key = filmPictureKey(musicId);
+        store.copy(properties.s3().uploadBucket(), purposes.objectKey(UploadPurpose.RUN_INPUT, ownerId, uploadId),
+                bucket, key, CONTENT_PENDING);
+        requireSound(bucket, key);
+    }
+
+    @Override
+    public boolean hasFilmMusic(UUID ownerId, UUID musicId) {
+        if (filmPicture(ownerId, musicId).isEmpty()) {
+            return false;
+        }
+        try {
+            return isSound(properties.s3().bucket(), filmPictureKey(musicId));
+        } catch (S3Exception e) {
+            if (e.statusCode() != 403) {
+                throw e;
+            }
+            LOG.error("Object store denied reading the music of a film, so the backend's store policy may be "
+                    + "missing a grant", e);
+            return false;
+        }
+    }
+
+    private void requireSound(String bucket, String key) {
+        if (!isSound(bucket, key)) {
+            throw new UploadRejectedException("uploadId", invalidContentDetail("audio"));
+        }
+    }
+
+    /** By its first bytes; false also for a file that is gone. */
+    private boolean isSound(String bucket, String key) {
+        return store.readPrefix(bucket, key, ContentSniffer.PREFIX_LENGTH)
+                .filter(prefix -> ContentSniffer.matches("audio", prefix)).isPresent();
+    }
+
+    private static String filmPictureKey(UUID pictureId) {
+        return FILM_PICTURE_PREFIX + pictureId;
+    }
+
+    private List<MediaAssetInput> copyRunInputs(UUID runId, List<MediaAssetInput> inputs, Set<String> fingerprints,
+            int limit) {
+        requireBindable(inputs, limit);
         String bucket = properties.s3().bucket();
         if (fingerprints == null) {
             List<MediaAssetInput> copies = new java.util.ArrayList<>(inputs.size());
@@ -421,6 +554,52 @@ class MediaJobsImpl implements MediaJobs {
             bindings.save(new MediaAssetBinding(runId, storedObject.key(), assetId, nextPos, now));
         }
         return new MediaAssetInput(assetId, storedObject);
+    }
+
+    @Override
+    public boolean hasStockSound(String key) {
+        requireStockSound(key);
+        String bucket = properties.s3().bucket();
+        try {
+            return store.head(bucket, key).isPresent();
+        } catch (S3Exception e) {
+            if (e.statusCode() != 403) {
+                throw e;
+            }
+            // A missing file reads like this to a client that may not list the bucket; either way it cannot be had.
+            LOG.error("Object store denied reading a sound of the product, so the backend's store policy may be "
+                    + "missing a grant: bucket={} key={}", bucket, key, e);
+            return false;
+        }
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NEVER)
+    public StockSound copyStockSound(UUID runId, String bindingKey, String key) {
+        requireStockSound(key);
+        String bucket = properties.s3().bucket();
+        String targetKey = runInputKey(runId, bindingKey);
+        long bytes = store.head(bucket, key)
+                .orElseThrow(() -> new IllegalStateException("The object store has no sound at " + key))
+                .size();
+        store.copy(bucket, key, bucket, targetKey);
+        return new StockSound(new MediaJobInput(bindingKey, bucket, targetKey), bytes);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public MediaAssetInput registerStockSound(UUID ownerId, StockSound sound) {
+        UUID assetId = UUID.randomUUID();
+        assets.save(new MediaAsset(assetId, ownerId, personalSpaces.personalSpaceOf(ownerId), "audio",
+                sound.input().bucket(), sound.input().objectKey(), "audio/mpeg", sound.bytes(), null,
+                Instant.now()));
+        return new MediaAssetInput(assetId, sound.input());
+    }
+
+    private static void requireStockSound(String key) {
+        if (key == null || !MediaJob.isBelow(STOCK_SOUND_PREFIX, key)) {
+            throw new IllegalArgumentException("Not a sound of the product: " + key);
+        }
     }
 
     private static void validatePresetJpeg(String bindingKey, byte[] jpegBytes) {
@@ -881,7 +1060,17 @@ class MediaJobsImpl implements MediaJobs {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void bindRunInputs(UUID runId, List<MediaAssetInput> copies) {
-        requireBindable(copies);
+        bind(runId, copies, MAX_BOUND_INPUTS);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void bindRunSources(UUID runId, List<MediaAssetInput> copies) {
+        bind(runId, copies, MAX_RUN_SOURCES);
+    }
+
+    private void bind(UUID runId, List<MediaAssetInput> copies, int limit) {
+        requireBindable(copies, limit);
         Instant now = Instant.now();
         List<MediaAssetBinding> rows = new java.util.ArrayList<>();
         Set<UUID> owners = new java.util.HashSet<>();
@@ -905,9 +1094,9 @@ class MediaJobsImpl implements MediaJobs {
         events.publishEvent(new RunInputsBound(runId, owners.iterator().next()));
     }
 
-    private static void requireBindable(List<MediaAssetInput> inputs) {
-        if (inputs == null || inputs.isEmpty() || inputs.size() > 10) {
-            throw new IllegalArgumentException("A run must bind between 1 and 10 assets");
+    private static void requireBindable(List<MediaAssetInput> inputs, int limit) {
+        if (inputs == null || inputs.isEmpty() || inputs.size() > limit) {
+            throw new IllegalArgumentException("A run must bind between 1 and " + limit + " assets");
         }
     }
 
@@ -1081,6 +1270,9 @@ class MediaJobsImpl implements MediaJobs {
         }
         try {
             return store.open(bucket, key);
+        } catch (NoSuchKeyException e) {
+            LOG.warn("Stored output gone: bucket={} key={}", bucket, key, e);
+            throw new MediaObjectMissingException("The object store has no such file", e);
         } catch (SdkException e) {
             LOG.warn("Stored output not opened: bucket={} key={}", bucket, key, e);
             throw new MediaStoreUnavailableException("The object store did not serve the step's file", e);

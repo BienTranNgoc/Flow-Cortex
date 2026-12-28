@@ -10,7 +10,6 @@ import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.workflow.api.IterateStepConfig;
 import com.flowcortex.workflow.api.NewWorkflowStep;
 import com.flowcortex.workflow.api.AdVideoWorkflow;
-import com.flowcortex.workflow.api.ComposedVideoWorkflow;
 import com.flowcortex.workflow.domain.Workflow;
 import com.flowcortex.workflow.domain.WorkflowStep;
 import com.flowcortex.workflow.infrastructure.WorkflowRepository;
@@ -63,13 +62,13 @@ class WorkflowWriteAccess {
 
     /**
      * Loads under the row lock, then applies the owner and visibility rule (skipped for an admin), then refuses the
-     * fixed Ad Video and composed video workflows, which nobody edits.
+     * fixed Ad Video and system-made workflows, which nobody edits.
      */
     Workflow lockForWrite(Caller caller, UUID workflowId) {
         Workflow workflow = workflowRepository.findByIdAndDeletedAtIsNull(workflowId)
                 .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.notFound", workflowId)));
         requireOwnerOrAdmin(caller, workflow);
-        if (AdVideoWorkflow.isAdVideo(workflow.getId()) || ComposedVideoWorkflow.ID.equals(workflow.getId())) {
+        if (AdVideoWorkflow.isAdVideo(workflow.getId()) || SystemWorkflows.isSystemMade(workflow.getId())) {
             throw new ConflictException(new LocalizedMessage("workflow.system.readOnly"));
         }
         return workflow;

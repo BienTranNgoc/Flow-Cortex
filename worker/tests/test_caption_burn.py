@@ -125,6 +125,35 @@ def test_a_word_time_too_large_for_centiseconds_is_a_contract_violation(
     assert excinfo.value.code == "contract_violation"
 
 
+@pytest.mark.parametrize(("asked", "names"), [({}, 2), ({"preview": False}, 1)])
+def test_the_preview_is_left_out_on_request_and_the_length_is_told_in_milliseconds(
+    tmp_path: Path, asked: dict[str, Any], names: int
+) -> None:
+    source = tmp_path / "in.mp4"
+    source.write_bytes(b"x")
+
+    class Burning(FakeRunner):
+        def run(self, argv: list[str]) -> subprocess.CompletedProcess[bytes]:
+            reply = super().run(argv)
+            if argv[0] == "ffmpeg":
+                Path(argv[-1]).write_bytes(b"made")
+            return reply
+
+    words = [{"word": "a", "start": 0.0, "end": 0.5}]
+    job = cast(Any, SimpleNamespace(params={"words": words, **asked}))
+    replies = [
+        probe([stream(None)]),
+        done(),
+        done(out=json.dumps({"format": {"duration": "23.0"}}).encode()),
+        done(),
+    ]
+
+    outcome = caption_burn.handle(job, {"video": source}, cast(ProcessRunner, Burning(replies)))
+
+    assert [file.name for file in outcome.files] == ["video.mp4", "preview.png"][:names]
+    assert outcome.data["durationMs"] == 23000
+
+
 def test_one_pixel_dimension_is_refused(tmp_path: Path) -> None:
     runner = cast(ProcessRunner, FakeRunner([probe([{"width": 1, "height": 1080}])]))
     with pytest.raises(PermanentError, match="usable dimensions"):

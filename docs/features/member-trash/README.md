@@ -34,6 +34,10 @@ Việc xóa luôn được ghi vào Thùng rác, kể cả khi cờ tắt. Khi b
 
 [Nguồn PlantUML](diagrams/source/activity-workflow-trash.puml)
 
+## Phim của Xưởng Phim
+
+Loại `film`. Chủ phim chuyển phim vào Thùng rác từ trang phim; khôi phục chỉ bỏ dấu xóa và không gì tự chạy; xóa vĩnh viễn bị chặn (`409`) khi phim còn lần làm chưa chốt. Chi tiết: [Xưởng Phim](../film-studio/README.md#chuyển-vào-thùng-rác).
+
 ## Loại chưa có trong Thùng rác
 
 - **Thực thể** — đã có xóa mềm nhưng module chưa ghi vào Thùng rác.

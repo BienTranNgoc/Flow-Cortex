@@ -74,11 +74,7 @@ export function ChatLogPage() {
 
   return (
     <main>
-      <PageHeading
-        eyebrow={t('chat.log.eyebrow')}
-        title={t('chat.log.title')}
-        description={t('chat.log.description')}
-      />
+      <PageHeading title={t('chat.log.title')} description={t('chat.log.description')} />
       {read.data ? (
         <ChatLogThread
           log={read.data}
@@ -102,11 +98,13 @@ export function ChatLogPage() {
                 aria-describedby={hintId}
                 onChange={(event) => setText(event.target.value)}
               />
-              <small id={hintId}>{t('chat.log.searchHint')}</small>
             </div>
             <button type="submit" className="cortex-admin-btn" disabled={text.trim() === ''}>
               {t('chat.log.search')}
             </button>
+            <small id={hintId} className="chat-log-search__hint">
+              {t('chat.log.searchHint')}
+            </small>
           </form>
 
           {q !== '' && query.isPending && (

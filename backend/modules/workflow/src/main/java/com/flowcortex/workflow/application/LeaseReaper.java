@@ -18,6 +18,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 
@@ -28,6 +30,9 @@ import org.springframework.stereotype.Component;
  * The failure is the same CAS a result uses, so a result that lands first wins and the step is
  * neither counted nor touched. Runs on one instance at a time through the cluster runner; the CAS keeps a pass that
  * overlaps a takeover safe.
+ *
+ * <p>For one lease after its own server started, a pass closes no step: heartbeats and results that waited at the
+ * broker while no server ran are read first.
  *
  * <p>Each pass then re-advances running runs with no step in flight, which is how a run whose
  * advance was lost after a step completed (a crash, a failed listener) gets moving again.
@@ -52,32 +57,39 @@ class LeaseReaper implements ClusterJob {
     private final Clock clock;
     private final Duration interval;
     private final boolean parallelClipsEnabled;
+    private final Duration startGrace;
+    private volatile Instant startedAt;
 
     @Autowired
     LeaseReaper(RunStepRepository runStepRepository, WorkflowRunRepository workflowRunRepository,
             RunStepTransactions transactions, StepExecutorRegistry registry, RunAdvancer advancer,
             MeterRegistry meters, @Value("${flowcortex.workflow.reaper-interval-ms:30000}") long intervalMs,
-            @Value("${flowcortex.ad-video.parallel-clips-enabled:false}") boolean parallelClipsEnabled) {
+            @Value("${flowcortex.ad-video.parallel-clips-enabled:false}") boolean parallelClipsEnabled,
+            @Value("${flowcortex.workflow.lease-seconds}") long leaseSeconds) {
         this(runStepRepository, workflowRunRepository, transactions, registry, advancer, meters, Clock.systemUTC(),
-                intervalMs, parallelClipsEnabled);
+                Instant.now(), Duration.ofSeconds(leaseSeconds), intervalMs, parallelClipsEnabled);
     }
 
     LeaseReaper(RunStepRepository runStepRepository, WorkflowRunRepository workflowRunRepository,
             RunStepTransactions transactions, StepExecutorRegistry registry, RunAdvancer advancer,
-            MeterRegistry meters, Clock clock) {
-        this(runStepRepository, workflowRunRepository, transactions, registry, advancer, meters, clock, 30_000L, false);
+            MeterRegistry meters, Clock clock, Instant startedAt) {
+        this(runStepRepository, workflowRunRepository, transactions, registry, advancer, meters, clock, startedAt,
+                false);
     }
 
     LeaseReaper(RunStepRepository runStepRepository, WorkflowRunRepository workflowRunRepository,
             RunStepTransactions transactions, StepExecutorRegistry registry, RunAdvancer advancer,
-            MeterRegistry meters, Clock clock, boolean parallelClipsEnabled) {
-        this(runStepRepository, workflowRunRepository, transactions, registry, advancer, meters, clock, 30_000L,
-                parallelClipsEnabled);
+            MeterRegistry meters, Clock clock, Instant startedAt, boolean parallelClipsEnabled) {
+        this(runStepRepository, workflowRunRepository, transactions, registry, advancer, meters, clock, startedAt,
+                Duration.ofSeconds(120), 30_000L, parallelClipsEnabled);
     }
 
     private LeaseReaper(RunStepRepository runStepRepository, WorkflowRunRepository workflowRunRepository,
             RunStepTransactions transactions, StepExecutorRegistry registry, RunAdvancer advancer,
-            MeterRegistry meters, Clock clock, long intervalMs, boolean parallelClipsEnabled) {
+            MeterRegistry meters, Clock clock, Instant startedAt, Duration startGrace, long intervalMs,
+            boolean parallelClipsEnabled) {
+        this.startedAt = startedAt;
+        this.startGrace = startGrace;
         this.runStepRepository = runStepRepository;
         this.workflowRunRepository = workflowRunRepository;
         this.transactions = transactions;
@@ -121,16 +133,20 @@ class LeaseReaper implements ClusterJob {
                 .register(meters);
     }
 
+    /** The broker's listeners start with the application, so the grace counts from here, not from this bean. */
+    @EventListener(ApplicationReadyEvent.class)
+    void serverReady() {
+        startedAt(clock.instant());
+    }
+
+    void startedAt(Instant at) {
+        startedAt = at;
+    }
+
     void reap() {
         Instant now = clock.instant();
-        for (RunStep step : runStepRepository.findReapable(now, PageRequest.of(0, BATCH_SIZE))) {
-            try (StepLogContext ignored = StepLogContext.step(step.getRunId(), step.getId(),
-                    registry.isRemote(step.getType()), step.getAttempt(), step.getDeliveryCount())) {
-                close(step, now);
-            } catch (RuntimeException e) {
-                LOG.error("Could not close step: runId={} runStepId={} — retrying next pass", step.getRunId(),
-                        step.getId(), e);
-            }
+        if (!now.isBefore(startedAt.plus(startGrace))) {
+            closePassed(now);
         }
         PageRequest batch = PageRequest.of(0, BATCH_SIZE);
         List<UUID> stalled = parallelClipsEnabled
@@ -145,6 +161,18 @@ class LeaseReaper implements ClusterJob {
                 advancer.advance(runId);
             } catch (RuntimeException e) {
                 LOG.error("Could not re-advance run {}; retrying next pass", runId, e);
+            }
+        }
+    }
+
+    private void closePassed(Instant now) {
+        for (RunStep step : runStepRepository.findReapable(now, PageRequest.of(0, BATCH_SIZE))) {
+            try (StepLogContext ignored = StepLogContext.step(step.getRunId(), step.getId(),
+                    registry.isRemote(step.getType()), step.getAttempt(), step.getDeliveryCount())) {
+                close(step, now);
+            } catch (RuntimeException e) {
+                LOG.error("Could not close step: runId={} runStepId={} — retrying next pass", step.getRunId(),
+                        step.getId(), e);
             }
         }
     }

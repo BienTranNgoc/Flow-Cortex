@@ -2,7 +2,16 @@
 #   filename:  provider-job.schema.json
 
 from __future__ import annotations
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, RootModel, StrictInt, StrictStr
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    RootModel,
+    StrictBool,
+    StrictInt,
+    StrictStr,
+)
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -99,6 +108,8 @@ class VideoPayload(BaseModel):
     durationSeconds: Annotated[StrictInt | None, Field(ge=4, le=10)] = None
     resolution: Literal["480p", "720p", "768p"] | None = None
     firstFrameKey: Annotated[StrictStr | None, Field(max_length=64, min_length=1)] = None
+    aspectRatio: Literal["9:16", "16:9"] | None = None
+    fitFirstFrame: StrictBool | None = False
 
 
 class LipsyncPayload(BaseModel):

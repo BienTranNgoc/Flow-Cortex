@@ -122,6 +122,7 @@ class MediaJobsImplTest {
         "flowcortex.media.max-runtime.clean_overlay=10m",
         "flowcortex.media.max-runtime.transcribe=5m",
         "flowcortex.media.max-runtime.compose_sales_dub=10m",
+        "flowcortex.media.max-runtime.timeline_audio=5m",
         "flowcortex.media.consumer-timeout=20m",
         "flowcortex.media.provider-max-runtime=2m",
         "flowcortex.media.provider-queue-timeout=5m",
@@ -163,6 +164,7 @@ class MediaJobsImplTest {
         "flowcortex.media.max-runtime.clean_overlay=5m",
         "flowcortex.media.max-runtime.transcribe=5m",
         "flowcortex.media.max-runtime.compose_sales_dub=5m",
+        "flowcortex.media.max-runtime.timeline_audio=5m",
     };
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
@@ -2027,7 +2029,12 @@ class MediaJobsImplTest {
             assertThat(jobs.openDownloadable("flowcortex-media", "runs/r/steps/1/a.wav")).isSameAs(bytes);
             assertThatThrownBy(() -> jobs.openDownloadable("flowcortex-media", "runs/r/steps/1/b.wav"))
                     .isInstanceOf(MediaStoreUnavailableException.class)
+                    .isNotInstanceOf(com.flowcortex.media.api.MediaObjectMissingException.class)
                     .hasCauseInstanceOf(SdkException.class);
+            when(store.open("flowcortex-media", "runs/r/steps/1/c.wav")).thenThrow(
+                    software.amazon.awssdk.services.s3.model.NoSuchKeyException.builder().message("gone").build());
+            assertThatThrownBy(() -> jobs.openDownloadable("flowcortex-media", "runs/r/steps/1/c.wav"))
+                    .isInstanceOf(com.flowcortex.media.api.MediaObjectMissingException.class);
         });
     }
 

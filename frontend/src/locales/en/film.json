@@ -1,0 +1,370 @@
+{
+  "closed": "Film studio is not open for this account.",
+  "shelf": {
+    "samples": "Sample films",
+    "mine": "Your films"
+  },
+  "menu": {
+    "open": "More actions",
+    "rename": "Rename",
+    "delete": "Move to Trash"
+  },
+  "rename": {
+    "title": "Rename film",
+    "name": "Film name",
+    "save": "Save name",
+    "saving": "Saving",
+    "cancel": "Cancel",
+    "failed": "The name was not changed. You can try again."
+  },
+  "delete": {
+    "title": "Move this film to Trash?",
+    "body": "You can get the film back from Trash with its pictures, clips and takes.",
+    "running": "What is being made runs to the end and is charged as usual. What has not started will not be made.",
+    "keep": "Keep it",
+    "deleting": "Moving",
+    "failed": "The film was not moved. You can try again."
+  },
+  "sample": {
+    "story": "Story",
+    "use": "Use this story",
+    "notFound": "There is no such sample film.",
+    "made": "How this film was made",
+    "steps": {
+      "story": "Its maker told the story in a few sentences.",
+      "script": "A script was written, split into scenes and lines.",
+      "board": "Characters, places and a picture of each scene were drawn, and the lines were read.",
+      "shoot": "Each scene was shot as a clip.",
+      "finish": "The clips were joined with the lines, levelled and captioned."
+    }
+  },
+  "loading": "Loading the film",
+  "start": {
+    "title": "What story do you want to tell today?",
+    "lede": "Write a few sentences. You see the storyboard first, then decide to shoot.",
+    "story": "Story",
+    "placeholder": "For example: a girl carries a lamp to the river landing on a rainy night…",
+    "options": "Style and frame",
+    "style": "Style: {{name}}",
+    "frame": "Frame: {{name}}",
+    "styleList": "Style",
+    "frameList": "Frame",
+    "beta": "Beta",
+    "submit": "Make the storyboard",
+    "sending": "Sending your story",
+    "needStory": "Tell your story first.",
+    "tooLong": "The story is too long. Cut {{count, number}} characters.",
+    "boardPrice": "The storyboard costs about {{price}} credits.",
+    "secondPrice": "Shooting costs about {{price}} credits for each second of film.",
+    "provider": "Your story and the pictures and characters you choose are sent to a hosted model provider that writes the script, draws the pictures and reads the lines.",
+    "lost": "We could not confirm that the film was made. Press again: the same press never makes two films.",
+    "examples": "Story ideas"
+  },
+  "references": {
+    "pictures": "Reference pictures",
+    "picture": "Picture {{number}}",
+    "characters": "Saved characters",
+    "pick": "Choose up to {{max, number}} characters",
+    "character": "Character {{number}}: {{name}}",
+    "sending": "{{name}}, uploading",
+    "remove": "Remove {{name}}",
+    "question": "Does any picture show a real person?",
+    "no": "No",
+    "yes": "Yes",
+    "which": "Pictures of a real person",
+    "confirmation": "I have permission to use this person's likeness, and this person is at least 18 years old.",
+    "type": "Only JPEG, PNG or WebP pictures can be used.",
+    "tooMany": "At most 6 reference pictures.",
+    "failed": "The picture “{{name}}” could not be uploaded. Try again or pick another one.",
+    "need": {
+      "upload": "Wait until the pictures are uploaded.",
+      "answer": "Answer the question about real people.",
+      "people": "Choose the pictures that show a real person.",
+      "confirmation": "Confirm that you may use the likeness of the real person."
+    }
+  },
+  "music": {
+    "add": "Your own music",
+    "rights": "You need the right to use this music.",
+    "wait": "Wait until the music is uploaded.",
+    "type": "Only MP3, WAV or M4A files can be used.",
+    "failed": "The music “{{name}}” could not be uploaded. Try again or pick another file."
+  },
+  "styles": {
+    "3d": "3D animation",
+    "2d": "2D illustration",
+    "folk": "Folk print",
+    "live": "Live action"
+  },
+  "frames": {
+    "wide": "Landscape 16:9",
+    "tall": "Portrait 9:16"
+  },
+  "ideas": {
+    "lamp": {
+      "title": "The lamp at the landing",
+      "story": "On a rainy night, little May carries an oil lamp to the river to wait for her grandfather, the ferryman. The wind blows it out, and her duck Muc leads her to three neighbours to borrow a flame."
+    },
+    "kite": {
+      "title": "The kite that talks",
+      "story": "A boy named Ti makes a kite from old newspaper. Once it is up, the kite tells the whole neighbourhood the good news it has read."
+    },
+    "bakery": {
+      "title": "The oven at four",
+      "story": "Grandma Nam lights her bread oven at four in the morning. A lost cat slips into the shop and learns to watch over the first batch with her."
+    },
+    "robot": {
+      "title": "The rooftop gardener",
+      "story": "A small robot is put in charge of a vegetable garden on a roof. It has no idea what rain is, until the first afternoon storm."
+    }
+  },
+  "page": {
+    "back": "Back to Film studio",
+    "untitled": "Untitled film",
+    "scenes": "Scenes: {{count, number}}",
+    "seconds": "Seconds: {{count, number}}",
+    "spent": "Spent: {{price}} credits",
+    "balance": "Balance: {{price}} credits",
+    "notFound": "There is no such film.",
+    "newFilm": "Start a new film",
+    "readFailed": "The film could not be read.",
+    "retry": "Try again",
+    "leftOut": "Left out of the script:"
+  },
+  "status": {
+    "DRAFTING": "Making the storyboard",
+    "STORYBOARD": "Waiting for you",
+    "partShot": "Shot {{done, number}} of {{total, number}} scenes",
+    "SHOOTING": "Shooting",
+    "FINISHING": "Putting together",
+    "DONE": "Done",
+    "FAILED": "Not finished"
+  },
+  "action": {
+    "storyboard": "Continue the storyboard",
+    "shoot": "Shoot {{seconds, number}} seconds",
+    "resume": "Continue",
+    "resumeShoot": "Continue shooting",
+    "resumeFinish": "Put the film together again",
+    "rewrite": "Write the script again",
+    "download": "Download the film",
+    "noPrice": "You cannot press this yet: the price is not known right now.",
+    "sending": "Sending your request.",
+    "priceChanged": "The price changed. Look at the new price and press again.",
+    "priceChangedUnknown": "The price changed. Press again once the new price shows.",
+    "unknown": "It is not known whether your request arrived. The page updates itself.",
+    "failed": "The request did not go through. You can press again.",
+    "addCredits": "Add credits",
+    "points": "{{price}} credits"
+  },
+  "drafting": {
+    "title": "Making the storyboard",
+    "lede": "The page opens the board when it is ready. You can close the page.",
+    "script": "Writing the script",
+    "characters": "Drawing the characters",
+    "places": "Drawing the places",
+    "pictures": "Drawing the scenes",
+    "lines": "Reading the lines",
+    "done": "Done",
+    "waiting": "Waiting",
+    "running": "In progress",
+    "count": "{{done, number}}/{{total, number}}",
+    "notShot": "Nothing is shot yet. You see the storyboard first."
+  },
+  "cost": {
+    "toFilm": "From storyboard to film",
+    "rest": "What is left",
+    "restBoard": "The rest of the storyboard",
+    "shootApart": "Shooting is priced separately.",
+    "shootApartPrice": "Shooting is priced separately: {{price}} credits.",
+    "clips": "Clips: {{count, number}}, {{seconds, number}} seconds in all",
+    "finishing": "Finishing: voices, joining, sound level and captions",
+    "music": "Background music: {{mood}}",
+    "noMusic": "This film will have no background music.",
+    "boardCheck": "Look at the price before going on with the storyboard.",
+    "boardUnknown": "The price of the rest of the storyboard is not known right now.",
+    "total": "Total, at most",
+    "have": "You have",
+    "after": "Left afterwards, at least",
+    "short": "You are short",
+    "points": "{{price}} credits",
+    "shot": "Shot {{done, number}} of {{total, number}} scenes. The price covers the rest and putting the film together.",
+    "stopped": "Stopped with scenes left to shoot: {{count, number}}. The scenes already shot are kept, and you can continue at any time.",
+    "kept": "Everything already made is kept.",
+    "boardOver": "The storyboard costs more than you agreed to. Check the price of what is left and continue."
+  },
+  "progress": {
+    "label": "Shoot progress",
+    "shot": "Shot {{done, number}} of {{total, number}} scenes",
+    "running": "Scenes being shot: {{count, number}}",
+    "failed": "Scenes that failed: {{count, number}}",
+    "close": "You can close the page, the shoot goes on.",
+    "finishing": "Putting the film together",
+    "waiting": "The film is waiting for its turn. It goes on by itself when its turn comes, and you can close the page."
+  },
+  "player": {
+    "label": "Film player",
+    "play": "Play",
+    "pause": "Pause",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "position": "Position",
+    "time": "{{current}} of {{total}}",
+    "whole": "Watch the whole film",
+    "board": "Storyboard, scene {{n}}",
+    "film": "Whole film",
+    "clip": "Clip of scene {{n}}",
+    "noPicture": "No picture yet"
+  },
+  "strip": {
+    "label": "Scenes",
+    "scene": "Scene {{n}}",
+    "drawing": "Drawing",
+    "drawFailed": "Not drawn",
+    "behind": "Earlier version",
+    "lineFailed": "Not read",
+    "shooting": "Shooting",
+    "shot": "Shot",
+    "shootFailed": "Not shot",
+    "waiting": "Waiting to be shot",
+    "queued": "Waiting for a machine",
+    "heard": "Last signal: {{time}}"
+  },
+  "mood": {
+    "cheerful": "cheerful",
+    "warm": "warm",
+    "calm": "calm",
+    "suspense": "suspenseful",
+    "sad": "sad",
+    "adventure": "adventurous",
+    "own": "your own music"
+  },
+  "times": {
+    "morning": "morning",
+    "noon": "noon",
+    "afternoon": "afternoon",
+    "sunset": "sunset",
+    "night": "night"
+  },
+  "tabs": {
+    "label": "Film details",
+    "scene": "Scene",
+    "script": "Script",
+    "cast": "Cast and places"
+  },
+  "panel": {
+    "lines": "Lines",
+    "noLines": "This scene has no lines.",
+    "narrator": "Narrator",
+    "voice": "voice {{voice}}",
+    "listen": "Listen",
+    "stop": "Stop",
+    "listenTo": "Listen to the line of {{who}}, scene {{n}}",
+    "stopOf": "Stop the line of {{who}}, scene {{n}}",
+    "noSound": "No sound yet",
+    "open": "Open scene",
+    "openScene": "Open scene {{n}}",
+    "characters": "Characters",
+    "places": "Places",
+    "inScenes": "Scenes {{list}}",
+    "reshoot": "Shoot scene {{n}} again",
+    "reshooting": "Shooting scene {{n}} again",
+    "joins": "Once no clip is missing the film is put together by itself, within the total you agreed to.",
+    "silentSince": "The signal was lost, stopped at {{time}}.",
+    "faster": "The lines are a little long and will be read a little faster.",
+    "cutWords": "The lines are longer than the scene: take out some words.",
+    "behind": "A character or the place was redrawn after this picture. This picture can still be used."
+  },
+  "look": {
+    "open": "Change {{who}}",
+    "label": "Look of {{who}}",
+    "exampleCharacter": "For example: wearing a blue raincoat",
+    "examplePlace": "For example: more reeds",
+    "change": "Change it in scenes: {{count, number}}",
+    "changing": "Changing the look",
+    "changeHelp": "“Change it in scenes” draws the sample picture first, then replaces the pictures of these scenes with new ones.",
+    "keeps": "“Redraw only the sample picture” keeps the scene pictures; the ones already drawn are marked as drawn from the earlier version.",
+    "only": "Redraw only the sample picture",
+    "redrawing": "Redrawing the sample picture",
+    "drawing": "This sample picture is being drawn again.",
+    "drawingNew": "This sample picture is being drawn.",
+    "empty": "Write the new look to change it in the scenes.",
+    "same": "Write something other than the look in use to change it in the scenes.",
+    "notReady": "You cannot press this yet: not everything is ready."
+  },
+  "all": {
+    "title": "Change all scenes",
+    "label": "A change for all scenes",
+    "example": "For example: warmer colours",
+    "help": "The pictures of the changed scenes are replaced with new ones.",
+    "change": "Redraw scene pictures: {{count, number}}",
+    "changeNone": "Redraw the scene pictures",
+    "changing": "Changing all scenes",
+    "empty": "Write the change for all scenes.",
+    "same": "Every drawn scene picture already has this change."
+  },
+  "redo": {
+    "picture": "Change the picture",
+    "noteLabel": "How should the picture of scene {{n}} be different",
+    "notePlaceholder": "How should the picture be different? For example: a brighter sky",
+    "used": "{{used, number}}/{{max, number}} characters",
+    "noteEmpty": "Leave it empty to draw from the first description.",
+    "replaces": "The new picture replaces the present one.",
+    "redraw": "Draw the picture again",
+    "redrawing": "Drawing the picture again",
+    "drawing": "This picture is being drawn again.",
+    "drawingNew": "This picture is being drawn.",
+    "ofScene": "scene {{n}}",
+    "edit": "Edit the words",
+    "again": "Read again",
+    "readingAgain": "Reading again",
+    "reading": "This line is being read again.",
+    "readingNew": "This line is being read.",
+    "ofLine": "line of {{who}}, scene {{n}}",
+    "words": "New words for {{who}}",
+    "save": "Save and read again",
+    "cancel": "Cancel",
+    "voice": "Voice of {{who}}",
+    "female": "{{name}}, female voice",
+    "male": "{{name}}, male voice",
+    "changeVoice": "Change the voice of lines: {{count, number}}",
+    "changingVoice": "Changing the voice",
+    "chooseVoice": "Choose another voice.",
+    "ofWho": "of {{who}}",
+    "kept": "The redo failed, the earlier one is still used.",
+    "priceChanged": "The price rose above what you agreed to, so it was not made again.",
+    "pictureUnfit": "The new picture cannot be used for the shoot.",
+    "wait": "Wait until everything being made is finished before shooting.",
+    "waitShot": "Wait until the change is made before pressing this.",
+    "usedAtShoot": "A new picture is only used when this scene is shot.",
+    "done": {
+      "sheet": "The sample picture of {{who}} was drawn again.",
+      "look": "The look of {{who}} was changed in the scenes.",
+      "all": "The scene pictures were changed.",
+      "picture": "The picture of scene {{n}} was drawn again.",
+      "line": "The line of {{who}}, scene {{n}}, was read again.",
+      "voice": "The voice of {{who}} was changed."
+    },
+    "notDone": {
+      "sheet": "The sample picture of {{who}} could not be drawn again.",
+      "look": "The look of {{who}} could not be changed everywhere.",
+      "all": "Not all scene pictures could be changed.",
+      "picture": "The picture of scene {{n}} could not be drawn again.",
+      "line": "The line of {{who}}, scene {{n}}, could not be read again.",
+      "voice": "The voice of {{who}} could not be changed."
+    }
+  },
+  "failure": {
+    "script_rejected": "No script good enough could be written. Try again or tell another story.",
+    "story_refused": "The script writer refused this story.",
+    "writer_busy": "The script writer is busy. Try again later.",
+    "writer_unavailable": "The script writer cannot be used right now.",
+    "pictures_gone": "The reference pictures of this film are gone. Make a new film and pick them again.",
+    "insufficient_credits": "There are not enough credits to go on.",
+    "image_refused": "The AI service refused this content.",
+    "picture_unfit": "A scene picture cannot be used for the shoot. Continue to draw it again.",
+    "price_changed": "The price rose above what you agreed to, so the film stopped. Check the new price and continue.",
+    "film_deleted": "The film stopped when it was moved to Trash. You can continue it.",
+    "code": "{{sentence}} Error code: {{code}}."
+  }
+}

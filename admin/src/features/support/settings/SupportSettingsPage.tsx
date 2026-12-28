@@ -64,7 +64,6 @@ export function SupportSettingsPage() {
     <main>
       <div className="cortex-admin-page-heading">
         <div>
-          <p className="cortex-admin-eyebrow">{t('support.settings.eyebrow')}</p>
           <h1>{t('support.settings.title')}</h1>
           <p className="cortex-admin-page-description">{t('support.settings.description')}</p>
         </div>

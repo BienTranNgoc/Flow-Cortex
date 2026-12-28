@@ -1,6 +1,5 @@
 {
   "title": "Vai trò & quyền",
-  "eyebrow": "Hệ thống",
   "description": "Tạo vai trò cho nhân sự và chọn thao tác mà mỗi vai trò được dùng trong trang quản trị.",
   "runtime": {
     "label": "Thay đổi vai trò và phân quyền",
@@ -165,7 +164,9 @@
         "help_article": "Bài hướng dẫn",
         "document": "Tài liệu",
         "media": "Thư viện media",
-        "trend_template": "Mẫu trend"
+        "trend_template": "Mẫu trend",
+        "film_sample": "Phim mẫu",
+        "film_confirmation": "Xác nhận người thật trong phim"
       },
       "platform": {
         "setting": "Cài đặt",
@@ -246,6 +247,12 @@
         "trend_template": {
           "view": "Xem mẫu trend",
           "manage": "Quản lý mẫu trend"
+        },
+        "film_sample": {
+          "manage": "Đánh dấu phim mẫu"
+        },
+        "film_confirmation": {
+          "view": "Xem xác nhận được phép dùng hình ảnh người thật"
         }
       },
       "platform": {

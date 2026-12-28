@@ -545,12 +545,16 @@
     "body": "Body",
     "bodyFromInput": "Body from input",
     "child": "Child",
+    "clipSeconds": "Length of each clip (seconds)",
+    "fit": "How a clip fills the frame",
     "concurrency": "Concurrency",
     "config": "Config",
     "connector": "Connector",
     "durationPolicy": "Duration policy",
     "extractAudio": "Extract audio",
     "fileName": "File name",
+    "filmMix": "Level the voice also when it is the only sound",
+    "preview": "Also make a preview image",
     "forbidden": "Forbidden words",
     "key": "Template key",
     "maxLength": "Longest length (characters)",
@@ -654,6 +658,10 @@
     }
   },
   "paramChoices": {
+    "concat_video": {
+      "pad": "Whole picture with black bars",
+      "cover": "Fill the frame and cut the overflow"
+    },
     "table": {
       "compute": {
         "eq": "equals",

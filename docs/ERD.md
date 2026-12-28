@@ -1003,15 +1003,30 @@ erDiagram
   }
 ```
 
-- Kỳ đang chạy là dòng đã bắt đầu, chưa hết hạn và `ended_early_at` còn trống.
+- Kỳ đang chạy là dòng đã bắt đầu, chưa hết hạn và `ended_early_at` còn trống. Kỳ tiếp theo là một dòng bắt đầu
+  đúng lúc kỳ đang chạy kết thúc (`started_at` ở tương lai); mỗi thành viên có nhiều nhất một kỳ đang chạy và một kỳ
+  chờ. Kỳ được mua sẵn khi `started_at > created_at`. Tua thời gian để thử dời `started_at` và `ends_at` sớm lại.
 - Chỉ mục một phần `idx_member_plan_period_uncredited (started_at, id) WHERE credited_at IS NULL` phục vụ tác vụ cấp bù credit.
 - `credit_wallet.plan_balance` (mặc định 0, `0 <= plan_balance <= balance`) là phần số dư đến từ gói.
 - `credit_ledger.plan_amount` và `credit_reservation.plan_amount` (mặc định 0) ghi bao nhiêu của khoản phí hoặc tạm giữ lấy từ phần đó.
 - `credit_ledger.kind` thêm `plan` (dương) và `expiry` (âm), cả hai cần `source_id`; chỉ mục duy nhất
-  `uq_credit_ledger_plan (source_id, kind)`.
+  `uq_credit_ledger_plan (source_id, kind)` (thu hẹp ở [hết kỳ gói](#hết-kỳ-gói-v20261224130)).
 - `payment_review.reason` thêm `plan_not_applicable`.
 
 Phần đầu tệp migration ghi cách hoàn tác (chỉ khi chưa có khoản mua gói nào).
+
+## Hết kỳ gói (`V2026.12.24.150`)
+
+Không có bảng hay cột mới.
+
+- `uq_credit_ledger_plan (source_id, kind)` chỉ còn áp dụng cho bút toán `plan` và `expiry` có
+  `source_kind = 'payment'`.
+- Credit gói bị xóa khi hết kỳ là bút toán `expiry` với `source_kind = 'plan_period'` và `source_id` là
+  `member_plan_period.id` của kỳ kết thúc gần nhất. Một kỳ có thể có nhiều dòng: credit của lượt chạy lỗi quay về ví
+  thì bị xóa lần nữa.
+- Chỉ mục một phần `idx_credit_wallet_plan (user_id) WHERE plan_balance > 0` để tác vụ mỗi phút tìm ví còn credit gói.
+
+Phần đầu tệp migration ghi cách hoàn tác (gộp trước các dòng xóa của một kỳ có hơn một dòng).
 
 ## Teammate core (`V2026.12.12.200`)
 
@@ -1445,6 +1460,104 @@ erDiagram
 ```
 
 Mọi khóa ngoại tới `app_user` là `ON DELETE CASCADE`, trừ `community_report.closed_by`. Mỗi dòng `community_report` có đúng một trong `post_id` và `reply_id`. View `community_member` là nơi duy nhất quyết định ai có trang hồ sơ (trang bật, có tên người dùng, tài khoản hoạt động, đã xác nhận email, không chờ xóa) kèm ba lựa chọn riêng tư từ `account_preference`. `V2026.12.23.501` thêm `notification.group_size` (`int`, mặc định 1) và `notification_preference.new_follower` (`boolean`, mặc định true). `V2026.12.23.502` thêm hàm `app_user_public_name(name, username, email)`, quy tắc duy nhất cho tên mà người khác đọc được (tên lấy từ email được thay bằng tên người dùng, `NULL` khi chưa có); tạo lại `community_member` theo hàm này, và thêm view `community_account` (mọi thành viên từng có trang, chỉ dùng để bỏ theo dõi và để tác giả thấy bài của chính mình). `community_post.workflow_id` không có khóa ngoại để quy trình đã xóa vẫn hiện là không còn khả dụng. `V2026.12.23.504` thêm `notification_preference.post_reply` và `post_like` (`boolean`, mặc định true).
+
+## Xưởng phim (`V2026.12.24.191`)
+
+```mermaid
+erDiagram
+  film ||--o{ film_character : "nhân vật"
+  film ||--o{ film_place : "bối cảnh"
+  film ||--o{ film_scene : "cảnh"
+  film_place ||--o{ film_scene : "nơi diễn ra"
+  film_scene ||--o{ film_line : "lời thoại"
+  film_character |o--o{ film_line : "người nói"
+  film ||--o{ film_take : "lần làm"
+  film ||--o{ film_reference : "ảnh tham khảo"
+  film_reference |o--o{ film_character : "vẽ theo"
+  film_reference |o--o{ film_place : "vẽ theo"
+  film_reference {
+    uuid id PK "cũng là tên bản sao trong kho"
+    uuid film_id FK "UNIQUE cùng number"
+    smallint number "từ 1, như người viết kịch bản thấy"
+    text name "chỉ nhân vật đã lưu"
+    text description "chỉ nhân vật đã lưu"
+  }
+  film_people_confirmation {
+    uuid film_id PK "không có khóa ngoại"
+    uuid owner_id
+    timestamptz confirmed_at
+    varchar language "vi, en"
+    text text "đúng câu đã hiện"
+    jsonb picture_ids "các ảnh có người thật"
+  }
+  film {
+    uuid id PK
+    uuid owner_id "UNIQUE cùng request_key"
+    varchar request_key
+    varchar title
+    jsonb given_input
+    jsonb input
+    jsonb models
+    varchar script_state "writing, written, failed"
+    bigint ceiling_credits
+    bigint shoot_agreed_credits
+    boolean moving "false: chờ chủ phim bấm"
+    smallint script_attempts "tối đa 3"
+    timestamptz swept_at
+    timestamptz turn_since "chờ chỗ trong giới hạn chung từ lúc này"
+    timestamptz turn_asked_at "lần hỏi chỗ gần nhất"
+    varchar turn_lane "đang chờ loại việc nào: pictures, clips"
+    varchar music_track "bản nhạc của bộ nhạc đã gán, rỗng: không có"
+    uuid own_music "bản sao nhạc của thành viên, cũng là tên file trong kho"
+    boolean own_music_gone "bản sao đó không còn lấy được"
+    timestamptz deleted_at "đang ở Thùng rác từ lúc này"
+    boolean title_given "chủ phim đã tự đặt tên"
+    timestamptz sample_at "được đánh dấu làm phim mẫu"
+    uuid sample_by "quản trị viên đánh dấu"
+    varchar sample_name "tên phim lúc đánh dấu"
+  }
+  film_take {
+    uuid id PK
+    uuid film_id FK
+    varchar item_kind
+    uuid item_id
+    int try_number
+    varchar status
+    uuid run_id
+    boolean again "đã bấm làm thêm một lần sau lần này"
+    jsonb made_with "lần này làm với lời, giọng hoặc ghi chú nào"
+    jsonb asked "lần sau phải làm với gì, khi người dùng đổi"
+  }
+```
+
+`V2026.12.28.100` thêm `turn_since`, `turn_asked_at` và `again`. `V2026.12.28.200` thêm `made_with` và `asked`, và điền `made_with` cho các lần đọc lời thoại đã có. Dòng của lời thoại, nhân vật và cảnh không bị sửa khi làm lại: chúng giữ mô tả đầu tiên, còn giá trị đang dùng nằm trên lần làm. `made_with` của một hình còn giữ thay đổi đã xin cho mọi cảnh (`all`) và id các lần làm của nhân vật, bối cảnh mà hình được vẽ từ đó (`sources`). `V2026.12.28.300` thêm `turn_lane`: phim đã quay một phần có thể chờ vẽ lại hình, nên hàng chờ được ghi cùng lúc bắt đầu chờ thay vì suy từ việc phim đã quay hay chưa.
+
+Phần hoàn thiện theo `film.recipe_version`: 2 có bốn loại `item_kind` là `track`, `join`, `mix`, `cut`; 1 (phim bắt đầu trước đó) chỉ có `track` và `cut`. `made_with.sources` của `track`, `join` và `mix` giữ id các lần làm mà chúng được làm từ đó. `turn_lane` còn có giá trị `finish` cho hàng chờ nối, trộn và ghi phụ đề. Không thêm migration.
+
+`V2026.12.28.400` thêm `film.music_track`: mã bản nhạc trong `film/music-tracks.json`, ghi một lần khi lưu kịch bản và chỉ bị xóa khi bản đó không còn lấy được.
+
+`V2026.12.28.600` thêm `deleted_at`, `title_given`, `sample_at`, `sample_by` và `sample_name`, cùng quyền `content.film_sample.manage`.
+
+`V2026.12.28.700` thêm `film_reference`, cột `reference_id` của `film_character` và `film_place` (rỗng: vẽ từ lời), và `film_people_confirmation`. Bảng xác nhận không có khóa ngoại tới `film` để xác nhận còn lại khi phim bị xóa vĩnh viễn. Migration cũng thêm quyền `content.film_confirmation.view`, chưa gán cho vai trò nào.
+
+`V2026.12.28.800` thêm `name` và `description` của `film_reference`: tên và mô tả của nhân vật đã lưu lúc bắt đầu phim, rỗng với ảnh tải lên. Không có liên kết tới nhân vật trong thư viện, vì phim không đổi theo nhân vật đó.
+
+`V2026.12.28.900` thêm `film.own_music` và `own_music_gone`. Phim có `own_music` không bao giờ được gán `music_track`. File mất thì chỉ `own_music_gone` đổi; mã bản sao được giữ để xóa vĩnh viễn phim còn trả bản sao về dạng tự hết hạn.
+
+`owner_id` và `run_id` không có khóa ngoại sang module khác; các bảng con xóa theo `film`. Người kể chuyện không phải nhân vật: dòng thoại của người kể có `speaker_id` rỗng. `film_take` là một lần làm một mục (nhân vật, bối cảnh, ảnh cảnh, lời thoại, clip, bản dựng); mỗi mục có nhiều nhất một lần đang mở và mỗi số thứ tự chỉ một lần.
+
+### Số kịch bản mỗi ngày (`V2026.12.25.100`)
+
+```mermaid
+erDiagram
+  film_script_usage {
+    uuid owner_id PK
+    date day PK "ngày theo giờ Việt Nam"
+    int count
+  }
+```
+
+`film_script_usage` đếm số kịch bản mỗi người đã yêu cầu trong ngày (bắt đầu phim, hoặc viết lại kịch bản hỏng), cho giới hạn `film.script.per_day`. Giới hạn số kịch bản viết cùng lúc đếm thẳng từ `film.script_state = 'writing'`.
 
 ## Các bảng dự kiến
 

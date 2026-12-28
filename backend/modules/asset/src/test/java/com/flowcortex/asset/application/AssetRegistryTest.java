@@ -25,6 +25,7 @@ import com.flowcortex.media.api.MediaStoreUnavailableException;
 import com.flowcortex.media.api.RegistrableMedia;
 import com.flowcortex.media.api.StoredMediaFile;
 import com.flowcortex.space.api.PersonalSpaces;
+import com.flowcortex.workflow.api.FilmWorkflow;
 import com.flowcortex.workflow.api.RunRecord;
 import com.flowcortex.workflow.api.RunRecordStep;
 import com.flowcortex.workflow.api.RunRecords;
@@ -340,6 +341,42 @@ class AssetRegistryTest {
         when(queue.claim(SourceType.RUN_OUTPUTS, RUN)).thenThrow(new DataAccessResourceFailureException("db"));
 
         assertThatCode(() -> registry.claimAndProcess(SourceType.RUN_OUTPUTS, RUN)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void aFilmRunOnTheWayLeavesNothingInTheLibrary() {
+        givenFilmRun(false, List.of(new RunRecordStep(UUID.randomUUID(), 1, "image.gen", (short) 1)));
+
+        registry.process(row(SourceType.RUN_OUTPUTS));
+        registry.process(row(SourceType.RUN_INPUTS));
+
+        verify(assets, never()).insertIfAbsent(any());
+        verify(media, never()).boundInputs(any());
+        verify(queue, times(2)).finish(any(), eq(RegistrationStatus.DONE));
+    }
+
+    @Test
+    void theKeptFilmRunLeavesItsVideoAndNothingElse() {
+        RunRecordStep join = new RunRecordStep(UUID.randomUUID(), 1, "concat_video", (short) 1);
+        RunRecordStep captions = new RunRecordStep(UUID.randomUUID(), 2, "caption_burn", (short) 1);
+        givenFilmRun(true, List.of(join, captions));
+        when(media.stepOutputs(join.runStepId(), (short) 1))
+                .thenReturn(List.of(output(OWNER, "joined.mp4", "video/mp4")));
+        when(media.stepOutputs(captions.runStepId(), (short) 1)).thenReturn(List.of(
+                output(OWNER, "preview.png", "image/png"), output(OWNER, "video.mp4", "video/mp4")));
+        when(assets.runTitleVersion(RUN)).thenReturn(OptionalInt.of(1));
+        when(assets.insertIfAbsent(any())).thenReturn(true);
+
+        registry.process(row(SourceType.RUN_OUTPUTS));
+
+        ArgumentCaptor<NewSpaceAsset> inserted = ArgumentCaptor.forClass(NewSpaceAsset.class);
+        verify(assets).insertIfAbsent(inserted.capture());
+        assertThat(inserted.getValue().objectKey()).isEqualTo("video.mp4");
+    }
+
+    private void givenFilmRun(boolean kept, List<RunRecordStep> steps) {
+        when(runs.find(RUN)).thenReturn(Optional.of(new RunRecord(RUN, OWNER, FilmWorkflow.ID, "Phim", "completed",
+                "Film title", null, Instant.parse("2026-11-11T10:00:00Z"), steps, kept)));
     }
 
     private void givenRun(String status, List<RunRecordStep> steps) {

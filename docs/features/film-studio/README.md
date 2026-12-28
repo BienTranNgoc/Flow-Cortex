@@ -1,0 +1,123 @@
+# Xưởng Phim
+
+Thành viên viết một câu chuyện, xem bảng phân cảnh, đồng ý giá rồi nhận một phim ngắn có lời thoại, theo phong cách và khung hình đã chọn. Tính năng nằm sau công tắc `filmStudio` (`FLOWCORTEX_FILM_ENABLED`), mặc định tắt.
+
+## Sơ đồ
+
+![Use case Xưởng Phim](diagrams/images/use-case.svg)
+
+[Nguồn PlantUML](diagrams/source/use-case.puml)
+
+![Activity Xưởng Phim](diagrams/images/activity.svg)
+
+[Nguồn PlantUML](diagrams/source/activity.puml)
+
+## UC-FS-01 — Từ câu chuyện tới phim
+
+- **Tác nhân** — Thành viên đã đăng nhập.
+- **Điều kiện trước** — Công tắc bật. Khi tắt, menu không có mục, địa chỉ `/films` và `/films/{id}` chỉ hiện một câu, mọi API phim từ chối và không tạo gì. Việc đang làm dở vẫn chạy tiếp.
+- **Luồng chính** — Ở `/films` thành viên viết câu chuyện (hoặc chọn một trong bốn truyện gợi ý) và bấm nút có giá ước tính. Hệ thống viết kịch bản, vẽ nhân vật, bối cảnh, hình các cảnh và đọc lời thoại. Trang `/films/{id}` hiện bảng phân cảnh kèm giá phần còn lại và số dư. Thành viên bấm quay. Các clip được quay song song, sau đó được hoàn thiện thành một phim có phụ đề để xem và tải.
+- **Phong cách** — Hoạt hình 3D (mặc định), minh hoạ 2D, tranh dân gian và người đóng; hai phong cách sau ghi «Thử nghiệm». Lời mô tả của phong cách đứng đầu mỗi lời dựng ảnh nhân vật, bối cảnh và hình cảnh, và người viết kịch bản được cho biết phong cách. Ô chọn mở ra các hình nhỏ; phím mũi tên chuyển giữa các hình, Enter chọn, Escape đóng. Chưa đo được tranh dân gian và người đóng ra hình thế nào, hay nhà cung cấp ảnh từ chối người thật thường xuyên đến đâu.
+- **Khung hình** — Ngang 16:9 (mặc định) hoặc dọc 9:16. Phim dọc có bối cảnh, hình cảnh, clip, phim ghép và phụ đề theo khung dọc; ảnh mẫu nhân vật luôn là 16:9. Phong cách và khung hình không đổi giá. Trên trang phim, trình phát dọc cao nhất 70% màn hình và dải cảnh hiện ảnh dọc.
+- **Lời của thành viên trong lời dựng** — Câu chuyện, ghi chú và lời yêu cầu đổi hình nằm giữa `<<<` và `>>>`. Khi dựng lời gửi mô hình, mọi dãy ba dấu `<` hoặc `>` trở lên trong các lời đó được thay bằng một dấu cách; lời đã lưu giữ nguyên.
+- **Ảnh tham khảo** — Tối đa 6 ảnh JPEG, PNG hoặc WebP. Trang thu ảnh về cạnh dài 1.536 px và tải lên ngay khi chọn; tên file của thành viên không được gửi đi. Máy chủ kiểm tra từng ảnh (tối đa 25 triệu điểm ảnh) và nhận tối đa 12 MB cộng lại. Người viết kịch bản nhận các ảnh có đánh số và nêu nhân vật hoặc bối cảnh nào vẽ theo ảnh nào; số không có thật bị bỏ và phần đó được vẽ từ lời. Bước duyệt kịch bản không nhận ảnh và không đổi được lựa chọn này. Ảnh chỉ đi vào ảnh mẫu nhân vật và bối cảnh, không vào hình cảnh; làm lại vẫn dùng đúng ảnh đó. Ảnh không đổi giá.
+- **Nhân vật đã lưu** — Thành viên có ít nhất một nhân vật kèm ảnh chân dung trong thư viện thấy nút «Nhân vật đã lưu» cạnh «Ảnh tham khảo» và chọn tối đa 4. Trang chỉ đưa ra 100 nhân vật được sửa gần nhất. Ảnh chân dung đầu tiên còn dùng được là ảnh của nhân vật; giới hạn 12 MB tính chung với ảnh tham khảo, và ảnh chân dung không được thu nhỏ. Chỉ nhận nhân vật trong không gian cá nhân của chính thành viên: của người khác, của không gian chung, đã xóa hay không có ảnh dùng được đều bị từ chối bằng cùng một câu nêu số thứ tự, trước khi có bản sao nào. Người viết kịch bản nhận tên và mô tả như lời của thành viên và phải cho từng nhân vật vào ít nhất một cảnh, vẽ theo ảnh của nhân vật; bước duyệt không được bỏ nhân vật đó. Thiếu một nhân vật thì kịch bản được viết lại một lần, vẫn thiếu thì phim báo lỗi kịch bản. Nhân vật không đổi giá. Sửa hay xóa nhân vật sau đó không làm đổi phim.
+- **Người thật** — Có ảnh hoặc nhân vật đã lưu thì phải trả lời «Có ảnh nào chụp người thật không?». Trả lời «Có» thì chọn các ảnh đó và xác nhận được phép dùng hình ảnh, người trong ảnh đã đủ 18 tuổi. Thiếu câu trả lời hoặc xác nhận thì bị từ chối (422) trước khi có bản sao nào. Thêm ảnh hoặc nhân vật thì phải trả lời lại. **Không ai kiểm tra câu trả lời «Không có» có đúng hay không:** hệ thống chỉ hỏi và lưu lời xác nhận, không nhận diện người trong ảnh. Lời xác nhận được giữ cả khi phim đã xóa vĩnh viễn; hiện chưa có chức năng xóa tài khoản nào xóa nó.
+- **Bản sao của phim** — Phim giữ bản sao riêng của từng ảnh, kể cả ảnh của nhân vật đã lưu, nên thành viên xóa ảnh gốc cũng không ảnh hưởng. Bản sao được ghi trước khi lưu phim ở dạng tự hết hạn sau một ngày, và chỉ được giữ lâu dài khi phim đã lưu, trước khi viết kịch bản. Kho file không trả lời thì hệ thống thử lại; bản sao đã mất thì phim báo lỗi `pictures_gone`.
+- **Nhạc của thành viên** — Nút «Nhạc của bạn» nhận một file MP3, WAV hoặc M4A, tối đa bằng giới hạn âm thanh của mọi lần tải lên; chọn file khác thì thay file cũ. File được tải lên ngay khi chọn, nút bắt đầu chờ tới khi tải xong, bỏ file giữa chừng thì dừng tải. Trang hiện tên file và câu «Bạn cần có quyền dùng bản nhạc này.»; tên file không được gửi đi, lưu hay ghi log. Máy chủ xem loại, cỡ và những byte đầu của file trước khi sao bất cứ thứ gì, rồi xem lại bản sao: không phải âm thanh, đã mất hoặc của người khác thì từ chối (422 `FILM_MUSIC`) và không có phim. Phim giữ bản sao riêng như với ảnh. Nhạc này thắng bộ nhạc của sản phẩm: phim không được gán bản nào, kể cả khi file bị mất sau đó. Nhạc không đổi giá.
+- **Câu chuyện, ảnh và nhân vật được gửi ra ngoài** — Kịch bản và hình do nhà cung cấp mô hình bên ngoài thực hiện. Trang bắt đầu nói rõ điều này.
+- **Giá** — Nút bắt đầu ghi giá dự kiến của bảng phân cảnh và gửi kèm mức cao nhất làm trần. Phim chỉ quay khi thành viên bấm đúng giá đang hiện. Giá đổi thì trang hiện giá mới và chờ bấm lại. Chưa biết giá thì nút quay không bấm được và nói lý do.
+- **Bấm một lần** — Mỗi lần gửi có một khóa. Khi mất phản hồi của lệnh tạo phim, trang tự gửi lại đúng một lần với cùng nội dung và khóa: máy chủ trả về phim đầu tiên nên không tạo và không tính điểm lần hai. Nếu vẫn mất, trang mới báo lỗi. Câu chuyện, phong cách hoặc khung hình đã đổi sau đó không làm mất phim đầu: trang gửi lại lần bấm cũ trước, có phim thì mở phim đó. Ảnh, nhân vật đã lưu, câu trả lời về người thật hoặc nhạc đã đổi thì trang chỉ hỏi phim của khóa cũ, không gửi lại ảnh, nhân vật hay nhạc đã rút. Khóa mới sau khi thành công hoặc khi câu chuyện, phong cách, khung hình, ảnh, nhân vật, câu trả lời về người thật hay nhạc đổi. Trang không tự gửi lại lệnh tốn điểm trên trang phim; khi mất phản hồi của lệnh đó, trang đọc lại phim rồi mới báo lỗi.
+- **Bảng giá** — Trước khi quay, giá làm tiếp bảng phân cảnh được gọi đúng là phần còn lại của bảng phân cảnh, giá quay tính riêng. Giá quay được tách thành phần clip (số cảnh, số giây) và phần hoàn thiện khi máy chủ cho biết cả hai. Chỉ nói «hơn mức đã đồng ý» khi có mức trần và giá vượt mức đó.
+- **Phát bảng phân cảnh** — Mỗi câu phát theo độ dài của nó, bắt đầu sau 0,25 giây và cách nhau 0,2 giây như phim hoàn chỉnh; cảnh kéo dài đủ cho các câu. Chưa biết độ dài thì chia đều. Nghe âm thanh khác thì bảng phân cảnh dừng.
+- **Làm song song** — Mỗi phần được bắt đầu khi nguồn của nó đã xong: mỗi phim cùng lúc tối đa 4 nhân vật, 4 bối cảnh, 8 hình cảnh, 3 lời thoại và 6 clip.
+- **Lỗi** — Một phần lỗi không dừng các phần khác. Phần của bảng phân cảnh được tự làm lại một lần; clip không bao giờ tự quay lại. Phần dựng từ phần lỗi thì chờ. Thiếu điểm, giá tăng hoặc không khởi động được lượt chạy thì không bắt đầu thêm phần mới. Khi phim nghỉ vì lỗi, trang nêu lý do một lần phía trên trình phát, giữ mọi phần đã làm và cho làm tiếp mọi phần lỗi trong một lần bấm, với giá phần còn lại. Cảnh lỗi có màu và biểu tượng lỗi trong dải cảnh; trang mở sẵn cảnh lỗi đầu tiên nếu thành viên chưa chọn cảnh khác.
+- **Hoàn thiện phim** — Bốn bước, mỗi bước một lượt chạy và một lần trừ điểm: đặt lời thoại lên một rãnh tiếng và nối các clip đã cắt đúng độ dài cảnh, bỏ tiếng của clip (hai bước này chạy song song), rồi trộn rãnh tiếng vào phim đã nối, rồi ghi phụ đề. Bước lỗi được hoàn điểm; làm tiếp chỉ trả cho bước lỗi và bước chưa chạy. Giọng đọc được đưa về -16 LUFS (chỉnh trong khoảng -20 đến +12 dB), cả khi không có nhạc. Phụ đề luôn có: chữ của lần đọc đang dùng, thời gian chia theo âm tiết trong từng câu (không nghe lại tiếng), chữ trắng đậm, viền tối, nhỏ, ở đáy với lề lớn, tối đa 7 âm tiết một dòng (phim dọc: 5 âm tiết, cỡ chữ 3,1% chiều cao), không tô từng chữ; không dòng nào chứa lời của hai câu. Phim bắt đầu trước khi có bốn bước giữ hai bước (rãnh tiếng và ghép), giá cũ và không có phụ đề.
+- **Nhạc nền** — Kịch bản nêu một trong sáu tâm trạng (vui tươi, ấm áp, êm dịu, hồi hộp, buồn, phiêu lưu); thiếu hoặc lạ thì tính là êm dịu. Khi lưu kịch bản, phim có bốn bước được gán một lần một bản nhạc của tâm trạng đó trong bộ nhạc của sản phẩm, chọn theo mã phim; làm tiếp hay bộ nhạc thêm bài đều không đổi bản đã gán. Nhạc lặp lại cho đủ phim, nhỏ đi khi có giọng đọc và tắt dần trong 2 giây cuối. Trước khi trộn, máy chủ kiểm tra file còn trong kho: file không còn (hoặc kho từ chối cho đọc) hay bản đã bị bỏ khỏi bộ thì phim bỏ nhạc và làm tiếp; kho tạm thời không liên lạc được thì thử lại. Nhạc của thành viên được lặp, giảm âm lượng, kiểm tra và bỏ theo đúng cách đó; đã bỏ thì không hỏi lại. Nhạc không đọc được độ dài hoặc độ to thì phim chỉ có giọng đọc. Nhạc không tốn điểm và không đổi giá hoàn thiện. Phim bắt đầu trước đó không có nhạc. Trước khi bấm quay, bảng giá nói tâm trạng nhạc, «nhạc của bạn» hoặc «Phim này sẽ không có nhạc nền.». Bộ nhạc hiện còn trống. Mỗi mục trong `film/music-tracks.json` phải ghi mô hình, phiên bản, giấy phép, ngày và mô tả đã dùng để tạo; file nằm ở `content/film-music/` của kho.
+- **Giới hạn độ dài** — Tổng số giây theo kịch bản trên 170 thì lệnh quay bị từ chối (409 `FILM_TOO_LONG`, nêu số giây và giới hạn) trước khi hỏi giá.
+- **Quay lại một cảnh lỗi** — Được ngay cả khi cảnh khác đang quay, với giá của riêng clip đó; tổng giá đã đồng ý không đổi vì lần lỗi đã được hoàn điểm. Khi không còn thiếu clip nào, phim tự ghép trong mức đã đồng ý.
+- **Chờ lượt** — Giới hạn chung của mọi phim hết chỗ thì phim chờ và tự chạy tiếp; phim chờ lâu nhất được trước, mỗi lượt một hình hoặc một clip.
+- **Máy chủ khởi động lại** — Trong 120 giây đầu sau khi một máy chủ khởi động, hệ thống không đóng bước nào vì im lặng, để kết quả đang chờ được đọc trước.
+- **Ảnh chờ của video** — Trước khi phát, phim hoàn chỉnh hiện hình cảnh đầu, clip hiện hình của cảnh đó.
+- **Cập nhật** — Trang đọc lại phim mỗi 4 giây trong khi phim chưa xong hoặc còn phần đang làm, không đọc khi tab bị ẩn, và ngừng khi phim đã xong hoặc đã lỗi. Đọc lại không làm video hay tiếng đang phát bắt đầu lại.
+
+### Sửa bảng phân cảnh
+
+Trước khi bấm quay, chủ phim làm lại được từng hình cảnh hoặc từng lời thoại, sửa lời một câu và đổi giọng một người nói.
+
+- **Làm lại** — Hình cảnh nhận thêm ghi chú tối đa 300 ký tự; không gửi ghi chú thì giữ ghi chú đang dùng, gửi ghi chú trống thì về mô tả đầu tiên. Lời thoại không nhận ghi chú (422). «Đọc lại» với lời không đổi luôn được mời.
+- **Sửa lời** — Lời được làm sạch như lời của kịch bản (bỏ ngoặc vuông, một dòng, tối đa 240 ký tự). Lời trống hoặc chỉ khác hoa thường và khoảng trắng thừa bị từ chối (422).
+- **Đổi giọng** — Mọi câu của người nói đang có giọng khác được đọc lại trong một lần bấm, một giá.
+- **Giá và chống bấm lặp** — Giá của phần được làm lại nằm ở `retryCredits` của hình hoặc tiếng. Mỗi lệnh làm lại và sửa lời gửi số lần làm trang đang thấy (`tries`); số khác thì 409, nên bấm lại sau khi mất phản hồi không tốn thêm điểm. Phần đang làm: `FILM_ITEM_RUNNING`; không được mời: `FILM_ACTION_NOT_OFFERED`; giá đổi: `FILM_PRICE_CHANGED` kèm giá; sau 5 lần ghi trượt vì phim vừa đổi: `FILM_BUSY`.
+- **Kết quả cũ** — Kết quả mới thay kết quả cũ. Làm lại bị lỗi thì kết quả cũ vẫn dùng, lý do nằm ở phần đó (`failureCode` trên phần `DONE`) và phim vẫn quay được. Thiếu điểm, giá tăng hoặc không khởi động được thì các phần đã có kết quả đang chờ làm lại cũng được bỏ, không tốn điểm.
+- **Trong lúc làm lại** — Phim giữ trạng thái `STORYBOARD`, chưa mời quay. Lệnh quay và lệnh sửa chỉ được lưu khi phim còn đúng như lúc đọc, nên không có clip nào mở trên hình đang bị thay.
+- **Sau khi bấm quay** — Khi việc quay đang nghỉ, vẫn vẽ lại được hình của cảnh chưa có clip và làm lại, sửa lời, đổi giọng được câu thoại khi phim chưa có rãnh tiếng. Nhân vật, bối cảnh và diện mạo thì không. Phần sửa được làm trước, tính vào giá bảng phân cảnh; trong lúc đó không clip nào bắt đầu và phim ở trạng thái `STORYBOARD`. Xong thì phim mời đúng những gì đã mời trước đó, tổng giá quay giữ nguyên. Đang quay hoặc đang ghép thì mọi lệnh sửa bị từ chối.
+
+#### Nhân vật, bối cảnh và diện mạo
+
+- **Vẽ lại một nhân vật hoặc bối cảnh** — Cùng lệnh làm lại, ghi chú là diện mạo của đối tượng. Chỉ đối tượng đó được vẽ và tính tiền.
+- **Đổi diện mạo** — Một lần bấm, một giá: đối tượng được vẽ trước, rồi mọi hình cảnh có nó và đã từng được vẽ. Ô trống hoặc giống diện mạo đang dùng bị từ chối (422).
+- **Đổi cho mọi cảnh** — Cùng lệnh, không chọn đối tượng: mọi hình cảnh đã từng được vẽ và chưa mang đúng thay đổi đó. Làm lại riêng một hình sau đó vẫn giữ thay đổi này.
+- **Thứ tự** — Không hình cảnh nào được vẽ khi nhân vật hoặc bối cảnh của nó đang được thay. Lệnh sửa làm trộn cũ và mới bị từ chối (`FILM_ITEM_RUNNING`). Vẽ đối tượng bị lỗi thì các hình đang chờ theo nó được bỏ, không tốn điểm; hình khác vẫn chờ.
+- **Hình vẽ theo bản cũ** — Hình cảnh vẽ từ bản nhân vật hoặc bối cảnh không còn dùng được đánh dấu `behind`. Dấu này không chặn gì, và không còn khi cảnh đã có clip.
+
+### Trang phim
+
+| Trạng thái | Màn hình |
+|---|---|
+| `DRAFTING` | Chỉ tiến độ từng loại phần việc |
+| `STORYBOARD` | Trình phát bảng phân cảnh, dải cảnh, bảng giá, thẻ Cảnh, Kịch bản, Vai và bối cảnh, nút quay hoặc làm tiếp |
+| `SHOOTING` | Số cảnh đã quay, clip đã xong xem được ngay |
+| `FINISHING` | Đang ghép phim |
+| `DONE` | Trình phát cả phim, chọn cảnh để xem clip, nút tải |
+| `FAILED` | Lý do và nút làm tiếp |
+
+- **Cảnh lỗi trong thẻ Cảnh** — Lý do đứng tại cảnh, kể cả khi hai cảnh lỗi giống nhau; chỉ ẩn khi phim nghỉ vì đúng một phần lỗi đã được nêu phía trên trình phát. Cảnh được mời quay lại có nút riêng ghi giá của clip, kèm câu nói rằng đủ cảnh thì phim tự ghép trong mức đã đồng ý. Sau khi bấm, cảnh vẫn được chọn và nút giữ tiêu điểm trong lúc clip được làm.
+- **Dấu hiệu sống** — Clip đang quay hiện thời điểm có tín hiệu lần cuối trong dải cảnh; chưa có tín hiệu thì hiện đang chờ máy. Cảnh bị đóng vì im lặng nói im từ lúc nào.
+- **Đang chờ lượt** — Khi phim chờ tới lượt, phần giá và thẻ đang làm bảng phân cảnh nói phim tự chạy tiếp và có thể đóng trang.
+- **Sửa hình và lời thoại** — Thẻ Cảnh có ô ghi chú (300 ký tự, có đếm) và nút vẽ lại hình kèm giá, nói trước rằng hình mới thay hình đang có. Mỗi câu thoại (thẻ Cảnh và Kịch bản) có «Sửa lời» (ô 240 ký tự, lưu và đọc lại, huỷ) và «Đọc lại» kèm giá. Nút và ô đọc được tên cảnh hoặc câu. Ô giữ nguyên chữ cho tới khi máy chủ nhận, kể cả khi bị từ chối. Mở ô thì tiêu điểm vào ô; lưu hoặc huỷ thì về nút đã mở; nút làm lại giữ tiêu điểm trong lúc làm.
+- **Đổi giọng** — Thẻ Vai và bối cảnh cho chọn giọng của từng nhân vật và người dẫn chuyện (tên và giới tính), chỉ khi danh sách còn giọng khác. Giá là tổng giá các câu đang có giọng khác giọng được chọn.
+- **Trong lúc làm lại** — Bảng phân cảnh không đóng. Nút quay ở lại, không bấm được và nói lý do; giá phim vẫn hiện. Làm lại xong được thông báo một lần. Làm lại bị lỗi thì phần đó nói bản cũ vẫn dùng và lý do.
+- **Lời dài hơn cảnh** — Trước khi quay, thẻ Cảnh nói lời sẽ được đọc nhanh hơn, hoặc cần bớt chữ.
+- **Diện mạo** — Trước khi quay, thẻ Vai và bối cảnh có ô diện mạo cho từng nhân vật và bối cảnh (300 ký tự, có đếm, điền sẵn diện mạo đang dùng). «Đổi ở N cảnh» ghi giá của ảnh mẫu cộng mọi hình cảnh đã vẽ có nó và nói trước rằng các hình đó được thay. «Chỉ vẽ lại ảnh mẫu» giữ hình cảnh và nói rằng chúng được đánh dấu theo bản cũ.
+- **Đổi mọi cảnh** — Một ô và một nút, giá và số hình tính trên các hình đã vẽ chưa mang đúng thay đổi đó (không kể hoa thường và khoảng trắng ở hai đầu). Ô điền sẵn khi mọi hình đang mang cùng một thay đổi.
+- **Chưa bấm được** — Giá chỉ hiện khi mọi phần cộng vào đều có giá; chưa đủ, ô trống hoặc không đổi gì thì nút chờ và nói lý do.
+- **Hình theo bản cũ** — Dải cảnh và thẻ Cảnh đánh dấu hình vẽ trước khi nhân vật hoặc bối cảnh được vẽ lại. Dấu không chặn gì.
+- **Sửa phim đã quay một phần** — Khi máy chủ mời, vẫn vẽ lại, sửa lời, đọc lại và đổi giọng được; trang nói hình mới chỉ được dùng khi cảnh được quay. Trong lúc làm, trang ở lại, nút quay tiếp và quay lại cảnh đứng chờ, có nói lý do.
+
+### Máy chủ
+
+- `POST /api/v1/films`, `GET /api/v1/films/estimate`, `GET /api/v1/films/{id}`, `POST /api/v1/films/{id}/storyboard`, `/shoot`, `/resume`, `/scenes/reshoot`, `/items/{itemId}/redo`, `/looks`; `PUT /api/v1/films/{id}/lines/{lineId}`, `/speakers/{who}/voice`; `GET /api/v1/films`, `PATCH` và `DELETE /api/v1/films/{id}`, `GET /api/v1/films/samples` và `/samples/{id}`. Hợp đồng: [OpenAPI](../../openapi.yaml). Dữ liệu: [ERD](../../ERD.md).
+- Phim của người khác được trả lời như phim không tồn tại.
+- `GET /api/v1/admin/films/{id}/people-confirmation` cho quản trị viên có quyền `content.film_confirmation.view` đọc ai đã xác nhận, lúc nào, đúng câu chữ và ngôn ngữ đã hiện, và mã các ảnh. Mỗi lần đọc được ghi vào nhật ký kiểm toán. Quyền này chưa gán sẵn cho vai trò nào. Xác nhận được giữ cả khi phim đã xóa vĩnh viễn; trang phim không hiện nó.
+- Địa chỉ file của phim (hình, tiếng, clip, phim hoàn chỉnh) là liên kết ký sẵn giữ nguyên trong một ngày theo giờ Việt Nam, trên mọi máy chủ, và sống 25 giờ tính từ đầu ngày: đọc lại phim trong ngày không làm trình phát tải lại. Đổi lại, ai có được liên kết thì mở được đúng file đó tối đa 25 giờ. Kho file không dùng khóa cố định (quyền theo vai trò) thì trả liên kết ngắn hạn như thường, 15 phút. Các file khác của hệ thống vẫn dùng liên kết 15 phút.
+- Giới hạn viết kịch bản cho mỗi thành viên: 2 kịch bản cùng lúc và 20 kịch bản mỗi ngày. Quản trị viên đổi trong cài đặt `film.script.at_once` và `film.script.per_day`.
+- Giới hạn chung số clip quay cùng lúc cho mọi phim: `FLOWCORTEX_FILM_CLIPS_AT_ONCE`, mặc định 3; số hình (nhân vật, bối cảnh, hình cảnh) vẽ cùng lúc: `FLOWCORTEX_FILM_PICTURES_AT_ONCE`, mặc định 4; số bước nối, trộn và ghi phụ đề cùng lúc: `FLOWCORTEX_FILM_FINISHING_AT_ONCE`, mặc định 2. Phim vượt giới hạn thì chờ rồi tự chạy tiếp theo lượt.
+- Phần việc chạy qua quy trình hệ thống: lượt chạy của phim không hiện trong lịch sử, khay và số liệu sử dụng. Chỉ video hoàn chỉnh vào Kho.
+
+## Danh sách, tên, Thùng rác và phim mẫu
+
+### Danh sách và tên
+
+- Trang bắt đầu hiện 8 phim mới nhất của thành viên (route nhận `limit` 1 đến 24, mặc định 12), mỗi thẻ có hình, tên và trạng thái. Danh sách ẩn khi trống hoặc không đọc được. Phim trong Thùng rác không được liệt kê.
+- Phim lấy tên theo kịch bản. Trùng tên với phim khác của cùng chủ thì thêm « (2)» tới « (9)», cắt bớt để vẫn trong 120 ký tự; hết đuôi thì giữ tên gốc.
+- Chủ phim đổi tên trong trang phim (một dòng, 1 đến 120 ký tự). Kịch bản viết lại và lần làm lại không đổi tên đó. Video đã vào Kho giữ tên cũ.
+
+### Chuyển vào Thùng rác
+
+- Chuyển phim vào Thùng rác lấy lại giá đã đồng ý, bỏ các lần làm lại chưa bắt đầu và kết thúc kịch bản đang viết. Phần đang chạy vẫn xong và được tính hoặc hoàn điểm như thường, kết quả được giữ. Trong lúc ở Thùng rác, mọi route của phim trả 404.
+- Khi Thùng rác của sản phẩm đang tắt, trang phim không có lệnh chuyển vào Thùng rác, vì thành viên sẽ không lấy lại được phim.
+- Khôi phục chỉ bỏ dấu xóa: không gì tự chạy. Phim mời làm tiếp với giá phải đồng ý lại.
+- Xóa vĩnh viễn bị chặn khi còn lần làm chưa chốt. Phim, kịch bản và các lần làm bị xóa; sổ điểm, lịch sử lượt chạy, video trong Kho và các file đã tạo trong kho file được giữ.
+
+### Phim mẫu
+
+- Quản trị viên có quyền `content.film_sample.manage` đánh dấu hoặc bỏ dấu một phim đã xong bằng `PUT` và `DELETE /api/v1/admin/films/{id}/sample`; cả hai được ghi nhật ký. Phim làm từ ảnh, nhân vật đã lưu hoặc nhạc của thành viên không làm phim mẫu được, vì mọi thành viên đều xem và nghe phim mẫu. Phim mẫu mang tên của phim lúc đánh dấu, chủ đổi tên sau đó không đổi tên mẫu.
+- Trang bắt đầu hiện tối đa 4 phim mẫu (đọc 12 phim được đánh dấu lâu nhất, lọc phim đã xong và không ở Thùng rác; máy chủ giữ danh sách 2 phút).
+- Mọi thành viên đăng nhập xem được: câu chuyện, vai, bối cảnh, các cảnh, phim và cách phim được làm. Không có giá, ghi chú, địa chỉ tải hay chủ phim; nút duy nhất là dùng cốt truyện (điền sẵn câu chuyện, phong cách và khung hình vào form). Liên kết xem sống tối đa 25 giờ.
+
+## Chưa có
+
+Bài nhạc trong bộ nhạc, hiệu ứng và trợ lý. Đây là các phần dự kiến. Chưa có màn hình quản trị để đánh dấu phim mẫu.
+
+[Ca kiểm thử](testing.md)

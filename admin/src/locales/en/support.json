@@ -15,7 +15,6 @@
     "archived": "Archived"
   },
   "articles": {
-    "eyebrow": "Support",
     "title": "Guide articles",
     "description": "Articles members read in the Help Center and the assistant uses to answer.",
     "noun_one": "article",
@@ -74,7 +73,6 @@
     "createForbidden": "You do not have permission to create guide articles."
   },
   "groups": {
-    "eyebrow": "Support",
     "title": "Topics",
     "description": "Members see the topics in this order in the Guides tab.",
     "listLabel": "Topic list",
@@ -100,7 +98,6 @@
     "readOnly": "You can view topics but not change them."
   },
   "settings": {
-    "eyebrow": "Support",
     "title": "Assistant settings",
     "description": "Turning the assistant off takes effect from the next question; guide articles and requests keep working.",
     "toggle": "AI assistant",
@@ -234,7 +231,6 @@
     "closedRequest": "Request #{{number}} is closed",
     "reload": "Reload",
     "notFound": "This request was not found.",
-    "eyebrow": "Support",
     "description": "Requests members sent, most recent activity first.",
     "backToInbox": "Back to requests",
     "number": "#{{number}}",

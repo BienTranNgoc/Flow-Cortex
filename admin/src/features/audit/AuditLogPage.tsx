@@ -273,7 +273,6 @@ export function AuditLogPage() {
   return (
     <div className={`audit-page${selected ? ' audit-page--detail' : ''}`}>
       <PageHeading
-        eyebrow={t('audit.eyebrow')}
         title={t('audit.title')}
         description={t('audit.description')}
         actions={

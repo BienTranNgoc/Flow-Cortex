@@ -25,6 +25,7 @@ const ALL_OFF = {
   slackDelivery: false,
   simulatedTopups: false,
   cvStudio: false,
+  filmStudio: false,
 };
 
 function setup() {

@@ -17,7 +17,10 @@ export interface PaidOutcome {
   readonly balance?: string;
 }
 
-/** What a paid order gave; `credit` is undefined until the credits are in the wallet. */
+/**
+ * What a paid order gave; `credit` is undefined until the credits are in the wallet. A plan booked for the next
+ * period adds none now, so of `credit` only the balance is read for it.
+ */
 export function paidOutcome(
   order: TopupOrderResponse,
   credit: CreditArrival | undefined,
@@ -26,6 +29,24 @@ export function paidOutcome(
 ): PaidOutcome {
   const plan: OrderPlan | null = order.plan ?? null;
   if (plan?.outcome === 'held') return { done: true, lines: [t('billing.plans.paid.held')] };
+  if (plan?.outcome === 'scheduled' && plan.startsAt) {
+    const booked = t('billing.plans.notice.scheduledBody', {
+      name: localized(locale, plan.name, plan.nameEn),
+      date: formatPlanDay(plan.startsAt, locale),
+    });
+    return {
+      done: true,
+      lines: [
+        `${t('billing.plans.notice.scheduledTitle')}. ${booked}`,
+        t('billing.plans.paid.later', { credits: formatNumber(order.credits, locale) }),
+      ],
+      ...(credit?.balance !== undefined && {
+        balance: t('billing.plans.paid.balanceNow', {
+          balance: formatNumber(credit.balance, locale),
+        }),
+      }),
+    };
+  }
   if (!credit || plan?.outcome === 'waiting') {
     const waiting = plan ? 'billing.plans.paid.processing' : 'billing.topup.paid.adding';
     return { done: false, lines: [t(waiting)] };

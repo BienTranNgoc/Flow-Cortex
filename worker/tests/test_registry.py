@@ -218,7 +218,8 @@ def test_every_capability_a_compose_service_names_has_a_handler_row() -> None:
 
 
 @pytest.mark.parametrize(
-    "capability", [c for c in ASSEMBLY if c not in ("compose_dub", "concat_video")]
+    "capability",
+    [c for c in ASSEMBLY if c not in ("compose_dub", "concat_video", "timeline_audio")],
 )
 def test_a_job_naming_a_handler_whose_enum_value_is_missing_is_rejected_by_the_job_model(
     capability: str,

@@ -1,0 +1,139 @@
+package com.flowcortex.film.application;
+
+import com.flowcortex.film.domain.FilmSituation;
+import com.flowcortex.film.domain.LineTrack;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * A film as its page reads it, computed on each read and stored nowhere.
+ *
+ * @param failureCode why the script, or the item that stopped the film, failed
+ * @param seconds     the planned length
+ * @param shootClipCredits the part of {@code shootCredits} for the clips not made yet
+ * @param shootFinishCredits the rest of it, for the voice track and the join not made yet
+ * @param ceilingCredits what the storyboard may cost, {@code null} when the owner agreed to no price
+ * @param spentCredits what the made and failed tries have cost so far
+ * @param film        the finished film, only when the status is {@code DONE}
+ * @param waitingForTurn nothing of the film is under way because other films have the places
+ * @param music       the mood of the film's music, {@code own} for the member's own, {@code null} when it gets none
+ */
+@Schema(name = "Film")
+public record FilmView(
+        @Schema(requiredMode = RequiredMode.REQUIRED) UUID id,
+        String title,
+        @Schema(requiredMode = RequiredMode.REQUIRED) FilmSituation.Status status,
+        String failureCode,
+        @Schema(requiredMode = RequiredMode.REQUIRED) String style,
+        @Schema(requiredMode = RequiredMode.REQUIRED) String frame,
+        @Schema(requiredMode = RequiredMode.REQUIRED) List<String> leftOut,
+        @Schema(requiredMode = RequiredMode.REQUIRED) int seconds,
+        @Schema(requiredMode = RequiredMode.REQUIRED) List<Entry> characters,
+        @Schema(requiredMode = RequiredMode.REQUIRED) List<Entry> places,
+        @Schema(requiredMode = RequiredMode.REQUIRED) List<Scene> scenes,
+        @Schema(requiredMode = RequiredMode.REQUIRED) Progress progress,
+        Long storyboardCredits,
+        Long shootCredits,
+        Long shootClipCredits,
+        Long shootFinishCredits,
+        Long ceilingCredits,
+        @Schema(requiredMode = RequiredMode.REQUIRED) long spentCredits,
+        @Schema(requiredMode = RequiredMode.REQUIRED) List<Offer> offers,
+        Finished film,
+        @Schema(requiredMode = RequiredMode.REQUIRED) boolean waitingForTurn,
+        @Schema(requiredMode = RequiredMode.REQUIRED) List<Voice> voices,
+        String music) {
+
+    /** A voice a speaker can be given; {@code gender} is {@code female} or {@code male}. */
+    @Schema(name = "FilmVoice")
+    public record Voice(
+            @Schema(requiredMode = RequiredMode.REQUIRED) String id,
+            @Schema(requiredMode = RequiredMode.REQUIRED) String gender) {
+    }
+
+    /** A character or a place with its picture. */
+    @Schema(name = "FilmEntry")
+    public record Entry(
+            @Schema(requiredMode = RequiredMode.REQUIRED) UUID id,
+            @Schema(requiredMode = RequiredMode.REQUIRED) String name,
+            @Schema(requiredMode = RequiredMode.REQUIRED) Item picture) {
+    }
+
+    /**
+     * A thing to be made: its state and, once made, the address of its file.
+     *
+     * @param failureCode  why the item failed; on an item that is done, why its newest try failed
+     * @param retryCredits the price of making this item again on its own, a failed clip, a sheet, a place, a scene
+     *                     picture or a line's sound, {@code null} when not offered
+     * @param heardAt      when a clip under way was last heard from, or a silent one was given up
+     * @param tries        the number of the newest try, 0 when never tried; a change of the item names it
+     * @param note         the change asked of a sheet, a place or a scene picture, or {@code null}
+     * @param behind       a scene picture drawn from another sheet or place picture than the one in use now
+     * @param allScenes    the change asked of all scenes that this scene picture carries, or {@code null}
+     */
+    @Schema(name = "FilmItem")
+    public record Item(
+            @Schema(requiredMode = RequiredMode.REQUIRED) FilmSituation.ItemState state,
+            String url,
+            String failureCode,
+            Long retryCredits,
+            Instant heardAt,
+            @Schema(requiredMode = RequiredMode.REQUIRED) int tries,
+            String note,
+            @Schema(requiredMode = RequiredMode.REQUIRED) boolean behind,
+            String allScenes) {
+    }
+
+    /** {@code lineFit} is {@code null} until every line of the scene has its sound. */
+    @Schema(name = "FilmScene")
+    public record Scene(
+            @Schema(requiredMode = RequiredMode.REQUIRED) UUID id,
+            @Schema(requiredMode = RequiredMode.REQUIRED) int position,
+            @Schema(requiredMode = RequiredMode.REQUIRED) int seconds,
+            @Schema(requiredMode = RequiredMode.REQUIRED) String summary,
+            @Schema(requiredMode = RequiredMode.REQUIRED) String timeOfDay,
+            @Schema(requiredMode = RequiredMode.REQUIRED) UUID placeId,
+            @Schema(requiredMode = RequiredMode.REQUIRED) List<UUID> characterIds,
+            @Schema(requiredMode = RequiredMode.REQUIRED) Item picture,
+            @Schema(requiredMode = RequiredMode.REQUIRED) Item clip,
+            @Schema(requiredMode = RequiredMode.REQUIRED) List<Line> lines,
+            LineTrack.Fit lineFit) {
+    }
+
+    /** {@code speakerId} is {@code null} for the narrator. */
+    @Schema(name = "FilmLine")
+    public record Line(
+            @Schema(requiredMode = RequiredMode.REQUIRED) UUID id,
+            UUID speakerId,
+            @Schema(requiredMode = RequiredMode.REQUIRED) String voice,
+            @Schema(requiredMode = RequiredMode.REQUIRED) String words,
+            @Schema(requiredMode = RequiredMode.REQUIRED) Item sound,
+            Integer durationMs) {
+    }
+
+    @Schema(name = "FilmProgress")
+    public record Progress(
+            @Schema(requiredMode = RequiredMode.REQUIRED) int storyboardDone,
+            @Schema(requiredMode = RequiredMode.REQUIRED) int storyboardTotal,
+            @Schema(requiredMode = RequiredMode.REQUIRED) int clipsDone,
+            @Schema(requiredMode = RequiredMode.REQUIRED) int clipsTotal) {
+    }
+
+    /** A press the owner has, to be sent back with these credits. */
+    @Schema(name = "FilmOffer")
+    public record Offer(
+            @Schema(requiredMode = RequiredMode.REQUIRED) FilmSituation.Action action,
+            Long credits) {
+    }
+
+    /** {@code downloadUrl} saves an MP4 named after the film. */
+    @Schema(name = "FilmFinished")
+    public record Finished(
+            @Schema(requiredMode = RequiredMode.REQUIRED) String playUrl,
+            String downloadUrl,
+            Integer durationMs) {
+    }
+}

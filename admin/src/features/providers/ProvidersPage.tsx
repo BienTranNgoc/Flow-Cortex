@@ -47,11 +47,7 @@ export function ProvidersPage() {
 
   return (
     <div className="providers-page">
-      <PageHeading
-        eyebrow={t('providers.eyebrow')}
-        title={t('providers.title')}
-        description={t('providers.description')}
-      />
+      <PageHeading title={t('providers.title')} description={t('providers.description')} />
       <div className="providers-tabs" role="tablist" aria-label={t('providers.tabs.label')}>
         {TABS.map((tab, index) => (
           <button

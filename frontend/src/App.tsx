@@ -24,6 +24,7 @@ import { AcceptedTermsPage } from './features/billing/AcceptedTermsPage';
 import { BillingProfilesPage } from './features/billing/BillingProfilesPage';
 import { PaymentHistoryPage } from './features/billing/PaymentHistoryPage';
 import { PlansPage } from './features/billing/PlansPage';
+import { RenewPlanPage } from './features/billing/RenewPlanPage';
 import { TopupEntryPage } from './features/billing/TopupEntryPage';
 import { TopupPaymentPage } from './features/billing/TopupPaymentPage';
 import { TransactionDetailPage } from './features/billing/TransactionDetailPage';
@@ -43,6 +44,10 @@ import { MemoryPage } from './features/chat/memory/MemoryPage';
 import { CreditLedgerPage } from './features/credits/CreditLedgerPage';
 import { MemberProfilePage } from './features/chat/profile/MemberProfilePage';
 import { DocsPage } from './features/docs/DocsPage';
+import { FilmFeatureGate } from './features/film/FilmFeatureGate';
+import { FilmPage } from './features/film/FilmPage';
+import { FilmSamplePage } from './features/film/FilmSamplePage';
+import { FilmStartPage } from './features/film/FilmStartPage';
 import { DriveRedirect } from './features/assets/DriveRedirect';
 import { IntegrationsPage } from './features/integrations/IntegrationsPage';
 import { ExplorePage } from './features/marketplace/ExplorePage';
@@ -287,6 +292,7 @@ export function App() {
                 </Route>
               </Route>
               <Route path="billing/plans/upgrade/:planId" element={<UpgradePlanPage />} />
+              <Route path="billing/renew" element={<RenewPlanPage />} />
               <Route path="billing/topups/:orderId" element={<TopupPaymentPage />} />
               <Route
                 path="billing/transactions/:transactionId"
@@ -301,6 +307,30 @@ export function App() {
               <Route path="check-cv" element={<CvCheckPage />} />
               <Route path="check-cv/run" element={<CvCheckRunPage />} />
               <Route path="explore" element={<ExplorePage />} />
+              <Route
+                path="films"
+                element={
+                  <FilmFeatureGate>
+                    <FilmStartPage />
+                  </FilmFeatureGate>
+                }
+              />
+              <Route
+                path="films/samples/:id"
+                element={
+                  <FilmFeatureGate>
+                    <FilmSamplePage />
+                  </FilmFeatureGate>
+                }
+              />
+              <Route
+                path="films/:id"
+                element={
+                  <FilmFeatureGate>
+                    <FilmPage />
+                  </FilmFeatureGate>
+                }
+              />
               <Route path="workflows/:id" element={<WorkflowDetailPage />} />
               <Route path="workflows/:id/edit" element={<WorkflowBuilderPage />} />
               <Route path="workflows/:workflowId/runs/:runId" element={<RunProgressPage />} />

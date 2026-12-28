@@ -1,5 +1,4 @@
 {
-  "eyebrow": "Quản trị",
   "title": "Công tắc tính năng",
   "description": "Mọi công tắc tính năng dành cho thành viên. Công tắc thời gian chạy có hiệu lực từ yêu cầu kế tiếp; các công tắc còn lại theo cấu hình máy chủ.",
   "envOnly": "Thay đổi cần khởi động lại máy chủ",
@@ -72,6 +71,10 @@
     "cvStudio": {
       "label": "CV studio",
       "help": "Thành viên có thể lưu và sửa một bản CV đã được đánh giá. Khi tắt, họ vẫn xóa được các bản đã lưu."
+    },
+    "filmStudio": {
+      "label": "Xưởng phim",
+      "help": "Thành viên có thể làm phim từ một câu chuyện. Tắt thì không tạo phim mới; phim đã bắt đầu vẫn được làm xong."
     }
   }
 }

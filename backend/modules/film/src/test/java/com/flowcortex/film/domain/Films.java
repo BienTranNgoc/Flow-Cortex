@@ -1,0 +1,125 @@
+package com.flowcortex.film.domain;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Stream;
+
+/** A written film of two scenes, one character and one place, to which a test adds tries. */
+public final class Films {
+
+    public static final Instant NOW = Instant.parse("2026-12-24T08:00:00Z");
+
+    public final UUID id = UUID.randomUUID();
+    public final UUID owner = UUID.randomUUID();
+    public final Film.Cast girl = new Film.Cast(UUID.randomUUID(), 1, "girl", "Na", "A girl", "v1");
+    public final Film.Place yard = new Film.Place(UUID.randomUUID(), 1, "yard", "Sân", "A yard");
+    public final Film.Scene first = scene(1, 5);
+    public final Film.Scene second = scene(2, 6);
+    public final Film.Line line = new Film.Line(UUID.randomUUID(), first.id(), 1, girl.id(), "Dạ.", "");
+    public final Film.Line told = new Film.Line(UUID.randomUUID(), second.id(), 2, null, "Trời tối.", "");
+    public final List<FilmTake> takes = new ArrayList<>();
+
+    public Film.ScriptState scriptState = Film.ScriptState.WRITTEN;
+    public Long ceiling = 1000L;
+    public Long shootAgreed;
+    public Instant turnSince;
+    /** A film of the first recipe, finished in two steps, until a test says otherwise. */
+    public int recipeVersion = 1;
+    public String musicTrack;
+    public Instant deletedAt;
+    public UUID ownMusic;
+    public boolean ownMusicGone;
+    /** The member's pictures the character and the place are drawn from. */
+    public UUID girlFrom;
+    public UUID yardFrom;
+    public String style = "3d";
+    public String frame = "16:9";
+    private final List<Film.Scene> more = new ArrayList<>();
+
+    /** A further scene without a line, after the two. */
+    public Film.Scene scene(int seconds) {
+        Film.Scene scene = scene(3 + more.size(), seconds);
+        more.add(scene);
+        return scene;
+    }
+
+    private Film.Scene scene(int position, int seconds) {
+        return new Film.Scene(UUID.randomUUID(), position, yard.id(), seconds, "night", "summary", "picture",
+                "motion", List.of(girl.id()));
+    }
+
+    public Film.Content content() {
+        Film film = new Film(id, owner, "Đèn", new Film.Input("s", "", null, null), style, frame,
+                new Film.Models("nano-banana-2-lite", "vertical_ad_clip_v2", "720p", "vi_voice_v1"), recipeVersion, ceiling,
+                scriptState, "v2", List.of(), scriptState == Film.ScriptState.FAILED ? "writer_busy" : null, null,
+                shootAgreed, shootAgreed == null ? null : NOW, NOW, NOW, turnSince, musicTrack, deletedAt,
+                ownMusic, ownMusicGone);
+        return new Film.Content(film,
+                List.of(new Film.Cast(girl.id(), 1, girl.key(), girl.name(), girl.look(), girl.voice(), girlFrom)),
+                List.of(new Film.Place(yard.id(), 1, yard.key(), yard.name(), yard.look(), yardFrom)),
+                Stream.concat(Stream.of(first, second), more.stream()).toList(), List.of(line, told),
+                List.copyOf(takes));
+    }
+
+    public FilmTake take(FilmTake.Kind kind, UUID item, int number, FilmTake.Status status, Long credits,
+            Integer durationMs) {
+        UUID run = UUID.randomUUID();
+        FilmTake.Output output = status != FilmTake.Status.SUCCEEDED ? null
+                : new FilmTake.Output("media", "runs/" + run + "/steps/1/attempts/1/" + switch (kind) {
+                    case CHARACTER, PLACE, PICTURE -> "image-1.png";
+                    case LINE -> "speech.wav";
+                    case CLIP -> "clip.mp4";
+                    case TRACK -> "timeline.mp3";
+                    case JOIN, MIX, CUT -> "video.mp4";
+                }, "application/octet-stream");
+        FilmTake take = new FilmTake(UUID.randomUUID(), kind, item, number, status,
+                status == FilmTake.Status.STARTING ? null : run,
+                status == FilmTake.Status.FAILED ? "run_timeout" : null, null, output, durationMs, credits, NOW,
+                status == FilmTake.Status.STARTING || status == FilmTake.Status.RUNNING ? null : NOW, false, null,
+                null);
+        takes.add(take);
+        return take;
+    }
+
+    /** A failed try with this code; {@code run} false for one that never got a run, {@code again} after a press. */
+    public FilmTake failed(FilmTake.Kind kind, UUID item, int number, String code, boolean run, boolean again) {
+        FilmTake take = new FilmTake(UUID.randomUUID(), kind, item, number, FilmTake.Status.FAILED,
+                run ? UUID.randomUUID() : null, code, null, null, null, 0L, NOW, NOW, again, null, null);
+        takes.add(take);
+        return take;
+    }
+
+    /** A try failed by one server while another was starting its run. */
+    public FilmTake givenUpWithARun(FilmTake.Kind kind, UUID item) {
+        FilmTake take = new FilmTake(UUID.randomUUID(), kind, item, 1, FilmTake.Status.FAILED, UUID.randomUUID(),
+                "insufficient_credits", null, null, null, null, NOW, null, false, null, null);
+        takes.add(take);
+        return take;
+    }
+
+    /** The same try, made with {@code madeWith}, followed by a press for {@code asked} when {@code again}. */
+    public FilmTake with(FilmTake take, FilmTake.With madeWith, boolean again, FilmTake.With asked) {
+        FilmTake changed = new FilmTake(take.id(), take.kind(), take.itemId(), take.tryNumber(), take.status(),
+                take.runId(), take.failureCode(), take.failureMessage(), take.output(), take.durationMs(),
+                take.credits(), take.createdAt(), take.finishedAt(), again, madeWith, asked);
+        takes.set(takes.indexOf(take), changed);
+        return changed;
+    }
+
+    public void done(FilmTake.Kind kind, UUID item) {
+        take(kind, item, 1, FilmTake.Status.SUCCEEDED, 10L, kind == FilmTake.Kind.LINE ? 1500 : null);
+    }
+
+    /** Every item of the storyboard made. */
+    public Films storyboard() {
+        done(FilmTake.Kind.CHARACTER, girl.id());
+        done(FilmTake.Kind.PLACE, yard.id());
+        done(FilmTake.Kind.PICTURE, first.id());
+        done(FilmTake.Kind.PICTURE, second.id());
+        done(FilmTake.Kind.LINE, line.id());
+        done(FilmTake.Kind.LINE, told.id());
+        return this;
+    }
+}

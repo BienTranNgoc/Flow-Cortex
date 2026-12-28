@@ -1,6 +1,5 @@
 {
   "title": "Người dùng",
-  "eyebrow": "Quản trị",
   "description": "Quản lý quyền truy cập và vai trò của tài khoản. Lịch sử tài khoản được giữ lại khi quyền truy cập bị tạm ngưng.",
   "addUser": "Thêm người dùng",
   "cancel": "Hủy",
@@ -136,7 +135,6 @@
     "retry": "Thử lại",
     "allUsers": "Tất cả người dùng",
     "openCredits": "Ví credit",
-    "eyebrow": "Tài khoản người dùng",
     "userFallback": "Người dùng",
     "accountInfo": "Thông tin tài khoản",
     "accountInfoHint": "Thông tin định danh và quyền truy cập.",

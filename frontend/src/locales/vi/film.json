@@ -1,0 +1,370 @@
+{
+  "closed": "Xưởng Phim chưa mở cho tài khoản này.",
+  "shelf": {
+    "samples": "Phim mẫu",
+    "mine": "Phim của bạn"
+  },
+  "menu": {
+    "open": "Thêm thao tác",
+    "rename": "Đổi tên",
+    "delete": "Chuyển vào Thùng rác"
+  },
+  "rename": {
+    "title": "Đổi tên phim",
+    "name": "Tên phim",
+    "save": "Lưu tên",
+    "saving": "Đang lưu",
+    "cancel": "Huỷ",
+    "failed": "Chưa đổi được tên. Bạn có thể bấm lại."
+  },
+  "delete": {
+    "title": "Chuyển phim vào Thùng rác?",
+    "body": "Bạn lấy lại được phim cùng hình, clip và các lần quay từ Thùng rác.",
+    "running": "Phần đang làm vẫn chạy nốt và tính điểm như thường. Phần chưa bắt đầu sẽ không làm nữa.",
+    "keep": "Giữ lại",
+    "deleting": "Đang chuyển",
+    "failed": "Chưa chuyển được phim. Bạn có thể bấm lại."
+  },
+  "sample": {
+    "story": "Câu chuyện",
+    "use": "Dùng cốt truyện này",
+    "notFound": "Không có phim mẫu này.",
+    "made": "Phim này được làm thế nào",
+    "steps": {
+      "story": "Người làm kể câu chuyện bằng vài câu.",
+      "script": "Kịch bản được viết, chia thành các cảnh và lời thoại.",
+      "board": "Nhân vật, bối cảnh và hình từng cảnh được vẽ, lời thoại được đọc.",
+      "shoot": "Từng cảnh được quay thành clip.",
+      "finish": "Các clip được ghép với lời thoại, cân âm lượng và gắn phụ đề."
+    }
+  },
+  "loading": "Đang tải phim",
+  "start": {
+    "title": "Hôm nay bạn muốn kể chuyện gì?",
+    "lede": "Viết vài câu. Bạn xem bảng phân cảnh trước, rồi mới quay.",
+    "story": "Câu chuyện",
+    "placeholder": "Ví dụ: Một cô bé mang ngọn đèn ra bến sông trong đêm mưa…",
+    "options": "Phong cách và khung hình",
+    "style": "Phong cách: {{name}}",
+    "frame": "Khung hình: {{name}}",
+    "styleList": "Phong cách",
+    "frameList": "Khung hình",
+    "beta": "Thử nghiệm",
+    "submit": "Làm bảng phân cảnh",
+    "sending": "Đang gửi câu chuyện",
+    "needStory": "Hãy kể câu chuyện của bạn trước.",
+    "tooLong": "Câu chuyện quá dài. Hãy bớt {{count, number}} ký tự.",
+    "boardPrice": "Bảng phân cảnh khoảng {{price}} điểm.",
+    "secondPrice": "Khi quay, mỗi giây phim khoảng {{price}} điểm.",
+    "provider": "Câu chuyện, ảnh và nhân vật bạn chọn được gửi tới nhà cung cấp mô hình AI bên ngoài để viết kịch bản, vẽ hình và đọc lời thoại.",
+    "lost": "Chưa chắc phim đã được tạo. Bạn cứ bấm lại: cùng một lần gửi không bao giờ tạo hai phim.",
+    "examples": "Truyện gợi ý"
+  },
+  "references": {
+    "pictures": "Ảnh tham khảo",
+    "picture": "Ảnh {{number}}",
+    "characters": "Nhân vật đã lưu",
+    "pick": "Chọn tối đa {{max, number}} nhân vật",
+    "character": "Nhân vật {{number}}: {{name}}",
+    "sending": "{{name}}, đang tải lên",
+    "remove": "Bỏ {{name}}",
+    "question": "Có ảnh nào chụp người thật không?",
+    "no": "Không có",
+    "yes": "Có",
+    "which": "Ảnh có người thật",
+    "confirmation": "Tôi được phép dùng hình ảnh của người này, và người này đã đủ 18 tuổi.",
+    "type": "Chỉ nhận ảnh JPEG, PNG hoặc WebP.",
+    "tooMany": "Tối đa 6 ảnh tham khảo.",
+    "failed": "Chưa tải được ảnh «{{name}}» lên. Hãy thử lại hoặc chọn ảnh khác.",
+    "need": {
+      "upload": "Hãy đợi ảnh tải lên xong.",
+      "answer": "Hãy trả lời câu hỏi về người thật.",
+      "people": "Hãy chọn ảnh có người thật.",
+      "confirmation": "Hãy xác nhận bạn được phép dùng hình ảnh người thật."
+    }
+  },
+  "music": {
+    "add": "Nhạc của bạn",
+    "rights": "Bạn cần có quyền dùng bản nhạc này.",
+    "wait": "Hãy đợi nhạc tải lên xong.",
+    "type": "Chỉ nhận file MP3, WAV hoặc M4A.",
+    "failed": "Chưa tải được nhạc «{{name}}» lên. Hãy thử lại hoặc chọn file khác."
+  },
+  "styles": {
+    "3d": "Hoạt hình 3D",
+    "2d": "Minh hoạ 2D",
+    "folk": "Tranh dân gian",
+    "live": "Người đóng"
+  },
+  "frames": {
+    "wide": "Ngang 16:9",
+    "tall": "Dọc 9:16"
+  },
+  "ideas": {
+    "lamp": {
+      "title": "Ngọn đèn bến sông",
+      "story": "Đêm mưa, bé Mây mang ngọn đèn dầu ra bến sông chờ ông chèo đò về. Gió tắt đèn, con vịt tên Mực dẫn em đi xin lửa qua ba nhà hàng xóm."
+    },
+    "kite": {
+      "title": "Con diều biết nói",
+      "story": "Cậu bé Tí làm con diều bằng giấy báo cũ. Khi bay lên, diều kể lại những tin vui nó đọc được cho cả xóm nghe."
+    },
+    "bakery": {
+      "title": "Lò bánh lúc bốn giờ",
+      "story": "Bà Năm dậy nhóm lò bánh mì từ bốn giờ sáng. Một chú mèo lạc chui vào tiệm và học cách canh mẻ bánh đầu tiên cùng bà."
+    },
+    "robot": {
+      "title": "Người máy trồng rau",
+      "story": "Một người máy nhỏ được giao chăm vườn rau trên sân thượng. Nó chưa biết mưa là gì, cho tới chiều đầu tiên trời đổ cơn giông."
+    }
+  },
+  "page": {
+    "back": "Về Xưởng Phim",
+    "untitled": "Phim chưa có tên",
+    "scenes": "{{count, number}} cảnh",
+    "seconds": "{{count, number}} giây",
+    "spent": "Đã dùng {{price}} điểm",
+    "balance": "Còn {{price}} điểm",
+    "notFound": "Không có phim này.",
+    "newFilm": "Làm phim mới",
+    "readFailed": "Chưa đọc được phim.",
+    "retry": "Thử lại",
+    "leftOut": "Kịch bản đã bỏ bớt:"
+  },
+  "status": {
+    "DRAFTING": "Đang làm bảng phân cảnh",
+    "STORYBOARD": "Chờ bạn duyệt",
+    "partShot": "Đã quay {{done, number}} trên {{total, number}} cảnh",
+    "SHOOTING": "Đang quay",
+    "FINISHING": "Đang ghép phim",
+    "DONE": "Đã xong",
+    "FAILED": "Chưa làm được"
+  },
+  "action": {
+    "storyboard": "Làm tiếp bảng phân cảnh",
+    "shoot": "Quay phim {{seconds, number}} giây",
+    "resume": "Làm tiếp",
+    "resumeShoot": "Quay tiếp",
+    "resumeFinish": "Ghép lại phim",
+    "rewrite": "Viết lại kịch bản",
+    "download": "Tải phim",
+    "noPrice": "Chưa bấm được vì chưa biết giá lúc này.",
+    "sending": "Đang gửi yêu cầu.",
+    "priceChanged": "Giá đã thay đổi. Hãy xem giá mới rồi bấm lại.",
+    "priceChangedUnknown": "Giá đã thay đổi. Khi có giá mới, bạn bấm lại.",
+    "unknown": "Chưa rõ yêu cầu đã tới nơi chưa. Trang sẽ tự cập nhật.",
+    "failed": "Yêu cầu chưa thực hiện được. Bạn có thể bấm lại.",
+    "addCredits": "Nạp điểm",
+    "points": "{{price}} điểm"
+  },
+  "drafting": {
+    "title": "Đang làm bảng phân cảnh",
+    "lede": "Xong là trang tự mở bảng cho bạn xem. Bạn có thể đóng trang.",
+    "script": "Viết kịch bản",
+    "characters": "Vẽ nhân vật",
+    "places": "Vẽ bối cảnh",
+    "pictures": "Vẽ hình các cảnh",
+    "lines": "Đọc lời thoại",
+    "done": "Xong",
+    "waiting": "Chờ",
+    "running": "Đang làm",
+    "count": "{{done, number}}/{{total, number}}",
+    "notShot": "Chưa quay cảnh nào. Bạn xem bảng phân cảnh rồi mới quay."
+  },
+  "cost": {
+    "toFilm": "Từ bảng phân cảnh tới phim",
+    "rest": "Phần còn lại",
+    "restBoard": "Phần còn lại của bảng phân cảnh",
+    "shootApart": "Quay phim được tính giá riêng.",
+    "shootApartPrice": "Quay phim được tính giá riêng: {{price}} điểm.",
+    "clips": "Quay {{count, number}} cảnh, tổng {{seconds, number}} giây",
+    "finishing": "Hoàn thiện: ghép lời thoại, nối cảnh, cân âm lượng và phụ đề",
+    "music": "Nhạc nền: {{mood}}",
+    "noMusic": "Phim này sẽ không có nhạc nền.",
+    "boardCheck": "Hãy xem giá trước khi làm tiếp bảng phân cảnh.",
+    "boardUnknown": "Hiện chưa biết giá phần còn lại của bảng phân cảnh.",
+    "total": "Tổng, tối đa",
+    "have": "Bạn đang có",
+    "after": "Còn lại sau đó, ít nhất",
+    "short": "Còn thiếu",
+    "points": "{{price}} điểm",
+    "shot": "Đã quay {{done, number}} trên {{total, number}} cảnh. Giá gồm phần còn lại và ghép phim.",
+    "stopped": "Đã dừng khi còn {{count, number}} cảnh chưa quay. Các cảnh đã quay được giữ nguyên, bạn quay tiếp lúc nào cũng được.",
+    "kept": "Mọi phần đã làm xong được giữ nguyên.",
+    "boardOver": "Bảng phân cảnh tốn hơn mức bạn đã đồng ý. Xem giá phần còn lại rồi bấm làm tiếp."
+  },
+  "progress": {
+    "label": "Tiến độ quay",
+    "shot": "Đã quay {{done, number}} trên {{total, number}} cảnh",
+    "running": "{{count, number}} cảnh đang quay",
+    "failed": "{{count, number}} cảnh chưa quay được",
+    "close": "Bạn có thể đóng trang, phim vẫn quay tiếp.",
+    "finishing": "Đang ghép phim",
+    "waiting": "Phim đang chờ tới lượt. Tới lượt phim tự chạy tiếp, bạn có thể đóng trang."
+  },
+  "player": {
+    "label": "Màn hình xem phim",
+    "play": "Phát",
+    "pause": "Tạm dừng",
+    "mute": "Tắt tiếng",
+    "unmute": "Bật tiếng",
+    "position": "Vị trí phát",
+    "time": "{{current}} trên {{total}}",
+    "whole": "Xem cả phim",
+    "board": "Bảng phân cảnh, cảnh {{n}}",
+    "film": "Cả phim",
+    "clip": "Clip cảnh {{n}}",
+    "noPicture": "Chưa có hình"
+  },
+  "strip": {
+    "label": "Các cảnh",
+    "scene": "Cảnh {{n}}",
+    "drawing": "Đang vẽ",
+    "drawFailed": "Chưa vẽ được",
+    "behind": "Theo bản cũ",
+    "lineFailed": "Chưa đọc được",
+    "shooting": "Đang quay",
+    "shot": "Đã quay",
+    "shootFailed": "Chưa quay được",
+    "waiting": "Chưa quay",
+    "queued": "Đang chờ máy",
+    "heard": "Tín hiệu lần cuối: {{time}}"
+  },
+  "mood": {
+    "cheerful": "vui tươi",
+    "warm": "ấm áp",
+    "calm": "êm dịu",
+    "suspense": "hồi hộp",
+    "sad": "buồn",
+    "adventure": "phiêu lưu",
+    "own": "nhạc của bạn"
+  },
+  "times": {
+    "morning": "buổi sáng",
+    "noon": "buổi trưa",
+    "afternoon": "buổi chiều",
+    "sunset": "hoàng hôn",
+    "night": "ban đêm"
+  },
+  "tabs": {
+    "label": "Chi tiết phim",
+    "scene": "Cảnh",
+    "script": "Kịch bản",
+    "cast": "Vai và bối cảnh"
+  },
+  "panel": {
+    "lines": "Lời thoại",
+    "noLines": "Cảnh này không có lời thoại.",
+    "narrator": "Người dẫn chuyện",
+    "voice": "giọng {{voice}}",
+    "listen": "Nghe",
+    "stop": "Dừng",
+    "listenTo": "Nghe câu của {{who}}, cảnh {{n}}",
+    "stopOf": "Dừng câu của {{who}}, cảnh {{n}}",
+    "noSound": "Chưa có tiếng",
+    "open": "Mở cảnh",
+    "openScene": "Mở cảnh {{n}}",
+    "characters": "Nhân vật",
+    "places": "Bối cảnh",
+    "inScenes": "Cảnh {{list}}",
+    "reshoot": "Quay lại cảnh {{n}}",
+    "reshooting": "Đang quay lại cảnh {{n}}",
+    "joins": "Đủ cảnh thì phim tự ghép, trong mức bạn đã đồng ý.",
+    "silentSince": "Mất tín hiệu, đã dừng lúc {{time}}.",
+    "faster": "Lời hơi dài, sẽ được đọc nhanh hơn một chút.",
+    "cutWords": "Lời dài hơn cảnh, hãy bớt chữ.",
+    "behind": "Nhân vật hoặc bối cảnh đã được vẽ lại sau hình này. Hình này vẫn dùng được."
+  },
+  "look": {
+    "open": "Thay đổi {{who}}",
+    "label": "Diện mạo của {{who}}",
+    "exampleCharacter": "Ví dụ: mặc áo mưa xanh",
+    "examplePlace": "Ví dụ: nhiều lau sậy hơn",
+    "change": "Đổi ở {{count, number}} cảnh",
+    "changing": "Đang đổi diện mạo",
+    "changeHelp": "«Đổi ở các cảnh» vẽ ảnh mẫu trước, rồi thay hình của các cảnh đó bằng hình mới.",
+    "keeps": "«Chỉ vẽ lại ảnh mẫu» giữ nguyên các hình cảnh; hình đã vẽ được đánh dấu là theo bản cũ.",
+    "only": "Chỉ vẽ lại ảnh mẫu",
+    "redrawing": "Đang vẽ lại ảnh mẫu",
+    "drawing": "Đang vẽ lại ảnh mẫu này.",
+    "drawingNew": "Đang vẽ ảnh mẫu này.",
+    "empty": "Hãy ghi diện mạo mới để đổi ở các cảnh.",
+    "same": "Hãy ghi khác với diện mạo đang dùng để đổi ở các cảnh.",
+    "notReady": "Chưa bấm được vì chưa phải mọi thứ đã sẵn sàng."
+  },
+  "all": {
+    "title": "Đổi mọi cảnh",
+    "label": "Thay đổi cho mọi cảnh",
+    "example": "Ví dụ: màu ấm hơn",
+    "help": "Hình của các cảnh được đổi sẽ được thay bằng hình mới.",
+    "change": "Vẽ lại {{count, number}} hình cảnh",
+    "changeNone": "Vẽ lại các hình cảnh",
+    "changing": "Đang đổi mọi cảnh",
+    "empty": "Hãy ghi thay đổi cho mọi cảnh.",
+    "same": "Mọi hình cảnh đã vẽ đều đã có thay đổi này."
+  },
+  "redo": {
+    "picture": "Sửa hình",
+    "noteLabel": "Muốn hình cảnh {{n}} khác đi thế nào",
+    "notePlaceholder": "Muốn hình khác đi thế nào? Ví dụ: trời sáng hơn",
+    "used": "{{used, number}}/{{max, number}} ký tự",
+    "noteEmpty": "Để trống thì vẽ theo mô tả ban đầu.",
+    "replaces": "Hình mới sẽ thay hình đang có.",
+    "redraw": "Vẽ lại hình",
+    "redrawing": "Đang vẽ lại hình",
+    "drawing": "Đang vẽ lại hình này.",
+    "drawingNew": "Đang vẽ hình này.",
+    "ofScene": "cảnh {{n}}",
+    "edit": "Sửa lời",
+    "again": "Đọc lại",
+    "readingAgain": "Đang đọc lại",
+    "reading": "Đang đọc lại câu này.",
+    "readingNew": "Đang đọc câu này.",
+    "ofLine": "câu của {{who}}, cảnh {{n}}",
+    "words": "Lời mới của {{who}}",
+    "save": "Lưu và đọc lại",
+    "cancel": "Huỷ",
+    "voice": "Giọng đọc của {{who}}",
+    "female": "{{name}}, giọng nữ",
+    "male": "{{name}}, giọng nam",
+    "changeVoice": "Đổi giọng {{count, number}} câu",
+    "changingVoice": "Đang đổi giọng",
+    "chooseVoice": "Hãy chọn một giọng khác.",
+    "ofWho": "của {{who}}",
+    "kept": "Lần làm lại chưa được, bản cũ vẫn dùng.",
+    "priceChanged": "Giá đã tăng hơn mức bạn đồng ý nên chưa làm lại.",
+    "pictureUnfit": "Hình mới không dùng để quay được.",
+    "wait": "Đợi làm xong mọi phần đang làm rồi mới quay được.",
+    "waitShot": "Đợi làm xong phần đang sửa rồi mới bấm được.",
+    "usedAtShoot": "Hình mới chỉ được dùng khi cảnh này được quay.",
+    "done": {
+      "sheet": "Đã vẽ lại ảnh mẫu của {{who}}.",
+      "look": "Đã đổi diện mạo của {{who}} ở các cảnh.",
+      "all": "Đã đổi xong các hình cảnh.",
+      "picture": "Đã vẽ lại hình cảnh {{n}}.",
+      "line": "Đã đọc lại câu của {{who}}, cảnh {{n}}.",
+      "voice": "Đã đổi giọng của {{who}}."
+    },
+    "notDone": {
+      "sheet": "Chưa vẽ lại được ảnh mẫu của {{who}}.",
+      "look": "Chưa đổi xong diện mạo của {{who}}.",
+      "all": "Chưa đổi được hết các hình cảnh.",
+      "picture": "Chưa vẽ lại được hình cảnh {{n}}.",
+      "line": "Chưa đọc lại được câu của {{who}}, cảnh {{n}}.",
+      "voice": "Chưa đổi được giọng của {{who}}."
+    }
+  },
+  "failure": {
+    "script_rejected": "Chưa viết được kịch bản đạt yêu cầu. Hãy thử lại hoặc viết câu chuyện khác.",
+    "story_refused": "Người viết kịch bản từ chối câu chuyện này.",
+    "writer_busy": "Người viết kịch bản đang bận. Hãy thử lại sau.",
+    "writer_unavailable": "Hiện chưa dùng được người viết kịch bản.",
+    "pictures_gone": "Ảnh tham khảo của phim này không còn. Hãy làm phim mới và chọn lại ảnh.",
+    "insufficient_credits": "Không đủ điểm để làm tiếp.",
+    "image_refused": "Dịch vụ AI từ chối nội dung này.",
+    "picture_unfit": "Có hình cảnh không dùng để quay được. Làm tiếp để vẽ lại hình đó.",
+    "price_changed": "Giá đã tăng hơn mức bạn đồng ý nên phim đã dừng. Hãy xem giá mới rồi làm tiếp.",
+    "film_deleted": "Phim đã dừng khi chuyển vào Thùng rác. Bạn làm tiếp được.",
+    "code": "{{sentence}} Mã lỗi: {{code}}."
+  }
+}

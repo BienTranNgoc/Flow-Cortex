@@ -2,6 +2,7 @@ package com.flowcortex.media.api;
 
 import com.flowcortex.media.api.provider.ProviderJob;
 import java.io.InputStream;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.List;
 
@@ -70,6 +71,64 @@ public interface MediaJobs {
 
     /** Validates an owner-scoped run image without registering or copying it. */
     CheckedUploadImage inspectRunImage(UUID ownerId, UUID uploadId);
+
+    /**
+     * {@link #inspectRunImage} for an image kept in the media bucket. The caller must have found the object through
+     * a record of the member it acts for.
+     * @throws UploadRejectedException if the object lies in another bucket, is gone or is not a usable image
+     */
+    CheckedUploadImage inspectStoredImage(String bucket, String objectKey);
+
+    /**
+     * Writes a checked image as picture {@code pictureId} of a film, tagged pending: it expires by the media bucket's
+     * lifecycle rule unless {@link #keepFilmPicture} follows within the day. Writes no database row. Call it outside
+     * any transaction.
+     * @throws org.springframework.transaction.IllegalTransactionStateException if a transaction is active
+     */
+    void putFilmPicture(UUID pictureId, CheckedUploadImage image);
+
+    /**
+     * Keeps a film's picture or own music for good and registers it as an asset of {@code ownerId}; doing it again
+     * changes nothing.
+     * @return false when the file is not in the store (any more)
+     */
+    boolean keepFilmPicture(UUID ownerId, UUID pictureId);
+
+    /**
+     * Marks a film's picture or own music pending again, so that the lifecycle rule expires it: for one no film uses.
+     * Does nothing for one that is gone.
+     */
+    void releaseFilmPicture(UUID pictureId);
+
+    /**
+     * A film's picture as it was stored.
+     * @throws UploadRejectedException if it is gone
+     */
+    CheckedUploadImage readFilmPicture(UUID pictureId);
+
+    /** A kept picture or own music of a film of {@code ownerId}, ready to be copied into a run; else empty. */
+    Optional<MediaAssetInput> filmPicture(UUID ownerId, UUID pictureId);
+
+    /**
+     * Checks an owner-scoped run upload as a sound (type, size, first bytes) without registering or copying it.
+     * @throws UploadRejectedException if it is gone or no sound file that a run may start with
+     */
+    void inspectRunSound(UUID ownerId, UUID uploadId);
+
+    /**
+     * Copies such an upload as music {@code musicId} of a film, tagged pending like {@link #putFilmPicture}, and checks
+     * the copy, since the upload's URL can still rewrite the upload. It lies beside the film's pictures: keep, find
+     * and release it like them. Writes no database row. Call it outside any transaction.
+     * @throws UploadRejectedException if the upload is gone or the copy is no sound
+     * @throws org.springframework.transaction.IllegalTransactionStateException if a transaction is active
+     */
+    void copyFilmMusic(UUID ownerId, UUID uploadId, UUID musicId);
+
+    /**
+     * Whether a run of {@code ownerId} can be given this music. False when it was not kept for that owner, is gone or
+     * no sound, or when the store denies reading it; a store that cannot be asked throws.
+     */
+    boolean hasFilmMusic(UUID ownerId, UUID musicId);
 
     /**
      * Copies already owner-verified assets into {@code runs/<runId>/inputs/<bindingKey>} of the media bucket,
@@ -174,6 +233,57 @@ public interface MediaJobs {
      */
     void releaseAttachments(List<StoredAttachment> attachments);
 
+    /** The most uploads a member's run is bound to, and the most files a server-made run is given. */
+    int MAX_BOUND_INPUTS = 10;
+    int MAX_RUN_SOURCES = 256;
+
+    /**
+     * The registered asset of {@code ownerId} stored at {@code bucket}/{@code objectKey}, ready to be copied into
+     * another run, or empty when the object is not an asset of that owner.
+     */
+    Optional<MediaAssetInput> outputAsset(UUID ownerId, String bucket, String objectKey);
+
+    /** {@link #copyRunInputs} for a run the server makes, which may be given up to {@link #MAX_RUN_SOURCES} files. */
+    List<MediaAssetInput> copyRunSources(UUID runId, List<MediaAssetInput> inputs);
+
+    /** {@link #bindRunInputs} for the copies of {@link #copyRunSources}. */
+    void bindRunSources(UUID runId, List<MediaAssetInput> copies);
+
+    /** Where the product's own sounds lie in the media bucket. Only the server ever names a file there. */
+    String STOCK_SOUND_PREFIX = "content/film-music/";
+
+    /** A sound of the product copied into a run's inputs, not registered yet. */
+    record StockSound(MediaJobInput input, long bytes) {
+    }
+
+    /**
+     * Whether the sound at {@code key} can be had. False when the store says that there is no such file, or denies
+     * reading it; a store that cannot be asked throws.
+     *
+     * @throws IllegalArgumentException if {@code key} is not below {@link #STOCK_SOUND_PREFIX}
+     */
+    default boolean hasStockSound(String key) {
+        throw new UnsupportedOperationException("hasStockSound is not implemented");
+    }
+
+    /**
+     * Copies the sound at {@code key} under {@code runs/<runId>/inputs/<bindingKey>} with run-input retention,
+     * without writing any database rows. Call outside any transaction.
+     *
+     * @throws IllegalArgumentException if {@code key} is not below {@link #STOCK_SOUND_PREFIX}
+     */
+    default StockSound copyStockSound(UUID runId, String bindingKey, String key) {
+        throw new UnsupportedOperationException("copyStockSound is not implemented");
+    }
+
+    /**
+     * Registers such a copy as an asset of {@code ownerId}, so that it is bound to the run like its other inputs.
+     * Call inside the transaction that creates the run, so that a failed start leaves no row.
+     */
+    default MediaAssetInput registerStockSound(UUID ownerId, StockSound sound) {
+        throw new UnsupportedOperationException("registerStockSound is not implemented");
+    }
+
     /**
      * Keeps {@code ownerId}'s upload {@code uploadId}, granted for {@link UploadPurpose#CONTENT_MEDIA}, at
      * {@code content/<mediaId>} of the media bucket and registers it as an asset. An image is read, checked
@@ -276,7 +386,8 @@ public interface MediaJobs {
      * The bytes of the stored output {@code bucket}/{@code key} as a stream the caller must close. Only objects in
      * the media bucket are ever read.
      * @throws IllegalArgumentException if {@code bucket} is not the media bucket
-     * @throws MediaStoreUnavailableException if the store does not open the object
+     * @throws MediaStoreUnavailableException if the store does not open the object, as a
+     *         {@link MediaObjectMissingException} when it says there is none
      */
     InputStream openDownloadable(String bucket, String key);
 

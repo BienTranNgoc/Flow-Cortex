@@ -1,0 +1,24 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+left to right direction
+actor "Thành viên" as member
+actor "Nhà cung cấp mô hình" as provider
+rectangle "Xưởng Phim" {
+  usecase "Viết câu chuyện và bắt đầu" as start
+  usecase "Xem bảng phân cảnh" as board
+  usecase "Đồng ý giá và quay" as shoot
+  usecase "Làm tiếp sau lỗi" as resume
+  usecase "Sửa bảng phân cảnh" as change
+  usecase "Xem và tải phim" as watch
+}
+member --> start
+member --> board
+member --> shoot
+member --> resume
+member --> change
+member --> watch
+start --> provider
+change --> provider
+shoot --> provider
+@enduml
