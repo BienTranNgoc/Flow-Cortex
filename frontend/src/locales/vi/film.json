@@ -138,6 +138,7 @@
     "scene": "Cảnh {{n}}",
     "drawing": "Đang vẽ",
     "drawFailed": "Chưa vẽ được",
+    "behind": "Theo bản cũ",
     "lineFailed": "Chưa đọc được",
     "shooting": "Đang quay",
     "shot": "Đã quay",
@@ -179,7 +180,36 @@
     "joins": "Đủ cảnh thì phim tự ghép, trong mức bạn đã đồng ý.",
     "silentSince": "Mất tín hiệu, đã dừng lúc {{time}}.",
     "faster": "Lời hơi dài, sẽ được đọc nhanh hơn một chút.",
-    "cutWords": "Lời dài hơn cảnh, hãy bớt chữ."
+    "cutWords": "Lời dài hơn cảnh, hãy bớt chữ.",
+    "behind": "Nhân vật hoặc bối cảnh đã được vẽ lại sau hình này. Hình này vẫn dùng được."
+  },
+  "look": {
+    "open": "Thay đổi {{who}}",
+    "label": "Diện mạo của {{who}}",
+    "exampleCharacter": "Ví dụ: mặc áo mưa xanh",
+    "examplePlace": "Ví dụ: nhiều lau sậy hơn",
+    "change": "Đổi ở {{count, number}} cảnh",
+    "changing": "Đang đổi diện mạo",
+    "changeHelp": "«Đổi ở các cảnh» vẽ ảnh mẫu trước, rồi thay hình của các cảnh đó bằng hình mới.",
+    "keeps": "«Chỉ vẽ lại ảnh mẫu» giữ nguyên các hình cảnh; hình đã vẽ được đánh dấu là theo bản cũ.",
+    "only": "Chỉ vẽ lại ảnh mẫu",
+    "redrawing": "Đang vẽ lại ảnh mẫu",
+    "drawing": "Đang vẽ lại ảnh mẫu này.",
+    "drawingNew": "Đang vẽ ảnh mẫu này.",
+    "empty": "Hãy ghi diện mạo mới để đổi ở các cảnh.",
+    "same": "Hãy ghi khác với diện mạo đang dùng để đổi ở các cảnh.",
+    "notReady": "Chưa bấm được vì chưa phải mọi thứ đã sẵn sàng."
+  },
+  "all": {
+    "title": "Đổi mọi cảnh",
+    "label": "Thay đổi cho mọi cảnh",
+    "example": "Ví dụ: màu ấm hơn",
+    "help": "Hình của các cảnh được đổi sẽ được thay bằng hình mới.",
+    "change": "Vẽ lại {{count, number}} hình cảnh",
+    "changeNone": "Vẽ lại các hình cảnh",
+    "changing": "Đang đổi mọi cảnh",
+    "empty": "Hãy ghi thay đổi cho mọi cảnh.",
+    "same": "Mọi hình cảnh đã vẽ đều đã có thay đổi này."
   },
   "redo": {
     "picture": "Sửa hình",
@@ -213,12 +243,20 @@
     "priceChanged": "Giá đã tăng hơn mức bạn đồng ý nên chưa làm lại.",
     "pictureUnfit": "Hình mới không dùng để quay được.",
     "wait": "Đợi làm xong mọi phần đang làm rồi mới quay được.",
+    "waitShot": "Đợi làm xong phần đang sửa rồi mới bấm được.",
+    "usedAtShoot": "Hình mới chỉ được dùng khi cảnh này được quay.",
     "done": {
+      "sheet": "Đã vẽ lại ảnh mẫu của {{who}}.",
+      "look": "Đã đổi diện mạo của {{who}} ở các cảnh.",
+      "all": "Đã đổi xong các hình cảnh.",
       "picture": "Đã vẽ lại hình cảnh {{n}}.",
       "line": "Đã đọc lại câu của {{who}}, cảnh {{n}}.",
       "voice": "Đã đổi giọng của {{who}}."
     },
     "notDone": {
+      "sheet": "Chưa vẽ lại được ảnh mẫu của {{who}}.",
+      "look": "Chưa đổi xong diện mạo của {{who}}.",
+      "all": "Chưa đổi được hết các hình cảnh.",
       "picture": "Chưa vẽ lại được hình cảnh {{n}}.",
       "line": "Chưa đọc lại được câu của {{who}}, cảnh {{n}}.",
       "voice": "Chưa đổi được giọng của {{who}}."

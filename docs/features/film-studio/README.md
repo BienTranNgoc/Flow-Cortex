@@ -40,7 +40,15 @@ Trước khi bấm quay, chủ phim làm lại được từng hình cảnh ho�
 - **Giá và chống bấm lặp** — Giá của phần được làm lại nằm ở `retryCredits` của hình hoặc tiếng. Mỗi lệnh làm lại và sửa lời gửi số lần làm trang đang thấy (`tries`); số khác thì 409, nên bấm lại sau khi mất phản hồi không tốn thêm điểm. Phần đang làm: `FILM_ITEM_RUNNING`; không được mời: `FILM_ACTION_NOT_OFFERED`; giá đổi: `FILM_PRICE_CHANGED` kèm giá; sau 5 lần ghi trượt vì phim vừa đổi: `FILM_BUSY`.
 - **Kết quả cũ** — Kết quả mới thay kết quả cũ. Làm lại bị lỗi thì kết quả cũ vẫn dùng, lý do nằm ở phần đó (`failureCode` trên phần `DONE`) và phim vẫn quay được. Thiếu điểm, giá tăng hoặc không khởi động được thì các phần đã có kết quả đang chờ làm lại cũng được bỏ, không tốn điểm.
 - **Trong lúc làm lại** — Phim giữ trạng thái `STORYBOARD`, chưa mời quay. Lệnh quay và lệnh sửa chỉ được lưu khi phim còn đúng như lúc đọc, nên không có clip nào mở trên hình đang bị thay.
-- **Sau khi bấm quay** — Mọi lệnh sửa bị từ chối.
+- **Sau khi bấm quay** — Khi việc quay đang nghỉ, vẫn vẽ lại được hình của cảnh chưa có clip và làm lại, sửa lời, đổi giọng được câu thoại khi phim chưa có rãnh tiếng. Nhân vật, bối cảnh và diện mạo thì không. Phần sửa được làm trước, tính vào giá bảng phân cảnh; trong lúc đó không clip nào bắt đầu và phim ở trạng thái `STORYBOARD`. Xong thì phim mời đúng những gì đã mời trước đó, tổng giá quay giữ nguyên. Đang quay hoặc đang ghép thì mọi lệnh sửa bị từ chối.
+
+#### Nhân vật, bối cảnh và diện mạo
+
+- **Vẽ lại một nhân vật hoặc bối cảnh** — Cùng lệnh làm lại, ghi chú là diện mạo của đối tượng. Chỉ đối tượng đó được vẽ và tính tiền.
+- **Đổi diện mạo** — Một lần bấm, một giá: đối tượng được vẽ trước, rồi mọi hình cảnh có nó và đã từng được vẽ. Ô trống hoặc giống diện mạo đang dùng bị từ chối (422).
+- **Đổi cho mọi cảnh** — Cùng lệnh, không chọn đối tượng: mọi hình cảnh đã từng được vẽ và chưa mang đúng thay đổi đó. Làm lại riêng một hình sau đó vẫn giữ thay đổi này.
+- **Thứ tự** — Không hình cảnh nào được vẽ khi nhân vật hoặc bối cảnh của nó đang được thay. Lệnh sửa làm trộn cũ và mới bị từ chối (`FILM_ITEM_RUNNING`). Vẽ đối tượng bị lỗi thì các hình đang chờ theo nó được bỏ, không tốn điểm; hình khác vẫn chờ.
+- **Hình vẽ theo bản cũ** — Hình cảnh vẽ từ bản nhân vật hoặc bối cảnh không còn dùng được đánh dấu `behind`. Dấu này không chặn gì, và không còn khi cảnh đã có clip.
 
 ### Trang phim
 
@@ -60,10 +68,15 @@ Trước khi bấm quay, chủ phim làm lại được từng hình cảnh ho�
 - **Đổi giọng** — Thẻ Vai và bối cảnh cho chọn giọng của từng nhân vật và người dẫn chuyện (tên và giới tính), chỉ khi danh sách còn giọng khác. Giá là tổng giá các câu đang có giọng khác giọng được chọn.
 - **Trong lúc làm lại** — Bảng phân cảnh không đóng. Nút quay ở lại, không bấm được và nói lý do; giá phim vẫn hiện. Làm lại xong được thông báo một lần. Làm lại bị lỗi thì phần đó nói bản cũ vẫn dùng và lý do.
 - **Lời dài hơn cảnh** — Trước khi quay, thẻ Cảnh nói lời sẽ được đọc nhanh hơn, hoặc cần bớt chữ.
+- **Diện mạo** — Trước khi quay, thẻ Vai và bối cảnh có ô diện mạo cho từng nhân vật và bối cảnh (300 ký tự, có đếm, điền sẵn diện mạo đang dùng). «Đổi ở N cảnh» ghi giá của ảnh mẫu cộng mọi hình cảnh đã vẽ có nó và nói trước rằng các hình đó được thay. «Chỉ vẽ lại ảnh mẫu» giữ hình cảnh và nói rằng chúng được đánh dấu theo bản cũ.
+- **Đổi mọi cảnh** — Một ô và một nút, giá và số hình tính trên các hình đã vẽ chưa mang đúng thay đổi đó (không kể hoa thường và khoảng trắng ở hai đầu). Ô điền sẵn khi mọi hình đang mang cùng một thay đổi.
+- **Chưa bấm được** — Giá chỉ hiện khi mọi phần cộng vào đều có giá; chưa đủ, ô trống hoặc không đổi gì thì nút chờ và nói lý do.
+- **Hình theo bản cũ** — Dải cảnh và thẻ Cảnh đánh dấu hình vẽ trước khi nhân vật hoặc bối cảnh được vẽ lại. Dấu không chặn gì.
+- **Sửa phim đã quay một phần** — Khi máy chủ mời, vẫn vẽ lại, sửa lời, đọc lại và đổi giọng được; trang nói hình mới chỉ được dùng khi cảnh được quay. Trong lúc làm, trang ở lại, nút quay tiếp và quay lại cảnh đứng chờ, có nói lý do.
 
 ### Máy chủ
 
-- `POST /api/v1/films`, `GET /api/v1/films/estimate`, `GET /api/v1/films/{id}`, `POST /api/v1/films/{id}/storyboard`, `/shoot`, `/resume`, `/scenes/reshoot`, `/items/{itemId}/redo`; `PUT /api/v1/films/{id}/lines/{lineId}`, `/speakers/{who}/voice`. Hợp đồng: [OpenAPI](../../openapi.yaml). Dữ liệu: [ERD](../../ERD.md).
+- `POST /api/v1/films`, `GET /api/v1/films/estimate`, `GET /api/v1/films/{id}`, `POST /api/v1/films/{id}/storyboard`, `/shoot`, `/resume`, `/scenes/reshoot`, `/items/{itemId}/redo`, `/looks`; `PUT /api/v1/films/{id}/lines/{lineId}`, `/speakers/{who}/voice`. Hợp đồng: [OpenAPI](../../openapi.yaml). Dữ liệu: [ERD](../../ERD.md).
 - Phim của người khác được trả lời như phim không tồn tại.
 - Địa chỉ file của phim (hình, tiếng, clip, phim hoàn chỉnh) là liên kết ký sẵn giữ nguyên trong một ngày theo giờ Việt Nam, trên mọi máy chủ, và sống 25 giờ tính từ đầu ngày: đọc lại phim trong ngày không làm trình phát tải lại. Đổi lại, ai có được liên kết thì mở được đúng file đó tối đa 25 giờ. Kho file không dùng khóa cố định (quyền theo vai trò) thì trả liên kết ngắn hạn như thường, 15 phút. Các file khác của hệ thống vẫn dùng liên kết 15 phút.
 - Giới hạn viết kịch bản cho mỗi thành viên: 2 kịch bản cùng lúc và 20 kịch bản mỗi ngày. Quản trị viên đổi trong cài đặt `film.script.at_once` và `film.script.per_day`.
@@ -72,6 +85,6 @@ Trước khi bấm quay, chủ phim làm lại được từng hình cảnh ho�
 
 ## Chưa có
 
-Khung dọc, phong cách khác, ảnh tham khảo, nhạc, hiệu ứng, phụ đề, làm lại nhân vật, bối cảnh và diện mạo, sửa phim đã quay một phần, danh sách phim, đổi tên, xóa, phim mẫu và trợ lý. Đây là các phần dự kiến.
+Khung dọc, phong cách khác, ảnh tham khảo, nhạc, hiệu ứng, phụ đề, danh sách phim, đổi tên, xóa, phim mẫu và trợ lý. Đây là các phần dự kiến.
 
 [Ca kiểm thử](testing.md)

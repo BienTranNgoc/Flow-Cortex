@@ -6281,6 +6281,31 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Film"
+  /api/v1/films/{id}/looks:
+    post:
+      tags:
+      - film-controller
+      operationId: changeFilmLook
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilmLook"
+        required: true
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Film"
   /api/v1/films/{id}/items/{itemId}/redo:
     post:
       tags:
@@ -18795,7 +18820,12 @@ components:
           format: int32
         note:
           type: string
+        behind:
+          type: boolean
+        allScenes:
+          type: string
       required:
+      - behind
       - state
       - tries
     FilmLine:
@@ -23058,6 +23088,23 @@ components:
       required:
       - credits
       - sceneIds
+    FilmLook:
+      type: object
+      properties:
+        subjectId:
+          type: string
+          format: uuid
+        change:
+          type: string
+        after:
+          type: integer
+          format: int32
+        credits:
+          type: integer
+          format: int64
+      required:
+      - change
+      - credits
     FilmRedo:
       type: object
       properties:
@@ -23066,6 +23113,8 @@ components:
           enum:
           - PICTURE
           - LINE
+          - CHARACTER
+          - PLACE
         note:
           type: string
         after:

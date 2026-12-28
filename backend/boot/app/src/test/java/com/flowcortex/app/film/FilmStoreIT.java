@@ -564,6 +564,114 @@ class FilmStoreIT extends AbstractPostgresBootTest {
         assertThat(seen(film)).isEqualTo(NOW.plusSeconds(3));
     }
 
+    /** Two scenes that share nothing: a girl in the yard and a boy in the house. */
+    private record TwoScenes(Film.New film, UUID girl, UUID first, UUID second) {
+    }
+
+    private TwoScenes twoScenes() {
+        Film.New film = film(UUID.randomUUID(), "k");
+        store.insert(film);
+        Film.Cast girl = new Film.Cast(UUID.randomUUID(), 1, "girl", "Na", "look", "v1");
+        Film.Cast boy = new Film.Cast(UUID.randomUUID(), 2, "boy", "Bi", "look", "v2");
+        Film.Place yard = new Film.Place(UUID.randomUUID(), 1, "yard", "Sân", "look");
+        Film.Place house = new Film.Place(UUID.randomUUID(), 2, "house", "Nhà", "look");
+        Film.Scene first = new Film.Scene(UUID.randomUUID(), 1, yard.id(), 5, "night", "summary", "picture",
+                "motion", List.of(girl.id()));
+        Film.Scene second = new Film.Scene(UUID.randomUUID(), 2, house.id(), 5, "night", "summary", "picture",
+                "motion", List.of(boy.id()));
+        UUID claim = UUID.randomUUID();
+        store.claimWriting(film.id(), claim, NOW, NOW.minusSeconds(60));
+        store.saveStoryboard(film.id(), claim, new Layout("Title", null, List.of(), "{}", List.of(girl, boy),
+                List.of(yard, house), List.of(first, second), List.of()), NOW);
+        return new TwoScenes(film, girl.id(), first.id(), second.id());
+    }
+
+    private UUID madeImage(Film.New film, FilmTake.Kind kind, UUID item) {
+        UUID take = store.startTake(film.id(), kind, item, 1, null, NOW).orElseThrow();
+        store.takeRunning(take, UUID.randomUUID(), NOW);
+        store.settleTake(take, FilmTake.Settled.succeeded(new FilmTake.Output("media", "k/image-1.png", "image/png"),
+                null, 1L), NOW);
+        return take;
+    }
+
+    private FilmTake found(Film.New film, UUID take) {
+        return takes(film).stream().filter(it -> it.id().equals(take)).findFirst().orElseThrow();
+    }
+
+    @Test
+    void aFailedSheetTakesTheWishesOfItsPicturesWithItAndLeavesTheOthers() {
+        TwoScenes scenes = twoScenes();
+        Film.New film = scenes.film();
+        UUID sheet = madeImage(film, FilmTake.Kind.CHARACTER, scenes.girl());
+        UUID first = madeImage(film, FilmTake.Kind.PICTURE, scenes.first());
+        UUID second = madeImage(film, FilmTake.Kind.PICTURE, scenes.second());
+        assertThat(store.change(film.id(), 60L, seen(film), List.of(after(sheet, FilmTake.Status.SUCCEEDED, null),
+                after(first, FilmTake.Status.SUCCEEDED, null), after(second, FilmTake.Status.SUCCEEDED, null)),
+                NOW.plusSeconds(1))).isTrue();
+
+        // No picture is taken while its sheet is wished for or being drawn.
+        assertThat(store.startTake(film.id(), FilmTake.Kind.PICTURE, scenes.first(), 2, null, NOW.plusSeconds(2)))
+                .isEmpty();
+        UUID again = store.startTake(film.id(), FilmTake.Kind.CHARACTER, scenes.girl(), 2, null, NOW.plusSeconds(3))
+                .orElseThrow();
+        assertThat(store.startTake(film.id(), FilmTake.Kind.PICTURE, scenes.first(), 2, null, NOW.plusSeconds(4)))
+                .isEmpty();
+        assertThat(store.failStart(again, "image_refused", NOW.plusSeconds(5))).isTrue();
+
+        assertThat(found(film, first).again()).isFalse();
+        assertThat(found(film, second).again()).isTrue();
+        assertThat(seen(film)).isEqualTo(NOW.plusSeconds(5));
+    }
+
+    @Test
+    void noClipIsTakenWhileItsPictureIsToBeDrawnAndAShotFilmIsChangedOnlyAsOne() {
+        TwoScenes scenes = twoScenes();
+        Film.New film = scenes.film();
+        UUID picture = madeImage(film, FilmTake.Kind.PICTURE, scenes.first());
+        List<FilmStore.Wish> wish = List.of(after(picture, FilmTake.Status.SUCCEEDED, null));
+        assertThat(store.changeShot(film.id(), 70L, seen(film), wish, NOW.plusSeconds(1))).isFalse();
+        assertThat(store.markShootStarted(film.ownerId(), film.id(), 9, seen(film), NOW.plusSeconds(2))).isTrue();
+        assertThat(store.change(film.id(), 70L, seen(film), wish, NOW.plusSeconds(3))).isFalse();
+
+        assertThat(store.changeShot(film.id(), 70L, seen(film), wish, NOW.plusSeconds(4))).isTrue();
+
+        Film shot = store.find(film.id()).orElseThrow();
+        assertThat(shot.shootAgreedCredits()).isEqualTo(9L);
+        assertThat(shot.shootStartedAt()).isEqualTo(NOW.plusSeconds(2));
+        assertThat(shot.ceilingCredits()).isEqualTo(70L);
+        assertThat(store.startTake(film.id(), FilmTake.Kind.CLIP, scenes.first(), 1, null, NOW.plusSeconds(5)))
+                .isEmpty();
+        assertThat(store.startTake(film.id(), FilmTake.Kind.CLIP, scenes.second(), 1, null, NOW.plusSeconds(6)))
+                .isPresent();
+    }
+
+    private int openPictures() {
+        return jdbc.queryForObject("SELECT count(*) FROM film_take WHERE item_kind IN ('character', 'place', "
+                + "'picture') AND status IN ('starting', 'running') AND created_at > now() - interval '1 hour'",
+                Integer.class);
+    }
+
+    @Test
+    void aFilmWaitsInTheLaneItAskedForAndAsksAnewInAnother() {
+        List<Film.New> films = shooting(1);
+        Film.New shot = films.getFirst();
+        Film.New other = film(UUID.randomUUID(), "k");
+        store.insert(other);
+        int pictures = openPictures();
+        assertThat(store.takeTurn(shot.id(), FilmTake.Kind.PICTURE, UUID.randomUUID(), 1, null, pictures, NOW))
+                .isEmpty();
+
+        // The shot film waits for a picture, so it comes before a film that asks for one later.
+        assertThat(store.takeTurn(other.id(), FilmTake.Kind.PICTURE, UUID.randomUUID(), 1, null, pictures + 1,
+                NOW.plusSeconds(1))).isEmpty();
+        assertThat(takeClip(shot, UUID.randomUUID(), openClips(), NOW.plusSeconds(2))).isEmpty();
+
+        assertThat(store.find(shot.id()).orElseThrow().turnSince()).isEqualTo(NOW.plusSeconds(2));
+        // It waits for a clip now and holds up no picture.
+        assertThat(store.takeTurn(other.id(), FilmTake.Kind.PICTURE, UUID.randomUUID(), 1, null, pictures + 1,
+                NOW.plusSeconds(3))).isPresent();
+    }
+
     @Test
     void theFilmSweptLongestAgoComesFirstAndCanStillRest() {
         Film.New first = film(UUID.randomUUID(), "k");

@@ -241,7 +241,7 @@ public class FilmStore {
             Instant now) {
         return jdbc.update("""
                 UPDATE film SET shoot_agreed_credits = :credits, shoot_started_at = :now, updated_at = :now,
-                                moving = TRUE, turn_since = NULL
+                                moving = TRUE, turn_since = NULL, turn_lane = NULL
                 WHERE id = :film AND owner_id = :owner AND script_state = 'written' AND shoot_started_at IS NULL
                   AND updated_at = :seen""",
                 params("film", filmId).addValue("owner", ownerId).addValue("credits", agreedCredits)
@@ -255,12 +255,24 @@ public class FilmStore {
      */
     @Transactional
     public boolean change(UUID filmId, Long totalCredits, Instant seenUpdatedAt, List<Wish> wishes, Instant now) {
+        return storeChange(filmId, false, totalCredits, seenUpdatedAt, wishes, now);
+    }
+
+    /** As {@link #change}, for a film whose shoot began: the shoot's total and start stay as they are. */
+    @Transactional
+    public boolean changeShot(UUID filmId, Long totalCredits, Instant seenUpdatedAt, List<Wish> wishes,
+            Instant now) {
+        return storeChange(filmId, true, totalCredits, seenUpdatedAt, wishes, now);
+    }
+
+    private boolean storeChange(UUID filmId, boolean shot, Long totalCredits, Instant seenUpdatedAt,
+            List<Wish> wishes, Instant now) {
         // The film row before the take rows, as in startTake.
         int rows = jdbc.update("""
                 UPDATE film SET ceiling_credits = COALESCE(CAST(:credits AS bigint), ceiling_credits),
                                 updated_at = :now, moving = TRUE
-                WHERE id = :film AND shoot_started_at IS NULL AND updated_at = :seen""",
-                params("film", filmId).addValue("credits", totalCredits)
+                WHERE id = :film AND (shoot_started_at IS NOT NULL) = :shot AND updated_at = :seen""",
+                params("film", filmId).addValue("credits", totalCredits).addValue("shot", shot)
                         .addValue("seen", Timestamp.from(seenUpdatedAt)).addValue("now", Timestamp.from(now)));
         if (rows == 0 || mark(filmId, wishes) != wishes.size()) {
             TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
@@ -275,7 +287,7 @@ public class FilmStore {
      */
     public void agree(UUID filmId, boolean shoot, long totalCredits, Instant now) {
         jdbc.update("UPDATE film SET " + (shoot ? "shoot_agreed_credits" : "ceiling_credits") + " = :credits, "
-                + "updated_at = :now, moving = TRUE, turn_since = NULL WHERE id = :film",
+                + "updated_at = :now, moving = TRUE, turn_since = NULL, turn_lane = NULL WHERE id = :film",
                 params("film", filmId).addValue("credits", totalCredits).addValue("now", Timestamp.from(now)));
     }
 
@@ -333,7 +345,7 @@ public class FilmStore {
      */
     public void rest(UUID filmId, Instant seenUpdatedAt) {
         jdbc.update("""
-                UPDATE film SET moving = FALSE, turn_since = NULL
+                UPDATE film SET moving = FALSE, turn_since = NULL, turn_lane = NULL
                 WHERE id = :film AND updated_at = :seen AND NOT EXISTS (
                     SELECT 1 FROM film_take t WHERE t.film_id = :film
                         AND (t.status IN ('starting', 'running') OR t.run_id IS NOT NULL AND t.finished_at IS NULL))""",
@@ -343,26 +355,29 @@ public class FilmStore {
     /**
      * As {@link #startTake} for a picture or a clip, under the limit of all films for its kind of work: a clip counts
      * with clips; a sheet, a place and a scene picture count together. Empty when there is no place for this film,
-     * which then keeps the time of its first refusal. Free places are kept for the films that wait longer and asked
-     * within the last minute; a film that gets one waits no more. The count and the insert run under one lock, so
-     * callers at the same moment cannot pass the limit together.
+     * which then keeps the time of its first refusal for that kind of work. Free places are kept for the films that
+     * wait longer for the same kind and asked within the last minute; a film that gets one waits no more. The count
+     * and the insert run under one lock, so callers at the same moment cannot pass the limit together.
      */
     @Transactional
     public Optional<UUID> takeTurn(UUID filmId, FilmTake.Kind kind, UUID itemId, int tryNumber, FilmTake.With with,
             int atOnce, Instant now) {
         boolean clips = kind == FilmTake.Kind.CLIP;
-        jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext(:key))",
-                params("key", clips ? "film.clips" : "film.pictures"));
+        String lane = clips ? "clips" : "pictures";
+        jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext(:key))", params("key", "film." + lane));
         // updated_at stays: rest() compares it.
         Timestamp mine = jdbc.queryForObject("""
-                UPDATE film SET turn_since = COALESCE(turn_since, :now), turn_asked_at = :now
+                UPDATE film SET turn_since = CASE WHEN turn_lane = :lane
+                                                  THEN COALESCE(turn_since, CAST(:now AS timestamptz))
+                                                  ELSE CAST(:now AS timestamptz) END,
+                                turn_lane = :lane, turn_asked_at = :now
                 WHERE id = :film RETURNING turn_since""",
-                params("film", filmId).addValue("now", Timestamp.from(now)), Timestamp.class);
+                params("film", filmId).addValue("lane", lane).addValue("now", Timestamp.from(now)), Timestamp.class);
         int ahead = jdbc.queryForObject("""
                 SELECT count(*) FROM film
-                WHERE moving AND id <> :film AND (shoot_started_at IS NOT NULL) = :clips
+                WHERE moving AND id <> :film AND turn_lane = :lane
                   AND turn_asked_at > :asked AND (turn_since, id) < (:mine, :film)""",
-                params("film", filmId).addValue("clips", clips).addValue("mine", mine)
+                params("film", filmId).addValue("lane", lane).addValue("mine", mine)
                         .addValue("asked", Timestamp.from(now.minus(TURN_KEPT_FOR))),
                 Integer.class);
         int open = jdbc.queryForObject("""
@@ -378,7 +393,8 @@ public class FilmStore {
         }
         Optional<UUID> taken = startTake(filmId, kind, itemId, tryNumber, with, now);
         if (taken.isPresent()) {
-            jdbc.update("UPDATE film SET turn_since = NULL WHERE id = :film", params("film", filmId));
+            jdbc.update("UPDATE film SET turn_since = NULL, turn_lane = NULL WHERE id = :film",
+                    params("film", filmId));
         }
         return taken;
     }
@@ -454,7 +470,8 @@ public class FilmStore {
 
     /**
      * Takes try number {@code tryNumber} of an item, to be made with {@code with}, and gives the take's id. Empty when
-     * somebody else has that number or another try of the item is still open, and then nothing changes.
+     * somebody else has that number, another try of the item is still open or a picture it is made from is being
+     * replaced, and then nothing changes.
      * <p>
      * The film row is written first: a {@link #rest} at the same moment then waits for this try and sees the row
      * changed, which its own look at the tries, made before the wait, would not show. Film row before take row
@@ -465,11 +482,31 @@ public class FilmStore {
             Instant now) {
         jdbc.update("UPDATE film SET moving = TRUE, updated_at = :now WHERE id = :film",
                 params("film", filmId).addValue("now", Timestamp.from(now)));
-        Optional<UUID> taken = insertTake(filmId, kind, itemId, tryNumber, with, now);
+        // Asked behind the film row: a press stored while the caller decided is seen here.
+        Optional<UUID> taken = sourceChanging(filmId, kind, itemId) ? Optional.empty()
+                : insertTake(filmId, kind, itemId, tryNumber, with, now);
         if (taken.isEmpty()) {
             TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
         }
         return taken;
+    }
+
+    /** Whether something a scene picture or a clip is made from is being made or is wished to be made again. */
+    private boolean sourceChanging(UUID filmId, FilmTake.Kind kind, UUID itemId) {
+        if (kind != FilmTake.Kind.PICTURE && kind != FilmTake.Kind.CLIP) {
+            return false;
+        }
+        String source = kind == FilmTake.Kind.CLIP
+                ? "src.item_kind = 'picture' AND src.item_id = :item"
+                : """
+                EXISTS (SELECT 1 FROM film_scene s WHERE s.id = :item AND s.film_id = :film
+                    AND (src.item_kind = 'place' AND src.item_id = s.place_id
+                         OR src.item_kind = 'character' AND jsonb_exists(s.character_ids, src.item_id::text)))""";
+        return jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM film_take src WHERE src.film_id = :film "
+                + "AND (src.again OR src.status IN ('starting', 'running')) "
+                + "AND NOT EXISTS (SELECT 1 FROM film_take n WHERE n.item_id = src.item_id "
+                + "AND n.item_kind = src.item_kind AND n.try_number > src.try_number) AND " + source + ")",
+                params("film", filmId).addValue("item", itemId), Boolean.class);
     }
 
     private Optional<UUID> insertTake(UUID filmId, FilmTake.Kind kind, UUID itemId, int tryNumber,
@@ -519,7 +556,7 @@ public class FilmStore {
     /** Gives up a try that has no run; false when it has one or has ended. */
     @Transactional
     public boolean failStart(UUID takeId, String code, Instant now) {
-        lockFilmToStop(takeId, code, now);
+        lockFilmToGiveUp(takeId, code, now);
         boolean failed = jdbc.update("""
                 UPDATE film_take SET status = 'failed', failure_code = :code, credits = 0, finished_at = :now
                 WHERE id = :take AND status = 'starting'""",
@@ -533,7 +570,7 @@ public class FilmStore {
     /** Ends an open try, or one whose run was recorded after it was given up; false when it had already ended. */
     @Transactional
     public boolean settleTake(UUID takeId, FilmTake.Settled end, Instant now) {
-        lockFilmToStop(takeId, end.failureCode(), now);
+        lockFilmToGiveUp(takeId, end.failureCode(), now);
         FilmTake.Output output = end.output();
         boolean settled = jdbc.update("""
                 UPDATE film_take SET status = :status, failure_code = :code, failure_message = :message,
@@ -556,22 +593,38 @@ public class FilmStore {
     }
 
     /**
-     * Before an end that stops the film writes take rows: the film row first, and touched, so that a press decided
-     * before it decides again.
+     * Before a failed end that may drop wishes writes take rows: the film row first, and touched, so that a press
+     * decided before it decides again. That is an end that stops the film, or one of a sheet or a place.
      */
-    private void lockFilmToStop(UUID takeId, String code, Instant now) {
-        if (FilmSituation.stopCode(code)) {
-            jdbc.update("UPDATE film SET updated_at = :now "
-                    + "WHERE id = (SELECT film_id FROM film_take WHERE id = :take)",
-                    params("take", takeId).addValue("now", Timestamp.from(now)));
+    private void lockFilmToGiveUp(UUID takeId, String code, Instant now) {
+        if (code != null) {
+            jdbc.update("UPDATE film SET updated_at = :now WHERE id = (SELECT film_id FROM film_take "
+                    + "WHERE id = :take AND (:stop OR item_kind IN ('character', 'place')))",
+                    params("take", takeId).addValue("stop", FilmSituation.stopCode(code))
+                            .addValue("now", Timestamp.from(now)));
         }
     }
 
     /**
-     * After a stop, the changes still wished for items that have a result are dropped: those items keep their result,
-     * and none of them is started only to fail the same way.
+     * After a failed end. A sheet or place that keeps an earlier picture takes the wishes of the scene pictures that
+     * show it with it: none of them is drawn from the sheet it was to replace. After a stop, the changes still wished
+     * for items that have a result are dropped: those items keep their result, and none of them is started only to
+     * fail the same way.
      */
     private void giveUpChanges(UUID takeId, String code) {
+        if (code != null) {
+            jdbc.update("""
+                    UPDATE film_take p SET again = FALSE, asked = NULL
+                    FROM film_take m, film_scene s
+                    WHERE m.id = :take AND m.item_kind IN ('character', 'place') AND p.film_id = m.film_id
+                      AND p.item_kind = 'picture' AND p.again AND s.id = p.item_id AND s.film_id = m.film_id
+                      AND (s.place_id = m.item_id OR jsonb_exists(s.character_ids, m.item_id::text))
+                      AND NOT EXISTS (SELECT 1 FROM film_take n WHERE n.item_id = m.item_id
+                                      AND n.item_kind = m.item_kind AND n.try_number > m.try_number)
+                      AND EXISTS (SELECT 1 FROM film_take r WHERE r.item_id = m.item_id
+                                  AND r.item_kind = m.item_kind AND r.status = 'succeeded')""",
+                    params("take", takeId));
+        }
         if (FilmSituation.stopCode(code)) {
             jdbc.update("""
                     UPDATE film_take t SET again = FALSE, asked = NULL

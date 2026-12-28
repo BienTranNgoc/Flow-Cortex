@@ -53,9 +53,24 @@ export function linesOf(film: Film, who: string) {
     .filter((line) => (line.speakerId ?? 'narrator') === who);
 }
 
-/** The items of a key: `picture:` or `clip:` with a scene's id, `line:` or `voice:`. */
+/** The scenes that show a character or a place. */
+export function showing(film: Film, id: string) {
+  return film.scenes.filter((scene) => scene.placeId === id || scene.characterIds.includes(id));
+}
+
+/**
+ * The items a press is judged by: `picture:` or `clip:` with a scene's id, `line:`, `voice:`,
+ * `sheet:` or `look:` with a subject's id, or `all` for the scene pictures already tried.
+ */
 export function keyItems(film: Film, key: string): FilmItem[] {
   const [kind, id = ''] = key.split(':');
+  if (kind === 'all') {
+    return film.scenes.map((scene) => scene.picture).filter((picture) => picture.tries > 0);
+  }
+  if (kind === 'sheet' || kind === 'look') {
+    const entries = [...film.characters, ...film.places];
+    return entries.filter((entry) => entry.id === id).map((entry) => entry.picture);
+  }
   if (kind === 'voice') return linesOf(film, id).map((line) => line.sound);
   if (kind === 'line') {
     const lines = film.scenes.flatMap((scene) => scene.lines);
@@ -66,14 +81,31 @@ export function keyItems(film: Film, key: string): FilmItem[] {
     .map((scene) => (kind === 'clip' ? scene.clip : scene.picture));
 }
 
+/** The items a finished press is announced by: a look is done once its pictures are drawn too. */
+export function newsItems(film: Film, key: string): FilmItem[] {
+  const [kind, id = ''] = key.split(':');
+  if (kind !== 'look') return keyItems(film, key);
+  return [...keyItems(film, key), ...showing(film, id).map((scene) => scene.picture)];
+}
+
+function boardItems(film: Film): FilmItem[] {
+  return [
+    ...[...film.characters, ...film.places].map((entry) => entry.picture),
+    ...film.scenes.flatMap((scene) => [scene.picture, ...scene.lines.map((line) => line.sound)]),
+  ];
+}
+
+/** A storyboard item of a partly shot film is made again: the shoot waits for it. */
+export function shotChanging(film: Film): boolean {
+  if (film.status !== 'STORYBOARD' || film.offers.length > 0 || !shootBegan(film)) return false;
+  return boardItems(film).some((item) => item.tries > 0 && isMaking(item));
+}
+
 /** Something of a storyboard is made again, so the shoot is not offered until it is finished. */
 export function redoing(film: Film): boolean {
   if (film.status !== 'STORYBOARD' && film.status !== 'DRAFTING') return false;
   if (film.offers.length > 0 || film.scenes.length === 0 || shootBegan(film)) return false;
-  return [
-    ...[...film.characters, ...film.places].map((entry) => entry.picture),
-    ...film.scenes.flatMap((scene) => [scene.picture, ...scene.lines.map((line) => line.sound)]),
-  ].some(isMaking);
+  return boardItems(film).some(isMaking);
 }
 
 export function statusText(film: Film, t: TFunction): string {

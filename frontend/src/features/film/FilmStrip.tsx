@@ -52,6 +52,9 @@ export function FilmStrip({ film, selected, onPick, onExpired }: FilmStripProps)
               {state && !FAILED_STATES.has(state) && (
                 <span className="film-strip__meta">{t(`film.strip.${state}`)}</span>
               )}
+              {scene.picture.behind && (
+                <span className="film-strip__meta">{t('film.strip.behind')}</span>
+              )}
               {scene.clip.state === 'RUNNING' && scene.clip.heardAt && (
                 <span className="film-strip__meta">
                   {t('film.strip.heard', {

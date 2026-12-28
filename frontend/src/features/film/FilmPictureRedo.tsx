@@ -1,6 +1,6 @@
 import type { Film, FilmScene } from '@flow-cortex/api-client';
 import { useTranslation } from 'react-i18next';
-import { isMadeAgain, isMaking } from './filmModel';
+import { isMadeAgain, isMaking, shootBegan } from './filmModel';
 import { PaidButton, RedoFailed } from './FilmRedoParts';
 import type { useFilmPress } from './useFilm';
 import type { Drafts } from './useFilmDrafts';
@@ -43,6 +43,11 @@ export function FilmPictureRedo({ film, scene, pressing, drafts }: FilmPictureRe
         </p>
       )}
       <RedoFailed item={picture} />
+      {picture.behind && (
+        <div className="film-note film-note--warn">
+          <p>{t('film.panel.behind')}</p>
+        </div>
+      )}
       {offered && (
         <>
           <h3>{t('film.redo.picture')}</h3>
@@ -64,6 +69,7 @@ export function FilmPictureRedo({ film, scene, pressing, drafts }: FilmPictureRe
             {` · ${t('film.redo.noteEmpty')}`}
             {picture.url && ` ${t('film.redo.replaces')}`}
           </p>
+          {shootBegan(film) && <p className="film-muted">{t('film.redo.usedAtShoot')}</p>}
           <PaidButton
             label={t(making ? 'film.redo.redrawing' : 'film.redo.redraw')}
             of={t('film.redo.ofScene', { n: position })}

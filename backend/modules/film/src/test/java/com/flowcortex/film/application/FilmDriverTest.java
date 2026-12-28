@@ -327,6 +327,29 @@ class FilmDriverTest {
     }
 
     @Test
+    void aPictureOfAShotFilmIsTakenWithTheTriesOfItsSourcesAndStartsNoClip() {
+        film.storyboard();
+        film.shootAgreed = 1000L;
+        film.take(FilmTake.Kind.CLIP, film.first.id(), 1, FilmTake.Status.FAILED, 0L, null);
+        film.done(FilmTake.Kind.CLIP, film.second.id());
+        FilmTake sheet = result(FilmTake.Kind.CHARACTER, film.girl.id());
+        FilmTake place = result(FilmTake.Kind.PLACE, film.yard.id());
+        film.with(result(FilmTake.Kind.PICTURE, film.first.id()), null, true, null);
+        when(store.takeTurn(any(), any(), any(), anyInt(), any(), anyInt(), any())).thenReturn(Optional.empty());
+
+        driver.advance(film.id);
+
+        verify(store).takeTurn(film.id, FilmTake.Kind.PICTURE, film.first.id(), 2,
+                new FilmTake.With(null, null, null, null, List.of(sheet.id(), place.id())), 4, Films.NOW);
+        verify(store).takeTurn(any(), any(), any(), anyInt(), any(), anyInt(), any());
+        verify(store, never()).startTake(any(), any(), any(), anyInt(), any(), any());
+    }
+
+    private FilmTake result(FilmTake.Kind kind, UUID item) {
+        return FilmSituation.newest(film.content(), new FilmSituation.Item(kind, item)).orElseThrow();
+    }
+
+    @Test
     void aRestingFilmIsLeftToItsOwner() {
         film.storyboard();
 

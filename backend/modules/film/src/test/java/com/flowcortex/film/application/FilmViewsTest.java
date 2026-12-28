@@ -55,7 +55,7 @@ class FilmViewsTest {
         assertThat(picture.tries()).isEqualTo(2);
         assertThat(picture.retryCredits()).isEqualTo(9L);
         assertThat(view.scenes().getFirst().lines().getFirst().sound().retryCredits()).isEqualTo(9L);
-        assertThat(view.characters().getFirst().picture().retryCredits()).isNull();
+        assertThat(view.characters().getFirst().picture().retryCredits()).isEqualTo(9L);
         assertThat(view.failureCode()).isNull();
         assertThat(view.voices()).containsExactly(new FilmView.Voice("v1", "female"),
                 new FilmView.Voice("v2", "male"));
@@ -160,6 +160,27 @@ class FilmViewsTest {
         assertThat(view.spentCredits()).isEqualTo(30);
         assertThat(view.offers()).containsExactly(new FilmView.Offer(FilmSituation.Action.RESUME, 0L));
         assertThat(view.film()).isNull();
+    }
+
+    @Test
+    void sheetsAndPlacesCarryTheirPriceAndNoteAndAPictureSaysWhenItIsBehind() {
+        signs();
+        film.storyboard();
+        film.with(film.take(FilmTake.Kind.CHARACTER, film.girl.id(), 2, FilmTake.Status.SUCCEEDED, 10L, null),
+                new FilmTake.With(null, null, "a red dress"), false, null);
+        film.with(film.take(FilmTake.Kind.PICTURE, film.first.id(), 2, FilmTake.Status.SUCCEEDED, 10L, null),
+                new FilmTake.With(null, null, null, "in the rain", List.of()), false, null);
+        when(prices.remaining(any(), anyBoolean(), anyBoolean())).thenReturn(0L);
+        when(prices.one(any(), any(), anyBoolean())).thenReturn(9L);
+
+        FilmView view = views.of(film.content());
+
+        assertThat(view.characters().getFirst().picture().retryCredits()).isEqualTo(9L);
+        assertThat(view.characters().getFirst().picture().note()).isEqualTo("a red dress");
+        assertThat(view.places().getFirst().picture().retryCredits()).isEqualTo(9L);
+        assertThat(view.scenes().getFirst().picture().behind()).isTrue();
+        assertThat(view.characters().getFirst().picture().behind()).isFalse();
+        assertThat(view.scenes().getFirst().picture().allScenes()).isEqualTo("in the rain");
     }
 
     @Test
