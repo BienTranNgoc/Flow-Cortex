@@ -240,6 +240,9 @@
     "shootingAgain": "Shooting again",
     "waitingAgain": "Waiting to be shot again",
     "againFailed": "Not shot again",
+    "trying": "Drawing a preview",
+    "tried": "Has a preview",
+    "tryFailed": "Preview not drawn",
     "queued": "Waiting for a machine",
     "heard": "Last signal: {{time}}"
   },
@@ -303,7 +306,34 @@
     "direction": "Direction for the new take, optional",
     "example": "For example: the camera moves back more slowly",
     "keeps": "The new take is used as soon as it is ready. The earlier ones stay.",
-    "again": "Shoot one more time"
+    "again": "Shoot one more time",
+    "change": "Change:",
+    "trying": "A change is being tried on this scene. You can shoot again once it is drawn."
+  },
+  "try": {
+    "title": "Try a change",
+    "help": "See the change on the picture first, then shoot again only if you like it.",
+    "label": "Change to try in scene {{n}}",
+    "example": "For example: a red lamp",
+    "draw": "Try it on the picture",
+    "drawAgain": "Try again",
+    "drawingNow": "Drawing the preview",
+    "drawing": "The preview of this scene is being drawn.",
+    "shooting": "This scene is being shot. You can try a change once it is done.",
+    "building": "Wait until the film is put together before trying a change.",
+    "empty": "Write the change you want to try.",
+    "failed": "The preview could not be drawn. Its credits were given back.",
+    "preview": "Preview",
+    "into": "Put the change into the film:",
+    "shoot": "Shoot again from the new picture",
+    "shootHelp": "The new clip opens on the preview. The earlier takes stay.",
+    "look": "Try it in scenes: {{count, number}}",
+    "lookHelp": "Draws 1 sample picture and this many scene pictures: {{count, number}}. No clip is shot again.",
+    "lookDrawing": "The previews of these scenes are being drawn.",
+    "lookShooting": "One of these scenes is being shot. You can try a look once it is done.",
+    "withLooks": "The preview also follows the new look of {{who}}.",
+    "lookReplaces": "The previews these scenes have now are replaced.",
+    "lookLacking": "Not in the look in use yet: scenes {{list}}. To try it there, open the scene and write a change."
   },
   "look": {
     "open": "Change {{who}}",
@@ -375,7 +405,10 @@
       "line": "The line of {{who}}, scene {{n}}, was read again.",
       "voice": "The voice of {{who}} was changed.",
       "clip": "Scene {{n}} was shot again.",
-      "take": "Another take of scene {{n}} is now in use."
+      "take": "Another take of scene {{n}} is now in use.",
+      "try": "The preview of scene {{n}} is ready.",
+      "apply": "Scene {{n}} was shot again from the new picture.",
+      "tryLook": "The new look of {{who}} was tried in the scenes."
     },
     "notDone": {
       "sheet": "The sample picture of {{who}} could not be drawn again.",
@@ -384,7 +417,10 @@
       "picture": "The picture of scene {{n}} could not be drawn again.",
       "line": "The line of {{who}}, scene {{n}}, could not be read again.",
       "voice": "The voice of {{who}} could not be changed.",
-      "clip": "Scene {{n}} could not be shot again."
+      "clip": "Scene {{n}} could not be shot again.",
+      "try": "The preview of scene {{n}} could not be drawn.",
+      "apply": "Scene {{n}} could not be shot again from the new picture.",
+      "tryLook": "The new look of {{who}} could not be tried everywhere."
     }
   },
   "failure": {

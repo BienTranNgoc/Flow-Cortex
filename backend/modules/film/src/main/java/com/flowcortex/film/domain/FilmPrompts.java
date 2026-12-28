@@ -56,6 +56,22 @@ public final class FilmPrompts {
                 + "place." + NO_TEXT;
     }
 
+    /**
+     * A change tried on the picture of a shot scene. Its first reference picture is that picture; the others, in the
+     * order of {@code shown}, are the sheets and places it was not drawn from, each with its look or {@code null}.
+     * The rules come after what the member asked.
+     */
+    public static String preview(FilmStyle style, String change, List<Look> shown) {
+        StringBuilder asked = new StringBuilder(asked("Change asked for this picture", change));
+        shown.forEach(look -> asked.append(asked(look.name() + " now", look.note())));
+        return style.drawing() + ". The first reference picture is one frame of a film. Draw this same frame again "
+                + "with one change." + (shown.isEmpty() ? "" : " The other reference pictures show, in this order, "
+                + "how these look from now on: " + String.join(", ", shown.stream().map(Look::name).toList())
+                + ". Draw them so.")
+                + asked + " Change nothing else: keep the other characters, faces, clothes and things, the place, the "
+                + "light, the camera and the composition of the first reference picture." + NO_TEXT;
+    }
+
     /** A member's text, marked off as such. */
     private static String asked(String what, String text) {
         return text == null ? "" : " " + what + ": <<<" + unmarked(text) + ">>>.";

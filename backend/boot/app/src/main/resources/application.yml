@@ -729,7 +729,7 @@ flowcortex:
     enabled: ${FLOWCORTEX_COMPOSED_VIDEO_ENABLED:false}
     image-model: ${FLOWCORTEX_COMPOSED_VIDEO_IMAGE_MODEL:nano-banana-2-lite}
   # Film studio: films made from a story. Off by default; turning it off blocks new films and leaves started ones.
-  # The models below are stored with each film at its start. image-model must take 7 reference pictures: startup
+  # The models below are stored with each film at its start. image-model must take 8 reference pictures: startup
   # fails otherwise while the switch is on. The script is written by the film-writer and film-reviewer slots.
   film:
     enabled: ${FLOWCORTEX_FILM_ENABLED:false}

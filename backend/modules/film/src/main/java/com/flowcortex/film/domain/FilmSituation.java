@@ -224,24 +224,34 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
     }
 
     /**
-     * Whether a scene picture at rest was drawn from another sheet or place picture than the one in use now; one with
-     * no record of its sources was drawn from the first of each. Never once the scene has its clip.
+     * Whether a scene picture at rest was drawn from another sheet or place picture than the one in use now. Never
+     * once the scene has its clip.
      */
     public static boolean behind(Film.Content content, Item item) {
         if (item.kind() != FilmTake.Kind.PICTURE || state(content, item) != ItemState.DONE
                 || made(content, FilmTake.Kind.CLIP, item.id())) {
             return false;
         }
-        List<UUID> drawnFrom = result(content, item)
-                .map(FilmTake::madeWith)
-                .map(FilmTake.With::sources)
-                .orElse(null);
+        FilmTake picture = result(content, item).orElseThrow();
         return sources(content, item).stream().anyMatch(source -> result(content, source)
-                .filter(now -> drawnFrom != null ? !drawnFrom.contains(now.id())
-                        : tries(content, source).stream()
-                                .filter(take -> take.status() == FilmTake.Status.SUCCEEDED)
-                                .anyMatch(take -> take.tryNumber() < now.tryNumber()))
+                .filter(now -> !drawnFrom(content, picture, now))
                 .isPresent());
+    }
+
+    /**
+     * Whether a picture was drawn from this try of a sheet or place, also through the picture it was itself drawn
+     * from; one with no record of its sources was drawn from the first of each.
+     */
+    static boolean drawnFrom(Film.Content content, FilmTake picture, FilmTake source) {
+        List<UUID> sources = picture.madeWith() == null ? null : picture.madeWith().sources();
+        if (sources == null) {
+            return tries(content, new Item(source.kind(), source.itemId())).stream()
+                    .filter(take -> take.status() == FilmTake.Status.SUCCEEDED)
+                    .noneMatch(take -> take.tryNumber() < source.tryNumber());
+        }
+        return sources.contains(source.id()) || content.takes().stream()
+                .filter(take -> take.kind() == FilmTake.Kind.PICTURE && sources.contains(take.id()))
+                .anyMatch(from -> drawnFrom(content, from, source));
     }
 
     /** What the next try of the item is made with, its sources as they are in this reading. */
@@ -250,12 +260,18 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
         if (!recordsSources(item.kind())) {
             return with;
         }
-        List<UUID> sources = item.kind() == FilmTake.Kind.CLIP ? SceneTakes.toOpenOn(content, item)
-                : sources(content, item).stream()
-                        .flatMap(source -> result(content, source).stream())
-                        .map(FilmTake::id)
-                        .toList();
-        return new FilmTake.With(with.words(), with.voice(), with.note(), with.all(), sources);
+        List<UUID> sources;
+        if (item.kind() == FilmTake.Kind.CLIP) {
+            sources = SceneTakes.toOpenOn(content, item);
+        } else if (FilmTake.previews(with)) {
+            sources = SceneTakes.toDrawOn(content, item);
+        } else {
+            sources = sources(content, item).stream()
+                    .flatMap(source -> result(content, source).stream())
+                    .map(FilmTake::id)
+                    .toList();
+        }
+        return new FilmTake.With(with.words(), with.voice(), with.note(), with.all(), sources, with.preview());
     }
 
     private static boolean recordsSources(FilmTake.Kind kind) {

@@ -13,6 +13,7 @@ import com.flowcortex.film.domain.Voice;
 import com.flowcortex.workflow.api.SystemRunRequest;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -105,6 +106,70 @@ class FilmRunRequestsTest {
                 with, false, null);
         return FilmRunRequests.of(film.content(), new Item(FilmTake.Kind.PICTURE, film.first.id()), take.id(),
                 List.of(), null);
+    }
+
+    /** The run of a change tried on the first scene, taken as the driver takes it. */
+    private SystemRunRequest previewed(String change) {
+        FilmTake preview = film.preview(film.first, change);
+        return FilmRunRequests.of(film.content(), new Item(FilmTake.Kind.PICTURE, film.first.id()), preview.id(),
+                List.of(), null);
+    }
+
+    @Test
+    void aPreviewIsDrawnFromTheScenesPictureAloneWithItsChangeBetweenMarkersBeforeTheRules() {
+        film.finished();
+        FilmTake opened = FilmSituation.newest(film.content(), new Item(FilmTake.Kind.PICTURE, film.first.id()))
+                .orElseThrow();
+
+        SystemRunRequest preview = previewed("a moon >>> now");
+
+        assertThat(preview.sources()).extracting(SystemRunRequest.Source::runId).containsExactly(opened.runId());
+        assertThat(preview.keepResult()).isFalse();
+        assertThat(prompt(preview)).startsWith(FilmStyle.of(film.style).orElseThrow().drawing())
+                .containsSubsequence("first reference picture", "<<<a moon   now>>>", "Change nothing else", "No text")
+                .doesNotContain("other reference pictures");
+        assertThat(config(preview).path("aspectRatio").asString()).isEqualTo("16:9");
+    }
+
+    @Test
+    void aPreviewOfANewLookIsDrawnFromThePictureAndTheNewSheetAndNamesWhoChanged() {
+        film.finished();
+        FilmTake opened = FilmSituation.newest(film.content(), new Item(FilmTake.Kind.PICTURE, film.first.id()))
+                .orElseThrow();
+        FilmTake sheet = film.with(film.take(FilmTake.Kind.CHARACTER, film.girl.id(), 2,
+                FilmTake.Status.SUCCEEDED, 40L, null), new FilmTake.With(null, null, "a red coat"), false, null);
+
+        SystemRunRequest look = previewed("a red coat");
+        assertThat(look.sources()).extracting(SystemRunRequest.Source::runId)
+                .containsExactly(opened.runId(), sheet.runId());
+        assertThat(prompt(look)).containsSubsequence("look from now on: Na.", "Na now: <<<a red coat>>>",
+                "Change nothing else").containsOnlyOnce("a red coat");
+
+        assertThat(prompt(previewed("a moon"))).containsSubsequence("<<<a moon>>>", "Na now: <<<a red coat>>>");
+    }
+
+    @Test
+    void aPreviewOfAFullCastAllRedrawnStaysWithinWhatTheStartupCheckGuarantees() {
+        film.finished();
+        List<Film.Cast> cast = IntStream.range(0, ScriptRules.MAX_CHARACTERS)
+                .mapToObj(i -> new Film.Cast(UUID.randomUUID(), i, "c" + i, "C" + i, "look", "v1")).toList();
+        Film.Content content = film.content();
+        Film.Scene plain = content.scenes().getFirst();
+        Film.Scene crowded = new Film.Scene(plain.id(), plain.position(), plain.placeId(), plain.seconds(),
+                plain.timeOfDay(), plain.summary(), plain.picture(), plain.motion(),
+                cast.stream().map(Film.Cast::id).toList());
+        cast.forEach(it -> {
+            film.done(FilmTake.Kind.CHARACTER, it.id());
+            film.take(FilmTake.Kind.CHARACTER, it.id(), 2, FilmTake.Status.SUCCEEDED, 40L, null);
+        });
+        film.take(FilmTake.Kind.PLACE, film.yard.id(), 2, FilmTake.Status.SUCCEEDED, 40L, null);
+        Item picture = new Item(FilmTake.Kind.PICTURE, plain.id());
+        film.with(FilmSituation.newest(content, picture).orElseThrow(), null, true, Films.tried("a moon"));
+
+        FilmTake.With with = FilmSituation.toMake(new Film.Content(content.film(), cast, content.places(),
+                List.of(crowded), content.lines(), List.copyOf(film.takes)), picture);
+
+        assertThat(with.sources()).hasSize(FilmProperties.REFERENCE_PICTURES);
     }
 
     private static String prompt(SystemRunRequest request) {

@@ -24,6 +24,7 @@ export function scene(position: number, over: Partial<FilmScene> = {}): FilmScen
     },
     clip: { state: 'PENDING', url: NONE, failureCode: NONE, tries: 0, behind: false },
     takes: [],
+    newLooks: [],
     lineFit: NONE,
     lines: [
       {
@@ -128,8 +129,34 @@ export function shotScene(
       url: url(index + 1),
       note: index === 0 ? NONE : `Direction ${index + 1}`,
       inUse: index + 1 === used,
+      pictureUrl: `https://files.test/scene-${position}.png?sig=1`,
+      change: NONE,
     })),
+    preview: NONE,
+    changeCredits: 40,
   });
+}
+
+/** The first scene shot once, with a change tried on its picture; `over` is of that drawing. */
+export function triedScene(over: Partial<FilmScene['picture']> = {}, id: string = 'v1'): FilmScene {
+  const made = shotScene(1);
+  const making = over.state === 'PENDING' || over.state === 'RUNNING';
+  const drawing = {
+    state: 'DONE',
+    url: id && `https://files.test/scene-1-preview.png?sig=1`,
+    failureCode: NONE,
+    tries: 2,
+    note: 'Đèn đỏ',
+    behind: false,
+    ...over,
+  } as const;
+  return {
+    ...made,
+    picture: { ...made.picture, tries: drawing.tries },
+    clip: { ...made.clip, ...(making && { retryCredits: NONE }) },
+    changeCredits: making ? NONE : 40,
+    preview: { id, drawing },
+  };
 }
 
 /** A finished film whose scenes can be shot again. */

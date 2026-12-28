@@ -554,6 +554,7 @@ export interface FilmEntry {
   id: string;
   name: string;
   picture: FilmItem;
+  lookCredits?: number;
 }
 
 export interface FilmTake {
@@ -562,6 +563,14 @@ export interface FilmTake {
   url?: string;
   note?: string;
   inUse: boolean;
+  pictureUrl?: string;
+  change?: string;
+}
+
+export interface FilmPreview {
+  id?: string;
+  drawing: FilmItem;
+  failedChange?: string;
 }
 
 export interface FilmLine {
@@ -592,6 +601,9 @@ export interface FilmScene {
   picture: FilmItem;
   clip: FilmItem;
   takes: FilmTake[];
+  preview?: FilmPreview;
+  changeCredits?: number;
+  newLooks: string[];
   lines: FilmLine[];
   lineFit?: FilmSceneLineFit;
 }
@@ -3379,10 +3391,17 @@ export interface FilmAgreement {
   credits: number;
 }
 
+export interface FilmSceneChange {
+  change: string;
+  after: number;
+  credits: number;
+}
+
 export interface FilmRetake {
   sceneId: string;
   after: number;
   note?: string;
+  preview?: string;
 }
 
 export interface FilmReshoot {
@@ -21090,6 +21109,53 @@ export const shootFilm = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(filmAgreement),
+  });
+};
+
+export type previewFilmChangeResponse202 = {
+  data: Film;
+  status: 202;
+};
+
+export type previewFilmChangeResponseSuccess = previewFilmChangeResponse202 & {
+  headers: Headers;
+};
+export type previewFilmChangeResponse = previewFilmChangeResponseSuccess;
+
+export const getPreviewFilmChangeUrl = (id: string, sceneId: string) => {
+  return `/api/v1/films/${id}/scenes/${sceneId}/change`;
+};
+
+export const previewFilmChange = async (
+  id: string,
+  sceneId: string,
+  filmSceneChange: FilmSceneChange,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<previewFilmChangeResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<previewFilmChangeResponse>(getPreviewFilmChangeUrl(id, sceneId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(filmSceneChange),
   });
 };
 

@@ -169,8 +169,27 @@ public class FilmViews {
     }
 
     private FilmView.Entry entry(Film.Content content, FilmTake.Kind kind, UUID id, String name, FilmSituation now) {
-        return new FilmView.Entry(id, name,
-                redoable(content, item(content, kind, id, name), new Item(kind, id), now));
+        Item subject = new Item(kind, id);
+        return new FilmView.Entry(id, name, redoable(content, item(content, kind, id, name), subject, now),
+                SceneTakes.previewable(content, now.storyboardPrice()) ? lookPrice(content, subject) : null);
+    }
+
+    /**
+     * What another look of a character or place of a finished film costs: its picture, then a preview for each scene
+     * that shows it. {@code null} while one of them, or a clip of such a scene, is being made, or without a price.
+     */
+    private Long lookPrice(Film.Content content, Item subject) {
+        List<Item> pictures = FilmSituation.showing(content, subject);
+        if (FilmSituation.changing(content, subject)
+                || pictures.stream().anyMatch(picture -> SceneTakes.changing(content, picture.id()))) {
+            return null;
+        }
+        Long total = prices.one(content, subject, false);
+        for (Item picture : pictures) {
+            Long one = total == null ? null : prices.one(content, picture, false);
+            total = one == null ? null : total + one;
+        }
+        return total;
     }
 
     private FilmView.Scene scene(Film.Content content, Film.Scene scene, FilmSituation now, Long clipPrice,
@@ -192,12 +211,67 @@ public class FilmViews {
                 })
                 .toList();
         String name = "scene-" + scene.position();
-        FilmView.Item picture = redoable(content, item(content, FilmTake.Kind.PICTURE, scene.id(), name),
-                new Item(FilmTake.Kind.PICTURE, scene.id()), now);
+        Item picture = new Item(FilmTake.Kind.PICTURE, scene.id());
+        boolean changeable = SceneTakes.previewable(content, now.storyboardPrice())
+                && !SceneTakes.changing(content, scene.id()) && !FilmSituation.mixed(content, picture);
         return new FilmView.Scene(scene.id(), scene.position(), scene.seconds(), scene.summary(), scene.timeOfDay(),
-                scene.placeId(), scene.characterIds(), picture,
+                scene.placeId(), scene.characterIds(), picture(content, scene, name, now),
                 clip(content, scene.id(), name, now.shootPrice(), clipPrice, heard), takes(content, scene.id(), name),
+                preview(content, scene.id(), name), changeable ? prices.one(content, picture, false) : null,
+                FilmSituation.finished(content)
+                        ? SceneTakes.unseen(content, scene.id()).stream().map(FilmTake::itemId).toList() : List.of(),
                 lines, sounds.size() == spoken.size() ? LineTrack.fit(scene.seconds(), sounds) : null);
+    }
+
+    /** The scene's picture; once the scene has a clip, that of its clip in use, which no preview changes. */
+    private FilmView.Item picture(Film.Content content, Film.Scene scene, String name, FilmSituation now) {
+        Item item = new Item(FilmTake.Kind.PICTURE, scene.id());
+        FilmTake shown = SceneTakes.shown(content, scene.id()).orElse(null);
+        if (shown == null || SceneTakes.made(content, scene.id()).isEmpty()) {
+            return redoable(content, item(content, FilmTake.Kind.PICTURE, scene.id(), name), item, now);
+        }
+        FilmTake newest = FilmSituation.newest(content, item).orElseThrow();
+        FilmTake.With with = shown.madeWith();
+        return new FilmView.Item(FilmSituation.ItemState.DONE, shown(shown, name),
+                newest.preview() ? null : newest.failureCode(), null, null, newest.tryNumber(),
+                with == null ? null : with.note(), false, with == null ? null : with.all());
+    }
+
+    /** The address of the picture a scene is shown with, or {@code null} when it has none. */
+    String scenePicture(Film.Content content, Film.Scene scene) {
+        return SceneTakes.shown(content, scene.id()).map(take -> shown(take, "scene-" + scene.position()))
+                .orElse(null);
+    }
+
+    /** The address of the picture of a character or place as a finished film plays it, or {@code null}. */
+    String playedPicture(Film.Content content, Item subject, String name) {
+        return SceneTakes.played(content, subject).map(take -> shown(take, name)).orElse(null);
+    }
+
+    private FilmView.Preview preview(Film.Content content, UUID sceneId, String name) {
+        FilmTake newest = FilmSituation.newest(content, new Item(FilmTake.Kind.PICTURE, sceneId)).orElse(null);
+        FilmTake made = SceneTakes.preview(content, sceneId).orElse(null);
+        boolean drawing = SceneTakes.drawing(content, sceneId);
+        boolean failed = !drawing && newest != null && newest.preview()
+                && newest.status() == FilmTake.Status.FAILED
+                // Told until the scene has a clip made later.
+                && SceneTakes.made(content, sceneId).stream()
+                        .noneMatch(clip -> clip.createdAt().isAfter(newest.createdAt()));
+        if (made == null && !drawing && !failed) {
+            return null;
+        }
+        FilmSituation.ItemState state;
+        FilmTake.With with;
+        if (drawing) {
+            state = newest.again() ? FilmSituation.ItemState.PENDING : FilmSituation.ItemState.RUNNING;
+            with = newest.again() ? newest.asked() : newest.madeWith();
+        } else {
+            state = made != null ? FilmSituation.ItemState.DONE : FilmSituation.ItemState.FAILED;
+            with = made != null ? made.madeWith() : newest.madeWith();
+        }
+        return new FilmView.Preview(made == null ? null : made.id(), new FilmView.Item(state,
+                made == null ? null : shown(made, name + "-preview"), failed ? newest.failureCode() : null, null,
+                null, newest.tryNumber(), with.note(), false, null), failed ? newest.madeWith().note() : null);
     }
 
     private List<FilmView.Take> takes(Film.Content content, UUID sceneId, String name) {
@@ -206,8 +280,11 @@ public class FilmViews {
         return IntStream.range(0, made.size())
                 .mapToObj(i -> {
                     FilmTake take = made.get(i);
+                    Optional<FilmTake> opened = SceneTakes.openedOn(content, take);
                     return new FilmView.Take(take.id(), i + 1, shown(take, name),
-                            take.madeWith() == null ? null : take.madeWith().note(), take.id().equals(used));
+                            take.madeWith() == null ? null : take.madeWith().note(), take.id().equals(used),
+                            opened.map(picture -> shown(picture, name)).orElse(null),
+                            opened.filter(FilmTake::preview).map(picture -> picture.madeWith().note()).orElse(null));
                 })
                 .toList();
     }

@@ -1,7 +1,7 @@
 import type { Film, FilmScene, FilmTake } from '@flow-cortex/api-client';
 import { useEffect, useRef, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { clipWaits, filmLang, isMadeAgain, isMaking } from './filmModel';
+import { clipWaits, drawingOf, filmLang, isMadeAgain, isMaking } from './filmModel';
 import { PaidButton, RedoFailed } from './FilmRedoParts';
 import type { useFilmPress } from './useFilm';
 import type { Drafts } from './useFilmDrafts';
@@ -37,7 +37,7 @@ function TakeRow({ film, scene, take, mark, onUse, held, onExpired }: TakeRowPro
     <li className="film-take">
       <video
         src={src}
-        poster={scene.picture.url ?? undefined}
+        poster={take.pictureUrl ?? undefined}
         aria-label={t('film.takes.clip', names)}
         controls
         playsInline
@@ -48,6 +48,11 @@ function TakeRow({ film, scene, take, mark, onUse, held, onExpired }: TakeRowPro
         <p>
           <strong>{t('film.takes.number', names)}</strong>
         </p>
+        {take.change && (
+          <p className="film-muted">
+            {t('film.takes.change')} <span lang={filmLang(film)}>{take.change}</span>
+          </p>
+        )}
         {take.note && (
           <p className="film-muted" lang={filmLang(film)}>
             {take.note}
@@ -98,9 +103,10 @@ export function FilmTakes({ film, scene, pressing, drafts, onExpired }: FilmTake
   const finished = film.status === 'DONE';
   const building = film.status === 'FINISHING';
   const making = isMaking(clip) && (finished || isMadeAgain(film, clip));
+  const trying = isMaking(drawingOf(scene));
   const offered = pressing.itemPrice(key, clip.retryCredits);
   // A finished film at rest offers it always, so without a price the price is not known.
-  const price = offered === undefined && finished && !making ? null : offered;
+  const price = offered === undefined && finished && !making && !trying ? null : offered;
   if (!film.film && price === undefined && !making && !clip.failureCode && takes.length < 2) {
     return null;
   }
@@ -149,7 +155,8 @@ export function FilmTakes({ film, scene, pressing, drafts, onExpired }: FilmTake
         </p>
       )}
       {building && <p className="film-muted">{t('film.takes.building')}</p>}
-      {(price !== undefined || making || building) && (
+      {finished && trying && <p className="film-muted">{t('film.takes.trying')}</p>}
+      {(price !== undefined || making || building || (finished && trying)) && (
         <>
           <label htmlFor={id}>{t('film.takes.direction')}</label>
           <textarea

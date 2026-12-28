@@ -58,12 +58,18 @@ public record FilmView(
             @Schema(requiredMode = RequiredMode.REQUIRED) String gender) {
     }
 
-    /** A character or a place with its picture. */
+    /**
+     * A character or a place with its picture.
+     *
+     * @param lookCredits in a finished film the price of another look: its picture and a preview for every scene that
+     *                    shows it; {@code null} when not offered
+     */
     @Schema(name = "FilmEntry")
     public record Entry(
             @Schema(requiredMode = RequiredMode.REQUIRED) UUID id,
             @Schema(requiredMode = RequiredMode.REQUIRED) String name,
-            @Schema(requiredMode = RequiredMode.REQUIRED) Item picture) {
+            @Schema(requiredMode = RequiredMode.REQUIRED) Item picture,
+            Long lookCredits) {
     }
 
     /**
@@ -97,6 +103,8 @@ public record FilmView(
      *
      * @param number counts the made clips of the scene from 1, without the failed ones
      * @param note   the direction it was shot with, or {@code null}
+     * @param pictureUrl the picture it opened on
+     * @param change the change that picture was drawn with after the shoot, or {@code null}
      */
     @Schema(name = "FilmTake")
     public record Take(
@@ -104,12 +112,32 @@ public record FilmView(
             @Schema(requiredMode = RequiredMode.REQUIRED) int number,
             String url,
             String note,
-            @Schema(requiredMode = RequiredMode.REQUIRED) boolean inUse) {
+            @Schema(requiredMode = RequiredMode.REQUIRED) boolean inUse,
+            String pictureUrl,
+            String change) {
     }
 
     /**
-     * {@code takes} are the made clips, oldest first; {@code lineFit} is {@code null} until every line of the scene
-     * has its sound.
+     * A change tried on the picture of a shot scene.
+     *
+     * @param id      what a clip is shot from; {@code null} while none is drawn
+     * @param drawing its picture; while another one is drawn, and after that one failed, the earlier one is shown. Its
+     *                {@code note} is the change of the one drawn or, while there is none, of the one that failed
+     * @param failedChange the change that failed last, while {@code drawing} has a failure
+     */
+    @Schema(name = "FilmPreview")
+    public record Preview(
+            UUID id,
+            @Schema(requiredMode = RequiredMode.REQUIRED) Item drawing,
+            String failedChange) {
+    }
+
+    /**
+     * {@code picture} is that of the clip in use, once there is one; {@code takes} are the made clips, oldest first;
+     * {@code preview} is {@code null} when no change is tried, and {@code changeCredits}, the price of trying one, when
+     * that is not offered; {@code newLooks} are the characters and the place whose look in use the picture of a shot
+     * scene does not show yet: a preview takes them along; {@code lineFit} is {@code null} until every line of the
+     * scene has its sound.
      */
     @Schema(name = "FilmScene")
     public record Scene(
@@ -123,6 +151,9 @@ public record FilmView(
             @Schema(requiredMode = RequiredMode.REQUIRED) Item picture,
             @Schema(requiredMode = RequiredMode.REQUIRED) Item clip,
             @Schema(requiredMode = RequiredMode.REQUIRED) List<Take> takes,
+            Preview preview,
+            Long changeCredits,
+            @Schema(requiredMode = RequiredMode.REQUIRED) List<UUID> newLooks,
             @Schema(requiredMode = RequiredMode.REQUIRED) List<Line> lines,
             LineTrack.Fit lineFit) {
     }

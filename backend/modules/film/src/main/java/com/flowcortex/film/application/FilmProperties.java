@@ -9,7 +9,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
  * {@code flowcortex.film}: the switch, the models a new film is started with, the voice list and the limits. While
- * the switch is on, a picture model that cannot take the sheets of a full cast plus the place stops the startup.
+ * the switch is on, a picture model that cannot take the sheets of a full cast plus the place and the picture of a
+ * shot scene stops the startup.
  *
  * @param clipsAtOnce   clips of all films that may be made at the same time; a film above it waits
  * @param picturesAtOnce as {@code clipsAtOnce}, for sheets, places and scene pictures
@@ -23,7 +24,8 @@ public record FilmProperties(boolean enabled, String imageModel, String videoPro
         @DefaultValue("4") int picturesAtOnce, @DefaultValue("2") int finishingAtOnce,
         @DefaultValue("2") int scriptsAtOnce, @DefaultValue("20") int scriptsPerDay) {
 
-    private static final int REFERENCE_PICTURES = ScriptRules.MAX_CHARACTERS + 1;
+    /** The sheets of a full cast, the place and, for a change tried on a shot scene, the scene's picture. */
+    static final int REFERENCE_PICTURES = ScriptRules.MAX_CHARACTERS + 2;
 
     public FilmProperties {
         voices = voices == null ? List.of() : Voice.usable(voices);

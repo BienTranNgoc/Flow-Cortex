@@ -20,6 +20,7 @@ import { FilmPicture } from './FilmPicture';
 import { FilmPictureRedo } from './FilmPictureRedo';
 import { RedoFailed } from './FilmRedoParts';
 import { FilmTakes } from './FilmTakes';
+import { FilmTryChange, FilmTryLook } from './FilmTryChange';
 import { FilmVoiceChange } from './FilmVoiceChange';
 import type { useFilmPress } from './useFilm';
 import { useFilmDrafts, type Drafts } from './useFilmDrafts';
@@ -170,6 +171,15 @@ function SceneTab({
           })}
         </p>
       )}
+      {film.film && scene.takes.length > 0 && (
+        <FilmTryChange
+          film={film}
+          scene={scene}
+          pressing={pressing}
+          drafts={drafts}
+          onExpired={onExpired}
+        />
+      )}
       {scene.takes.length > 0 ? (
         <FilmTakes
           film={film}
@@ -234,6 +244,8 @@ function CastList({
 }: RedoProps & { readonly entries: readonly FilmEntry[]; readonly place?: boolean }) {
   const { t } = useTranslation();
   const lang = filmLang(film);
+  // In a finished film a look is only tried on the pictures of its scenes.
+  const LookChange = film.film ? FilmTryLook : FilmLookChange;
   return (
     <ul className="film-cast">
       {entries.map((entry) => {
@@ -257,7 +269,7 @@ function CastList({
               )}
               <details className="film-change">
                 <summary>{t('film.look.open', { who: entry.name })}</summary>
-                <FilmLookChange
+                <LookChange
                   film={film}
                   entry={entry}
                   place={place}

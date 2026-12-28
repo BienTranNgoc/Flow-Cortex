@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.IntStream;
@@ -61,6 +62,9 @@ final class FilmRunRequests {
             case PICTURE -> {
                 Film.Scene scene = find(content.scenes(), Film.Scene::id, item.id());
                 FilmTake.With with = madeWith(content, item, takeId);
+                if (FilmTake.previews(with)) {
+                    yield preview(content, with);
+                }
                 List<Source> sources = new ArrayList<>();
                 List<FilmPrompts.Look> looks = new ArrayList<>();
                 // The sheets in the scene's order, then the place: the very tries recorded on this one.
@@ -68,11 +72,9 @@ final class FilmRunRequests {
                     FilmTake used = used(content, source, with);
                     boolean place = source.kind() == FilmTake.Kind.PLACE;
                     sources.add(output(place ? PLACE_SOURCE : "sheet_" + (sources.size() + 1), used));
-                    String note = used.madeWith() == null ? null : used.madeWith().note();
-                    if (note != null) {
-                        looks.add(new FilmPrompts.Look(place
-                                ? find(content.places(), Film.Place::id, source.id()).name()
-                                : find(content.characters(), Film.Cast::id, source.id()).name(), note));
+                    FilmPrompts.Look look = look(content, used);
+                    if (look.note() != null) {
+                        looks.add(look);
                     }
                 }
                 yield picture(film, "picture", film.frame(), FilmPrompts.scene(style(film), scene, content.characters(),
@@ -105,6 +107,33 @@ final class FilmRunRequests {
                 yield film.captioned() ? captions(content, with) : join(content, with);
             }
         };
+    }
+
+    /** A change tried on a scene's picture: from exactly the tries it recorded, that picture first. */
+    private static SystemRunRequest preview(Film.Content content, FilmTake.With with) {
+        List<Source> sources = new ArrayList<>();
+        List<FilmPrompts.Look> shown = new ArrayList<>();
+        for (UUID id : with.sources()) {
+            FilmTake used = find(content.takes(), FilmTake::id, id);
+            boolean picture = used.kind() == FilmTake.Kind.PICTURE;
+            sources.add(output(picture ? PICTURE_SOURCE
+                    : used.kind() == FilmTake.Kind.PLACE ? PLACE_SOURCE : "sheet_" + sources.size(), used));
+            if (!picture) {
+                shown.add(look(content, used));
+            }
+        }
+        // A new look is told once, with the name of whom it is for.
+        boolean told = shown.stream().anyMatch(look -> Objects.equals(look.note(), with.note()));
+        return picture(content.film(), "picture", content.film().frame(),
+                FilmPrompts.preview(style(content.film()), told ? null : with.note(), shown), sources);
+    }
+
+    /** Whom or what a sheet or place shows, with the look it was drawn with. */
+    private static FilmPrompts.Look look(Film.Content content, FilmTake used) {
+        return new FilmPrompts.Look(used.kind() == FilmTake.Kind.PLACE
+                ? find(content.places(), Film.Place::id, used.itemId()).name()
+                : find(content.characters(), Film.Cast::id, used.itemId()).name(),
+                used.madeWith() == null ? null : used.madeWith().note());
     }
 
     /** The member's picture a sheet or a place is drawn from, the same one at every try. */

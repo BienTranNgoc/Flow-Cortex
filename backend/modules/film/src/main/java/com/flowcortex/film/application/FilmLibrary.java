@@ -3,8 +3,6 @@ package com.flowcortex.film.application;
 import com.flowcortex.film.domain.Film;
 import com.flowcortex.film.domain.FilmNames;
 import com.flowcortex.film.domain.FilmSituation;
-import com.flowcortex.film.domain.FilmSituation.Item;
-import com.flowcortex.film.domain.FilmTake;
 import com.flowcortex.film.infrastructure.FilmStore;
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.UnprocessableEntityException;
@@ -64,8 +62,7 @@ public class FilmLibrary {
         FilmSituation now = FilmSituation.of(content, written ? prices.remaining(content, false, false) : null,
                 written ? prices.remaining(content, true, false) : null);
         String picture = content.scenes().stream()
-                .map(scene -> views.shown(content, new Item(FilmTake.Kind.PICTURE, scene.id()),
-                        "scene-" + scene.position()))
+                .map(scene -> views.scenePicture(content, scene))
                 .filter(Objects::nonNull)
                 .findFirst().orElse(null);
         return new Card(film.id(), film.title(), now.status(), picture, FilmViews.clipsDone(content),

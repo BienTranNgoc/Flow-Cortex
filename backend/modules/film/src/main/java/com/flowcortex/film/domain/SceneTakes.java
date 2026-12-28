@@ -6,10 +6,11 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
- * The clips a scene has once every scene was shot: which one is in use, what the next one opens on, and when another
- * one may be shot or an earlier one put back.
+ * The clips a scene has once every scene was shot: which one is in use, what the next one opens on, when another one
+ * may be shot or an earlier one put back, and the change tried on the scene's picture before that.
  */
 public final class SceneTakes {
 
@@ -21,9 +22,10 @@ public final class SceneTakes {
     /**
      * The try in use of one item's tries: the newest made one asked for after the owner's choice, else the chosen
      * one, else the newest made one. The number of a try decides, never when it ended, so nothing has to be stored
-     * when a clip is ready and every server reads the same.
+     * when a clip is ready and every server reads the same. A preview is never in use.
      */
-    static Optional<FilmTake> inUse(List<FilmTake> tries) {
+    static Optional<FilmTake> inUse(List<FilmTake> all) {
+        List<FilmTake> tries = all.stream().filter(take -> !take.preview()).toList();
         Optional<FilmTake> chosen = tries.stream()
                 .filter(take -> succeeded(take) && take.chosenOver() != null)
                 .max(BY_NUMBER);
@@ -47,8 +49,8 @@ public final class SceneTakes {
     }
 
     /**
-     * The picture a made clip opened on. One without a record opened on its scene's newest picture: the picture of a
-     * shot scene was never drawn again.
+     * The picture a made clip opened on. One without a record opened on its scene's newest picture that is no preview:
+     * after the shoot nothing else was drawn.
      */
     public static Optional<FilmTake> openedOn(Film.Content content, FilmTake clip) {
         Item picture = picture(clip.itemId());
@@ -71,10 +73,72 @@ public final class SceneTakes {
         if (named != null) {
             return named;
         }
-        return FilmSituation.result(content, clip)
+        return shown(content, clip.id()).map(FilmTake::id).stream().toList();
+    }
+
+    /** The picture a scene is shown with: the one its clip in use opened on, else the scene's own. */
+    public static Optional<FilmTake> shown(Film.Content content, UUID sceneId) {
+        return FilmSituation.result(content, clip(sceneId))
                 .flatMap(used -> openedOn(content, used))
-                .or(() -> FilmSituation.result(content, picture(clip.id())))
-                .map(FilmTake::id).stream().toList();
+                .or(() -> FilmSituation.result(content, picture(sceneId)));
+    }
+
+    /** The change tried last on the picture of a scene, until a made clip was shot from it. */
+    public static Optional<FilmTake> preview(Film.Content content, UUID sceneId) {
+        return FilmSituation.tries(content, picture(sceneId)).stream()
+                .filter(take -> succeeded(take) && take.preview())
+                .max(BY_NUMBER)
+                .filter(tried -> made(content, sceneId).stream()
+                        .noneMatch(clip -> clip.madeWith() != null && clip.madeWith().sources() != null
+                                && clip.madeWith().sources().contains(tried.id())));
+    }
+
+    /** Whether a preview of the scene is being drawn or waits to be. */
+    public static boolean drawing(Film.Content content, UUID sceneId) {
+        return FilmSituation.newest(content, picture(sceneId))
+                .filter(take -> take.again() ? FilmTake.previews(take.asked())
+                        : FilmSituation.open(take) && take.preview())
+                .isPresent();
+    }
+
+    /**
+     * What a preview is drawn from: the picture the scene is shown with, then each sheet or place in use that this
+     * picture was not drawn from.
+     */
+    static List<UUID> toDrawOn(Film.Content content, Item picture) {
+        return Stream.concat(shown(content, picture.id()).stream(), unseen(content, picture.id()).stream())
+                .map(FilmTake::id)
+                .toList();
+    }
+
+    /** The sheets and places in use that the picture a scene is shown with was not drawn from. */
+    public static List<FilmTake> unseen(Film.Content content, UUID sceneId) {
+        return shown(content, sceneId).stream()
+                .flatMap(shown -> FilmSituation.sources(content, picture(sceneId)).stream()
+                        .flatMap(source -> FilmSituation.result(content, source).stream())
+                        .filter(source -> !FilmSituation.drawnFrom(content, shown, source)))
+                .toList();
+    }
+
+    /**
+     * The try of a character or place that a finished film plays: the newest one a picture of its scenes was drawn
+     * from, else the one in use. A look that was only tried is not played.
+     */
+    public static Optional<FilmTake> played(Film.Content content, Item subject) {
+        List<FilmTake> pictures = FilmSituation.showing(content, subject).stream()
+                .flatMap(picture -> shown(content, picture.id()).stream())
+                .toList();
+        return FilmSituation.tries(content, subject).stream()
+                .filter(take -> succeeded(take) && pictures.stream()
+                        .anyMatch(picture -> FilmSituation.drawnFrom(content, picture, take)))
+                .max(BY_NUMBER)
+                .or(() -> FilmSituation.result(content, subject));
+    }
+
+    /** Whether changes can be tried on the pictures of the film: it is finished and is not put together again. */
+    public static boolean previewable(Film.Content content, Long storyboardPrice) {
+        return FilmSituation.finished(content) && !FilmSituation.building(content)
+                && FilmSituation.boardOpen(content, storyboardPrice);
     }
 
     /**

@@ -271,6 +271,140 @@ class FilmViewsTest {
         assertThat(views.of(film.content()).rebuild()).isNull();
     }
 
+    private FilmView.Scene firstScene() {
+        return views.of(film.content()).scenes().getFirst();
+    }
+
+    private void assertPreview(FilmView.Scene scene, FilmSituation.ItemState state, UUID id, String failure) {
+        assertThat(scene.preview().drawing().state()).isEqualTo(state);
+        assertThat(scene.preview().id()).isEqualTo(id);
+        assertThat(scene.preview().drawing().failureCode()).isEqualTo(failure);
+        assertThat(scene.preview().drawing().url()).isEqualTo(id == null ? null : "INLINE/scene-1-preview.png");
+        // Beside it the picture in use, which a preview never changes.
+        assertThat(scene.picture().state()).isEqualTo(FilmSituation.ItemState.DONE);
+        assertThat(scene.picture().url()).isEqualTo("INLINE/scene-1.png");
+        assertThat(scene.picture().note()).isNull();
+        assertThat(scene.picture().failureCode()).isNull();
+    }
+
+    @Test
+    void aChangeTriedOnAShotSceneIsShownBesideThePictureInUseFromThePressToItsEnd() {
+        signs();
+        when(prices.one(any(), any(), anyBoolean())).thenReturn(40L);
+        when(prices.clip(any(), anyBoolean())).thenReturn(200L);
+        film.recipeVersion = 2;
+        film.finished();
+        assertThat(firstScene().preview()).isNull();
+        assertThat(firstScene().changeCredits()).isEqualTo(40L);
+
+        FilmTake first = FilmSituation.newest(film.content(),
+                new FilmSituation.Item(FilmTake.Kind.PICTURE, film.first.id())).orElseThrow();
+        FilmTake wished = film.with(first, null, true, Films.tried("a hat"));
+        FilmView.Scene waiting = firstScene();
+        assertPreview(waiting, FilmSituation.ItemState.PENDING, null, null);
+        assertThat(waiting.preview().drawing().note()).isEqualTo("a hat");
+        assertThat(waiting.changeCredits()).isNull();
+        assertThat(waiting.clip().retryCredits()).as("the scene waits").isNull();
+        assertThat(views.of(film.content()).scenes().getLast().changeCredits()).isEqualTo(40L);
+        film.with(wished, null, false, null);
+
+        film.with(film.failed(FilmTake.Kind.PICTURE, film.first.id(), 2, "image_refused", true, false),
+                Films.tried("a hat"), false, null);
+        FilmView.Scene failed = firstScene();
+        assertPreview(failed, FilmSituation.ItemState.FAILED, null, "image_refused");
+        assertThat(failed.changeCredits()).isEqualTo(40L);
+        assertThat(failed.picture().tries()).isEqualTo(2);
+        assertThat(views.of(film.content()).status()).isEqualTo(FilmSituation.Status.DONE);
+        assertThat(views.of(film.content()).failureCode()).isNull();
+
+        FilmTake drawn = film.preview(film.first, "a red coat");
+        assertPreview(firstScene(), FilmSituation.ItemState.DONE, drawn.id(), null);
+        assertThat(firstScene().preview().drawing().note()).isEqualTo("a red coat");
+
+        film.with(film.failed(FilmTake.Kind.PICTURE, film.first.id(), 4, "picture_unfit", true, false),
+                Films.tried("a hat"), false, null);
+        assertPreview(firstScene(), FilmSituation.ItemState.DONE, drawn.id(), "picture_unfit");
+        assertThat(firstScene().preview().drawing().note()).isEqualTo("a red coat");
+        assertThat(firstScene().preview().failedChange()).as("what to ask for again").isEqualTo("a hat");
+
+        film.with(film.shotAgain(film.first),
+                new FilmTake.With(null, null, null, null, List.of(drawn.id())), false, null);
+        assertThat(firstScene().preview()).as("an earlier failure is over once a clip was shot").isNull();
+    }
+
+    @Test
+    void aSceneShowsThePictureOfItsClipInUseAndEveryTakeTheOneItOpenedOn() {
+        when(files.serves("media")).thenReturn(true);
+        when(files.signForDay(anyString(), anyString(), any(), anyString(), any()))
+                .thenAnswer(call -> new AssetFileLink(call.getArgument(1), Films.NOW.plus(Duration.ofMinutes(15))));
+        when(prices.remaining(any(), anyBoolean(), anyBoolean())).thenReturn(0L);
+        when(prices.shoot(any(), anyBoolean())).thenReturn(new FilmPrices.ShootPrice(0L, 0L));
+        film.recipeVersion = 2;
+        film.finished();
+        FilmTake drawn = FilmSituation.newest(film.content(),
+                new FilmSituation.Item(FilmTake.Kind.PICTURE, film.first.id())).orElseThrow();
+        FilmTake preview = film.preview(film.first, "a red coat");
+        film.with(film.shotAgain(film.first),
+                new FilmTake.With(null, null, null, null, List.of(preview.id())), false, null);
+
+        FilmView.Scene shot = firstScene();
+        assertThat(shot.preview()).isNull();
+        assertThat(shot.picture().url()).isEqualTo(preview.output().objectKey());
+        assertThat(shot.takes()).extracting(FilmView.Take::pictureUrl)
+                .containsExactly(drawn.output().objectKey(), preview.output().objectKey());
+        assertThat(shot.takes()).extracting(FilmView.Take::change).containsExactly(null, "a red coat");
+        assertThat(views.scenePicture(film.content(), film.first)).isEqualTo(preview.output().objectKey());
+
+        film.choose(SceneTakes.made(film.content(), film.first.id()).getFirst());
+        assertThat(firstScene().picture().url()).isEqualTo(drawn.output().objectKey());
+        assertThat(views.scenePicture(film.content(), film.first)).isEqualTo(drawn.output().objectKey());
+    }
+
+    @Test
+    void aSceneNamesTheNewLooksItsPictureDoesNotShowAndTheFilmPlaysTheLookOfItsPictures() {
+        when(files.serves("media")).thenReturn(true);
+        when(files.signForDay(anyString(), anyString(), any(), anyString(), any()))
+                .thenAnswer(call -> new AssetFileLink(call.getArgument(1), Films.NOW.plus(Duration.ofMinutes(15))));
+        when(prices.remaining(any(), anyBoolean(), anyBoolean())).thenReturn(0L);
+        when(prices.shoot(any(), anyBoolean())).thenReturn(new FilmPrices.ShootPrice(0L, 0L));
+        film.finished();
+        FilmSituation.Item girl = new FilmSituation.Item(FilmTake.Kind.CHARACTER, film.girl.id());
+        FilmTake before = FilmSituation.newest(film.content(), girl).orElseThrow();
+        assertThat(firstScene().newLooks()).isEmpty();
+
+        FilmTake sheet = film.take(FilmTake.Kind.CHARACTER, film.girl.id(), 2, FilmTake.Status.SUCCEEDED, 40L, null);
+
+        assertThat(firstScene().newLooks()).containsExactly(film.girl.id());
+        assertThat(views.playedPicture(film.content(), girl, "Na")).isEqualTo(before.output().objectKey());
+        assertThat(views.of(film.content()).characters().getFirst().picture().url())
+                .as("its owner sees the new one").isEqualTo(sheet.output().objectKey());
+
+        FilmTake dressed = film.preview(film.first, "a red coat");
+        film.with(film.shotAgain(film.first),
+                new FilmTake.With(null, null, null, null, List.of(dressed.id())), false, null);
+        assertThat(views.of(film.content()).scenes()).extracting(FilmView.Scene::newLooks)
+                .containsExactly(List.of(), List.of(film.girl.id()));
+        assertThat(views.playedPicture(film.content(), girl, "Na")).isEqualTo(sheet.output().objectKey());
+    }
+
+    @Test
+    void anotherLookOfAFinishedFilmCostsItsSheetAndAPreviewOfEveryScene() {
+        signs();
+        when(prices.one(any(), any(), anyBoolean())).thenReturn(40L);
+        film.storyboard();
+        assertThat(views.of(film.content()).characters().getFirst().lookCredits()).as("before the shoot").isNull();
+        film.takes.clear();
+        film.finished();
+
+        assertThat(views.of(film.content()).characters().getFirst().lookCredits()).isEqualTo(120L);
+        assertThat(views.of(film.content()).characters().getFirst().picture().retryCredits()).isNull();
+        assertThat(views.of(film.content()).places().getFirst().lookCredits()).isEqualTo(120L);
+
+        film.take(FilmTake.Kind.CLIP, film.second.id(), 2, FilmTake.Status.RUNNING, null, null);
+        assertThat(views.of(film.content()).characters().getFirst().lookCredits())
+                .as("a scene that shows it is being shot").isNull();
+    }
+
     @Test
     void aFilmThatStoppedInItsFinishingAboveItsTotalStillLetsAnEarlierClipBeChosen() {
         signs();

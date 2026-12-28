@@ -727,6 +727,25 @@ textarea.film-field {
   resize: vertical;
 }
 
+.film-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-3);
+  width: 100%;
+}
+
+.film-pair figure {
+  margin: 0;
+}
+
+.film-pair .film-pic {
+  display: block;
+  width: 100%;
+  max-height: 16rem;
+  border-radius: var(--radius-md);
+  object-fit: contain;
+}
+
 .film-takes {
   display: grid;
   gap: var(--sp-3);
