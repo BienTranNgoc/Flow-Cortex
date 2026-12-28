@@ -1,0 +1,98 @@
+[
+  {"language": "vi", "voice": "Trúc Ly", "times": 3, "text": "Anh về từ bao giờ thế, sao không báo cho em một tiếng?"},
+  {"language": "vi", "voice": "Hải Đăng", "times": 3, "text": "Con cứ ngủ đi, ba ngồi đây trông cho đến sáng."},
+  {"language": "vi", "voice": "Trúc Ly", "times": 3, "text": "Cửa hàng giảm 20% cho khách mới, chỉ trong hôm nay thôi."},
+  {"language": "vi", "voice": "Hải Đăng", "times": 3, "text": "Đúng 3 giờ 15 chiều mai, tôi đợi cậu ở bến phà."},
+  {"language": "vi", "voice": "Trúc Ly", "times": 3, "text": "Bà ngoại dặn: trời tối rồi thì đừng ra bờ sông một mình."},
+  {"language": "vi", "voice": "Hải Đăng", "times": 3, "text": "Ha ha ha, cậu mặc cái áo đó trông như con chim cánh cụt!"},
+  {"language": "vi", "voice": "Trúc Ly", "times": 3, "text": "Không!"},
+  {"language": "vi", "voice": "Hải Đăng", "times": 3, "text": "Hồi đó nhà mình nghèo lắm, cả năm chỉ có một đôi dép, thế mà tối nào mẹ cũng kể chuyện, cũng cười, nên anh cứ tưởng nhà mình chẳng thiếu thứ gì. Mãi sau này lớn lên, anh mới hiểu những tối ấy mẹ đã nhịn cơm cho hai đứa ăn no."},
+
+  {"language": "vi", "voice": "Trúc Ly", "text": "Cả nhà mình hoà thuận như thế này là bà vui lắm rồi."},
+  {"language": "vi", "voice": "Hải Đăng", "text": "Hai bên đã giảng hòa, từ nay đừng ai nhắc lại chuyện cũ nữa."},
+  {"language": "vi", "voice": "Hải Đăng", "text": "Ông cụ vẫn khoẻ, sáng nào cũng đi bộ quanh hồ."},
+  {"language": "vi", "voice": "Trúc Ly", "text": "Mẹ khỏe rồi, con đừng lo, cứ yên tâm mà học."},
+  {"language": "vi", "voice": "Trúc Ly", "text": "Bình thuỷ để trên bàn, nước còn nóng, anh uống trà đi."},
+  {"language": "vi", "voice": "Hải Đăng", "text": "Thủy triều lên nhanh quá, quay thuyền vào bờ ngay!"},
+  {"language": "vi", "voice": "Mai Anh", "text": "Chị khoá cửa chưa, hay là để em chạy về xem lại?"},
+  {"language": "vi", "voice": "Thiện Minh", "text": "Ngôi nhà ấy khóa kín đã nhiều năm, không ai dám bước vào."},
+
+  {"language": "vi", "voice": "Hải Đăng", "text": "Đêm đó đèn đường đỏ đọc, đứa nhỏ đứng đợi ở đầu đình."},
+  {"language": "vi", "voice": "Trúc Ly", "text": "Đừng động vào đó, đồ đạc của người ta đấy!"},
+  {"language": "vi", "voice": "Quang Sơn", "text": "Để đó đi em, đợi anh dọn đường xong đã rồi hẵng đi."},
+
+  {"language": "vi", "voice": "Trúc Ly", "text": "Phòng của cháu là phòng 305, đi hết hành lang rồi rẽ trái."},
+  {"language": "vi", "voice": "Hải Đăng", "text": "Tôi đã đi 1.250 cây số chỉ để gặp cô ấy năm phút."},
+  {"language": "vi", "voice": "Trúc Ly", "text": "Lớp mình có ba mươi hai bạn, mà hôm nay chỉ có mười bảy bạn đi học."},
+  {"language": "vi", "voice": "Hải Đăng", "text": "Một trăm linh năm bậc thang, tôi đếm rồi, không thiếu bậc nào."},
+  {"language": "vi", "voice": "Thùy Dung", "text": "Năm nay con bé lên năm, mà nói chuyện cứ như bà cụ non."},
+
+  {"language": "vi", "voice": "Hải Đăng", "text": "Pin còn có 5% thôi, em nói nhanh lên."},
+  {"language": "vi", "voice": "Trúc Ly", "text": "Bác sĩ bảo cơ hội là năm mươi phần trăm, nhưng em tin anh ấy sẽ tỉnh lại."},
+  {"language": "vi", "voice": "Thái Sơn", "text": "Tôi chắc chắn 100% là hắn nói dối."},
+
+  {"language": "vi", "voice": "Trúc Ly", "text": "Chuyến xe cuối chạy lúc 21h30, mình còn kịp không anh?"},
+  {"language": "vi", "voice": "Hải Đăng", "text": "Sáu giờ kém mười rồi, dậy mau kẻo lỡ tàu!"},
+  {"language": "vi", "voice": "Trúc Ly", "text": "Từ 8 giờ sáng đến 12 giờ trưa, không ai được mở cánh cửa này."},
+
+  {"language": "vi", "voice": "Hải Đăng", "text": "Bát phở này 45.000 đồng, mà tôi chỉ còn đúng hai chục."},
+  {"language": "vi", "voice": "Trúc Ly", "text": "Hai triệu rưỡi một tháng, chưa tính tiền điện, chị thấy được không?"},
+  {"language": "vi", "voice": "Hải Đăng", "text": "Ai mà ngờ bức tranh cũ ấy lại bán được 3 tỷ đồng."},
+  {"language": "vi", "voice": "Ngọc Trân", "text": "Năm nghìn một bó rau, cô mua giúp cháu với."},
+
+  {"language": "vi", "voice": "Trúc Ly", "text": "Em bé nặng 3,2 cân, mẹ tròn con vuông cả rồi."},
+  {"language": "vi", "voice": "Hải Đăng", "text": "Hai phẩy năm mét, vừa đủ để kê cái giường của con."},
+  {"language": "vi", "voice": "Trúc Ly", "text": "Con được 9,5 điểm toán, mẹ ơi!"},
+
+  {"language": "vi", "voice": "Hải Đăng", "text": "Đây là lần thứ ba cậu đến muộn trong tuần này."},
+  {"language": "vi", "voice": "Trúc Ly", "text": "Người thứ nhất im lặng, người thứ hai bật khóc."},
+  {"language": "vi", "voice": "Mai Anh", "text": "Ngày 14 tháng 2 năm ấy, chúng mình gặp nhau lần đầu."},
+
+  {"language": "vi", "voice": "Trúc Ly", "text": "Minh ơi, Lan với bé Bống đang chờ cậu ngoài cổng kìa."},
+  {"language": "vi", "voice": "Hải Đăng", "text": "Tôi tên là Khương, còn đây là Nguyệt, em gái tôi."},
+  {"language": "vi", "voice": "Trúc Ly", "text": "Chú mèo Mi Mi lại trốn dưới gầm tủ rồi, chú Tư ạ."},
+  {"language": "vi", "voice": "Thiện Minh", "text": "Ngày xưa, ở làng Vân Khê, có một chàng thợ rèn tên là Thạch."},
+
+  {"language": "vi", "voice": "Trúc Ly", "text": "Hi hi, em đùa đấy, ai mà giận anh lâu thế được."},
+  {"language": "vi", "voice": "Hải Đăng", "text": "Ừm, để tôi nghĩ đã, chuyện này không đơn giản đâu."},
+  {"language": "vi", "voice": "Trúc Ly", "text": "Ơ, ờ, thì, em cũng không biết phải nói thế nào nữa."},
+  {"language": "vi", "voice": "Hải Đăng", "text": "Hả, cái gì cơ? Cậu vừa nói gì, nói lại xem nào!"},
+
+  {"language": "vi", "voice": "Trúc Ly", "text": "Đừng đi mà. Đừng đi mà. Em xin anh đấy."},
+  {"language": "vi", "voice": "Hải Đăng", "text": "Chạy đi! Chạy đi! Chạy nhanh lên!"},
+  {"language": "vi", "voice": "Thùy Dung", "text": "Mình làm được rồi, mình làm được rồi, mình làm được thật rồi!"},
+
+  {"language": "vi", "voice": "Hải Đăng", "text": "Vâng."},
+  {"language": "vi", "voice": "Trúc Ly", "text": "Mẹ ơi!"},
+  {"language": "vi", "voice": "Hải Đăng", "text": "Đi thôi."},
+  {"language": "vi", "voice": "Trúc Ly", "text": "Thật à?"},
+
+  {"language": "vi", "voice": "Hải Đăng", "text": "Cậu bé hỏi: thế những ngôi sao ban ngày đi đâu hết hả ông?"},
+  {"language": "vi", "voice": "Trúc Ly", "text": "Sao anh biết em ở đây, ai nói cho anh?"},
+
+  {"language": "vi", "voice": "Trúc Ly", "text": "Em không cần nhà to, không cần xe đẹp, em chỉ cần mỗi tối anh về ăn với em một bữa cơm nóng, kể cho em nghe hôm nay anh gặp những ai, vui hay buồn, rồi hai đứa mình cùng rửa bát, cùng ra hiên ngồi hóng gió, thế là đủ rồi, anh ạ."},
+  {"language": "vi", "voice": "Hải Đăng", "text": "Nghe cho kỹ này: đi qua cây cầu gỗ, rẽ phải ở chỗ cây đa, đếm đủ 7 ngôi nhà thì dừng lại, gõ cửa ba tiếng, rồi nói là người của ông Tám. Nếu không ai trả lời trong 10 phút thì quay về ngay, tuyệt đối đừng đứng đợi ở đó."},
+  {"language": "vi", "voice": "Thái Sơn", "text": "Mùa nước nổi năm ấy, con thuyền nhỏ của hai cha con trôi suốt bốn ngày đêm, qua những cánh đồng trắng xóa, qua những mái nhà chỉ còn nhô lên cái chóp, cho đến khi họ nhìn thấy một ngọn đèn nhấp nháy ở phía xa, và nghe tiếng ai đó gọi."},
+
+  {"language": "en", "voice": "Trúc Ly", "times": 3, "text": "You came back. I kept your room just the way you left it."},
+  {"language": "en", "voice": "Hải Đăng", "times": 3, "text": "Meet me at 7:30 by the old lighthouse, and come alone."},
+
+  {"language": "en", "voice": "Trúc Ly", "text": "I'm not angry, I just don't know what you're waiting for."},
+  {"language": "en", "voice": "Hải Đăng", "text": "That's twenty-three steps, and the last one is broken."},
+  {"language": "en", "voice": "Trúc Ly", "text": "We only have 15% battery left, so please be quick."},
+  {"language": "en", "voice": "Hải Đăng", "text": "The boat costs 250 dollars, and I have nine."},
+  {"language": "en", "voice": "Trúc Ly", "text": "She finished 1st, and nobody at home believed her."},
+  {"language": "en", "voice": "Hải Đăng", "text": "It is two point five miles to the village, maybe a little more."},
+  {"language": "en", "voice": "Trúc Ly", "text": "On the third day, the rain finally stopped."},
+  {"language": "en", "voice": "Hải Đăng", "text": "Nora, take your brother and wait behind the barn."},
+  {"language": "en", "voice": "Trúc Ly", "text": "Ha ha ha, you should have seen your face!"},
+  {"language": "en", "voice": "Hải Đăng", "text": "Um, well, I think I left the keys inside the car."},
+  {"language": "en", "voice": "Trúc Ly", "text": "Don't let go. Don't let go. I've got you."},
+  {"language": "en", "voice": "Hải Đăng", "text": "Run!"},
+  {"language": "en", "voice": "Trúc Ly", "text": "Who's there?"},
+  {"language": "en", "voice": "Hải Đăng", "text": "Grandpa always said: a small light is still a light."},
+  {"language": "en", "voice": "Trúc Ly", "text": "Why did you lie to me about the letter?"},
+  {"language": "en", "voice": "Hải Đăng", "text": "I will be home before dinner, I promise."},
+  {"language": "en", "voice": "Trúc Ly", "text": "When I was little, this kitchen was the biggest place in the world. My mother sang at the window, the bread was always burning, and every neighbour on the street walked in without knocking. Now it is so quiet that I can hear the clock."},
+  {"language": "en", "voice": "Hải Đăng", "text": "Listen carefully, because I can only say this once: go down to the harbour, find the woman with the green umbrella, and give her the smaller box. Do not open it, do not talk to anyone, and be back here before the bell rings at 9."}
+]

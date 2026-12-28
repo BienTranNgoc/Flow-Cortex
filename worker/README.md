@@ -51,6 +51,15 @@ not start when the variable names a capability it does not know.
 `eval/hear_speech_eval.py` measures it on a folder of sounds with their written lines; the usage is
 at the top of the script. It runs inside the audio image and needs no network.
 
+The workflow `hear-speech-eval` measures it on the voices of a film: the local speech engine
+(`infra/tts`) reads the lines of `eval/hear_speech_lines.json` through the worker's own adapter
+(`eval/read_test_lines.py`), then the script above says how many right readings are called wrong, how
+many changed texts go unnoticed, how much two readings of the same words differ, and the seconds and
+memory of a line, for Vietnamese and English apart. No pull request runs it; start it by hand on
+GitHub (Actions, `hear-speech-eval`, Run workflow), which GitHub offers once the workflow file is on
+the default branch. The summary page of the run shows the numbers and every line that was not
+`GOOD`; the sounds, the lists and the full logs are its artifact for 14 days.
+
 **Frames of a clip** — `clip_frames` takes one input `video` (at most 60 s and 4096 pixels on a
 side) and the param `atMs`, 2 to 6 rising whole numbers, and answers `{"frames": 4}` with the file
 `frames.jpg`: the frame on screen at each time, at half the clip's size, with flat grey bars of
