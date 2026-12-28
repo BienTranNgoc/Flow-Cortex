@@ -51,6 +51,8 @@ Bảng thử gọi `POST /api/v1/billing/topups/{id}/simulated-notices` với `{
 | Trả muộn đơn đã hết hạn | `exact` | `paid`, đơn `succeeded` và `late: true`, credit được cộng |
 | Trả đơn đã bị thay | `exact` | như trả muộn; đơn mới hơn vẫn mở |
 
+Bảng này nói về đơn nạp. Đơn gói dùng cùng các thông báo; gói được áp dụng ra sao xem [mua và nâng cấp](../plan-catalogue/README.md#mua-và-nâng-cấp).
+
 `outcome: pending` nghĩa là thông báo đã lưu nhưng chưa được quyết định; bộ áp dụng chạy định kỳ sẽ xử lý tiếp. Khi đơn đã trả, bảng thử trên giao diện chỉ còn `resend_last`; API vẫn nhận các `kind` khác.
 
 Khớp thông báo với đơn chỉ dựa vào mã chuyển khoản tìm thấy ở bất kỳ đâu trong nội dung (không phân biệt hoa thường), không dựa vào số tiền. Nội dung chứa mã của hai đơn thì không khớp đơn nào. Đơn được coi là trả muộn khi giờ ngân hàng ghi trong thông báo (tính đến giây) sau `expiresAt`.
@@ -63,7 +65,7 @@ Sổ thanh toán phát `PaymentStatusChangedEvent` (có `credits` của đơn). 
 
 ## Ngoài phạm vi
 
-- Gia hạn gói và xóa credit gói khi hết kỳ: cho đến khi có phần đó, credit của gói vẫn tiêu được sau khi kỳ kết thúc.
+- Gia hạn gói, xóa credit gói khi hết kỳ và tua thời gian để thử: thuộc [bảng giá gói tháng](../plan-catalogue/README.md#khi-kỳ-kết-thúc).
 - Dịch vụ thông báo ngân hàng thật và tuyến callback công khai cho nó.
 - Hoàn tiền và hủy đơn.
 - Hạn dùng của credit đã mua (không màn hình nào hứa thời hạn).
@@ -90,14 +92,14 @@ Sổ thanh toán phát `PaymentStatusChangedEvent` (có `credits` của đơn). 
 
 [Nguồn PlantUML](diagrams/source/sequence.puml)
 
-Ca kiểm thử: [testing.md](testing.md). Quyết định thiết kế: [ADR-0013](../../ADR.md#adr-0013--payment-gateway). Dữ liệu: [ERD](../../ERD.md#nạp-credit-bằng-vietqr-mô-phỏng-v20261223100).
+Ca kiểm thử: [testing.md](testing.md). Quyết định thiết kế: [ADR-0013](../../ADR.md#adr-0013--payment-gateway). Dữ liệu: [ERD](../../ERD.md#nạp-credit-bằng-vietqr-mô-phỏng-v20261223050).
 
 ## Khoản cần kiểm tra
 
 Quản trị viên có quyền `payment.review.view` xem các khoản mà hệ thống không tự xử lý được. Quyền này chưa gán sẵn cho vai trò nào; quản trị viên cấp cao có mọi quyền.
 
 - **Nơi xem** — Trang **Thanh toán cần kiểm tra** (`/payment-reviews`) đọc `GET /api/v1/admin/payment-reviews`, mới nhất trước.
-- **Lý do** — `paid_after_close`: tiền đến sau khi thanh toán đã thất bại. `partial_refund`: hoàn tiền một phần. `refund_before_payment`: hoàn tiền đến trước thanh toán. `plan_not_applicable`: tiền mua gói đến khi gói cùng bậc hoặc cao hơn đang chạy. VietQR mô phỏng chỉ tạo ra lý do cuối.
+- **Lý do** — `paid_after_close`: tiền đến sau khi thanh toán đã thất bại. `partial_refund`: hoàn tiền một phần. `refund_before_payment`: hoàn tiền đến trước thanh toán. `plan_not_applicable`: tiền mua gói đến khi một gói đang chạy và kỳ tiếp theo đã được mua. VietQR mô phỏng chỉ tạo ra lý do cuối.
 - **Chỉ để xem** — Danh sách không đổi credit và chưa có nút đánh dấu đã xử lý. Mỗi lần hoàn tiền có một dòng riêng; cùng một lần hoàn được báo lại không thêm dòng.
 
 Kiểm thử: [`ReviewReasonTest`](../../../backend/modules/billing/src/test/java/com/flowcortex/billing/ledger/ReviewReasonTest.java), [`PaymentReviewsAdminControllerWebTest`](../../../backend/modules/billing/src/test/java/com/flowcortex/billing/ledger/PaymentReviewsAdminControllerWebTest.java), [`PlanPurchaseIT`](../../../backend/boot/app/src/test/java/com/flowcortex/app/billing/PlanPurchaseIT.java), [`PaymentReviewsPage.test.tsx`](../../../admin/src/features/paymentReviews/PaymentReviewsPage.test.tsx).

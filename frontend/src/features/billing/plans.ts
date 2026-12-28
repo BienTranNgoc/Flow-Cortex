@@ -9,6 +9,18 @@ export const RUNNING_PLAN_KEY = ['billing', 'running-plan'] as const;
 export const planUpgradePath = (planId: string) =>
   `${PLANS_PATH}/upgrade/${encodeURIComponent(planId)}`;
 
+export const RENEW_PATH = '/billing/renew';
+
+/** Whether the next period can be bought: its last days have begun. */
+export function inRenewalWindow(plan: { readonly renewalOpensAt: string }, now: number): boolean {
+  return now >= Date.parse(plan.renewalOpensAt);
+}
+
+/** An order for the next period is told apart by the end of its stored Vietnamese description. */
+export function isNextPeriodOrder(description: string): boolean {
+  return description.endsWith(', kỳ tiếp theo)');
+}
+
 /** Browser-storage key that keeps the sale strip of one campaign closed. */
 export const saleStripClosedKey = (slug: string) => `flow-cortex:sale-strip-closed:${slug}`;
 

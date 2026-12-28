@@ -1,4 +1,4 @@
-import type { PlanItem, PlanSale } from '@flow-cortex/api-client';
+import type { EndedPlan, NextPlan, PlanItem, PlanSale, RunningPlan } from '@flow-cortex/api-client';
 import type { FakeReply } from './fakeApi';
 
 export const PLANS = 'GET /api/v1/billing/plans';
@@ -10,8 +10,14 @@ const RUNNING_NAMES = {
   professional: ['Chuyên nghiệp', 'Professional'],
 } as const;
 
-/** The member's running plan; no argument is a member on Free. */
-export const runningPlan = (planId?: keyof typeof RUNNING_NAMES): FakeReply => ({
+/**
+ * The member's running plan; no argument is a member on Free. Its last seven days begin on 16 January 2027 in
+ * Vietnam, so a test that depends on being before or inside them sets the clock.
+ */
+export const runningPlan = (
+  planId?: keyof typeof RUNNING_NAMES,
+  overrides: { plan?: Partial<RunningPlan>; next?: NextPlan; ended?: EndedPlan } = {},
+): FakeReply => ({
   status: 200,
   body: {
     plan: planId
@@ -21,10 +27,32 @@ export const runningPlan = (planId?: keyof typeof RUNNING_NAMES): FakeReply => (
           nameEn: RUNNING_NAMES[planId][1],
           startedAt: '2026-12-23T03:00:00Z',
           endsAt: '2027-01-23T03:00:00Z',
+          paymentId: 'pay1',
+          renewalOpensAt: '2027-01-15T17:00:00Z',
+          boughtAhead: false,
+          ...overrides.plan,
         }
       : null,
+    next: overrides.next ?? null,
+    ended: overrides.ended ?? null,
   },
 });
+
+/** A next period already paid for, starting when the running one ends. */
+export const NEXT_STARTER: NextPlan = {
+  planId: 'basic',
+  name: 'Cơ bản',
+  nameEn: 'Starter',
+  startsAt: '2027-01-23T03:00:00Z',
+  endsAt: '2027-02-23T03:00:00Z',
+};
+
+export const ENDED_STARTER: EndedPlan = {
+  periodId: 'period1',
+  name: 'Cơ bản',
+  nameEn: 'Starter',
+  endedAt: '2027-01-23T03:00:00Z',
+};
 
 export const HOLIDAY_SALE = {
   slug: 'hs2026',

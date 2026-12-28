@@ -10,6 +10,7 @@ import com.flowcortex.credit.application.CreditLedgerPages;
 import com.flowcortex.credit.application.PlanCredits;
 import com.flowcortex.credit.domain.LedgerEntryType;
 import com.flowcortex.credit.domain.LedgerLine;
+import com.flowcortex.credit.infrastructure.PlanCreditRepository.Expiry;
 import com.flowcortex.credit.infrastructure.PlanCreditRepository.Wallet;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.user.api.CurrentUser;
@@ -65,7 +66,13 @@ class CreditsControllerTest {
         var response = controller.balance(jwt);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody()).isEqualTo(new CreditsController.BalanceResponse(120L, 500L, 80L));
+        assertThat(response.getBody()).isEqualTo(new CreditsController.BalanceResponse(120L, 500L, 80L, null));
+
+        UUID period = UUID.randomUUID();
+        when(planCredits.lastExpiry(userId)).thenReturn(Optional.of(new Expiry(period, 8_000L)));
+
+        assertThat(controller.balance(jwt).getBody().lastPlanExpiry())
+                .isEqualTo(new CreditsController.PlanExpiry(period, 8_000L));
     }
 
     @Test
