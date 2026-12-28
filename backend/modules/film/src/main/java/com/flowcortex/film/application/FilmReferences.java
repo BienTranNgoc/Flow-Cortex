@@ -1,5 +1,6 @@
 package com.flowcortex.film.application;
 
+import com.flowcortex.entity.api.SavedCharacters;
 import com.flowcortex.film.domain.Film;
 import com.flowcortex.film.domain.PeopleConsent;
 import com.flowcortex.film.infrastructure.FilmStore;
@@ -12,19 +13,23 @@ import com.flowcortex.shared.web.UnprocessableEntityException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
 /**
- * The pictures a film is drawn from. A film owns a checked copy of each, so nothing the member changes or deletes
- * later reaches it. A copy is written to expire, and is kept for good only once its film is stored: a start that ends
- * anywhere in between leaves nothing that stays.
+ * The pictures a film is drawn from, those of saved characters among them. A film owns a checked copy of each, so
+ * nothing the member changes or deletes later reaches it. A copy is written to expire, and is kept for good only once
+ * its film is stored: a start that ends anywhere in between leaves nothing that stays.
  */
 @Component
 class FilmReferences {
 
     static final int MAX_PICTURES = 6;
+    static final int MAX_CHARACTERS = 4;
     /** What the script writer's model is sent at once. */
     static final long MAX_BYTES = 12L * 1024 * 1024;
 
@@ -38,25 +43,32 @@ class FilmReferences {
         static final Given NOTHING = new Given(List.of(), List.of());
     }
 
+    /** A picture ready to be copied; {@code givenId} is the upload or the saved character it comes from. */
+    private record Checked(UUID givenId, Film.Reference reference, CheckedUploadImage image) {
+    }
+
     private final FilmStore store;
     private final MediaJobs media;
+    private final SavedCharacters characters;
     private final ApplicationEventPublisher events;
 
-    FilmReferences(FilmStore store, MediaJobs media, ApplicationEventPublisher events) {
+    FilmReferences(FilmStore store, MediaJobs media, SavedCharacters characters, ApplicationEventPublisher events) {
         this.store = store;
         this.media = media;
+        this.characters = characters;
         this.events = events;
     }
 
     /**
-     * Refuses too many pictures and a missing or contradictory answer about real people, before any file is read. No
-     * answer is never taken as no.
+     * Refuses too many pictures or characters and a missing or contradictory answer about real people, before any file
+     * is read. No answer is never taken as no.
      */
     static void check(FilmStart start) {
-        List<UUID> given = start.givenPictures();
-        if (given.size() > MAX_PICTURES || given.stream().anyMatch(id -> id == null)
-                || new HashSet<>(given).size() != given.size()) {
-            throw refused(new LocalizedMessage("film.reference.count", MAX_PICTURES), "FILM_REFERENCE_COUNT");
+        List<UUID> given = Stream.concat(start.givenPictures().stream(), start.givenCharacters().stream()).toList();
+        if (start.givenPictures().size() > MAX_PICTURES || start.givenCharacters().size() > MAX_CHARACTERS
+                || given.stream().anyMatch(id -> id == null) || new HashSet<>(given).size() != given.size()) {
+            throw refused(new LocalizedMessage("film.reference.count", MAX_PICTURES, MAX_CHARACTERS),
+                    "FILM_REFERENCE_COUNT");
         }
         if (given.isEmpty()) {
             return;
@@ -78,31 +90,40 @@ class FilmReferences {
     }
 
     /**
-     * Copies every picture of a checked start, all of them read before the first is written. Call it outside any
-     * transaction.
+     * Copies every picture of a checked start, then that of every saved character, all of them read before the first
+     * is written. Call it outside any transaction.
      *
      * @throws UnprocessableEntityException naming the first one that is not the owner's, gone or no usable picture, or
      *                                      when they are too large together; nothing is written
      */
     Copies copy(UUID ownerId, FilmStart start) {
-        List<CheckedUploadImage> images = new ArrayList<>();
+        List<Checked> checked = new ArrayList<>();
         long bytes = 0;
         for (UUID upload : start.givenPictures()) {
-            CheckedUploadImage image = picture(ownerId, upload, images.size() + 1);
-            bytes += image.bytes().length;
-            if (bytes > MAX_BYTES) {
-                throw refused(new LocalizedMessage("film.reference.size", MAX_BYTES / (1024 * 1024)),
-                        "FILM_REFERENCE_SIZE");
-            }
-            images.add(image);
+            int number = checked.size() + 1;
+            Checked picture = new Checked(upload, new Film.Reference(UUID.randomUUID(), number),
+                    picture(ownerId, upload, number));
+            bytes = withinLimit(bytes, picture);
+            checked.add(picture);
         }
-        List<Film.Reference> copies = new ArrayList<>();
-        for (CheckedUploadImage image : images) {
-            Film.Reference copy = new Film.Reference(UUID.randomUUID(), copies.size() + 1);
-            media.putFilmPicture(copy.id(), image);
-            copies.add(copy);
+        int place = 0;
+        for (UUID character : start.givenCharacters()) {
+            place++;
+            Checked portrait = character(ownerId, character, checked.size() + 1, place);
+            bytes = withinLimit(bytes, portrait);
+            checked.add(portrait);
         }
-        return new Copies(copies, confirmation(start, copies));
+        checked.forEach(picture -> media.putFilmPicture(picture.reference().id(), picture.image()));
+        return new Copies(checked.stream().map(Checked::reference).toList(), confirmation(start, checked));
+    }
+
+    private static long withinLimit(long bytes, Checked next) {
+        long together = bytes + next.image().bytes().length;
+        if (together > MAX_BYTES) {
+            throw refused(new LocalizedMessage("film.reference.size", MAX_BYTES / (1024 * 1024)),
+                    "FILM_REFERENCE_SIZE");
+        }
+        return together;
     }
 
     private CheckedUploadImage picture(UUID ownerId, UUID upload, int number) {
@@ -113,15 +134,33 @@ class FilmReferences {
         }
     }
 
-    private static Film.Confirmation confirmation(FilmStart start, List<Film.Reference> copies) {
+    /** {@code place} counts the saved characters alone, as the page does; the refusal never says why. */
+    private Checked character(UUID ownerId, UUID id, int number, int place) {
+        SavedCharacters.SavedCharacter saved = characters.find(ownerId, id)
+                .orElseThrow(() -> unusableCharacter(place));
+        try {
+            return new Checked(id,
+                    new Film.Reference(UUID.randomUUID(), number, saved.name(), saved.description()),
+                    media.inspectStoredImage(saved.portraitBucket(), saved.portraitKey()));
+        } catch (UploadRejectedException unusable) {
+            throw unusableCharacter(place);
+        }
+    }
+
+    private static UnprocessableEntityException unusableCharacter(int place) {
+        return refused(new LocalizedMessage("film.reference.character", place), "FILM_REFERENCE");
+    }
+
+    private static Film.Confirmation confirmation(FilmStart start, List<Checked> checked) {
         FilmStart.RealPeople answer = start.realPeople();
-        if (copies.isEmpty() || !answer.shown()) {
+        if (checked.isEmpty() || !answer.shown()) {
             return null;
         }
         PeopleConsent consent = PeopleConsent.confirmed(answer.language(), answer.confirmation()).orElseThrow();
-        return new Film.Confirmation(consent.language(), consent.text(), answer.pictures().stream().distinct()
-                .map(upload -> copies.get(start.pictures().indexOf(upload)).id())
-                .toList());
+        Map<UUID, UUID> copies = checked.stream()
+                .collect(Collectors.toMap(Checked::givenId, picture -> picture.reference().id()));
+        return new Film.Confirmation(consent.language(), consent.text(),
+                answer.pictures().stream().distinct().map(copies::get).toList());
     }
 
     /**
@@ -142,9 +181,14 @@ class FilmReferences {
         return references.isEmpty() ? Given.NOTHING : new Given(references, references.stream()
                 .map(reference -> {
                     CheckedUploadImage image = media.readFilmPicture(reference.id());
-                    return new LlmImage("Picture " + reference.number(), image.mimeType(), image.bytes());
+                    return new LlmImage(label(reference), image.mimeType(), image.bytes());
                 })
                 .toList());
+    }
+
+    /** What the script writer knows a picture by. */
+    static String label(Film.Reference reference) {
+        return "Picture " + reference.number();
     }
 
     /**

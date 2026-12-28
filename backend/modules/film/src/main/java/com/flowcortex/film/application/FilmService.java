@@ -71,8 +71,9 @@ public class FilmService {
      * Stores one film per owner and request key and has its script written behind the answer. Charges nothing.
      *
      * @throws LocalizedStatusException     503 while switched off or while the script writer cannot be used
-     * @throws UnprocessableEntityException for input outside the limits, a picture that cannot be used and pictures
-     *                                      without the answer or confirmation about real people; no film is made
+     * @throws UnprocessableEntityException for input outside the limits, a picture or saved character that cannot be
+     *                                      used and either of them without the answer or confirmation about real
+     *                                      people; no film is made
      * @throws InsufficientCreditsException when the balance is below the expected storyboard price; no film is made
      * @throws FilmScriptLimitException     above the member's limits on scripts; no film is made
      */
@@ -92,7 +93,7 @@ public class FilmService {
         }
         requireBalance(ownerId);
         String frame = Objects.requireNonNullElse(start.frame(), FilmFrame.LANDSCAPE.key());
-        if (!start.givenPictures().isEmpty()) {
+        if (start.hasReferences()) {
             // Else every press above the limits would write copies.
             scripts.requireRoom(ownerId);
         }

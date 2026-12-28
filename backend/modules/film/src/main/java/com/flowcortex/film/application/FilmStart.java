@@ -12,16 +12,17 @@ import java.util.UUID;
  * @param requestKey     the same key from the same owner gives the same film
  * @param ceilingCredits the highest storyboard price the member agreed to, or {@code null} when none was known
  * @param pictures       the uploads the film is drawn from, in the order they were picked
- * @param realPeople     the answer about real people, which a start with a picture needs
+ * @param characters     the saved characters that play in it, in the order they were picked
+ * @param realPeople     the answer about real people, which a start with a picture or a character needs
  */
 public record FilmStart(String requestKey, String story, String note, String style, String frame,
         Integer wishedSecondsMin, Integer wishedSecondsMax, Long ceilingCredits,
-        @JsonInclude(Include.NON_NULL) List<UUID> pictures,
+        @JsonInclude(Include.NON_NULL) List<UUID> pictures, @JsonInclude(Include.NON_NULL) List<UUID> characters,
         @JsonInclude(Include.NON_NULL) RealPeople realPeople) {
 
     /**
-     * Whether a picture shows a real person. When one does: which of the start's pictures, and the words the member
-     * confirmed with the language they were shown in.
+     * Whether a picture shows a real person. When one does: which of the start's pictures and characters, and the
+     * words the member confirmed with the language they were shown in.
      */
     @Schema(name = "FilmRealPeople")
     public record RealPeople(Boolean shown, List<UUID> pictures, String confirmation, String language) {
@@ -30,14 +31,24 @@ public record FilmStart(String requestKey, String story, String note, String sty
     /** A start from words alone. */
     FilmStart(String requestKey, String story, String note, String style, String frame, Integer wishedSecondsMin,
             Integer wishedSecondsMax, Long ceilingCredits) {
-        this(requestKey, story, note, style, frame, wishedSecondsMin, wishedSecondsMax, ceilingCredits, null, null);
+        this(requestKey, story, note, style, frame, wishedSecondsMin, wishedSecondsMax, ceilingCredits, null, null,
+                null);
     }
 
     List<UUID> givenPictures() {
         return pictures == null ? List.of() : pictures;
     }
 
-    /** What is kept as the member's own input: the pictures and the answer have tables of their own. */
+    List<UUID> givenCharacters() {
+        return characters == null ? List.of() : characters;
+    }
+
+    /** Whether the start brings anything the film keeps a copy of. */
+    boolean hasReferences() {
+        return !givenPictures().isEmpty() || !givenCharacters().isEmpty();
+    }
+
+    /** What is kept as the member's own input: the pictures, characters and answer have tables of their own. */
     FilmStart words() {
         return new FilmStart(requestKey, story, note, style, frame, wishedSecondsMin, wishedSecondsMax,
                 ceilingCredits);

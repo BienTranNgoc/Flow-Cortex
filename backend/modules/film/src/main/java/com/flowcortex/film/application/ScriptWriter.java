@@ -10,6 +10,8 @@ import com.flowcortex.llm.api.LlmSlotRequest;
 import com.flowcortex.llm.api.LlmSlots;
 import java.time.Duration;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 /**
@@ -64,9 +66,11 @@ class ScriptWriter {
 
     /** The writer alone sees the member's pictures and says which character or place is drawn from which. */
     Outcome write(Film.Input input, FilmStyle style, List<Voice> voices, FilmReferences.Given pictures) {
-        Answer draft = ask(WRITER_SLOT, ScriptInstructions.WRITER, input, style, voices, pictures, "", List.of());
+        List<Script.Role> none = List.of();
+        Answer draft = ask(WRITER_SLOT, ScriptInstructions.WRITER, input, style, voices, pictures, none, "",
+                List.of());
         if (draft.broken()) {
-            draft = ask(WRITER_SLOT, ScriptInstructions.WRITER, input, style, voices, pictures, draft.json(),
+            draft = ask(WRITER_SLOT, ScriptInstructions.WRITER, input, style, voices, pictures, none, draft.json(),
                     draft.result().broken());
         }
         Outcome ended = ended(draft);
@@ -74,11 +78,16 @@ class ScriptWriter {
             return ended;
         }
         String script = draft.json();
-        FilmReferences.Given none = FilmReferences.Given.NOTHING;
-        Answer review = ask(REVIEWER_SLOT, ScriptInstructions.REVIEWER, input, style, voices, none, script,
+        // A reviewer that dropped one of these would leave a character the member chose undrawn.
+        Set<Integer> saved = savedPictures(pictures);
+        List<Script.Role> kept = draft.result().script().characters().stream()
+                .filter(character -> character.reference() != null && saved.contains(character.reference()))
+                .toList();
+        FilmReferences.Given unseen = FilmReferences.Given.NOTHING;
+        Answer review = ask(REVIEWER_SLOT, ScriptInstructions.REVIEWER, input, style, voices, unseen, kept, script,
                 List.of());
         if (review.broken()) {
-            review = ask(REVIEWER_SLOT, ScriptInstructions.REVIEWER, input, style, voices, none,
+            review = ask(REVIEWER_SLOT, ScriptInstructions.REVIEWER, input, style, voices, unseen, kept,
                     review.json().isEmpty() ? script : review.json(), review.result().broken());
         }
         ended = ended(review);
@@ -94,15 +103,22 @@ class ScriptWriter {
         return answer.broken() ? new Outcome.Broken(answer.result().broken()) : null;
     }
 
+    private static Set<Integer> savedPictures(FilmReferences.Given pictures) {
+        return pictures.references().stream().filter(Film.Reference::savedCharacter).map(Film.Reference::number)
+                .collect(Collectors.toSet());
+    }
+
     private Answer ask(String slot, String instruction, Film.Input input, FilmStyle style, List<Voice> voices,
-            FilmReferences.Given pictures, String script, List<String> broken) {
+            FilmReferences.Given pictures, List<Script.Role> kept, String script, List<String> broken) {
         int given = pictures.references().size();
+        ScriptCheck.Saved saved = new ScriptCheck.Saved(savedPictures(pictures),
+                kept.stream().collect(Collectors.toMap(Script.Role::key, Script.Role::name)));
         LlmJsonResult result = llm.generateJson(new LlmSlotRequest(slot, instruction,
-                ScriptInstructions.material(input, style, voices, pictures.references(), script, broken),
+                ScriptInstructions.material(input, style, voices, pictures.references(), kept, script, broken),
                 given == 0 ? ScriptSchema.SCHEMA : ScriptSchema.WITH_PICTURES, null, null, null, pictures.images()));
         return switch (result) {
             case LlmJsonResult.Answered answered ->
-                    new Answer(answered.json(), ScriptCheck.check(answered.json(), given), null);
+                    new Answer(answered.json(), ScriptCheck.check(answered.json(), given, saved), null);
             case LlmJsonResult.Blocked blocked -> none(FilmFailure.STORY_REFUSED);
             case LlmJsonResult.Failed failed -> switch (failed.kind()) {
                 case UNUSABLE -> new Answer("", ScriptCheck.check(""), null);

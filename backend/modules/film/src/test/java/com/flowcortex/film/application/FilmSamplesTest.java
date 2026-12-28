@@ -2,19 +2,24 @@ package com.flowcortex.film.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.flowcortex.film.domain.Film;
 import com.flowcortex.film.domain.FilmTake;
 import com.flowcortex.film.domain.Films;
 import com.flowcortex.film.infrastructure.FilmStore;
 import com.flowcortex.shared.web.NotFoundException;
+import com.flowcortex.shared.web.UnprocessableEntityException;
 import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class FilmSamplesTest {
@@ -45,6 +50,21 @@ class FilmSamplesTest {
 
         assertThat(samples.list()).extracting(FilmSamples.Card::name).containsExactly("Marked");
         assertThatThrownBy(() -> samples.get(board.id)).isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void aFilmMadeFromPicturesOfItsOwnerIsNeverASample() {
+        Films done = finished();
+        when(clock.instant()).thenReturn(Films.NOW);
+        when(store.lockLive(done.id)).thenReturn(true);
+        when(store.read(done.id)).thenReturn(Optional.of(done.content()));
+        when(store.references(done.id)).thenReturn(List.of(new Film.Reference(UUID.randomUUID(), 1)));
+
+        assertThatThrownBy(() -> samples.mark(UUID.randomUUID(), done.id))
+                .isInstanceOfSatisfying(UnprocessableEntityException.class,
+                        refused -> assertThat(refused.getCode()).isEqualTo("FILM_SAMPLE_OWN_PICTURES"));
+
+        verify(store, never()).markSample(any(), any(), any(), any());
     }
 
     @Test

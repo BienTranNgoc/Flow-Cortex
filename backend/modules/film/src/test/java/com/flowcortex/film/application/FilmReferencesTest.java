@@ -10,6 +10,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.flowcortex.entity.api.SavedCharacters;
+import com.flowcortex.entity.api.SavedCharacters.SavedCharacter;
 import com.flowcortex.film.domain.Film;
 import com.flowcortex.film.domain.PeopleConsent;
 import com.flowcortex.film.infrastructure.FilmStore;
@@ -30,8 +32,9 @@ class FilmReferencesTest {
 
     private final FilmStore store = mock(FilmStore.class);
     private final MediaJobs media = mock(MediaJobs.class);
+    private final SavedCharacters characters = mock(SavedCharacters.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
-    private final FilmReferences references = new FilmReferences(store, media, events);
+    private final FilmReferences references = new FilmReferences(store, media, characters, events);
 
     private UUID upload(int bytes) {
         UUID id = UUID.randomUUID();
@@ -40,12 +43,22 @@ class FilmReferencesTest {
         return id;
     }
 
-    private static FilmStart start(List<UUID> pictures, FilmStart.RealPeople answer) {
-        return new FilmStart("k", "Story", null, null, null, null, null, null, pictures, answer);
+    /** A saved character of the owner whose picture has this many bytes. */
+    private UUID saved(String name, int bytes) {
+        UUID id = UUID.randomUUID();
+        when(characters.find(OWNER, id)).thenReturn(
+                Optional.of(new SavedCharacter(name, "Short hair", "media", name)));
+        when(media.inspectStoredImage("media", name)).thenReturn(
+                new CheckedUploadImage("image/png", new byte[bytes], name));
+        return id;
     }
 
-    private static FilmStart nobodyReal(List<UUID> pictures) {
-        return start(pictures, new FilmStart.RealPeople(false, null, null, null));
+    private static FilmStart start(List<UUID> pictures, List<UUID> characters, FilmStart.RealPeople answer) {
+        return new FilmStart("k", "Story", null, null, null, null, null, null, pictures, characters, answer);
+    }
+
+    private static FilmStart nobodyReal(List<UUID> pictures, UUID... characters) {
+        return start(pictures, List.of(characters), new FilmStart.RealPeople(false, null, null, null));
     }
 
     private void assertRefusedWithoutACopy(FilmStart start, String message, Number named) {
@@ -62,7 +75,7 @@ class FilmReferencesTest {
         UUID first = upload(10);
         UUID second = upload(20);
 
-        FilmReferences.Copies copies = references.copy(OWNER, start(List.of(first, second),
+        FilmReferences.Copies copies = references.copy(OWNER, start(List.of(first, second), null,
                 new FilmStart.RealPeople(true, List.of(second), PeopleConsent.EN.text(), "en")));
 
         assertThat(copies.references()).extracting(Film.Reference::number).containsExactly(1, 2);
@@ -80,6 +93,45 @@ class FilmReferencesTest {
                 new UploadRejectedException("uploadIds", new LocalizedMessage("upload.again")));
 
         assertRefusedWithoutACopy(nobodyReal(List.of(upload(10), foreign)), "film.reference.picture", 2);
+    }
+
+    @Test
+    void aSavedCharacterFollowsThePicturesWithItsWordsAndTheConfirmationNamesItsCopy() {
+        UUID picture = upload(10);
+        UUID linh = saved("Linh", 20);
+
+        FilmReferences.Copies copies = references.copy(OWNER, start(List.of(picture), List.of(linh),
+                new FilmStart.RealPeople(true, List.of(linh), PeopleConsent.VI.text(), "vi")));
+
+        Film.Reference copy = copies.references().getLast();
+        assertThat(copies.references()).extracting(Film.Reference::savedCharacter).containsExactly(false, true);
+        assertThat(copy).extracting(Film.Reference::number, Film.Reference::name, Film.Reference::description)
+                .containsExactly(2, "Linh", "Short hair");
+        assertThat(copy.toString()).doesNotContain("Linh", "Short hair");
+        assertThat(copies.confirmation().pictureIds()).containsExactly(copy.id());
+        CheckedUploadImage image = media.inspectStoredImage("media", "Linh");
+        verify(media).putFilmPicture(copy.id(), image);
+    }
+
+    @Test
+    void aSavedCharacterThatIsNotTheOwnersOrHasNoUsablePictureIsNamedByItsNumberAndNothingIsCopied() {
+        UUID good = saved("Linh", 10);
+        UUID unreadable = saved("Mai", 10);
+        when(media.inspectStoredImage("media", "Mai")).thenThrow(
+                new UploadRejectedException("uploadIds", new LocalizedMessage("upload.again")));
+
+        for (UUID refused : List.of(UUID.randomUUID(), unreadable)) {
+            assertRefusedWithoutACopy(nobodyReal(List.of(upload(10)), good, refused),
+                    "film.reference.character", 2);
+        }
+    }
+
+    @Test
+    void theLimitCountsPicturesAndSavedCharactersTogether() {
+        int half = (int) (FilmReferences.MAX_BYTES / 2);
+
+        assertRefusedWithoutACopy(nobodyReal(List.of(upload(half)), saved("Linh", half), saved("Mai", 1)),
+                "film.reference.size", 12L);
     }
 
     @Test

@@ -1,16 +1,17 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Route } from 'react-router-dom';
 import en from '../../locales/en/film.json';
 import viTexts from '../../locales/vi/film.json';
-import { renderRoute, stubApi, type Handler } from '../../test/fakeApi';
+import { renderRoute, settled, stubApi, type Handler } from '../../test/fakeApi';
 import { FakeXhr } from '../../test/fakeXhr';
 import { FilmStartPage } from './FilmStartPage';
 import { shrinkPicture } from './shrinkPicture';
 
 const FILMS = 'POST /api/v1/films';
+const ENTITIES = 'GET /api/v1/entities';
 const CREATED = { status: 201, body: { id: 'f1' } };
 const { confirmation: CONFIRMATION, need: NEED } = en.references;
 
@@ -28,15 +29,26 @@ function open(routes: Record<string, Handler> = {}) {
     [FILMS]: CREATED,
     ...routes,
   });
-  const { container } = renderRoute(
+  const { container, queryClient } = renderRoute(
     '/films',
     '/films?story=Lamp',
     <FilmStartPage />,
     <Route path="/films/:id" element={<p>film page</p>} />,
   );
   const input = container.querySelector('input[type="file"]') as HTMLInputElement;
-  return { calls, input, user: userEvent.setup() };
+  return { calls, input, queryClient, user: userEvent.setup() };
 }
+
+const character = (id: string, name: string, role = 'portrait') => ({
+  id,
+  name,
+  kind: 'character',
+  parts: [{ id: `${id}-part`, role, sort: 0, asset: { id: `${id}-asset`, kind: 'image' } }],
+});
+const library = (...items: ReturnType<typeof character>[]) => ({
+  status: 200,
+  body: { items, page: 0, size: 100, total: items.length },
+});
 
 const image = () => new File(['x'], 'my secret name.png', { type: 'image/png' });
 const start = () => screen.getByRole('button', { name: /Make the storyboard/ });
@@ -195,6 +207,95 @@ describe('reference pictures of a new film', () => {
     expect(asked).toMatchObject({ story: '', pictures: [], realPeople: null });
     expect(asked?.requestKey).toBe(first?.requestKey);
     expect(last).toMatchObject({ story: 'Lamp', pictures: [] });
+    expect(last?.requestKey).not.toBe(first?.requestKey);
+  });
+
+  it('offers the saved characters that have a portrait, and lets four of them be picked', async () => {
+    const { user } = open({
+      [ENTITIES]: library(
+        ...['Linh', 'Mai', 'Bo', 'Ti', 'Na'].map((name, index) => character(`c${index}`, name)),
+        character('c9', 'Faceless', 'style'),
+      ),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Saved characters' }));
+    const list = within(screen.getByRole('group', { name: 'Saved characters' }));
+    expect(list.queryByRole('checkbox', { name: 'Faceless' })).not.toBeInTheDocument();
+    for (const name of ['Linh', 'Mai', 'Bo', 'Ti']) {
+      await user.click(list.getByRole('checkbox', { name }));
+    }
+
+    expect(list.getByRole('checkbox', { name: 'Na' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Remove Character 4: Ti' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('group', { name: 'Saved characters' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Saved characters 4/4' })).toHaveFocus();
+  });
+
+  it('asks about real people for a saved character too and names it in the confirmation', async () => {
+    const { calls, input, user } = open({
+      [ENTITIES]: library(character('c1', 'Linh'), character('c2', 'Mai')),
+    });
+    await user.upload(input, image());
+    await uploaded(1);
+    await user.click(screen.getByRole('radio', { name: 'No' }));
+    await waitFor(() => expect(start()).toHaveAttribute('aria-disabled', 'false'));
+
+    await user.click(await screen.findByRole('button', { name: 'Saved characters' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Mai' }));
+    expect(screen.getByText(NEED.answer)).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'No' })).not.toBeChecked();
+    await user.click(screen.getByRole('radio', { name: 'Yes' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Character 1: Mai' }));
+    await user.click(screen.getByRole('checkbox', { name: CONFIRMATION }));
+    await user.click(start());
+
+    expect(await screen.findByText('film page')).toBeInTheDocument();
+    expect(starts(calls)).toEqual([
+      expect.objectContaining({
+        pictures: ['up1'],
+        characters: ['c2'],
+        realPeople: {
+          shown: true,
+          pictures: ['c2'],
+          confirmation: CONFIRMATION,
+          language: 'en',
+        },
+      }),
+    ]);
+  });
+
+  it('shows no button for saved characters to a member who has none', async () => {
+    const { queryClient } = open({ [ENTITIES]: library(character('c9', 'Faceless', 'style')) });
+    await settled(queryClient);
+
+    expect(screen.queryByRole('button', { name: /Saved characters/ })).not.toBeInTheDocument();
+  });
+
+  it('makes no film of a saved character that was taken back after a lost answer', async () => {
+    const lost = { status: 502 };
+    const none = { status: 422, body: { status: 422, detail: 'Tell a story.' } };
+    const queue = [lost, lost, none, CREATED];
+    const { calls, user } = open({
+      [ENTITIES]: library(character('c1', 'Linh'), character('c2', 'Mai')),
+      [FILMS]: () => queue.shift() ?? CREATED,
+    });
+    await user.click(await screen.findByRole('button', { name: 'Saved characters' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Linh' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Mai' }));
+    await user.click(screen.getByRole('radio', { name: 'No' }));
+    await user.click(start());
+    await screen.findByRole('alert');
+
+    // The answer stays, so the characters alone tell the two presses apart.
+    await user.click(screen.getByRole('button', { name: 'Remove Character 2: Mai' }));
+    await user.click(start());
+
+    expect(await screen.findByText('film page')).toBeInTheDocument();
+    const [first, , asked, last] = starts(calls);
+    expect(first).toMatchObject({ story: 'Lamp', characters: ['c1', 'c2'] });
+    expect(asked).toMatchObject({ story: '', characters: [], realPeople: null });
+    expect(asked?.requestKey).toBe(first?.requestKey);
+    expect(last).toMatchObject({ story: 'Lamp', characters: ['c1'], realPeople: { shown: false } });
     expect(last?.requestKey).not.toBe(first?.requestKey);
   });
 

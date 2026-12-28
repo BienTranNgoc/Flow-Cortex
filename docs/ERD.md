@@ -1479,6 +1479,8 @@ erDiagram
     uuid id PK "cũng là tên bản sao trong kho"
     uuid film_id FK "UNIQUE cùng number"
     smallint number "từ 1, như người viết kịch bản thấy"
+    text name "chỉ nhân vật đã lưu"
+    text description "chỉ nhân vật đã lưu"
   }
   film_people_confirmation {
     uuid film_id PK "không có khóa ngoại"
@@ -1535,6 +1537,8 @@ Phần hoàn thiện theo `film.recipe_version`: 2 có bốn loại `item_kind` 
 `V2026.12.28.600` thêm `deleted_at`, `title_given`, `sample_at`, `sample_by` và `sample_name`, cùng quyền `content.film_sample.manage`.
 
 `V2026.12.28.700` thêm `film_reference`, cột `reference_id` của `film_character` và `film_place` (rỗng: vẽ từ lời), và `film_people_confirmation`. Bảng xác nhận không có khóa ngoại tới `film` để xác nhận còn lại khi phim bị xóa vĩnh viễn. Migration cũng thêm quyền `content.film_confirmation.view`, chưa gán cho vai trò nào.
+
+`V2026.12.28.800` thêm `name` và `description` của `film_reference`: tên và mô tả của nhân vật đã lưu lúc bắt đầu phim, rỗng với ảnh tải lên. Không có liên kết tới nhân vật trong thư viện, vì phim không đổi theo nhân vật đó.
 
 `owner_id` và `run_id` không có khóa ngoại sang module khác; các bảng con xóa theo `film`. Người kể chuyện không phải nhân vật: dòng thoại của người kể có `speaker_id` rỗng. `film_take` là một lần làm một mục (nhân vật, bối cảnh, ảnh cảnh, lời thoại, clip, bản dựng); mỗi mục có nhiều nhất một lần đang mở và mỗi số thứ tự chỉ một lần.
 

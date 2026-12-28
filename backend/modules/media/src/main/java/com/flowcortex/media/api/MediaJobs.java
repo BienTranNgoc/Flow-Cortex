@@ -73,6 +73,13 @@ public interface MediaJobs {
     CheckedUploadImage inspectRunImage(UUID ownerId, UUID uploadId);
 
     /**
+     * {@link #inspectRunImage} for an image kept in the media bucket. The caller must have found the object through
+     * a record of the member it acts for.
+     * @throws UploadRejectedException if the object lies in another bucket, is gone or is not a usable image
+     */
+    CheckedUploadImage inspectStoredImage(String bucket, String objectKey);
+
+    /**
      * Writes a checked image as picture {@code pictureId} of a film, tagged pending: it expires by the media bucket's
      * lifecycle rule unless {@link #keepFilmPicture} follows within the day. Writes no database row. Call it outside
      * any transaction.

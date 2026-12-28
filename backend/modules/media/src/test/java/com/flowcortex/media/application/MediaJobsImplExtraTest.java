@@ -126,6 +126,20 @@ class MediaJobsImplExtraTest {
     }
 
     @Test
+    void aStoredImageIsReadFromTheMediaBucketOnlyAndAMissingOneIsRefused() {
+        String key = "somebody/file";
+
+        assertThatThrownBy(() -> jobs.inspectStoredImage(UPLOAD_BUCKET, key))
+                .isInstanceOf(UploadRejectedException.class);
+        verify(store, never()).head(anyString(), anyString());
+
+        when(store.head(MEDIA_BUCKET, key)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> jobs.inspectStoredImage(MEDIA_BUCKET, key))
+                .isInstanceOf(UploadRejectedException.class);
+        verify(store).head(MEDIA_BUCKET, key);
+    }
+
+    @Test
     void aSoundThatIsMissingOrDeniedCannotBeHadAndAStoreThatFailsSaysNeither() {
         String key = "content/film-music/calm-a.mp3";
         when(store.head(MEDIA_BUCKET, key))

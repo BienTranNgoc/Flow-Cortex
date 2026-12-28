@@ -56,13 +56,16 @@
     "tooLong": "Câu chuyện quá dài. Hãy bớt {{count, number}} ký tự.",
     "boardPrice": "Bảng phân cảnh khoảng {{price}} điểm.",
     "secondPrice": "Khi quay, mỗi giây phim khoảng {{price}} điểm.",
-    "provider": "Câu chuyện và ảnh của bạn được gửi tới nhà cung cấp mô hình AI bên ngoài để viết kịch bản, vẽ hình và đọc lời thoại.",
+    "provider": "Câu chuyện, ảnh và nhân vật bạn chọn được gửi tới nhà cung cấp mô hình AI bên ngoài để viết kịch bản, vẽ hình và đọc lời thoại.",
     "lost": "Chưa chắc phim đã được tạo. Bạn cứ bấm lại: cùng một lần gửi không bao giờ tạo hai phim.",
     "examples": "Truyện gợi ý"
   },
   "references": {
     "pictures": "Ảnh tham khảo",
     "picture": "Ảnh {{number}}",
+    "characters": "Nhân vật đã lưu",
+    "pick": "Chọn tối đa {{max, number}} nhân vật",
+    "character": "Nhân vật {{number}}: {{name}}",
     "sending": "{{name}}, đang tải lên",
     "remove": "Bỏ {{name}}",
     "question": "Có ảnh nào chụp người thật không?",

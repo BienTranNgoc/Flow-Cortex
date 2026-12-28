@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 
 import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.credit.api.InsufficientCreditsException;
+import com.flowcortex.entity.api.SavedCharacters;
 import com.flowcortex.film.domain.Film;
 import com.flowcortex.film.domain.PeopleConsent;
 import com.flowcortex.film.infrastructure.FilmStore;
@@ -44,20 +45,25 @@ class FilmServiceTest {
     private final CreditAccounts credits = mock(CreditAccounts.class);
     private final FilmRunner runner = mock(FilmRunner.class);
     private final MediaJobs media = mock(MediaJobs.class);
+    private final SavedCharacters characters = mock(SavedCharacters.class);
 
     private FilmService service(boolean enabled) {
         FilmProperties properties = new FilmProperties(enabled, "nano-banana-2-lite", "clip", "720p", "voice",
                 List.of(), 3, 4, 2, 2, 20);
         return new FilmService(store, writer, properties, prices, credits, runner,
                 new FilmScripts(store, Limits.of(2, 20), Clock.systemUTC()),
-                new FilmReferences(store, media, mock(ApplicationEventPublisher.class)),
+                new FilmReferences(store, media, characters, mock(ApplicationEventPublisher.class)),
                 Clock.systemUTC());
     }
 
     private static final UUID PICTURE = UUID.randomUUID();
 
     private static FilmStart drawnFrom(List<UUID> pictures, FilmStart.RealPeople answer) {
-        return new FilmStart("key-1", "Story", null, null, null, null, null, 120L, pictures, answer);
+        return new FilmStart("key-1", "Story", null, null, null, null, null, 120L, pictures, null, answer);
+    }
+
+    private static FilmStart withCharacters(List<UUID> saved, FilmStart.RealPeople answer) {
+        return new FilmStart("key-1", "Story", null, null, null, null, null, 120L, null, saved, answer);
     }
 
     private static FilmStart.RealPeople yes(List<UUID> pictures, String text) {
@@ -69,7 +75,7 @@ class FilmServiceTest {
         when(writer.available()).thenReturn(true);
         List<UUID> one = List.of(PICTURE);
         Map<String, List<FilmStart>> refused = Map.of(
-                "FILM_PEOPLE_ANSWER", List.of(drawnFrom(one, null),
+                "FILM_PEOPLE_ANSWER", List.of(drawnFrom(one, null), withCharacters(one, null),
                         drawnFrom(one, new FilmStart.RealPeople(null, null, null, null)),
                         drawnFrom(one, new FilmStart.RealPeople(false, one, null, null))),
                 "FILM_PEOPLE_PICTURES", List.of(drawnFrom(one, yes(List.of(), PeopleConsent.VI.text())),
@@ -77,6 +83,8 @@ class FilmServiceTest {
                 "FILM_PEOPLE_CONFIRMATION", List.of(drawnFrom(one, yes(one, null)),
                         drawnFrom(one, yes(one, "Tôi đồng ý.")), drawnFrom(one, yes(one, PeopleConsent.EN.text()))),
                 "FILM_REFERENCE_COUNT", List.of(drawnFrom(List.of(PICTURE, PICTURE), null),
+                        withCharacters(List.of(PICTURE, PICTURE), null),
+                        withCharacters(Stream.generate(UUID::randomUUID).limit(5).toList(), null),
                         drawnFrom(Stream.generate(UUID::randomUUID).limit(7).toList(), null)));
 
         refused.forEach((code, starts) -> starts.forEach(start ->
@@ -84,8 +92,30 @@ class FilmServiceTest {
                         .isInstanceOfSatisfying(UnprocessableEntityException.class,
                                 e -> assertThat(e.getCode()).isEqualTo(code))));
 
-        verifyNoInteractions(media, runner);
+        verifyNoInteractions(media, characters, runner);
         verify(store, never()).insertCounted(any(), any(), anyInt(), anyInt());
+    }
+
+    @Test
+    void aSavedCharacterIsKeptApartFromTheInputAndItsNameIsNotInIt() {
+        UUID linh = UUID.randomUUID();
+        when(writer.available()).thenReturn(true);
+        when(store.scriptRoom(eq(OWNER), any(), eq(2), eq(20))).thenReturn(FilmStore.ScriptStart.STARTED);
+        when(store.insertCounted(any(), any(), anyInt(), anyInt())).thenReturn(FilmStore.ScriptStart.STARTED);
+        when(characters.find(OWNER, linh)).thenReturn(
+                Optional.of(new SavedCharacters.SavedCharacter("Linh", "Short hair", "media", "key")));
+        when(media.inspectStoredImage("media", "key")).thenReturn(
+                new CheckedUploadImage("image/jpeg", new byte[] {1}, "f"));
+
+        service(true).start(OWNER, start("Story"));
+        service(true).start(OWNER, withCharacters(List.of(linh), new FilmStart.RealPeople(false, null, null, null)));
+
+        ArgumentCaptor<Film.New> films = ArgumentCaptor.forClass(Film.New.class);
+        verify(store, times(2)).insertCounted(films.capture(), any(), eq(2), eq(20));
+        assertThat(films.getAllValues()).extracting(film -> film.references().size()).containsExactly(0, 1);
+        // The very text a film without a character has.
+        assertThat(films.getAllValues().getLast().givenInput())
+                .isEqualTo(films.getAllValues().getFirst().givenInput());
     }
 
     @Test
@@ -132,11 +162,13 @@ class FilmServiceTest {
         when(writer.available()).thenReturn(true);
         when(store.scriptRoom(eq(OWNER), any(), eq(2), eq(20))).thenReturn(FilmStore.ScriptStart.PER_DAY);
 
-        assertThatThrownBy(() -> service(true).start(OWNER,
-                drawnFrom(List.of(PICTURE), new FilmStart.RealPeople(false, null, null, null))))
-                .isInstanceOf(FilmScriptLimitException.class);
+        FilmStart.RealPeople nobody = new FilmStart.RealPeople(false, null, null, null);
+        for (FilmStart start : List.of(drawnFrom(List.of(PICTURE), nobody),
+                withCharacters(List.of(PICTURE), nobody))) {
+            assertThatThrownBy(() -> service(true).start(OWNER, start)).isInstanceOf(FilmScriptLimitException.class);
+        }
 
-        verifyNoInteractions(media);
+        verifyNoInteractions(media, characters);
         verify(store, never()).insertCounted(any(), any(), anyInt(), anyInt());
     }
 
