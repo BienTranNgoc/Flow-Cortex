@@ -78,6 +78,12 @@ function FilmView({ film, read }: Readonly<{ film: Film; read: () => Promise<Fil
     player.current?.scrollIntoView?.({ block: 'nearest' });
   };
 
+  // The scene stays chosen, although the film then no longer rests on it.
+  const reshoot = (index: number, sceneId: string, credits: number) => {
+    setChoice(index);
+    void pressing.press({ action: 'RESHOOT', sceneId, credits });
+  };
+
   const board = film.status !== 'DRAFTING' && film.scenes.length > 0;
   return (
     <div
@@ -125,7 +131,14 @@ function FilmView({ film, read }: Readonly<{ film: Film; read: () => Promise<Fil
             <FilmStrip film={film} selected={picked} onPick={pick} onExpired={onExpired} />
             <FilmCost film={priced} />
           </div>
-          <FilmPanel film={film} selected={picked ?? 0} onOpen={pick} onExpired={onExpired} />
+          <FilmPanel
+            film={film}
+            pressing={pressing}
+            onReshoot={reshoot}
+            selected={picked ?? 0}
+            onOpen={pick}
+            onExpired={onExpired}
+          />
         </div>
       )}
     </div>
@@ -136,6 +149,8 @@ function FilmById({ id }: Readonly<{ id: string }>) {
   const { t } = useTranslation();
   const query = useFilmQuery(id);
   const read = async () => (await query.refetch()).data;
+  // Read so that every poll renders again: «2 minutes ago» ages on an unchanged film.
+  void query.dataUpdatedAt;
   if (isGone(query.error)) {
     return (
       <StatusBlock

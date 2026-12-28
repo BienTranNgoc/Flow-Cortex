@@ -739,6 +739,9 @@ flowcortex:
     speech-profile: vi_voice_v1
     # Clips of all films that may be made at the same time; keep it near what the video workers take in 15 minutes.
     clips-at-once: ${FLOWCORTEX_FILM_CLIPS_AT_ONCE:3}
+    # Sheets, places and scene pictures of all films drawn at the same time: they share the server's provider threads
+    # with every member's workflows.
+    pictures-at-once: ${FLOWCORTEX_FILM_PICTURES_AT_ONCE:4}
     # Scripts per member, written at once and per day: the starting values of film.script.* in the admin settings.
     scripts-at-once: 2
     scripts-per-day: 20

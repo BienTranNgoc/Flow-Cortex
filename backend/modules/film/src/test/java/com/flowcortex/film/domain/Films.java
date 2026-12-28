@@ -23,6 +23,7 @@ public final class Films {
     public Film.ScriptState scriptState = Film.ScriptState.WRITTEN;
     public Long ceiling = 1000L;
     public Long shootAgreed;
+    public Instant turnSince;
 
     private Film.Scene scene(int position, int seconds) {
         return new Film.Scene(UUID.randomUUID(), position, yard.id(), seconds, "night", "summary", "picture",
@@ -33,7 +34,7 @@ public final class Films {
         Film film = new Film(id, owner, "Đèn", new Film.Input("s", "", null, null), "3d", "16:9",
                 new Film.Models("nano-banana-2-lite", "vertical_ad_clip_v2", "720p", "vi_voice_v1"), 1, ceiling,
                 scriptState, "v2", List.of(), scriptState == Film.ScriptState.FAILED ? "writer_busy" : null, null,
-                shootAgreed, shootAgreed == null ? null : NOW, NOW, NOW);
+                shootAgreed, shootAgreed == null ? null : NOW, NOW, NOW, turnSince);
         return new Film.Content(film, List.of(girl), List.of(yard), List.of(first, second), List.of(line, told),
                 List.copyOf(takes));
     }
@@ -52,7 +53,15 @@ public final class Films {
         FilmTake take = new FilmTake(UUID.randomUUID(), kind, item, number, status,
                 status == FilmTake.Status.STARTING ? null : run,
                 status == FilmTake.Status.FAILED ? "run_timeout" : null, null, output, durationMs, credits, NOW,
-                status == FilmTake.Status.STARTING || status == FilmTake.Status.RUNNING ? null : NOW);
+                status == FilmTake.Status.STARTING || status == FilmTake.Status.RUNNING ? null : NOW, false);
+        takes.add(take);
+        return take;
+    }
+
+    /** A failed try with this code; {@code run} false for one that never got a run, {@code again} after a press. */
+    public FilmTake failed(FilmTake.Kind kind, UUID item, int number, String code, boolean run, boolean again) {
+        FilmTake take = new FilmTake(UUID.randomUUID(), kind, item, number, FilmTake.Status.FAILED,
+                run ? UUID.randomUUID() : null, code, null, null, null, 0L, NOW, NOW, again);
         takes.add(take);
         return take;
     }
@@ -60,7 +69,7 @@ public final class Films {
     /** A try failed by one server while another was starting its run. */
     public FilmTake givenUpWithARun(FilmTake.Kind kind, UUID item) {
         FilmTake take = new FilmTake(UUID.randomUUID(), kind, item, 1, FilmTake.Status.FAILED, UUID.randomUUID(),
-                "insufficient_credits", null, null, null, null, NOW, null);
+                "insufficient_credits", null, null, null, null, NOW, null, false);
         takes.add(take);
         return take;
     }

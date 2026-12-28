@@ -6,6 +6,10 @@ import com.flowcortex.media.api.MediaStoreUnavailableException;
 import com.flowcortex.media.infrastructure.S3MediaStore;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Optional;
 import java.util.OptionalLong;
 import org.slf4j.Logger;
@@ -20,12 +24,17 @@ class AssetFilesImpl implements AssetFiles {
     /** RFC 5987 attr-char beyond letters and digits: everything else in {@code filename*} is percent-encoded. */
     private static final String ATTR_CHARS = "!#$&+-.^_`|~";
 
+    /** A day and an hour: a link handed out just before midnight still plays. */
+    private static final Duration DAY_LINK_LIFE = Duration.ofHours(25);
+
     private final S3MediaStore store;
     private final MediaProperties properties;
+    private final Clock clock;
 
-    AssetFilesImpl(S3MediaStore store, MediaProperties properties) {
+    AssetFilesImpl(S3MediaStore store, MediaProperties properties, Clock clock) {
         this.store = store;
         this.properties = properties;
+        this.clock = clock;
     }
 
     @Override
@@ -48,14 +57,36 @@ class AssetFilesImpl implements AssetFiles {
     @Override
     public AssetFileLink sign(String bucket, String key, Disposition disposition, String fileName,
             String mimeType) {
+        String header = contentDisposition(bucket, disposition, fileName);
+        return issued(store.presignGet(bucket, key, header, properties.presignTtl()), bucket, key, disposition,
+                mimeType);
+    }
+
+    @Override
+    public AssetFileLink signForDay(String bucket, String key, Disposition disposition, String fileName,
+            String mimeType) {
+        if (!store.signsForDay()) {
+            return sign(bucket, key, disposition, fileName, mimeType);
+        }
+        String header = contentDisposition(bucket, disposition, fileName);
+        Instant dayStart = LocalDate.ofInstant(clock.instant(), DAY_ZONE).atStartOfDay(DAY_ZONE).toInstant();
+        return issued(store.presignGetForDay(bucket, key, header, dayStart, DAY_LINK_LIFE), bucket, key,
+                disposition, mimeType);
+    }
+
+    /** The response header of a link to a file of {@code bucket}; refuses another bucket and a blank name. */
+    private String contentDisposition(String bucket, Disposition disposition, String fileName) {
         requireMediaBucket(bucket);
         String name = fileName == null ? "" : stripControl(fileName);
         if (name.isBlank()) {
             throw new IllegalArgumentException("An asset file link needs a file name");
         }
-        String header = disposition.token() + "; filename=\"" + asciiFallback(name) + "\"; filename*=UTF-8''"
+        return disposition.token() + "; filename=\"" + asciiFallback(name) + "\"; filename*=UTF-8''"
                 + percentEncode(name);
-        S3MediaStore.PresignedGet get = store.presignGet(bucket, key, header, properties.presignTtl());
+    }
+
+    private static AssetFileLink issued(S3MediaStore.PresignedGet get, String bucket, String key,
+            Disposition disposition, String mimeType) {
         LOG.info("Asset file link issued: bucket={} key={} disposition={} mime={} expiresAt={}", bucket, key,
                 disposition.token(), mimeType, get.expiresAt());
         return new AssetFileLink(get.url(), get.expiresAt());

@@ -1486,6 +1486,8 @@ erDiagram
     boolean moving "false: chờ chủ phim bấm"
     smallint script_attempts "tối đa 3"
     timestamptz swept_at
+    timestamptz turn_since "chờ chỗ trong giới hạn chung từ lúc này"
+    timestamptz turn_asked_at "lần hỏi chỗ gần nhất"
   }
   film_take {
     uuid id PK
@@ -1495,8 +1497,11 @@ erDiagram
     int try_number
     varchar status
     uuid run_id
+    boolean again "đã bấm làm lại lần lỗi này"
   }
 ```
+
+`V2026.12.28.100` thêm `turn_since`, `turn_asked_at` và `again`.
 
 `owner_id` và `run_id` không có khóa ngoại sang module khác; các bảng con xóa theo `film`. Người kể chuyện không phải nhân vật: dòng thoại của người kể có `speaker_id` rỗng. `film_take` là một lần làm một mục (nhân vật, bối cảnh, ảnh cảnh, lời thoại, clip, bản dựng); mỗi mục có nhiều nhất một lần đang mở và mỗi số thứ tự chỉ một lần.
 

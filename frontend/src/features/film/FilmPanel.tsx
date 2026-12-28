@@ -1,9 +1,13 @@
 import type { Film, FilmEntry, FilmScene } from '@flow-cortex/api-client';
+import { formatDateTime } from '@flow-cortex/i18n';
 import { useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { clipFailed, failureText, filmLang } from './filmModel';
+import { activeLocale } from '../../lib/i18n';
+import { formatCredits } from '../credits/formatCredits';
+import { clipFailed, failureText, filmItems, filmLang } from './filmModel';
 import { FilmLineRow } from './FilmLineRow';
 import { FilmPicture } from './FilmPicture';
+import type { useFilmPress } from './useFilm';
 
 const TABS = ['scene', 'script', 'cast'] as const;
 type Tab = (typeof TABS)[number];
@@ -38,12 +42,75 @@ function SceneLines({ film, scene, onExpired }: PanelProps & { readonly scene: F
   ));
 }
 
-function SceneTab({ film, scene, onExpired }: PanelProps & { readonly scene: FilmScene }) {
+interface ReshootProps {
+  readonly pressing: ReturnType<typeof useFilmPress>;
+  readonly onReshoot: (credits: number) => void;
+}
+
+/** A failed scene's own offer; the same button stays while the clip it started is made. */
+function Reshoot({
+  film,
+  scene,
+  pressing,
+  onReshoot,
+}: ReshootProps & { readonly film: Film; readonly scene: FilmScene }) {
   const { t } = useTranslation();
-  // The reason the film stopped for is already told above the player.
-  const failed = [scene.picture, ...(clipFailed(scene) ? [scene.clip] : [])].find(
-    (item) => item.state === 'FAILED' && item.failureCode !== film.failureCode,
+  const price = pressing.reshootPrice(scene);
+  const making =
+    price === undefined &&
+    pressing.reshot.has(scene.id) &&
+    film.status === 'SHOOTING' &&
+    (scene.clip.state === 'PENDING' || scene.clip.state === 'RUNNING');
+  if (price === undefined && !making) return null;
+  const sending = pressing.sendingScene === scene.id;
+  return (
+    <div className="film-reshoot">
+      <button
+        type="button"
+        className="cortex-btn cortex-btn--primary film-btn"
+        aria-disabled={price == null || pressing.sending}
+        aria-busy={sending}
+        aria-describedby="film-reshoot-why"
+        onClick={() => {
+          if (price != null) onReshoot(price);
+        }}
+      >
+        {t(making ? 'film.panel.reshooting' : 'film.panel.reshoot', { n: scene.position })}
+        {price != null && (
+          <span className="film-btn__price">
+            {t('film.action.points', { price: formatCredits(price, activeLocale()) })}
+          </span>
+        )}
+      </button>
+      <p id="film-reshoot-why" className="film-muted">
+        {t('film.panel.joins')}
+      </p>
+      <p className="film-muted" role="status">
+        {price === null && t('film.action.noPrice')}
+        {sending && t('film.action.sending')}
+      </p>
+    </div>
   );
+}
+
+function SceneTab({
+  film,
+  scene,
+  pressing,
+  onReshoot,
+  onExpired,
+}: PanelProps & ReshootProps & { readonly scene: FilmScene }) {
+  const { t } = useTranslation();
+  // A film that rests on one failure tells its reason above the player, so not here as well.
+  const told =
+    filmItems(film).filter((item) => item.state === 'FAILED').length === 1
+      ? film.failureCode
+      : undefined;
+  const failed = [scene.picture, ...(clipFailed(scene) ? [scene.clip] : [])].find(
+    (item) => item.state === 'FAILED' && !(told && item.failureCode === told),
+  );
+  // The server dates a failed clip only when it was given up for its silence.
+  const silentSince = scene.clip.state === 'FAILED' ? scene.clip.heardAt : undefined;
   return (
     <>
       <h2>{t('film.strip.scene', { n: scene.position })}</h2>
@@ -53,6 +120,18 @@ function SceneTab({ film, scene, onExpired }: PanelProps & { readonly scene: Fil
           <p>{failureText(failed.failureCode, t)}</p>
         </div>
       )}
+      {silentSince && (
+        <p className="film-muted">
+          {t('film.panel.silentSince', {
+            time: formatDateTime(silentSince, activeLocale(), {
+              dateStyle: 'short',
+              timeStyle: 'short',
+            }),
+            interpolation: { escapeValue: false },
+          })}
+        </p>
+      )}
+      <Reshoot film={film} scene={scene} pressing={pressing} onReshoot={onReshoot} />
       <h3>{t('film.panel.lines')}</h3>
       {scene.lines.length === 0 ? (
         <p className="film-muted">{t('film.panel.noLines')}</p>
@@ -112,11 +191,20 @@ function CastList({
 }
 
 interface FilmPanelProps extends PanelProps {
+  readonly pressing: ReturnType<typeof useFilmPress>;
+  readonly onReshoot: (index: number, sceneId: string, credits: number) => void;
   readonly selected: number;
   readonly onOpen: (index: number) => void;
 }
 
-export function FilmPanel({ film, selected, onOpen, onExpired }: FilmPanelProps) {
+export function FilmPanel({
+  film,
+  pressing,
+  onReshoot,
+  selected,
+  onOpen,
+  onExpired,
+}: FilmPanelProps) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<Tab>('scene');
   const scene = film.scenes[selected];
@@ -160,7 +248,14 @@ export function FilmPanel({ film, selected, onOpen, onExpired }: FilmPanelProps)
         aria-labelledby={`film-tab-${tab}`}
       >
         {tab === 'scene' && scene && (
-          <SceneTab key={scene.id} film={film} scene={scene} onExpired={onExpired} />
+          <SceneTab
+            key={scene.id}
+            film={film}
+            scene={scene}
+            pressing={pressing}
+            onReshoot={(credits) => onReshoot(selected, scene.id, credits)}
+            onExpired={onExpired}
+          />
         )}
         {tab === 'script' && (
           <ScriptTab

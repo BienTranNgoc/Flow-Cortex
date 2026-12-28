@@ -15,7 +15,7 @@ const FILM_CODES: ReadonlySet<string> = new Set([
   'price_changed',
 ]);
 
-function items(film: Film): FilmItem[] {
+export function filmItems(film: Film): FilmItem[] {
   return [
     ...[...film.characters, ...film.places].map((entry) => entry.picture),
     ...film.scenes.flatMap((scene) => [
@@ -29,7 +29,7 @@ function items(film: Film): FilmItem[] {
 /** Every 4 s until the film is done or failed with nothing still being made. */
 export function pollInterval(film: Film): number | false {
   const settled = film.status === 'DONE' || film.status === 'FAILED';
-  return !settled || items(film).some((item) => item.state === 'RUNNING') ? POLL_MS : false;
+  return !settled || filmItems(film).some((item) => item.state === 'RUNNING') ? POLL_MS : false;
 }
 
 export function shootBegan(film: Film): boolean {

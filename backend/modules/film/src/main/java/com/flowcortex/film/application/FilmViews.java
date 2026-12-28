@@ -8,9 +8,11 @@ import com.flowcortex.film.domain.LineTrack;
 import com.flowcortex.media.api.AssetFiles;
 import com.flowcortex.media.api.AssetFiles.Disposition;
 import com.flowcortex.media.api.AssetFileLink;
+import com.flowcortex.workflow.api.SystemRuns;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -28,13 +30,15 @@ public class FilmViews {
 
     private final AssetFiles files;
     private final FilmPrices prices;
+    private final SystemRuns runs;
     private final Clock clock;
-    // shortcut: per server, and only as long as the project's signed links live; a stable address needs a route.
+    /** Keyed by the day too: after midnight yesterday's link still lives, but every server must give today's. */
     private final Map<List<String>, AssetFileLink> links = new ConcurrentHashMap<>();
 
-    FilmViews(AssetFiles files, FilmPrices prices, Clock clock) {
+    FilmViews(AssetFiles files, FilmPrices prices, SystemRuns runs, Clock clock) {
         this.files = files;
         this.prices = prices;
+        this.runs = runs;
         this.clock = clock;
     }
 
@@ -43,6 +47,11 @@ public class FilmViews {
         boolean written = content.film().scriptState() == Film.ScriptState.WRITTEN;
         return FilmSituation.of(content, written ? prices.remaining(content, false, fresh) : null,
                 written ? prices.remaining(content, true, fresh) : null);
+    }
+
+    /** What shooting one scene again costs, read from the rates again, for a press. */
+    Long clipPrice(Film film) {
+        return prices.clip(film, true);
     }
 
     public FilmView of(Film.Content content) {
@@ -59,7 +68,11 @@ public class FilmViews {
                 .map(it -> new FilmView.Entry(it.id(), it.name(),
                         item(content, FilmTake.Kind.PLACE, it.id(), it.name())))
                 .toList();
-        List<FilmView.Scene> scenes = content.scenes().stream().map(scene -> scene(content, scene)).toList();
+        Long clipPrice = film.shootStartedAt() != null ? prices.clip(film, false) : null;
+        Map<UUID, Instant> heard = heard(content);
+        List<FilmView.Scene> scenes = content.scenes().stream()
+                .map(scene -> scene(content, scene, shoot.total(), clipPrice, heard))
+                .toList();
         int clipsDone = (int) scenes.stream()
                 .filter(scene -> scene.clip().state() == FilmSituation.ItemState.DONE).count();
         List<Item> storyboard = FilmSituation.storyboardItems(content);
@@ -72,16 +85,32 @@ public class FilmViews {
                 now.storyboardPrice(), now.shootPrice(), shoot.clips(), shoot.finish(), film.ceilingCredits(),
                 FilmSituation.spent(content, false) + FilmSituation.spent(content, true),
                 now.offers().stream().map(offer -> new FilmView.Offer(offer.action(), offer.credits())).toList(),
-                now.status() == FilmSituation.Status.DONE ? finished(content) : null);
+                now.status() == FilmSituation.Status.DONE ? finished(content) : null,
+                now.working() && film.turnSince() != null
+                        && content.takes().stream().noneMatch(FilmSituation::open));
+    }
+
+    /** When the engine last heard from the runs of the clips under way. */
+    private Map<UUID, Instant> heard(Film.Content content) {
+        List<UUID> open = content.takes().stream()
+                .filter(take -> take.kind() == FilmTake.Kind.CLIP && FilmSituation.open(take))
+                .map(FilmTake::runId)
+                .filter(Objects::nonNull)
+                .toList();
+        return open.isEmpty() ? Map.of() : runs.lastHeard(content.film().ownerId(), open);
     }
 
     /**
-     * Why the film stands: its script's code, else the newest failed item's, else, for a shoot that stopped with
-     * nothing failed, that what is left now costs more than was agreed. An unknown price is not a changed one.
+     * Why the film stands: its script's code, else, once it rests, the newest failed item's, else, for a shoot that
+     * stopped with nothing failed, that what is left now costs more than was agreed. An unknown price is not a changed
+     * one. While the film is at work only its items say why they failed.
      */
     private static String failure(Film.Content content, FilmSituation now, Long shootPrice) {
         if (content.film().failureCode() != null) {
             return content.film().failureCode();
+        }
+        if (now.working()) {
+            return null;
         }
         String failed = content.takes().stream()
                 .filter(take -> take.status() == FilmTake.Status.FAILED)
@@ -95,7 +124,8 @@ public class FilmViews {
         return failed == null && risen ? "price_changed" : failed;
     }
 
-    private FilmView.Scene scene(Film.Content content, Film.Scene scene) {
+    private FilmView.Scene scene(Film.Content content, Film.Scene scene, Long shootPrice, Long clipPrice,
+            Map<UUID, Instant> heard) {
         List<Film.Line> spoken = content.lines().stream().filter(line -> line.sceneId().equals(scene.id())).toList();
         List<Integer> sounds = spoken.stream()
                 .map(line -> FilmSituation.result(content, new Item(FilmTake.Kind.LINE, line.id()))
@@ -111,7 +141,7 @@ public class FilmViews {
         String name = "scene-" + scene.position();
         return new FilmView.Scene(scene.id(), scene.position(), scene.seconds(), scene.summary(), scene.timeOfDay(),
                 scene.placeId(), scene.characterIds(), item(content, FilmTake.Kind.PICTURE, scene.id(), name),
-                item(content, FilmTake.Kind.CLIP, scene.id(), name), lines,
+                clip(content, scene.id(), name, shootPrice, clipPrice, heard), lines,
                 sounds.size() == spoken.size() ? LineTrack.fit(scene.seconds(), sounds) : null);
     }
 
@@ -130,7 +160,24 @@ public class FilmViews {
                 .orElse(null);
         String failure = state == FilmSituation.ItemState.FAILED
                 ? FilmSituation.newest(content, item).map(FilmTake::failureCode).orElse(null) : null;
-        return new FilmView.Item(state, url, failure);
+        return new FilmView.Item(state, url, failure, null, null);
+    }
+
+    private FilmView.Item clip(Film.Content content, UUID sceneId, String name, Long shootPrice, Long clipPrice,
+            Map<UUID, Instant> heard) {
+        FilmView.Item clip = item(content, FilmTake.Kind.CLIP, sceneId, name);
+        FilmTake newest = FilmSituation.newest(content, new Item(FilmTake.Kind.CLIP, sceneId)).orElse(null);
+        if (newest == null) {
+            return clip;
+        }
+        Instant heardAt = null;
+        if (FilmSituation.open(newest)) {
+            heardAt = newest.runId() == null ? null : heard.get(newest.runId());
+        } else if ("lease_expired".equals(clip.failureCode())) {
+            heardAt = newest.finishedAt();
+        }
+        return new FilmView.Item(clip.state(), clip.url(), clip.failureCode(),
+                FilmSituation.reshootable(content, sceneId, shootPrice) ? clipPrice : null, heardAt);
     }
 
     private FilmView.Finished finished(Film.Content content) {
@@ -150,11 +197,12 @@ public class FilmViews {
         if (!files.serves(output.bucket())) {
             return null;
         }
-        List<String> key = List.of(output.objectKey(), disposition.name(), name);
         Instant now = clock.instant();
+        List<String> key = List.of(output.objectKey(), disposition.name(), name,
+                LocalDate.ofInstant(now, AssetFiles.DAY_ZONE).toString());
         AssetFileLink link = links.get(key);
         if (link == null || link.expiresAt().minus(STILL_GOOD).isBefore(now)) {
-            link = files.sign(output.bucket(), output.objectKey(), disposition, name, output.mime());
+            link = files.signForDay(output.bucket(), output.objectKey(), disposition, name, output.mime());
             if (links.size() >= KEPT_LINKS) {
                 links.clear();
             }

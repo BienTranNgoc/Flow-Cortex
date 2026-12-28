@@ -3,7 +3,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderRoute, stubApi } from '../../test/fakeApi';
 import { FilmPage } from './FilmPage';
-import { film, FILM_PATH, NONE, scene } from './filmTestKit';
+import { film, FILM_PATH, NONE, scene, shootingWithAFailure } from './filmTestKit';
 
 function open(current: Film) {
   const calls = stubApi({ [`GET ${FILM_PATH}`]: { status: 200, body: current } });
@@ -89,6 +89,37 @@ describe('a film that rests on a failed scene', () => {
 
     expect(sceneButton(1)).toHaveAttribute('aria-pressed', 'true');
     expect(sceneButton(2)).toHaveAttribute('aria-pressed', 'false');
+  });
+});
+
+describe('two scenes that failed for the same reason', () => {
+  it('each say so', async () => {
+    const { user } = open(
+      resting({ scenes: [scene(1, { clip: failedClip }), scene(2, { clip: failedClip })] }),
+    );
+    await screen.findByRole('list', { name: 'Scenes' });
+    const reason = () =>
+      within(screen.getByRole('tabpanel')).getByText(/Error code: provider_timeout/);
+
+    expect(reason()).toBeInTheDocument();
+    await user.click(sceneButton(2));
+
+    expect(reason()).toBeInTheDocument();
+  });
+});
+
+describe('a failed scene while the film works', () => {
+  it('stands with its reason at the scene and nothing says the film stopped', async () => {
+    const { user } = open(shootingWithAFailure());
+    await screen.findByRole('list', { name: 'Scenes' });
+
+    await user.click(sceneButton(1));
+
+    expect(
+      within(screen.getByRole('tabpanel')).getByText(/Error code: provider_timeout/),
+    ).toBeInTheDocument();
+    expect(document.querySelectorAll('.film-note--bad')).toHaveLength(1);
+    expect(screen.queryByText(/Stopped|Everything already made/)).not.toBeInTheDocument();
   });
 });
 

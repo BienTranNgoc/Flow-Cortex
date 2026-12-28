@@ -116,7 +116,8 @@
     "running": "Scenes being shot: {{count, number}}",
     "failed": "Scenes that failed: {{count, number}}",
     "close": "You can close the page, the shoot goes on.",
-    "finishing": "Putting the film together"
+    "finishing": "Putting the film together",
+    "waiting": "The film is waiting for its turn. It goes on by itself when its turn comes, and you can close the page."
   },
   "player": {
     "label": "Film player",
@@ -141,7 +142,9 @@
     "shooting": "Shooting",
     "shot": "Shot",
     "shootFailed": "Not shot",
-    "waiting": "Waiting to be shot"
+    "waiting": "Waiting to be shot",
+    "queued": "Waiting for a machine",
+    "heard": "Last signal: {{time}}"
   },
   "times": {
     "morning": "morning",
@@ -170,7 +173,11 @@
     "openScene": "Open scene {{n}}",
     "characters": "Characters",
     "places": "Places",
-    "inScenes": "Scenes {{list}}"
+    "inScenes": "Scenes {{list}}",
+    "reshoot": "Shoot scene {{n}} again",
+    "reshooting": "Shooting scene {{n}} again",
+    "joins": "Once no clip is missing the film is put together by itself, within the total you agreed to.",
+    "silentSince": "The signal was lost, stopped at {{time}}."
   },
   "failure": {
     "script_rejected": "No script good enough could be written. Try again or tell another story.",

@@ -6195,6 +6195,31 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Film"
+  /api/v1/films/{id}/scenes/reshoot:
+    post:
+      tags:
+      - film-controller
+      operationId: reshootFilmScenes
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilmReshoot"
+        required: true
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Film"
   /api/v1/entities:
     get:
       tags:
@@ -22710,6 +22735,8 @@ components:
             $ref: "#/components/schemas/FilmOffer"
         film:
           $ref: "#/components/schemas/FilmFinished"
+        waitingForTurn:
+          type: boolean
       required:
       - characters
       - frame
@@ -22723,6 +22750,7 @@ components:
       - spentCredits
       - status
       - style
+      - waitingForTurn
     FilmEntry:
       type: object
       properties:
@@ -22763,6 +22791,12 @@ components:
           type: string
         failureCode:
           type: string
+        retryCredits:
+          type: integer
+          format: int64
+        heardAt:
+          type: string
+          format: date-time
       required:
       - state
     FilmLine:
@@ -22871,6 +22905,20 @@ components:
       - seconds
       - summary
       - timeOfDay
+    FilmReshoot:
+      type: object
+      properties:
+        sceneIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        credits:
+          type: integer
+          format: int64
+      required:
+      - credits
+      - sceneIds
     CreateEntityRequest:
       type: object
       properties:

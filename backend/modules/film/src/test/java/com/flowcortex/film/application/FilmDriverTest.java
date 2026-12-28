@@ -1,7 +1,6 @@
 package com.flowcortex.film.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -12,6 +11,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -38,6 +38,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
+import org.mockito.invocation.InvocationOnMock;
 
 class FilmDriverTest {
 
@@ -89,17 +90,59 @@ class FilmDriverTest {
         verify(runs).refund(film.owner, take.runId());
     }
 
+    /** Takes a try in the film's rows, as the store would. */
+    private Optional<UUID> taken(InvocationOnMock call) {
+        return Optional.of(film.take(call.getArgument(1), call.getArgument(2), call.getArgument(3),
+                FilmTake.Status.STARTING, null, null).id());
+    }
+
+    private void storeTakes() {
+        when(store.takeTurn(any(), any(), any(), anyInt(), anyInt(), any())).thenAnswer(this::taken);
+        when(store.startTake(any(), any(), any(), anyInt(), any())).thenAnswer(this::taken);
+    }
+
     @Test
-    void aStartPricesTheFilmOnce() {
-        when(store.startTake(any(), any(), any(), anyInt(), any())).thenAnswer(call -> Optional.of(
-                film.take(FilmTake.Kind.CHARACTER, film.girl.id(), 1, FilmTake.Status.STARTING, null, null).id()));
+    void onePassStartsEveryItemThatMayStartAndPricesEachOnce() {
+        storeTakes();
         RunView started = run(UUID.randomUUID());
         when(runs.start(eq(film.owner), any(), eq(7L), anyString())).thenReturn(started);
 
         driver.advance(film.id);
 
-        verify(prices).remaining(any(), anyBoolean(), anyBoolean());
-        verify(runs).start(eq(film.owner), any(), eq(7L), anyString());
+        // The sheet, the place and the two lines; then one more reading finds nothing left to start.
+        verify(runs, times(4)).start(eq(film.owner), any(), eq(7L), anyString());
+        verify(prices, times(5)).remaining(any(), anyBoolean(), anyBoolean());
+        verify(store).takeTurn(film.id, FilmTake.Kind.CHARACTER, film.girl.id(), 1, 4, Films.NOW);
+        verify(store).startTake(film.id, FilmTake.Kind.LINE, film.line.id(), 1, Films.NOW);
+    }
+
+    @Test
+    void aStartThatGivesNoRunEndsThePassAndTheNextStartsNothingNew() {
+        storeTakes();
+        when(runs.start(any(), any(), anyLong(), anyString())).thenThrow(new IllegalStateException("broken"));
+
+        driver.advance(film.id);
+        driver.advance(film.id);
+
+        verify(store).takeTurn(any(), any(), any(), anyInt(), anyInt(), any());
+        verify(store, never()).startTake(any(), any(), any(), anyInt(), any());
+    }
+
+    @Test
+    void oneTryThatCannotBeReadHoldsNeitherTheOthersNorTheNextStart() {
+        FilmTake broken = film.take(FilmTake.Kind.CHARACTER, film.girl.id(), 1, FilmTake.Status.RUNNING, null, null);
+        FilmTake fine = film.take(FilmTake.Kind.PLACE, film.yard.id(), 1, FilmTake.Status.RUNNING, null, null);
+        when(runs.states(film.owner, List.of(broken.runId()))).thenThrow(new IllegalStateException("unreadable"));
+        when(runs.states(film.owner, List.of(fine.runId()))).thenReturn(List.of(new SystemRunState(fine.runId(),
+                "error", "provider_error", "no", 0, Films.NOW, Films.NOW, List.of())));
+        storeTakes();
+        RunView started = run(UUID.randomUUID());
+        when(runs.start(eq(film.owner), any(), eq(7L), anyString())).thenReturn(started);
+
+        driver.advance(film.id);
+
+        verify(store).settleTake(eq(fine.id()), any(), any());
+        verify(store).startTake(film.id, FilmTake.Kind.LINE, film.line.id(), 1, Films.NOW);
     }
 
     private RunView run(UUID id) {
@@ -154,7 +197,7 @@ class FilmDriverTest {
     }
 
     private static FilmProperties properties() {
-        return new FilmProperties(true, "nano-banana-2-lite", "clip", "720p", "voice", List.of(), 3, 2, 20);
+        return new FilmProperties(true, "nano-banana-2-lite", "clip", "720p", "voice", List.of(), 3, 4, 2, 20);
     }
 
     private FilmTake madeButUnreadable(RuntimeException why) {
@@ -189,12 +232,11 @@ class FilmDriverTest {
     @Test
     void aMissingFileJustAfterItsRunAndAStoreThatFailsLongAfterAreReadAgain() {
         madeButUnreadable(gone());
-        assertThatThrownBy(() -> later(Duration.ofMinutes(1)).advance(film.id))
-                .isInstanceOf(MediaObjectMissingException.class);
+        later(Duration.ofMinutes(1)).advance(film.id);
 
+        film.takes.clear();
         madeButUnreadable(new MediaStoreUnavailableException("connection refused", null));
-        assertThatThrownBy(() -> later(Duration.ofMinutes(16)).advance(film.id))
-                .isInstanceOf(MediaStoreUnavailableException.class);
+        later(Duration.ofMinutes(16)).advance(film.id);
 
         verify(store, never()).settleTake(any(), any(), any());
         verify(runs, never()).refund(any(), any());
@@ -229,11 +271,13 @@ class FilmDriverTest {
     void aClipIsTakenUnderTheLimitOfAllFilmsAndWaitsAboveIt() {
         film.storyboard();
         film.shootAgreed = 1000L;
-        when(store.startClip(any(), any(), anyInt(), anyInt(), any())).thenReturn(Optional.empty());
+        when(store.takeTurn(any(), any(), any(), anyInt(), anyInt(), any())).thenReturn(Optional.empty());
 
         driver.advance(film.id);
 
-        verify(store).startClip(film.id, film.first.id(), 1, 3, Films.NOW);
+        // Refused once, the film asks for no other place in this pass.
+        verify(store).takeTurn(any(), any(), any(), anyInt(), anyInt(), any());
+        verify(store).takeTurn(film.id, FilmTake.Kind.CLIP, film.first.id(), 1, 3, Films.NOW);
         verify(store, never()).startTake(any(), any(), any(), anyInt(), any());
         verify(store, never()).rest(any(), any());
         verify(runs, never()).start(any(), any(), anyLong(), anyString());

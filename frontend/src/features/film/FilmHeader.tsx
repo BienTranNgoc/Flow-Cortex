@@ -77,7 +77,7 @@ export function FilmHeader({ film, titleRef, pressing, onRead }: FilmHeaderProps
             type="button"
             className="cortex-btn cortex-btn--primary film-btn"
             aria-disabled={unknown || pressing.sending}
-            aria-busy={pressing.sending}
+            aria-busy={pressing.sending && !pressing.sendingScene}
             aria-describedby="film-why"
             onClick={() => void pressing.press(offer)}
           >
@@ -94,7 +94,7 @@ export function FilmHeader({ film, titleRef, pressing, onRead }: FilmHeaderProps
         )}
         <p id="film-why" className="film-muted" role="status">
           {unknown && t('film.action.noPrice')}
-          {pressing.sending && t('film.action.sending')}
+          {pressing.sending && !pressing.sendingScene && t('film.action.sending')}
         </p>
       </div>
     </header>

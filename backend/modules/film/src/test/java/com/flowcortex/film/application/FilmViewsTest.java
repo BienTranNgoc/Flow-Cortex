@@ -16,9 +16,15 @@ import com.flowcortex.film.domain.FilmTake;
 import com.flowcortex.film.domain.Films;
 import com.flowcortex.media.api.AssetFileLink;
 import com.flowcortex.media.api.AssetFiles;
+import com.flowcortex.workflow.api.SystemRuns;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 class FilmViewsTest {
@@ -26,12 +32,50 @@ class FilmViewsTest {
     private final Films film = new Films();
     private final AssetFiles files = mock(AssetFiles.class);
     private final FilmPrices prices = mock(FilmPrices.class);
-    private final FilmViews views = new FilmViews(files, prices, Clock.fixed(Films.NOW, ZoneOffset.UTC));
+    private final SystemRuns runs = mock(SystemRuns.class);
+    private final FilmViews views = new FilmViews(files, prices, runs, Clock.fixed(Films.NOW, ZoneOffset.UTC));
+
+    @Test
+    void aFailedClipBesideARunningOneSaysWhyOnItsSceneOnlyAndOffersItsOwnReshoot() {
+        signs();
+        film.storyboard();
+        film.shootAgreed = 1000L;
+        film.failed(FilmTake.Kind.CLIP, film.first.id(), 1, "lease_expired", true, false);
+        FilmTake running = film.take(FilmTake.Kind.CLIP, film.second.id(), 1, FilmTake.Status.RUNNING, null, null);
+        when(prices.clip(any(), anyBoolean())).thenReturn(200L);
+        Instant heard = Films.NOW.minusSeconds(20);
+        when(runs.lastHeard(film.owner, List.of(running.runId()))).thenReturn(Map.of(running.runId(), heard));
+
+        FilmView view = views.of(film.content());
+
+        assertThat(view.failureCode()).isNull();
+        FilmView.Item failed = view.scenes().getFirst().clip();
+        assertThat(failed.failureCode()).isEqualTo("lease_expired");
+        assertThat(failed.retryCredits()).isEqualTo(200L);
+        assertThat(failed.heardAt()).isEqualTo(Films.NOW);
+        assertThat(view.scenes().getLast().clip().heardAt()).isEqualTo(heard);
+        assertThat(view.scenes().getLast().clip().retryCredits()).isNull();
+        assertThat(view.waitingForTurn()).isFalse();
+    }
+
+    @Test
+    void aFilmWaitsForItsTurnWhileNothingOfItIsUnderWay() {
+        signs();
+        film.storyboard();
+        film.shootAgreed = 1000L;
+        film.turnSince = Films.NOW;
+
+        assertThat(views.of(film.content()).waitingForTurn()).isTrue();
+
+        film.take(FilmTake.Kind.CLIP, film.first.id(), 1, FilmTake.Status.RUNNING, null, null);
+        assertThat(views.of(film.content()).waitingForTurn()).isFalse();
+    }
 
     private void signs() {
         when(files.serves("media")).thenReturn(true);
-        when(files.sign(anyString(), anyString(), any(), anyString(), any())).thenAnswer(call -> new AssetFileLink(
-                call.getArgument(2) + "/" + call.getArgument(3), Films.NOW.plus(Duration.ofMinutes(15))));
+        when(files.signForDay(anyString(), anyString(), any(), anyString(), any()))
+                .thenAnswer(call -> new AssetFileLink(call.getArgument(2) + "/" + call.getArgument(3),
+                        Films.NOW.plus(Duration.ofMinutes(15))));
         when(prices.remaining(any(), anyBoolean(), anyBoolean())).thenReturn(0L);
         when(prices.shoot(any(), anyBoolean())).thenReturn(new FilmPrices.ShootPrice(0L, 0L));
     }
@@ -74,7 +118,9 @@ class FilmViewsTest {
     void aFailedItemShowsItsCodeAndTheFilmWhatItSpent() {
         signs();
         film.done(FilmTake.Kind.CHARACTER, film.girl.id());
-        film.take(FilmTake.Kind.PLACE, film.yard.id(), 1, FilmTake.Status.FAILED, 0L, null);
+        film.take(FilmTake.Kind.PLACE, film.yard.id(), 2, FilmTake.Status.FAILED, 0L, null);
+        film.done(FilmTake.Kind.LINE, film.line.id());
+        film.done(FilmTake.Kind.LINE, film.told.id());
 
         FilmView view = views.of(film.content());
 
@@ -85,7 +131,7 @@ class FilmViewsTest {
         assertThat(view.places().getFirst().picture().failureCode()).isEqualTo("run_timeout");
         assertThat(view.scenes().getFirst().picture().state()).isEqualTo(FilmSituation.ItemState.PENDING);
         assertThat(view.seconds()).isEqualTo(11);
-        assertThat(view.spentCredits()).isEqualTo(10);
+        assertThat(view.spentCredits()).isEqualTo(30);
         assertThat(view.offers()).containsExactly(new FilmView.Offer(FilmSituation.Action.RESUME, 0L));
         assertThat(view.film()).isNull();
     }
@@ -106,7 +152,33 @@ class FilmViewsTest {
         assertThat(view.status()).isEqualTo(FilmSituation.Status.DONE);
         assertThat(view.film().playUrl()).isEqualTo("INLINE/Đèn.mp4");
         assertThat(view.film().downloadUrl()).isEqualTo("ATTACHMENT/Đèn.mp4");
-        verify(files, times(1)).sign(anyString(), anyString(), eq(AssetFiles.Disposition.ATTACHMENT), anyString(),
-                any());
+        verify(files, times(1)).signForDay(anyString(), anyString(), eq(AssetFiles.Disposition.ATTACHMENT),
+                anyString(), any());
+    }
+
+    @Test
+    void twoServersHandOutOneLinkForADayAndANewOneAfterMidnightInVietnam() {
+        signs();
+        film.done(FilmTake.Kind.CHARACTER, film.girl.id());
+        Instant lateEvening = Instant.parse("2026-12-28T16:59:00Z");
+        AtomicReference<Instant> time = new AtomicReference<>(lateEvening);
+        Clock clock = mock(Clock.class);
+        when(clock.instant()).thenAnswer(call -> time.get());
+        when(files.signForDay(anyString(), anyString(), any(), anyString(), any())).thenAnswer(call -> {
+            LocalDate day = LocalDate.ofInstant(time.get(), AssetFiles.DAY_ZONE);
+            return new AssetFileLink("signed-for-" + day,
+                    day.atStartOfDay(AssetFiles.DAY_ZONE).toInstant().plus(Duration.ofHours(25)));
+        });
+        FilmViews one = new FilmViews(files, prices, runs, clock);
+        FilmViews other = new FilmViews(files, prices, runs, clock);
+
+        assertThat(pictureUrl(one)).isEqualTo("signed-for-2026-12-28").isEqualTo(pictureUrl(other));
+
+        time.set(lateEvening.plus(Duration.ofMinutes(2)));
+        assertThat(pictureUrl(one)).isEqualTo("signed-for-2026-12-29").isEqualTo(pictureUrl(other));
+    }
+
+    private String pictureUrl(FilmViews server) {
+        return server.of(film.content()).characters().getFirst().picture().url();
     }
 }

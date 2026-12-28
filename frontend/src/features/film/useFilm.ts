@@ -2,12 +2,14 @@ import {
   ApiError,
   authHeaders,
   getFilm,
+  reshootFilmScenes,
   resumeFilm,
   shootFilm,
   startFilmStoryboard,
   unwrap,
   type Film,
   type FilmOffer,
+  type FilmScene,
 } from '@flow-cortex/api-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -44,7 +46,18 @@ const PRESS = {
   RESUME: resumeFilm,
 } as const;
 
+/** A paid press: the film's own offer, or the re-shoot of one failed scene. */
+export type Press = FilmOffer | { action: 'RESHOOT'; credits: number; sceneId: string };
+
+function send(id: string, press: Press, credits: number, options: RequestInit) {
+  return press.action === 'RESHOOT'
+    ? reshootFilmScenes(id, { sceneIds: [press.sceneId], credits }, options)
+    : PRESS[press.action](id, { credits }, options);
+}
+
 export interface PressProblem {
+  /** Set when the press was a re-shoot of one scene. */
+  readonly sceneId?: string | undefined;
   readonly message: string;
   readonly credits?: boolean;
   /** Set for a lost answer to the film's stamp before the press: the message goes once it changed. */
@@ -59,6 +72,8 @@ const REFUSED_PRICE_MS = 60_000;
 
 /** The price a press was refused with. */
 interface Refusal {
+  /** Set when the press was a re-shoot of one scene. */
+  readonly sceneId?: string | undefined;
   /** The prices agreed to and refused. */
   readonly stale: readonly number[];
   /** `null` when the server does not know the price. */
@@ -67,15 +82,24 @@ interface Refusal {
   readonly until: number;
 }
 
-/** Changes when the film did; its prices are left out, as servers may still differ on them. */
-function stamp({ status, spentCredits, progress, offers }: Film): string {
+/**
+ * Changes when what was pressed did; prices are left out, as servers may still differ on them. A
+ * re-shoot looks at its own clip only: other scenes move on while it is sent.
+ */
+function stamp({ status, spentCredits, progress, offers, scenes }: Film, sceneId?: string): string {
+  if (sceneId) {
+    const clip = scenes.find((scene) => scene.id === sceneId)?.clip;
+    return [clip?.state, clip?.failureCode, clip?.retryCredits == null].join();
+  }
   const { storyboardDone, clipsDone } = progress;
   return [status, spentCredits, storyboardDone, clipsDone, offers[0]?.action].join();
 }
 
 function withRefusedPrice(film: Film, refusal: Refusal | null): Film {
   const [offer, ...rest] = film.offers;
-  if (!refusal || offer?.credits == null || !refusal.stale.includes(offer.credits)) return film;
+  // A scene's refusal holds that scene's price, not the film's.
+  if (!refusal || refusal.sceneId || offer?.credits == null) return film;
+  if (!refusal.stale.includes(offer.credits)) return film;
   return {
     ...film,
     // The server sends `null` for an unknown price; the generated types only say `undefined`.
@@ -92,12 +116,14 @@ export function useFilmPress(film: Film) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const busy = useRef(false);
-  const [sending, setSending] = useState(false);
+  const [sending, setSending] = useState<Press | null>(null);
+  /** The scenes re-shot from this page: their button stays while the clip is made. */
+  const [reshot, setReshot] = useState<ReadonlySet<string>>(new Set());
   const [problem, setProblem] = useState<PressProblem | null>(null);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const lost = problem?.lost;
-  if (lost && lost !== stamp(film)) setProblem(null);
-  if (refusal && refusal.film !== stamp(film)) setRefusal(null);
+  if (lost && lost !== stamp(film, problem.sceneId)) setProblem(null);
+  if (refusal && refusal.film !== stamp(film, refusal.sceneId)) setRefusal(null);
   const awaited = lost !== undefined || problem?.unpriced === true;
 
   // A film at rest is not read by itself, but these messages and a held price wait for a read.
@@ -123,11 +149,12 @@ export function useFilmPress(film: Film) {
     return reads() > before ? queryClient.getQueryData<Film>(filmKey(id)) : undefined;
   };
 
-  const explain = async (error: unknown, offer: FilmOffer) => {
+  const explain = async (error: unknown, offer: Press) => {
+    const sceneId = offer.action === 'RESHOOT' ? offer.sceneId : undefined;
     const api = error instanceof ApiError ? error : undefined;
     const shown = startProblem(error, undefined, t, activeLocale());
     if (shown.kind === 'credits') {
-      setProblem({ message: shown.message, credits: true });
+      setProblem({ sceneId, message: shown.message, credits: true });
       return;
     }
     if (api && api.status < 500) {
@@ -137,9 +164,13 @@ export function useFilmPress(film: Film) {
         const { credits } = refused;
         if (typeof credits === 'number' || credits === null) {
           setRefusal((held) => ({
-            stale: [...(held?.stale ?? []), offer.credits as number].filter((it) => it !== credits),
+            sceneId,
+            stale: [
+              ...(held && held.sceneId === sceneId ? held.stale : []),
+              offer.credits as number,
+            ].filter((it) => it !== credits),
             credits,
-            film: stamp(film),
+            film: stamp(film, sceneId),
             until: Date.now() + REFUSED_PRICE_MS,
           }));
         }
@@ -147,34 +178,35 @@ export function useFilmPress(film: Film) {
           credits === null ? 'film.action.priceChangedUnknown' : 'film.action.priceChanged',
         );
       }
-      setProblem({ message, unpriced: refused?.credits === null });
+      setProblem({ sceneId, message, unpriced: refused?.credits === null });
       await read();
       return;
     }
     // A film that changed shows what the press did, also when its item failed again.
-    const before = stamp(film);
+    const before = stamp(film, sceneId);
     const fresh = await read();
     if (!fresh) {
-      setProblem({ message: t('film.action.unknown'), lost: before });
-    } else if (stamp(fresh) === before) {
-      setProblem({ message: api?.problem?.detail ?? t('film.action.failed'), lost: before });
+      setProblem({ sceneId, message: t('film.action.unknown'), lost: before });
+    } else if (stamp(fresh, sceneId) === before) {
+      const message = api?.problem?.detail ?? t('film.action.failed');
+      setProblem({ sceneId, message, lost: before });
     }
   };
 
-  const press = async (offer: FilmOffer) => {
+  const press = async (offer: Press) => {
     // `== null`: the server sends null for an unknown price.
     if (busy.current || offer.credits == null) return;
     busy.current = true;
-    setSending(true);
+    setSending(offer);
+    if (offer.action === 'RESHOOT') setReshot((held) => new Set(held).add(offer.sceneId));
     setProblem(null);
     try {
       await queryClient.cancelQueries({ queryKey: filmKey(id) });
       const answer = await unwrap(
-        PRESS[offer.action](
-          id,
-          { credits: offer.credits },
-          { ...authHeaders(), signal: AbortSignal.timeout(PRESS_LIMIT_MS) },
-        ),
+        send(id, offer, offer.credits, {
+          ...authHeaders(),
+          signal: AbortSignal.timeout(PRESS_LIMIT_MS),
+        }),
       );
       // A read that began before the answer must not bring the older state back.
       await queryClient.cancelQueries({ queryKey: filmKey(id) });
@@ -183,10 +215,25 @@ export function useFilmPress(film: Film) {
       await explain(error, offer);
     } finally {
       busy.current = false;
-      setSending(false);
+      setSending(null);
       void invalidateBalance(queryClient);
     }
   };
 
-  return { press, sending, problem, film: withRefusedPrice(film, refusal) };
+  /** The price of a scene's own re-shoot: `undefined` when not offered, `null` when unknown. */
+  const reshootPrice = ({ id: sceneId, clip }: FilmScene): number | null | undefined => {
+    if (clip.retryCredits == null) return undefined;
+    const refused = refusal?.sceneId === sceneId && refusal.stale.includes(clip.retryCredits);
+    return refused ? refusal.credits : clip.retryCredits;
+  };
+
+  return {
+    press,
+    sending: sending !== null,
+    sendingScene: sending?.action === 'RESHOOT' ? sending.sceneId : undefined,
+    reshot,
+    reshootPrice,
+    problem,
+    film: withRefusedPrice(film, refusal),
+  };
 }

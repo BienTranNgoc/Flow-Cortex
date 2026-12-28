@@ -27,6 +27,8 @@ import com.flowcortex.workflow.domain.WorkflowRun;
 import com.flowcortex.workflow.domain.WorkflowStep;
 import com.flowcortex.workflow.infrastructure.RunStepRepository;
 import com.flowcortex.workflow.infrastructure.WorkflowRunRepository;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -63,12 +65,15 @@ class SystemRunService implements SystemRuns {
     private final CreditAccounts creditAccounts;
     private final ClipProviderRunStartGuard clipGuard;
     private final boolean workflowEnabled;
+    private final Duration lease;
 
     SystemRunService(WorkflowRunRepository runs, RunStepRepository runSteps, StepExecutorRegistry registry,
             MediaJobs mediaJobs, RunViewFactsFactory viewFacts, RunStartGuards runStartGuards,
             RunCreation runCreation, StepPricer pricer, CreditAccounts creditAccounts,
             ClipProviderRunStartGuard clipGuard,
-            @Value("${flowcortex.workflow.enabled:true}") boolean workflowEnabled) {
+            @Value("${flowcortex.workflow.enabled:true}") boolean workflowEnabled,
+            @Value("${flowcortex.workflow.lease-seconds}") long leaseSeconds) {
+        this.lease = Duration.ofSeconds(leaseSeconds);
         this.runs = runs;
         this.runSteps = runSteps;
         this.registry = registry;
@@ -127,6 +132,14 @@ class SystemRunService implements SystemRuns {
                 ? creditAccounts.chargedForRuns(owned.stream().map(WorkflowRun::getId).toList())
                 : Map.of();
         return owned.stream().map(run -> state(run, charged.getOrDefault(run.getId(), 0L))).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, Instant> lastHeard(UUID ownerId, Collection<UUID> runIds) {
+        return runSteps.findLeases(ownerId, FilmWorkflow.ID, runIds).stream()
+                .collect(Collectors.toMap(RunStepRepository.RunLease::getRunId,
+                        found -> found.getLeaseUntil().minus(lease)));
     }
 
     @Override

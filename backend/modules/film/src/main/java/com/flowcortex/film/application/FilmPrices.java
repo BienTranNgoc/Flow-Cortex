@@ -101,6 +101,11 @@ public class FilmPrices {
         return total;
     }
 
+    /** What one clip of the film costs. */
+    Long clip(Film film, boolean fresh) {
+        return price(film, FilmTake.Kind.CLIP, 0, fresh);
+    }
+
     Estimate estimate(UUID ownerId, Film.Models models) {
         Film film = standIn(ownerId, models);
         Long clip = price(film, FilmTake.Kind.CLIP, 0, false);
@@ -164,6 +169,6 @@ public class FilmPrices {
 
     private static Film standIn(UUID ownerId, Film.Models models) {
         return new Film(new UUID(0, 0), ownerId, "price", null, "3d", "16:9", models, ScriptRules.RECIPE_VERSION,
-                null, Film.ScriptState.WRITING, null, List.of(), null, null, null, null, null, null);
+                null, Film.ScriptState.WRITING, null, List.of(), null, null, null, null, null, null, null);
     }
 }

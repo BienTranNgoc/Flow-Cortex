@@ -1,7 +1,9 @@
 package com.flowcortex.workflow.api;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -42,4 +44,10 @@ public interface SystemRuns {
      * through no fault of theirs. A second call, another owner's run or another workflow's run changes nothing.
      */
     void refund(UUID ownerId, UUID runId);
+
+    /**
+     * When a step under way of each of the owner's system runs among {@code runIds} was last heard from. A run whose
+     * step nobody picked up yet, or with nothing under way, is left out.
+     */
+    Map<UUID, Instant> lastHeard(UUID ownerId, Collection<UUID> runIds);
 }

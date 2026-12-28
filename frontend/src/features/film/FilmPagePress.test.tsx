@@ -1,9 +1,9 @@
 import type { Film } from '@flow-cortex/api-client';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderRoute, stubApi, type Handler } from '../../test/fakeApi';
 import { FilmPage } from './FilmPage';
-import { film, FILM_PATH } from './filmTestKit';
+import { failedAlone, film, FILM_PATH, scene, shootingWithAFailure } from './filmTestKit';
 
 const SHOOT = `POST ${FILM_PATH}/shoot`;
 const SHOOTING = film({ status: 'SHOOTING', offers: [] });
@@ -307,5 +307,124 @@ describe('FilmPage presses', () => {
       'href',
       '/billing/topup',
     );
+  });
+});
+
+describe('FilmPage re-shoot of one scene', () => {
+  const RESHOOT = `POST ${FILM_PATH}/scenes/reshoot`;
+  const reshooting = shootingWithAFailure({
+    scenes: [scene(1, { clip: { state: 'PENDING' } }), scene(2, { clip: { state: 'RUNNING' } })],
+  });
+  const again = () => screen.findByRole('button', { name: /Shoot scene 1 again/ });
+  const sceneButton = () =>
+    within(screen.getByRole('list', { name: 'Scenes' })).getByRole('button', { name: /^Scene 1/ });
+
+  async function openFailed(read: () => Film, reshoot: Handler) {
+    const calls = stubApi({
+      [`GET ${FILM_PATH}`]: () => ({ status: 200, body: read() }),
+      [RESHOOT]: reshoot,
+    });
+    renderRoute('/films/:id', '/films/f1', <FilmPage />);
+    const user = userEvent.setup();
+    await screen.findByRole('list', { name: 'Scenes' });
+    await user.click(sceneButton());
+    return { calls, user };
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('sends that scene and its price once and keeps the focus and the scene', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    let answer: (reply: { status: number; body: Film }) => void = () => {};
+    const { calls, user } = await openFailed(
+      () => shootingWithAFailure(),
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    const button = await again();
+    expect(button).toHaveTextContent('270');
+    expect(button).toHaveAccessibleDescription(/put together by itself/);
+
+    await user.click(button);
+    await user.click(button);
+    expect(button).toHaveAttribute('aria-busy', 'true');
+    answer({ status: 202, body: reshooting });
+
+    await waitFor(() => expect(button).toHaveTextContent('Shooting scene 1 again'));
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveFocus();
+    expect(sceneButton()).toHaveAttribute('aria-pressed', 'true');
+    expect(posts(calls)).toEqual([{ sceneIds: ['s1'], credits: 270 }]);
+    expect(timeout).toHaveBeenCalledWith(60_000);
+  });
+
+  it('keeps the failed scene chosen when the film rested on it', async () => {
+    const resting = film({
+      scenes: [scene(1), scene(2, { clip: failedAlone })],
+      offers: [{ action: 'RESUME', credits: 270 }],
+    });
+    stubApi({
+      [`GET ${FILM_PATH}`]: { status: 200, body: resting },
+      [RESHOOT]: { status: 202, body: shootingWithAFailure() },
+    });
+    renderRoute('/films/:id', '/films/f1', <FilmPage />);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: /Shoot scene 2 again/ }));
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Continue/ })).toBeNull());
+    expect(screen.getByRole('heading', { level: 2, name: 'Scene 2' })).toBeInTheDocument();
+  });
+
+  it('shows the price of a refusal on the scene and agrees to it', async () => {
+    let presses = 0;
+    const { calls, user } = await openFailed(
+      () => shootingWithAFailure(),
+      () => (presses++ === 0 ? refusal(300) : { status: 202, body: reshooting }),
+    );
+
+    await user.click(await again());
+    expect(await screen.findByRole('alert')).toHaveTextContent(/price changed/i);
+    expect(await again()).toHaveTextContent('300');
+    await waitFor(async () => expect(await again()).not.toHaveAttribute('aria-disabled', 'true'));
+    await user.click(await again());
+
+    await waitFor(() => expect(posts(calls)).toHaveLength(2));
+    expect(posts(calls)[1]).toEqual({ sceneIds: ['s1'], credits: 300 });
+  });
+
+  it('says nothing when a lost press was carried out', async () => {
+    let current = shootingWithAFailure();
+    const { calls, user } = await openFailed(
+      () => current,
+      () => {
+        current = reshooting;
+        return { status: 502 };
+      },
+    );
+    const button = await again();
+
+    await user.click(button);
+
+    await waitFor(() => expect(button).toHaveTextContent('Shooting scene 1 again'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(posts(calls)).toHaveLength(1);
+  });
+
+  it('says that it failed when the scene stayed as it was, although the film moved on', async () => {
+    let current = shootingWithAFailure();
+    const { user } = await openFailed(
+      () => current,
+      () => {
+        current = shootingWithAFailure({ spentCredits: 400 });
+        return { status: 502 };
+      },
+    );
+
+    await user.click(await again());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/did not go through/);
+    await waitFor(async () => expect(await again()).not.toHaveAttribute('aria-disabled', 'true'));
   });
 });

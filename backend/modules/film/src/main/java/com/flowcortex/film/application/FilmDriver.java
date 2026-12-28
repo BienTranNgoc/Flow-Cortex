@@ -19,8 +19,10 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,8 +31,8 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Takes a written film one step further: ends the tries whose runs ended and starts what may start next. It holds no
- * lock and may run twice at once, also on two servers: a try is taken by a conditional write, and its run's request
+ * Takes a written film further: ends the tries whose runs ended and starts everything that may start now. It holds no
+ * lock over a run's start and may run twice at once, also on two servers: a try is taken by a conditional write, and its run's request
  * key is (film, item, try number), so a second start gives the first run. It does not ask the switch: work already
  * started is finished.
  */
@@ -70,49 +72,90 @@ public class FilmDriver {
         List<FilmTake> unsettled = content.takes().stream().filter(FilmSituation::unsettled).toList();
         if (!unsettled.isEmpty()) {
             for (FilmTake take : unsettled) {
-                if (take.runId() != null) {
-                    settle(film, take);
-                } else {
-                    start(content, take, prices.remaining(content, take.kind().ofShoot(), true));
+                // One try that cannot be read, such as a picture the store does not give now, holds no other.
+                try {
+                    if (take.runId() != null) {
+                        settle(film, take);
+                    } else {
+                        start(content, take, prices.remaining(content, take.kind().ofShoot(), true));
+                    }
+                } catch (RuntimeException e) {
+                    LOG.warn("Try of a film not read; a later pass tries again: take={} kind={}", take.id(),
+                            take.kind(), e);
                 }
             }
             film = store.find(filmId).orElseThrow();
             content = store.content(film);
         }
-        boolean shoot = film.shootStartedAt() != null;
-        Long price = prices.remaining(content, shoot, true);
-        FilmSituation now = FilmSituation.of(content, shoot ? null : price, shoot ? price : null);
-        switch (now.move()) {
-            case START -> {
-                Item item = now.next();
-                int number = FilmSituation.newest(content, item).map(take -> take.tryNumber() + 1).orElse(1);
-                // A clip above the limit of all films is not taken: the film stays moving and a later pass asks again.
-                Optional<UUID> taking = item.kind() == FilmTake.Kind.CLIP
-                        ? store.startClip(filmId, item.id(), number, properties.clipsAtOnce(), clock.instant())
-                        : store.startTake(filmId, item.kind(), item.id(), number, clock.instant());
-                if (taking.isPresent()) {
-                    Film.Content taken = store.content(film);
-                    start(taken, FilmSituation.newest(taken, item).orElseThrow(), price);
-                }
-            }
-            case REST -> {
+        startNext(film, content);
+    }
+
+    /**
+     * Starts one item after another, reading and pricing again before each, so that the agreed price stays a real
+     * limit. It ends when nothing may start, no place is free or a start gave no run; a film whose last start gave no
+     * run starts nothing new.
+     */
+    private void startNext(Film film, Film.Content content) {
+        UUID filmId = film.id();
+        boolean startLost = content.takes().stream()
+                .anyMatch(take -> take.status() == FilmTake.Status.STARTING && take.runId() == null);
+        Set<Item> passed = new HashSet<>();
+        boolean full = false;
+        // Every round takes an item or passes one, so no more rounds than items are needed.
+        int rounds = FilmSituation.storyboardItems(content).size() + FilmSituation.shootItems(content).size();
+        for (int round = 0; round < rounds; round++) {
+            boolean shoot = film.shootStartedAt() != null;
+            Long price = prices.remaining(content, shoot, true);
+            FilmSituation now = FilmSituation.of(content, shoot ? null : price, shoot ? price : null);
+            if (now.move() == FilmSituation.Move.REST) {
                 // A price the engine could not give for now is no reason to leave the film, and neither is a run
                 // still to be read.
                 if (price != null && content.takes().stream().noneMatch(FilmSituation::unsettled)) {
                     store.rest(filmId, film.updatedAt());
                 }
+                return;
             }
-            default -> {
-                // Waiting for a run, or for the script.
+            boolean noPlace = full;
+            Item item = startLost ? null : now.next().stream()
+                    .filter(it -> !passed.contains(it) && !(noPlace && placesFor(it.kind()) != null))
+                    .findFirst().orElse(null);
+            if (item == null) {
+                return;
             }
+            int number = FilmSituation.newest(content, item).map(take -> take.tryNumber() + 1).orElse(1);
+            Integer atOnce = placesFor(item.kind());
+            // An item above the limit of all films is not taken: the film stays moving and a later pass asks again.
+            Optional<UUID> taking = atOnce != null
+                    ? store.takeTurn(filmId, item.kind(), item.id(), number, atOnce, clock.instant())
+                    : store.startTake(filmId, item.kind(), item.id(), number, clock.instant());
+            if (taking.isEmpty()) {
+                passed.add(item);
+                full |= atOnce != null;
+                continue;
+            }
+            Film.Content taken = store.content(film);
+            if (!start(taken, FilmSituation.newest(taken, item).orElseThrow(), price)) {
+                return;
+            }
+            film = store.find(filmId).orElseThrow();
+            content = store.content(film);
         }
+    }
+
+    /** The limit of all films for this kind of work, or {@code null} when it has none. */
+    private Integer placesFor(FilmTake.Kind kind) {
+        return switch (kind) {
+            case CHARACTER, PLACE, PICTURE -> properties.picturesAtOnce();
+            case CLIP -> properties.clipsAtOnce();
+            case LINE, TRACK, CUT -> null;
+        };
     }
 
     /**
      * Starts the run of a taken try, or finds the one a crash left without its id. {@code remaining} is what the
-     * try's stage still costs.
+     * try's stage still costs. False when the try got no run.
      */
-    private void start(Film.Content content, FilmTake take, Long remaining) {
+    private boolean start(Film.Content content, FilmTake take, Long remaining) {
         Film film = content.film();
         Item item = new Item(take.kind(), take.itemId());
         boolean shoot = take.kind().ofShoot();
@@ -126,6 +169,7 @@ public class FilmDriver {
             try {
                 UUID runId = runs.start(film.ownerId(), request, agreed, requestKey(film.id(), take)).id();
                 store.takeRunning(take.id(), runId, clock.instant());
+                return true;
             } catch (ConflictException changed) {
                 if (agreed < 0 && remaining != null) {
                     fail(take, "price_changed");
@@ -140,6 +184,7 @@ public class FilmDriver {
         } catch (RuntimeException e) {
             retryOrGiveUp(take, e);
         }
+        return false;
     }
 
     private void retryOrGiveUp(FilmTake take, RuntimeException why) {
