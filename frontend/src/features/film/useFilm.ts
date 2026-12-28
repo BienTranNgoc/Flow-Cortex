@@ -351,8 +351,10 @@ export function useFilmPress(film: Film) {
 
   /** `true` once the server took the press. */
   const press = async (offer: Press): Promise<boolean> => {
+    // An answer is stored a moment before the page shows it: a press in between was decided on the film before.
+    const outdated = queryClient.getQueryData(filmKey(id)) !== film;
     // `== null`: the server sends null for an unknown price.
-    if (busy.current || offer.credits == null) return false;
+    if (busy.current || outdated || offer.credits == null) return false;
     busy.current = true;
     setSending(offer);
     const key = pressKey(offer);
