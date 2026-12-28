@@ -7,6 +7,7 @@ import { activeLocale } from '../../lib/i18n';
 import { startDownload } from '../assets/assetDownload';
 import { formatCredits } from '../credits/formatCredits';
 import { useBalance } from '../credits/useBalance';
+import { FilmMenu } from './FilmMenu';
 import { filmLang, offerLabel, statusText } from './filmModel';
 import type { useFilmPress } from './useFilm';
 
@@ -82,6 +83,7 @@ export function FilmHeader(props: FilmHeaderProps) {
         </p>
       </div>
       <div className="film-head__action">
+        <FilmMenu film={film} />
         {(offer || waiting || changing) && (
           <button
             type="button"

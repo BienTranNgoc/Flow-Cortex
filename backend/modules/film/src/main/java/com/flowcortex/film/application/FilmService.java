@@ -117,13 +117,18 @@ public class FilmService {
     /**
      * The owner's film with all it holds.
      *
-     * @throws NotFoundException for a film that does not exist or is somebody else's, without telling which
+     * @throws NotFoundException for a film that does not exist, is in the Trash or is somebody else's, without
+     *                           telling which
      */
     public Film.Content get(UUID ownerId, UUID filmId) {
         requireEnabled();
         return store.read(filmId)
-                .filter(found -> found.film().ownerId().equals(ownerId))
-                .orElseThrow(() -> new NotFoundException(new LocalizedMessage("film.notFound"), "FILM_NOT_FOUND"));
+                .filter(found -> found.film().ownerId().equals(ownerId) && found.film().deletedAt() == null)
+                .orElseThrow(FilmService::notFound);
+    }
+
+    static NotFoundException notFound() {
+        return new NotFoundException(new LocalizedMessage("film.notFound"), "FILM_NOT_FOUND");
     }
 
     private static FilmStyle validate(FilmStart start, String given) {

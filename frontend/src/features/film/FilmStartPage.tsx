@@ -7,14 +7,15 @@ import {
   type FilmStart,
 } from '@flow-cortex/api-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { activeLocale } from '../../lib/i18n';
 import { formatCredits } from '../credits/formatCredits';
 import { invalidateBalance } from '../credits/useBalance';
 import { newUuidV4 } from '../support/uuid';
 import { startProblem } from '../workflow/startProblem';
+import { FilmShelves } from './FilmShelves';
 import type { PressProblem } from './useFilm';
 import './film.css';
 
@@ -55,12 +56,26 @@ async function createOnceMore(body: Press['body']): Promise<string> {
   }
 }
 
+/** The story a sample hands over; it is taken off the history entry, so a reload starts empty. */
+function useHandedStory(): string | undefined {
+  const { pathname, search, state } = useLocation();
+  const navigate = useNavigate();
+  const story = (state as { story?: unknown } | null)?.story;
+  useEffect(() => {
+    if (state) navigate({ pathname, search }, { replace: true, state: null });
+  }, [state, pathname, search, navigate]);
+  return typeof story === 'string' ? story : undefined;
+}
+
 export function FilmStartPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [params] = useSearchParams();
-  const [story, setStory] = useState(() => (params.get('story') ?? '').slice(0, MAX_ADDRESS_STORY));
+  const handed = useHandedStory();
+  const [story, setStory] = useState(
+    () => handed ?? (params.get('story') ?? '').slice(0, MAX_ADDRESS_STORY),
+  );
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<PressProblem | null>(null);
   const busy = useRef(false);
@@ -203,6 +218,7 @@ export function FilmStartPage() {
           </button>
         ))}
       </div>
+      <FilmShelves />
     </div>
   );
 }

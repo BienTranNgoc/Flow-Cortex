@@ -44,6 +44,14 @@ Danh mục ca tiêu biểu cho [UC-FS-01](README.md#uc-fs-01--từ-câu-chuyện
 | FS-UT-17 | Trang nhận tâm trạng của bản đã gán, không nhận gì khi bản đã rời bộ | [FilmViewsTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/application/FilmViewsTest.java#L44) |
 | FS-IT-20 | Nhạc của sản phẩm được chép vào đầu vào của lượt chạy và gắn như đầu vào khác | [SystemRunsIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/SystemRunsIT.java#L267) |
 | FS-IT-21 | Bản đã gán được lưu cùng kịch bản và chỉ bị xóa đúng bản đó | [FilmStoreIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmStoreIT.java#L393) |
+| FS-IT-22 | Hai kịch bản trùng tên lưu cùng lúc nhận hai tên; tên chủ phim đặt không bị kịch bản viết đè | [FilmStoreIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmStoreIT.java) |
+| FS-IT-23 | Phim ở Thùng rác không nhận lần làm hay giá mới; còn lần làm chưa chốt thì không xóa vĩnh viễn được | [FilmStoreIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmStoreIT.java) |
+| FS-IT-24 | Xóa khi đang quay chỉ trả cho phần đang chạy; khôi phục rồi quét ba lần không gì bắt đầu; sổ điểm khớp | [FilmRoundTripIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmRoundTripIT.java) |
+| FS-IT-25 | Thành viên khác xem phim mẫu, không có giá hay địa chỉ tải, mọi lệnh trả 404; phim bị xóa thì mẫu trả 404 | [FilmRoundTripIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmRoundTripIT.java) |
+| FS-UT-18 | Phim ở Thùng rác không bắt đầu gì kể cả khi giá bằng 0; bảng phân cảnh đủ sau khi khôi phục vẫn sửa được | [FilmDeletionTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/domain/FilmDeletionTest.java) |
+| FS-UT-19 | Danh sách 24 phim dùng số truy vấn cố định | [FilmStoreQueriesTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/infrastructure/FilmStoreQueriesTest.java) |
+| FS-UT-20 | Chỉ phim đã xong làm mẫu; danh sách giữ 2 phút, lần đọc lỗi không được giữ | [FilmSamplesTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/application/FilmSamplesTest.java) |
+| FS-CT-43 | Danh sách phim và phim mẫu; hộp chuyển vào Thùng rác của phim đang quay; dùng cốt truyện mẫu | [FilmLibrary.test](../../../frontend/src/features/film/FilmLibrary.test.tsx) |
 
 ## Worker
 

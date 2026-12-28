@@ -1054,6 +1054,7 @@ export const MeResponsePermissionsItem = {
   chatconversationview: 'chat.conversation.view',
   useraccountadjust_credit: 'user.account.adjust_credit',
   paymentreviewview: 'payment.review.view',
+  contentfilm_samplemanage: 'content.film_sample.manage',
 } as const;
 
 export interface TotpState {
@@ -1464,6 +1465,7 @@ export const RoleResponsePermissionsItem = {
   chatconversationview: 'chat.conversation.view',
   useraccountadjust_credit: 'user.account.adjust_credit',
   paymentreviewview: 'payment.review.view',
+  contentfilm_samplemanage: 'content.film_sample.manage',
 } as const;
 
 export interface RoleResponse {
@@ -5287,6 +5289,10 @@ export interface NotificationPreferencesView {
   postLike?: boolean;
 }
 
+export interface FilmRename {
+  title: string;
+}
+
 export type UpdateEntityRequestFields = { [key: string]: unknown };
 
 export interface UpdateEntityRequest {
@@ -6761,6 +6767,78 @@ export interface HealthResponse {
   status?: string;
   /** Identifier of the service reporting its health. */
   service?: string;
+}
+
+export type FilmCardStatus = (typeof FilmCardStatus)[keyof typeof FilmCardStatus];
+
+export const FilmCardStatus = {
+  DRAFTING: 'DRAFTING',
+  STORYBOARD: 'STORYBOARD',
+  SHOOTING: 'SHOOTING',
+  FINISHING: 'FINISHING',
+  DONE: 'DONE',
+  FAILED: 'FAILED',
+} as const;
+
+export interface FilmCard {
+  id: string;
+  title?: string;
+  status: FilmCardStatus;
+  pictureUrl?: string;
+  clipsDone: number;
+  clipsTotal: number;
+}
+
+export interface FilmList {
+  films: FilmCard[];
+}
+
+export interface FilmSampleCard {
+  id: string;
+  name: string;
+  style: string;
+  seconds: number;
+  pictureUrl?: string;
+}
+
+export interface FilmSampleList {
+  samples: FilmSampleCard[];
+}
+
+export interface FilmSampleEntry {
+  id: string;
+  name: string;
+  pictureUrl?: string;
+}
+
+export interface FilmSampleLine {
+  speaker?: string;
+  words: string;
+}
+
+export interface FilmSampleScene {
+  position: number;
+  seconds: number;
+  summary: string;
+  pictureUrl?: string;
+  lines: FilmSampleLine[];
+}
+
+export interface FilmSampleVideo {
+  playUrl: string;
+  durationMs?: number;
+}
+
+export interface FilmSample {
+  id: string;
+  name: string;
+  story: string;
+  style: string;
+  frame: string;
+  characters: FilmSampleEntry[];
+  places: FilmSampleEntry[];
+  scenes: FilmSampleScene[];
+  film?: FilmSampleVideo;
 }
 
 export interface FilmEstimate {
@@ -8367,6 +8445,7 @@ export const PermissionCatalogEntryKey = {
   chatconversationview: 'chat.conversation.view',
   useraccountadjust_credit: 'user.account.adjust_credit',
   paymentreviewview: 'payment.review.view',
+  contentfilm_samplemanage: 'content.film_sample.manage',
 } as const;
 
 export interface PermissionCatalogEntry {
@@ -9004,6 +9083,10 @@ export const MarkAllNotificationsReadAudience = {
   member: 'member',
   admin: 'admin',
 } as const;
+
+export type ListFilmsParams = {
+  limit?: number;
+};
 
 export type ListEntitiesParams = {
   /**
@@ -14500,6 +14583,54 @@ export const updateAdminOnboardingSampleTranslation = async (
       body: JSON.stringify(adminOnboardingSampleTranslationUpdate),
     },
   );
+};
+
+export type markFilmSampleResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type markFilmSampleResponseSuccess = markFilmSampleResponse204 & {
+  headers: Headers;
+};
+export type markFilmSampleResponse = markFilmSampleResponseSuccess;
+
+export const getMarkFilmSampleUrl = (id: string) => {
+  return `/api/v1/admin/films/${id}/sample`;
+};
+
+export const markFilmSample = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<markFilmSampleResponse> => {
+  return customFetch<markFilmSampleResponse>(getMarkFilmSampleUrl(id), {
+    ...options,
+    method: 'PUT',
+  });
+};
+
+export type unmarkFilmSampleResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type unmarkFilmSampleResponseSuccess = unmarkFilmSampleResponse204 & {
+  headers: Headers;
+};
+export type unmarkFilmSampleResponse = unmarkFilmSampleResponseSuccess;
+
+export const getUnmarkFilmSampleUrl = (id: string) => {
+  return `/api/v1/admin/films/${id}/sample`;
+};
+
+export const unmarkFilmSample = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<unmarkFilmSampleResponse> => {
+  return customFetch<unmarkFilmSampleResponse>(getUnmarkFilmSampleUrl(id), {
+    ...options,
+    method: 'DELETE',
+  });
 };
 
 export type getContentDocumentDraftResponse200 = {
@@ -20685,6 +20816,40 @@ export const cancelAccountDeletion = async (
   return customFetch<cancelAccountDeletionResponse>(getCancelAccountDeletionUrl(), {
     ...options,
     method: 'POST',
+  });
+};
+
+export type listFilmsResponse200 = {
+  data: FilmList;
+  status: 200;
+};
+
+export type listFilmsResponseSuccess = listFilmsResponse200 & {
+  headers: Headers;
+};
+export type listFilmsResponse = listFilmsResponseSuccess;
+
+export const getListFilmsUrl = (params?: ListFilmsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/films?${stringifiedParams}` : `/api/v1/films`;
+};
+
+export const listFilms = async (
+  params?: ListFilmsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listFilmsResponse> => {
+  return customFetch<listFilmsResponse>(getListFilmsUrl(params), {
+    ...options,
+    method: 'GET',
   });
 };
 
@@ -28899,6 +29064,100 @@ export const updateNotificationPreferences = async (
   });
 };
 
+export type getFilmResponse200 = {
+  data: Film;
+  status: 200;
+};
+
+export type getFilmResponseSuccess = getFilmResponse200 & {
+  headers: Headers;
+};
+export type getFilmResponse = getFilmResponseSuccess;
+
+export const getGetFilmUrl = (id: string) => {
+  return `/api/v1/films/${id}`;
+};
+
+export const getFilm = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getFilmResponse> => {
+  return customFetch<getFilmResponse>(getGetFilmUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type deleteFilmResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteFilmResponseSuccess = deleteFilmResponse204 & {
+  headers: Headers;
+};
+export type deleteFilmResponse = deleteFilmResponseSuccess;
+
+export const getDeleteFilmUrl = (id: string) => {
+  return `/api/v1/films/${id}`;
+};
+
+export const deleteFilm = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteFilmResponse> => {
+  return customFetch<deleteFilmResponse>(getDeleteFilmUrl(id), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type renameFilmResponse200 = {
+  data: Film;
+  status: 200;
+};
+
+export type renameFilmResponseSuccess = renameFilmResponse200 & {
+  headers: Headers;
+};
+export type renameFilmResponse = renameFilmResponseSuccess;
+
+export const getRenameFilmUrl = (id: string) => {
+  return `/api/v1/films/${id}`;
+};
+
+export const renameFilm = async (
+  id: string,
+  filmRename: FilmRename,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<renameFilmResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<renameFilmResponse>(getRenameFilmUrl(id), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(filmRename),
+  });
+};
+
 export type getEntityResponse200 = {
   data: EntityResponse;
   status: 200;
@@ -32699,25 +32958,48 @@ export const health = async (
   });
 };
 
-export type getFilmResponse200 = {
-  data: Film;
+export type listFilmSamplesResponse200 = {
+  data: FilmSampleList;
   status: 200;
 };
 
-export type getFilmResponseSuccess = getFilmResponse200 & {
+export type listFilmSamplesResponseSuccess = listFilmSamplesResponse200 & {
   headers: Headers;
 };
-export type getFilmResponse = getFilmResponseSuccess;
+export type listFilmSamplesResponse = listFilmSamplesResponseSuccess;
 
-export const getGetFilmUrl = (id: string) => {
-  return `/api/v1/films/${id}`;
+export const getListFilmSamplesUrl = () => {
+  return `/api/v1/films/samples`;
 };
 
-export const getFilm = async (
+export const listFilmSamples = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listFilmSamplesResponse> => {
+  return customFetch<listFilmSamplesResponse>(getListFilmSamplesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getFilmSampleResponse200 = {
+  data: FilmSample;
+  status: 200;
+};
+
+export type getFilmSampleResponseSuccess = getFilmSampleResponse200 & {
+  headers: Headers;
+};
+export type getFilmSampleResponse = getFilmSampleResponseSuccess;
+
+export const getGetFilmSampleUrl = (id: string) => {
+  return `/api/v1/films/samples/${id}`;
+};
+
+export const getFilmSample = async (
   id: string,
   options?: Parameters<typeof customFetch>[1],
-): Promise<getFilmResponse> => {
-  return customFetch<getFilmResponse>(getGetFilmUrl(id), {
+): Promise<getFilmSampleResponse> => {
+  return customFetch<getFilmSampleResponse>(getGetFilmSampleUrl(id), {
     ...options,
     method: 'GET',
   });

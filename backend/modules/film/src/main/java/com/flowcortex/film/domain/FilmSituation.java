@@ -345,7 +345,17 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
 
     /** Whether nothing stopped the storyboard and what is left of it fits the agreed total. */
     public static boolean boardOpen(Film.Content content, Long storyboardPrice) {
-        return !stopped(content, storyboardItems(content)) && covered(content, false, storyboardPrice);
+        return !stopped(content, storyboardItems(content))
+                && (covered(content, false, storyboardPrice) || restoredWhole(content));
+    }
+
+    /**
+     * A storyboard with every item made and no agreed total, as a film back from the Trash has it: nothing of it is
+     * left to start, and the press on an item agrees to a total again.
+     */
+    private static boolean restoredWhole(Film.Content content) {
+        return content.film().ceilingCredits() == null
+                && storyboardItems(content).stream().allMatch(item -> state(content, item) == ItemState.DONE);
     }
 
     /** A picture whose scene has no clip yet, or a line while the voice track is not made. */
@@ -365,6 +375,10 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
 
     /** The items that may start now within the price of their stage. */
     private static List<Item> next(Film.Content content, boolean shoot, List<Item> items, Long price) {
+        // Also when it would cost nothing: a film in the Trash starts nothing.
+        if (content.film().deletedAt() != null) {
+            return List.of();
+        }
         List<Item> startable = startable(content, items);
         // A made item asked for again starts also above the agreed total: its start then ends it without a charge
         // and leaves the earlier result, so that it holds the film for nothing.

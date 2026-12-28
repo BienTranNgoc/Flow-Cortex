@@ -46,6 +46,7 @@ import { MemberProfilePage } from './features/chat/profile/MemberProfilePage';
 import { DocsPage } from './features/docs/DocsPage';
 import { FilmFeatureGate } from './features/film/FilmFeatureGate';
 import { FilmPage } from './features/film/FilmPage';
+import { FilmSamplePage } from './features/film/FilmSamplePage';
 import { FilmStartPage } from './features/film/FilmStartPage';
 import { DriveRedirect } from './features/assets/DriveRedirect';
 import { IntegrationsPage } from './features/integrations/IntegrationsPage';
@@ -310,6 +311,14 @@ export function App() {
                 element={
                   <FilmFeatureGate>
                     <FilmStartPage />
+                  </FilmFeatureGate>
+                }
+              />
+              <Route
+                path="films/samples/:id"
+                element={
+                  <FilmFeatureGate>
+                    <FilmSamplePage />
                   </FilmFeatureGate>
                 }
               />

@@ -7,7 +7,9 @@ import static org.mockito.Mockito.when;
 
 import com.flowcortex.app.media.ImageFixtures;
 import com.flowcortex.app.workflow.AbstractWorkflowHttpIT;
+import com.flowcortex.film.application.FilmLibrary;
 import com.flowcortex.film.application.FilmProperties;
+import com.flowcortex.film.application.FilmSamples;
 import com.flowcortex.film.application.FilmService;
 import com.flowcortex.film.domain.Film;
 import com.flowcortex.film.domain.FilmSituation;
@@ -353,6 +355,99 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
 
         assertThat(runsLike(owner, "film:%:CLIP:%")).isEqualTo(SECONDS.size());
         assertThat(ledger(owner)).isEqualTo(done.path("spentCredits").asLong());
+    }
+
+    @Autowired
+    private FilmLibrary library;
+
+    @Autowired
+    private FilmSamples samples;
+
+    @Test
+    void aFilmDeletedMidShootPaysOnlyWhatRanAndStartsNothingByItselfAfterARestore() throws Exception {
+        when(llm.generateJson(any(com.flowcortex.llm.api.LlmSlotRequest.class)))
+                .thenReturn(new LlmJsonResult.Answered(sevenScenes(), "fake", 1, 1));
+        UserView owner = fundedMember("film-deleted", 100_000);
+        String token = loginAs(owner);
+        String id = create(token, Map.of("requestKey", "k", "story", "Bà làm đèn cho Na.",
+                "ceilingCredits", 100_000));
+        UUID filmId = UUID.fromString(id);
+        long shoot = work(token, id, film -> offers(film, "SHOOT")).path("shootCredits").asLong();
+        holdClips = true;
+        assertThat(post("/api/v1/films/" + id + "/shoot", token, Map.of("credits", shoot), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+        workUntil(() -> held.size() == 6 && count("SELECT count(*) FROM film_take t JOIN film f ON f.id = t.film_id "
+                + "WHERE f.owner_id = ? AND t.item_kind = 'clip' AND t.status = 'running'", owner.id()) == 6);
+
+        library.delete(owner.id(), filmId);
+
+        assertThat(get("/api/v1/films/" + id, token, String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        for (String press : List.of("shoot", "resume", "storyboard")) {
+            assertThat(post("/api/v1/films/" + id + "/" + press, token, Map.of("credits", shoot), String.class)
+                    .getStatusCode()).as(press).isEqualTo(HttpStatus.NOT_FOUND);
+        }
+        holdClips = false;
+        for (JsonNode job : held) {
+            answer(job);
+        }
+        workUntil(() -> count("SELECT count(*) FROM film WHERE owner_id = ? AND moving", owner.id()) == 0);
+        assertThat(runsLike(owner, "film:%:CLIP:%")).isEqualTo(6);
+
+        assertThat(store.restore(owner.id(), filmId, Instant.now())).isTrue();
+        ClusterJob sweep = jobs.stream().filter(job -> job.name().equals("film.drive")).findFirst().orElseThrow();
+        for (int pass = 0; pass < 3; pass++) {
+            sweep.run();
+        }
+        JsonNode back = read(get("/api/v1/films/" + id, token, String.class));
+        assertThat(offers(back, "RESUME")).isTrue();
+        assertThat(back.path("progress").path("clipsDone").asInt()).isEqualTo(6);
+        assertThat(runsLike(owner, "film:%:CLIP:%")).isEqualTo(6);
+        assertThat(runsLike(owner, "film:%:TRACK:%")).isZero();
+        assertThat(ledger(owner)).isEqualTo(back.path("spentCredits").asLong());
+
+        assertThat(post("/api/v1/films/" + id + "/resume", token,
+                Map.of("credits", back.path("shootCredits").asLong()), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode done = work(token, id, film -> "DONE".equals(film.path("status").asString()));
+        assertThat(runsLike(owner, "film:%:CLIP:%")).isEqualTo(7);
+        assertThat(ledger(owner)).isEqualTo(done.path("spentCredits").asLong());
+    }
+
+    @Test
+    void anotherMemberWatchesASampleAndCanPressNothingOnIt() throws Exception {
+        UserView owner = fundedMember("film-sample", 100_000);
+        String token = loginAs(owner);
+        JsonNode board = storyboard(token);
+        String id = board.path("id").asString();
+        UUID filmId = UUID.fromString(id);
+        assertThat(post("/api/v1/films/" + id + "/shoot", token,
+                Map.of("credits", board.path("shootCredits").asLong()), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.ACCEPTED);
+        work(token, id, film -> "DONE".equals(film.path("status").asString()));
+        samples.mark(UUID.randomUUID(), filmId);
+        String row = jdbc.queryForObject("SELECT film::text FROM film WHERE id = ?", String.class, filmId);
+        String viewer = loginAs(newUser("film-sample-viewer"));
+
+        for (int read = 0; read < 10; read++) {
+            assertThat(get("/api/v1/films/samples/" + id, viewer, String.class).getStatusCode())
+                    .isEqualTo(HttpStatus.OK);
+        }
+        String body = get("/api/v1/films/samples/" + id, viewer, String.class).getBody();
+
+        assertThat(body).doesNotContainIgnoringCase("credit")
+                .doesNotContain("\"note\"", "\"offers\"", "\"downloadUrl\"", "\"ownerId\"", "attachment");
+        assertThat(jdbc.queryForObject("SELECT film::text FROM film WHERE id = ?", String.class, filmId))
+                .isEqualTo(row);
+        assertThat(read(get("/api/v1/films/samples", viewer, String.class)).path("samples"))
+                .extracting(sample -> sample.path("id").asString()).contains(id);
+        assertThat(get("/api/v1/films/" + id, viewer, String.class).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(post("/api/v1/films/" + id + "/resume", viewer, Map.of("credits", 1), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+
+        library.delete(owner.id(), filmId);
+        assertThat(get("/api/v1/films/samples/" + id, viewer, String.class).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
     }
 
     /** The script with three more scenes: one more clip than a film makes at once. */

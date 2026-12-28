@@ -95,6 +95,18 @@ class FilmDriverTest {
         verify(runs).refund(film.owner, take.runId());
     }
 
+    @Test
+    void aTryWithoutARunOnAFilmInTheTrashFailsFreeAndStartsNone() {
+        film.deletedAt = Films.NOW;
+        FilmTake take = film.take(FilmTake.Kind.CHARACTER, film.girl.id(), 1, FilmTake.Status.STARTING, null, null);
+        when(runs.started(eq(film.owner), anyString())).thenReturn(Optional.empty());
+
+        driver.advance(film.id);
+
+        verify(store).failStart(take.id(), "film_deleted", Films.NOW);
+        verify(runs, never()).start(any(), any(), anyLong(), anyString());
+    }
+
     /** Takes a try in the film's rows, as the store would. */
     private Optional<UUID> taken(InvocationOnMock call) {
         return Optional.of(film.take(call.getArgument(1), call.getArgument(2), call.getArgument(3),

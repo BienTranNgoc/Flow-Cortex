@@ -1,6 +1,7 @@
 package com.flowcortex.film.infrastructure;
 
 import com.flowcortex.film.domain.Film;
+import com.flowcortex.film.domain.FilmNames;
 import com.flowcortex.film.domain.FilmSituation;
 import com.flowcortex.film.domain.FilmTake;
 import com.flowcortex.film.domain.Layout;
@@ -10,13 +11,18 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -93,7 +99,7 @@ public class FilmStore {
             rs.getString("narrator_voice"), strings(rs.getString("left_out")), rs.getString("failure_code"),
             instant(rs, "failed_at"), rs.getObject("shoot_agreed_credits", Long.class),
             instant(rs, "shoot_started_at"), instant(rs, "created_at"), instant(rs, "updated_at"),
-            instant(rs, "turn_since"), rs.getString("music_track"));
+            instant(rs, "turn_since"), rs.getString("music_track"), instant(rs, "deleted_at"));
 
     private static final RowMapper<Film.Cast> CHARACTERS = (rs, i) -> new Film.Cast(
             rs.getObject("id", UUID.class), rs.getInt("position"), rs.getString("script_key"), rs.getString("name"),
@@ -176,6 +182,159 @@ public class FilmStore {
                         TAKES));
     }
 
+    /** The owner's films outside the Trash, newest first, with all they hold, in one query for each table. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public List<Film.Content> readNewest(UUID ownerId, int limit) {
+        return contents(jdbc.query("""
+                SELECT * FROM film WHERE owner_id = :owner AND deleted_at IS NULL
+                ORDER BY created_at DESC, id LIMIT :limit""",
+                params("owner", ownerId).addValue("limit", limit), FILMS));
+    }
+
+    /** A sample with the name its mark gave it. */
+    public record Sample(String name, Film.Content content) {
+    }
+
+    /** The films marked as samples and outside the Trash, the longest marked first, finished or not. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public List<Sample> readSamples(int limit) {
+        return samples("ORDER BY sample_at, id LIMIT :limit", params("limit", limit));
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public Optional<Sample> readSample(UUID filmId) {
+        return samples("AND id = :film", params("film", filmId)).stream().findFirst();
+    }
+
+    private List<Sample> samples(String rest, MapSqlParameterSource of) {
+        Map<UUID, String> names = new LinkedHashMap<>();
+        List<Film> films = jdbc.query(
+                "SELECT * FROM film WHERE sample_at IS NOT NULL AND deleted_at IS NULL " + rest, of, (rs, i) -> {
+                    names.put(rs.getObject("id", UUID.class), rs.getString("sample_name"));
+                    return FILMS.mapRow(rs, i);
+                });
+        return contents(films).stream()
+                .map(content -> new Sample(names.get(content.film().id()), content))
+                .toList();
+    }
+
+    private List<Film.Content> contents(List<Film> films) {
+        if (films.isEmpty()) {
+            return List.of();
+        }
+        MapSqlParameterSource of = params("films", films.stream().map(Film::id).toList());
+        var characters = byFilm("SELECT * FROM film_character WHERE film_id IN (:films) ORDER BY position", of,
+                CHARACTERS);
+        var places = byFilm("SELECT * FROM film_place WHERE film_id IN (:films) ORDER BY position", of, PLACES);
+        var scenes = byFilm("SELECT * FROM film_scene WHERE film_id IN (:films) ORDER BY position", of, SCENES);
+        var lines = byFilm("SELECT * FROM film_line WHERE film_id IN (:films) ORDER BY position", of, LINES);
+        var takes = byFilm("SELECT * FROM film_take WHERE film_id IN (:films) ORDER BY created_at, try_number", of,
+                TAKES);
+        return films.stream()
+                .map(film -> new Film.Content(film, characters.getOrDefault(film.id(), List.of()),
+                        places.getOrDefault(film.id(), List.of()), scenes.getOrDefault(film.id(), List.of()),
+                        lines.getOrDefault(film.id(), List.of()), takes.getOrDefault(film.id(), List.of())))
+                .toList();
+    }
+
+    private <T> Map<UUID, List<T>> byFilm(String sql, MapSqlParameterSource of, RowMapper<T> rows) {
+        Map<UUID, List<T>> found = new HashMap<>();
+        jdbc.query(sql, of, (RowCallbackHandler) rs -> found
+                .computeIfAbsent(rs.getObject("film_id", UUID.class), film -> new ArrayList<>())
+                .add(rows.mapRow(rs, 0)));
+        return found;
+    }
+
+    /**
+     * Moves the owner's film to the Trash and gives the title it had, "" for none; empty when there is no such film
+     * outside the Trash. The agreed price goes with it, so that neither this film nor one restored from it starts
+     * anything until its owner agrees to a price again; wishes not started are dropped and a script being written is
+     * ended. The film row before the take rows, as in startTake.
+     */
+    @Transactional
+    public Optional<String> trash(UUID ownerId, UUID filmId, Instant now) {
+        MapSqlParameterSource of = params("film", filmId).addValue("owner", ownerId)
+                .addValue("now", Timestamp.from(now));
+        Optional<String> title = jdbc.queryForList("""
+                UPDATE film SET deleted_at = :now, updated_at = :now, ceiling_credits = NULL,
+                    shoot_agreed_credits = CASE WHEN shoot_agreed_credits IS NULL THEN NULL ELSE 0 END,
+                    turn_since = NULL, turn_lane = NULL,
+                    failure_code = CASE WHEN script_state = 'writing' THEN 'film_deleted' ELSE failure_code END,
+                    failed_at = CASE WHEN script_state = 'writing' THEN CAST(:now AS timestamptz) ELSE failed_at END,
+                    moving = moving AND script_state <> 'writing',
+                    script_state = CASE WHEN script_state = 'writing' THEN 'failed' ELSE script_state END
+                WHERE id = :film AND owner_id = :owner AND deleted_at IS NULL
+                RETURNING COALESCE(title, '')""", of, String.class).stream().findFirst();
+        if (title.isPresent()) {
+            jdbc.update("UPDATE film_take SET again = FALSE, asked = NULL WHERE film_id = :film AND again", of);
+        }
+        return title;
+    }
+
+    /** Clears the deletion and nothing else; false when the owner has no such film in the Trash. */
+    public boolean restore(UUID ownerId, UUID filmId, Instant now) {
+        return jdbc.update("""
+                UPDATE film SET deleted_at = NULL, updated_at = :now
+                WHERE id = :film AND owner_id = :owner AND deleted_at IS NOT NULL""",
+                params("film", filmId).addValue("owner", ownerId).addValue("now", Timestamp.from(now))) == 1;
+    }
+
+    public enum Purge {
+        PURGED, GONE, UNSETTLED
+    }
+
+    /** Deletes the owner's trashed film for good, its items and tries with it, once every try of it is settled. */
+    @Transactional
+    public Purge purge(UUID ownerId, UUID filmId) {
+        MapSqlParameterSource of = params("film", filmId).addValue("owner", ownerId);
+        if (jdbc.queryForList("""
+                SELECT id FROM film WHERE id = :film AND owner_id = :owner AND deleted_at IS NOT NULL
+                FOR UPDATE""", of, UUID.class).isEmpty()) {
+            return Purge.GONE;
+        }
+        if (jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM film_take WHERE film_id = :film
+                    AND (status IN ('starting', 'running') OR run_id IS NOT NULL AND finished_at IS NULL))""",
+                of, Boolean.class)) {
+            return Purge.UNSETTLED;
+        }
+        jdbc.update("DELETE FROM film WHERE id = :film", of);
+        return Purge.PURGED;
+    }
+
+    /**
+     * Gives the owner's film a name that a later script does not write over; false when there is no such film.
+     * {@code updated_at} stays: no press is judged by the name.
+     */
+    public boolean rename(UUID ownerId, UUID filmId, String title) {
+        return jdbc.update("""
+                UPDATE film SET title = :title, title_given = TRUE
+                WHERE id = :film AND owner_id = :owner AND deleted_at IS NULL""",
+                params("film", filmId).addValue("owner", ownerId).addValue("title", title)) == 1;
+    }
+
+    /** Locks a film that is not in the Trash until the caller's transaction ends; false when there is none. */
+    public boolean lockLive(UUID filmId) {
+        return !jdbc.queryForList("SELECT id FROM film WHERE id = :film AND deleted_at IS NULL FOR UPDATE",
+                params("film", filmId), UUID.class).isEmpty();
+    }
+
+    /** Marks a film as a sample under this name; one marked before keeps its place in the order. */
+    public void markSample(UUID filmId, UUID adminId, String name, Instant now) {
+        jdbc.update("""
+                UPDATE film SET sample_at = COALESCE(sample_at, :now), sample_by = :admin, sample_name = :name
+                WHERE id = :film""",
+                params("film", filmId).addValue("admin", adminId).addValue("name", name)
+                        .addValue("now", Timestamp.from(now)));
+    }
+
+    /** False when there is no such film outside the Trash. */
+    public boolean unmarkSample(UUID filmId) {
+        return jdbc.update("""
+                UPDATE film SET sample_at = NULL, sample_by = NULL, sample_name = NULL
+                WHERE id = :film AND deleted_at IS NULL""", params("film", filmId)) == 1;
+    }
+
     /**
      * Takes the writing of a script, from nobody or from a holder whose claim is older than {@code staleBefore}, and
      * counts the attempt. Gives the attempt's number, or empty when the writing was not taken.
@@ -184,7 +343,7 @@ public class FilmStore {
         return jdbc.queryForList("""
                 UPDATE film SET writing_claim = :claim, writing_claimed_at = :now, updated_at = :now,
                                 script_attempts = script_attempts + 1
-                WHERE id = :film AND script_state = 'writing'
+                WHERE id = :film AND script_state = 'writing' AND deleted_at IS NULL
                   AND (writing_claimed_at IS NULL OR writing_claimed_at < :stale)
                 RETURNING script_attempts""",
                 params("film", filmId).addValue("claim", claim).addValue("now", Timestamp.from(now))
@@ -208,12 +367,14 @@ public class FilmStore {
      */
     @Transactional
     public boolean saveStoryboard(UUID filmId, UUID claim, Layout layout, String musicTrack, Instant now) {
+        String title = freeTitle(filmId, layout.title());
         int rows = jdbc.update("""
-                UPDATE film SET script_state = 'written', title = :title, narrator_voice = :narrator,
+                UPDATE film SET script_state = 'written',
+                                title = CASE WHEN title_given THEN title ELSE :title END, narrator_voice = :narrator,
                                 left_out = CAST(:leftOut AS jsonb), script = CAST(:script AS jsonb),
                                 music_track = :music, updated_at = :now
-                WHERE id = :film AND script_state = 'writing' AND writing_claim = :claim""",
-                params("film", filmId).addValue("claim", claim).addValue("title", layout.title())
+                WHERE id = :film AND script_state = 'writing' AND writing_claim = :claim AND deleted_at IS NULL""",
+                params("film", filmId).addValue("claim", claim).addValue("title", title)
                         .addValue("narrator", layout.narratorVoice())
                         .addValue("leftOut", JSON.writeValueAsString(layout.leftOut()))
                         .addValue("script", layout.scriptJson()).addValue("music", musicTrack)
@@ -253,6 +414,26 @@ public class FilmStore {
     }
 
     /**
+     * The script's title, or the first of its endings that no other film of the owner outside the Trash has; the title
+     * itself when all are taken. The lock of the owner's names is held until the caller's transaction ends, so two
+     * scripts with one title get two names; it is asked for before any film row is locked.
+     */
+    private String freeTitle(UUID filmId, String title) {
+        UUID owner = jdbc.queryForList("SELECT owner_id FROM film WHERE id = :film", params("film", filmId),
+                UUID.class).stream().findFirst().orElse(null);
+        if (owner == null) {
+            return title;
+        }
+        jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext(:key))", params("key", "film.title." + owner));
+        List<String> names = FilmNames.candidates(title);
+        List<String> taken = jdbc.queryForList("""
+                SELECT title FROM film
+                WHERE owner_id = :owner AND id <> :film AND deleted_at IS NULL AND title IN (:names)""",
+                params("owner", owner).addValue("film", filmId).addValue("names", names), String.class);
+        return names.stream().filter(name -> !taken.contains(name)).findFirst().orElse(title);
+    }
+
+    /**
      * Takes away the film's track when it cannot be had any more. {@code updated_at} stays: no press is judged by
      * the music.
      */
@@ -281,7 +462,7 @@ public class FilmStore {
                 UPDATE film SET shoot_agreed_credits = :credits, shoot_started_at = :now, updated_at = :now,
                                 moving = TRUE, turn_since = NULL, turn_lane = NULL
                 WHERE id = :film AND owner_id = :owner AND script_state = 'written' AND shoot_started_at IS NULL
-                  AND updated_at = :seen""",
+                  AND updated_at = :seen AND deleted_at IS NULL""",
                 params("film", filmId).addValue("owner", ownerId).addValue("credits", agreedCredits)
                         .addValue("seen", Timestamp.from(seenUpdatedAt)).addValue("now", Timestamp.from(now))) == 1;
     }
@@ -309,7 +490,8 @@ public class FilmStore {
         int rows = jdbc.update("""
                 UPDATE film SET ceiling_credits = COALESCE(CAST(:credits AS bigint), ceiling_credits),
                                 updated_at = :now, moving = TRUE
-                WHERE id = :film AND (shoot_started_at IS NOT NULL) = :shot AND updated_at = :seen""",
+                WHERE id = :film AND (shoot_started_at IS NOT NULL) = :shot AND updated_at = :seen
+                  AND deleted_at IS NULL""",
                 params("film", filmId).addValue("credits", totalCredits).addValue("shot", shot)
                         .addValue("seen", Timestamp.from(seenUpdatedAt)).addValue("now", Timestamp.from(now)));
         if (rows == 0 || mark(filmId, wishes) != wishes.size()) {
@@ -321,12 +503,13 @@ public class FilmStore {
 
     /**
      * Records the total the owner agreed to for the storyboard ({@code shoot} false) or for the shoot, and sets the
-     * film moving again.
+     * film moving again. False for a film in the Trash, which keeps no agreement.
      */
-    public void agree(UUID filmId, boolean shoot, long totalCredits, Instant now) {
-        jdbc.update("UPDATE film SET " + (shoot ? "shoot_agreed_credits" : "ceiling_credits") + " = :credits, "
-                + "updated_at = :now, moving = TRUE, turn_since = NULL, turn_lane = NULL WHERE id = :film",
-                params("film", filmId).addValue("credits", totalCredits).addValue("now", Timestamp.from(now)));
+    public boolean agree(UUID filmId, boolean shoot, long totalCredits, Instant now) {
+        return jdbc.update("UPDATE film SET " + (shoot ? "shoot_agreed_credits" : "ceiling_credits") + " = :credits, "
+                + "updated_at = :now, moving = TRUE, turn_since = NULL, turn_lane = NULL "
+                + "WHERE id = :film AND deleted_at IS NULL",
+                params("film", filmId).addValue("credits", totalCredits).addValue("now", Timestamp.from(now))) == 1;
     }
 
     /**
@@ -337,13 +520,11 @@ public class FilmStore {
     @Transactional
     public int askAgain(UUID filmId, boolean shoot, Long totalCredits, List<Wish> wishes, Instant now) {
         // The film row before the take rows, as in startTake.
-        if (totalCredits != null) {
-            agree(filmId, shoot, totalCredits, now);
-        } else {
-            jdbc.update("UPDATE film SET moving = TRUE, updated_at = :now WHERE id = :film",
-                    params("film", filmId).addValue("now", Timestamp.from(now)));
-        }
-        return mark(filmId, wishes);
+        boolean live = totalCredits != null ? agree(filmId, shoot, totalCredits, now)
+                : jdbc.update("UPDATE film SET moving = TRUE, updated_at = :now "
+                        + "WHERE id = :film AND deleted_at IS NULL",
+                        params("film", filmId).addValue("now", Timestamp.from(now))) == 1;
+        return live ? mark(filmId, wishes) : 0;
     }
 
     private int mark(UUID filmId, List<Wish> wishes) {
@@ -361,7 +542,7 @@ public class FilmStore {
         return jdbc.update("""
                 UPDATE film SET script_state = 'writing', writing_claim = NULL, writing_claimed_at = NULL,
                                 script_attempts = 0, failure_code = NULL, failed_at = NULL, updated_at = :now, moving = TRUE
-                WHERE id = :film AND script_state = 'failed'""",
+                WHERE id = :film AND script_state = 'failed' AND deleted_at IS NULL""",
                 params("film", filmId).addValue("now", Timestamp.from(now))) == 1;
     }
 
@@ -405,13 +586,18 @@ public class FilmStore {
         String lane = work.name;
         jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext(:key))", params("key", "film." + lane));
         // updated_at stays: rest() compares it.
-        Timestamp mine = jdbc.queryForObject("""
+        Timestamp mine = jdbc.queryForList("""
                 UPDATE film SET turn_since = CASE WHEN turn_lane = :lane
                                                   THEN COALESCE(turn_since, CAST(:now AS timestamptz))
                                                   ELSE CAST(:now AS timestamptz) END,
                                 turn_lane = :lane, turn_asked_at = :now
-                WHERE id = :film RETURNING turn_since""",
-                params("film", filmId).addValue("lane", lane).addValue("now", Timestamp.from(now)), Timestamp.class);
+                WHERE id = :film AND deleted_at IS NULL RETURNING turn_since""",
+                params("film", filmId).addValue("lane", lane).addValue("now", Timestamp.from(now)), Timestamp.class)
+                .stream().findFirst().orElse(null);
+        // A film in the Trash asks for no place.
+        if (mine == null) {
+            return Optional.empty();
+        }
         int ahead = jdbc.queryForObject("""
                 SELECT count(*) FROM film
                 WHERE moving AND id <> :film AND turn_lane = :lane
@@ -519,10 +705,11 @@ public class FilmStore {
     @Transactional
     public Optional<UUID> startTake(UUID filmId, FilmTake.Kind kind, UUID itemId, int tryNumber, FilmTake.With with,
             Instant now) {
-        jdbc.update("UPDATE film SET moving = TRUE, updated_at = :now WHERE id = :film",
-                params("film", filmId).addValue("now", Timestamp.from(now)));
-        // Asked behind the film row: a press stored while the caller decided is seen here.
-        Optional<UUID> taken = sourceChanging(filmId, kind, itemId) ? Optional.empty()
+        boolean live = jdbc.update("UPDATE film SET moving = TRUE, updated_at = :now "
+                + "WHERE id = :film AND deleted_at IS NULL",
+                params("film", filmId).addValue("now", Timestamp.from(now))) == 1;
+        // Asked behind the film row: a press or a deletion stored while the caller decided is seen here.
+        Optional<UUID> taken = !live || sourceChanging(filmId, kind, itemId) ? Optional.empty()
                 : insertTake(filmId, kind, itemId, tryNumber, with, now);
         if (taken.isEmpty()) {
             TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();

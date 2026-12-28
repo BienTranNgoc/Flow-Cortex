@@ -28,6 +28,7 @@ public final class Films {
     /** A film of the first recipe, finished in two steps, until a test says otherwise. */
     public int recipeVersion = 1;
     public String musicTrack;
+    public Instant deletedAt;
     private final List<Film.Scene> more = new ArrayList<>();
 
     /** A further scene without a line, after the two. */
@@ -46,7 +47,7 @@ public final class Films {
         Film film = new Film(id, owner, "Đèn", new Film.Input("s", "", null, null), "3d", "16:9",
                 new Film.Models("nano-banana-2-lite", "vertical_ad_clip_v2", "720p", "vi_voice_v1"), recipeVersion, ceiling,
                 scriptState, "v2", List.of(), scriptState == Film.ScriptState.FAILED ? "writer_busy" : null, null,
-                shootAgreed, shootAgreed == null ? null : NOW, NOW, NOW, turnSince, musicTrack);
+                shootAgreed, shootAgreed == null ? null : NOW, NOW, NOW, turnSince, musicTrack, deletedAt);
         return new Film.Content(film, List.of(girl), List.of(yard),
                 Stream.concat(Stream.of(first, second), more.stream()).toList(), List.of(line, told),
                 List.copyOf(takes));

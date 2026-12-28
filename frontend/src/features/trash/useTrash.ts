@@ -48,6 +48,7 @@ export function useTrashAction(action: 'restore' | 'purge') {
       if (action === 'purge') return;
       void queryClient.invalidateQueries({ queryKey: ['workflows'] });
       void queryClient.invalidateQueries({ queryKey: assetKeys.root });
+      void queryClient.invalidateQueries({ queryKey: ['films'] });
     },
   });
 }

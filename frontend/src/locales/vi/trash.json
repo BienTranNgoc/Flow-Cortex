@@ -15,7 +15,8 @@
   "type": {
     "all": "Mọi loại",
     "workflow": "Quy trình",
-    "asset": "Tài sản"
+    "asset": "Tài sản",
+    "film": "Phim"
   },
   "typeCount": "{{type}} ({{n}})",
   "deletedBy": {

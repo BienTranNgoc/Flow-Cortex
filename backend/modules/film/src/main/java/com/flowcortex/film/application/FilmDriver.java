@@ -112,8 +112,9 @@ public class FilmDriver {
             FilmSituation now = FilmSituation.of(content, shoot ? null : price, shoot ? price : null);
             if (now.move() == FilmSituation.Move.REST) {
                 // A price the engine could not give for now is no reason to leave the film, and neither is a run
-                // still to be read.
-                if (price != null && content.takes().stream().noneMatch(FilmSituation::unsettled)) {
+                // still to be read. A film in the Trash needs no price to be left.
+                if ((price != null || film.deletedAt() != null)
+                        && content.takes().stream().noneMatch(FilmSituation::unsettled)) {
                     store.rest(filmId, film.updatedAt());
                 }
                 return;
@@ -169,6 +170,17 @@ public class FilmDriver {
         Item item = new Item(take.kind(), take.itemId());
         boolean shoot = take.kind().ofShoot();
         try {
+            if (film.deletedAt() != null) {
+                // A film in the Trash starts no run: a run a crash left without its id is found, else the try fails
+                // free of charge.
+                Optional<UUID> started = runs.started(film.ownerId(), requestKey(film.id(), take));
+                if (started.isPresent()) {
+                    store.takeRunning(take.id(), started.get(), clock.instant());
+                    return true;
+                }
+                fail(take, "film_deleted");
+                return false;
+            }
             FilmMusic.Track track = null;
             if (item.kind() == FilmTake.Kind.MIX && film.musicTrack() != null) {
                 // Before the store is asked: a run a crash left without its id is paid and has its music already.
