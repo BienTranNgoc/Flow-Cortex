@@ -243,9 +243,6 @@ def _encode_argv(
         maps = ["-filter_complex", graph.graph, "-map", "[v]", "-map", "[aout]"]
     argv = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y"]
     for path in paths:
-        if repeat_music and path == background:
-            # An endless input, so it is bounded where it is read as well as in the graph.
-            argv += ["-stream_loop", "-1", "-t", f"{length:.3f}"]
         argv += input_args(path)
     argv += [
         *maps,

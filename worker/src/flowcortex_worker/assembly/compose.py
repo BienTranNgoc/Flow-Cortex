@@ -39,8 +39,8 @@ def audio_graph(
 
     `gains` carries `voice`, `background` and `effects` in dB. A `video` background reads the
     picture's own audio, so it adds no input. Only the background goes through the sidechain.
-    `repeat_music` is for a background input that the caller repeats without end: it is cut to
-    `target` and fades out over its last seconds.
+    `repeat_music` repeats a background shorter than `target`, cuts it to `target` and fades it
+    out over its last seconds.
     """
     if background is None and not effects and not level_voice:
         return None
@@ -67,7 +67,13 @@ def audio_graph(
         ending = ""
         if repeat_music:
             fade = min(FADE_OUT_SECONDS, target)
-            ending = f"atrim=0:{length},afade=t=out:st={target - fade:.3f}:d={fade:.3f},"
+            # Repeated here and not by `-stream_loop`: ffmpeg 7.1 and 8.0 end the whole mix early
+            # on an input looped that way (9.36 s of sound for 10 s). aloop holds what it repeats
+            # in memory, so the first atrim bounds it to one output length.
+            ending = (
+                f"atrim=0:{length},aloop=loop=-1:size=2147483647,atrim=0:{length},"
+                f"afade=t=out:st={target - fade:.3f}:d={fade:.3f},"
+            )
         chains.append(
             f"{source}volume={gains['background']:.2f}dB,aformat=channel_layouts=stereo,"
             f"{ending}apad=whole_dur={length}[bg]"

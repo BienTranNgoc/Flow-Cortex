@@ -817,10 +817,12 @@ def test_a_films_music_repeats_is_cut_to_the_film_and_fades_out(
     compose_dub.handle(job_with(filmMix=True, durationPolicy="match_video"), inputs, runner)
 
     (argv,) = runner.encodes()
-    music = argv.index(str(inputs["background"]))
-    assert argv[music - 7 : music - 3] == ["-stream_loop", "-1", "-t", "10.000"]
-    assert argv.count("-stream_loop") == 1
-    assert "atrim=0:10.000,afade=t=out:st=8.000:d=2.000,apad" in graph_of(argv)
+    # An input repeated by `-stream_loop` ends the sound early on ffmpeg 7.1 and 8.0.
+    assert "-stream_loop" not in argv
+    assert (
+        "atrim=0:10.000,aloop=loop=-1:size=2147483647,atrim=0:10.000,"
+        "afade=t=out:st=8.000:d=2.000,apad"
+    ) in graph_of(argv)
 
 
 def test_a_dubs_background_is_read_once_and_does_not_fade(tmp_path: Path, build: Build) -> None:
@@ -830,7 +832,7 @@ def test_a_dubs_background_is_read_once_and_does_not_fade(tmp_path: Path, build:
     compose_dub.handle(job_with(durationPolicy="match_video"), inputs, runner)
 
     (argv,) = runner.encodes()
-    assert "-stream_loop" not in argv
+    assert "aloop" not in graph_of(argv)
     assert "afade" not in graph_of(argv)
 
 
@@ -863,7 +865,6 @@ def test_a_signal_while_a_films_music_is_read_is_transient(tmp_path: Path, build
 
 
 def mean_volume(path: Path, start: float, seconds: float) -> float:
-    # Cut in the graph, not by a seek: a seek close to the end of the file can give no sample.
     completed = subprocess.run(
         [
             "ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-vn",
