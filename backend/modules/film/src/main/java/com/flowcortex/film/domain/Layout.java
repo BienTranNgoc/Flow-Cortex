@@ -1,6 +1,7 @@
 package com.flowcortex.film.domain;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,11 +16,18 @@ public record Layout(String title, String narratorVoice, List<String> leftOut, S
 
     /** {@code voices} holds the voice of each speaker by its script id, as {@link Voices#assign} gives it. */
     public static Layout of(Script script, Map<String, String> voices) {
+        return of(script, voices, List.of());
+    }
+
+    /** As {@link #of(Script, Map)}, with the member's pictures that the script chose from. */
+    public static Layout of(Script script, Map<String, String> voices, List<Film.Reference> references) {
+        Map<Integer, UUID> pictures = new HashMap<>();
+        references.forEach(reference -> pictures.put(reference.number(), reference.id()));
         List<Film.Cast> characters = new ArrayList<>();
         Map<String, UUID> characterIds = new LinkedHashMap<>();
         for (Script.Role role : script.characters()) {
             Film.Cast character = new Film.Cast(UUID.randomUUID(), characters.size() + 1, role.key(), role.name(),
-                    role.look(), voices.get(role.key()));
+                    role.look(), voices.get(role.key()), pictures.get(role.reference()));
             characters.add(character);
             characterIds.put(role.key(), character.id());
         }
@@ -27,7 +35,7 @@ public record Layout(String title, String narratorVoice, List<String> leftOut, S
         Map<String, UUID> placeIds = new LinkedHashMap<>();
         for (Script.Role role : script.places()) {
             Film.Place place = new Film.Place(UUID.randomUUID(), places.size() + 1, role.key(), role.name(),
-                    role.look());
+                    role.look(), pictures.get(role.reference()));
             places.add(place);
             placeIds.put(role.key(), place.id());
         }

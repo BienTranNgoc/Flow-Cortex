@@ -165,7 +165,8 @@
         "document": "Documents",
         "media": "Media library",
         "trend_template": "Trend templates",
-        "film_sample": "Sample films"
+        "film_sample": "Sample films",
+        "film_confirmation": "Real people in films"
       },
       "platform": {
         "setting": "Settings",
@@ -249,6 +250,9 @@
         },
         "film_sample": {
           "manage": "Mark sample films"
+        },
+        "film_confirmation": {
+          "view": "View confirmations to use a real person's likeness"
         }
       },
       "platform": {

@@ -38,10 +38,11 @@ public class FilmService {
     private final CreditAccounts credits;
     private final FilmRunner runner;
     private final FilmScripts scripts;
+    private final FilmReferences references;
     private final Clock clock;
 
     FilmService(FilmStore store, ScriptWriter writer, FilmProperties properties, FilmPrices prices,
-            CreditAccounts credits, FilmRunner runner, FilmScripts scripts, Clock clock) {
+            CreditAccounts credits, FilmRunner runner, FilmScripts scripts, FilmReferences references, Clock clock) {
         this.store = store;
         this.writer = writer;
         this.properties = properties;
@@ -49,6 +50,7 @@ public class FilmService {
         this.credits = credits;
         this.runner = runner;
         this.scripts = scripts;
+        this.references = references;
         this.clock = clock;
     }
 
@@ -69,7 +71,8 @@ public class FilmService {
      * Stores one film per owner and request key and has its script written behind the answer. Charges nothing.
      *
      * @throws LocalizedStatusException     503 while switched off or while the script writer cannot be used
-     * @throws UnprocessableEntityException for input outside the limits
+     * @throws UnprocessableEntityException for input outside the limits, a picture that cannot be used and pictures
+     *                                      without the answer or confirmation about real people; no film is made
      * @throws InsufficientCreditsException when the balance is below the expected storyboard price; no film is made
      * @throws FilmScriptLimitException     above the member's limits on scripts; no film is made
      */
@@ -82,17 +85,25 @@ public class FilmService {
         if (first.isPresent()) {
             return new Started(first.get(), false);
         }
-        String given = JSON.writeValueAsString(start);
-        FilmStyle style = validate(start, given);
+        FilmStyle style = validate(start, JSON.writeValueAsString(start));
+        FilmReferences.check(start);
         if (!writer.available()) {
             throw unavailable(new LocalizedMessage("film.writer.unavailable"));
         }
         requireBalance(ownerId);
         String frame = Objects.requireNonNullElse(start.frame(), FilmFrame.LANDSCAPE.key());
-        Film.New film = new Film.New(UUID.randomUUID(), ownerId, start.requestKey(), given,
+        if (!start.givenPictures().isEmpty()) {
+            // Else every press above the limits would write copies.
+            scripts.requireRoom(ownerId);
+        }
+        // Last before the film is stored, and outside its transaction. The copies expire until the film keeps them.
+        FilmReferences.Copies copies = references.copy(ownerId, start);
+        Film.New film = new Film.New(UUID.randomUUID(), ownerId, start.requestKey(),
+                JSON.writeValueAsString(start.words()),
                 new Film.Input(start.story().strip(), Objects.requireNonNullElse(start.note(), "").strip(),
                         start.wishedSecondsMin(), start.wishedSecondsMax()),
-                style.key(), frame, models(), ScriptRules.RECIPE_VERSION, start.ceilingCredits(), clock.instant());
+                style.key(), frame, models(), ScriptRules.RECIPE_VERSION, start.ceilingCredits(), clock.instant(),
+                copies.references(), copies.confirmation());
         if (scripts.start(film)) {
             runner.write(film.id());
             return new Started(film.id(), true);
@@ -130,6 +141,17 @@ public class FilmService {
 
     static NotFoundException notFound() {
         return new NotFoundException(new LocalizedMessage("film.notFound"), "FILM_NOT_FOUND");
+    }
+
+    /**
+     * What a film's owner confirmed about pictures of real people, for administrators; also of a deleted film and
+     * while film studio is switched off.
+     *
+     * @throws NotFoundException when nothing was confirmed for {@code filmId}
+     */
+    public FilmStore.Confirmed confirmation(UUID filmId) {
+        return store.confirmation(filmId)
+                .orElseThrow(() -> new NotFoundException(new LocalizedMessage("film.notFound"), "FILM_NOT_FOUND"));
     }
 
     private static FilmStyle validate(FilmStart start, String given) {

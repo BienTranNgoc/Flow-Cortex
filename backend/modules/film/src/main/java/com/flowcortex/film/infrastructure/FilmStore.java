@@ -103,10 +103,11 @@ public class FilmStore {
 
     private static final RowMapper<Film.Cast> CHARACTERS = (rs, i) -> new Film.Cast(
             rs.getObject("id", UUID.class), rs.getInt("position"), rs.getString("script_key"), rs.getString("name"),
-            rs.getString("look"), rs.getString("voice"));
+            rs.getString("look"), rs.getString("voice"), rs.getObject("reference_id", UUID.class));
 
     private static final RowMapper<Film.Place> PLACES = (rs, i) -> new Film.Place(rs.getObject("id", UUID.class),
-            rs.getInt("position"), rs.getString("script_key"), rs.getString("name"), rs.getString("look"));
+            rs.getInt("position"), rs.getString("script_key"), rs.getString("name"), rs.getString("look"),
+            rs.getObject("reference_id", UUID.class));
 
     private static final RowMapper<Film.Scene> SCENES = (rs, i) -> new Film.Scene(rs.getObject("id", UUID.class),
             rs.getInt("position"), rs.getObject("place_id", UUID.class), rs.getInt("seconds"),
@@ -136,8 +137,52 @@ public class FilmStore {
         this.jdbc = jdbc;
     }
 
-    /** False when the owner's request key already made a film, also in a race. */
+    /**
+     * Stores the film with its pictures and its confirmation. False, with nothing stored, when the owner's request key
+     * already made a film, also in a race.
+     */
+    @Transactional
     public boolean insert(Film.New film) {
+        if (!insertFilm(film)) {
+            return false;
+        }
+        film.references().forEach(reference -> jdbc.update(
+                "INSERT INTO film_reference (id, film_id, number) VALUES (:id, :film, :number)",
+                params("film", film.id()).addValue("id", reference.id()).addValue("number", reference.number())));
+        Film.Confirmation confirmation = film.confirmation();
+        if (confirmation != null) {
+            jdbc.update("""
+                    INSERT INTO film_people_confirmation (film_id, owner_id, confirmed_at, language, text, picture_ids)
+                    VALUES (:film, :owner, :now, :language, :text, CAST(:pictures AS jsonb))""",
+                    params("film", film.id()).addValue("owner", film.ownerId())
+                            .addValue("now", Timestamp.from(film.createdAt()))
+                            .addValue("language", confirmation.language()).addValue("text", confirmation.text())
+                            .addValue("pictures", JSON.writeValueAsString(confirmation.pictureIds())));
+        }
+        return true;
+    }
+
+    /** The pictures the film is drawn from, by their numbers. */
+    public List<Film.Reference> references(UUID filmId) {
+        return jdbc.query("SELECT id, number FROM film_reference WHERE film_id = :film ORDER BY number",
+                params("film", filmId),
+                (rs, i) -> new Film.Reference(rs.getObject("id", UUID.class), rs.getInt("number")));
+    }
+
+    /** A stored confirmation for pictures of real people; it stays when its film is deleted for good. */
+    public record Confirmed(UUID filmId, UUID ownerId, Instant confirmedAt, Film.Confirmation confirmation) {
+    }
+
+    public Optional<Confirmed> confirmation(UUID filmId) {
+        return jdbc.query("SELECT * FROM film_people_confirmation WHERE film_id = :film", params("film", filmId),
+                (rs, i) -> new Confirmed(rs.getObject("film_id", UUID.class), rs.getObject("owner_id", UUID.class),
+                        instant(rs, "confirmed_at"), new Film.Confirmation(rs.getString("language"),
+                                rs.getString("text"),
+                                Arrays.asList(JSON.readValue(rs.getString("picture_ids"), UUID[].class)))))
+                .stream().findFirst();
+    }
+
+    private boolean insertFilm(Film.New film) {
         return jdbc.update("""
                 INSERT INTO film (id, owner_id, request_key, given_input, input, style, frame, models, recipe_version,
                                   ceiling_credits, script_state, created_at, updated_at)
@@ -383,17 +428,18 @@ public class FilmStore {
             return false;
         }
         layout.characters().forEach(character -> jdbc.update("""
-                INSERT INTO film_character (id, film_id, position, script_key, name, look, voice)
-                VALUES (:id, :film, :position, :key, :name, :look, :voice)""",
+                INSERT INTO film_character (id, film_id, position, script_key, name, look, voice, reference_id)
+                VALUES (:id, :film, :position, :key, :name, :look, :voice, :reference)""",
                 params("film", filmId).addValue("id", character.id()).addValue("position", character.position())
                         .addValue("key", character.key()).addValue("name", character.name())
-                        .addValue("look", character.look()).addValue("voice", character.voice())));
+                        .addValue("look", character.look()).addValue("voice", character.voice())
+                        .addValue("reference", character.referenceId())));
         layout.places().forEach(place -> jdbc.update("""
-                INSERT INTO film_place (id, film_id, position, script_key, name, look)
-                VALUES (:id, :film, :position, :key, :name, :look)""",
+                INSERT INTO film_place (id, film_id, position, script_key, name, look, reference_id)
+                VALUES (:id, :film, :position, :key, :name, :look, :reference)""",
                 params("film", filmId).addValue("id", place.id()).addValue("position", place.position())
                         .addValue("key", place.key()).addValue("name", place.name())
-                        .addValue("look", place.look())));
+                        .addValue("look", place.look()).addValue("reference", place.referenceId())));
         layout.scenes().forEach(scene -> jdbc.update("""
                 INSERT INTO film_scene (id, film_id, position, place_id, seconds, time_of_day, summary,
                                         picture_description, motion_description, character_ids)
@@ -661,6 +707,16 @@ public class FilmStore {
             return uncounted(ScriptStart.AT_ONCE);
         }
         return rewriteScript(filmId, now) ? ScriptStart.STARTED : uncounted(ScriptStart.SKIPPED);
+    }
+
+    /** What one more script of the owner would get now. Counts and locks nothing, so a start still has to be counted. */
+    public ScriptStart scriptRoom(UUID ownerId, LocalDate day, int atOnce, int perDay) {
+        int asked = jdbc.queryForList("SELECT count FROM film_script_usage WHERE owner_id = :owner AND day = :day",
+                params("owner", ownerId).addValue("day", day), Integer.class).stream().findFirst().orElse(0);
+        if (asked >= perDay) {
+            return ScriptStart.PER_DAY;
+        }
+        return beingWritten(ownerId, new UUID(0, 0)) >= atOnce ? ScriptStart.AT_ONCE : ScriptStart.STARTED;
     }
 
     private boolean countScript(UUID ownerId, LocalDate day, int perDay) {

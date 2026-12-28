@@ -56,9 +56,29 @@
     "tooLong": "Câu chuyện quá dài. Hãy bớt {{count, number}} ký tự.",
     "boardPrice": "Bảng phân cảnh khoảng {{price}} điểm.",
     "secondPrice": "Khi quay, mỗi giây phim khoảng {{price}} điểm.",
-    "provider": "Câu chuyện của bạn được gửi tới nhà cung cấp mô hình AI bên ngoài để viết kịch bản, vẽ hình và đọc lời thoại.",
+    "provider": "Câu chuyện và ảnh của bạn được gửi tới nhà cung cấp mô hình AI bên ngoài để viết kịch bản, vẽ hình và đọc lời thoại.",
     "lost": "Chưa chắc phim đã được tạo. Bạn cứ bấm lại: cùng một lần gửi không bao giờ tạo hai phim.",
     "examples": "Truyện gợi ý"
+  },
+  "references": {
+    "pictures": "Ảnh tham khảo",
+    "picture": "Ảnh {{number}}",
+    "sending": "{{name}}, đang tải lên",
+    "remove": "Bỏ {{name}}",
+    "question": "Có ảnh nào chụp người thật không?",
+    "no": "Không có",
+    "yes": "Có",
+    "which": "Ảnh có người thật",
+    "confirmation": "Tôi được phép dùng hình ảnh của người này, và người này đã đủ 18 tuổi.",
+    "type": "Chỉ nhận ảnh JPEG, PNG hoặc WebP.",
+    "tooMany": "Tối đa 6 ảnh tham khảo.",
+    "failed": "Chưa tải được ảnh «{{name}}» lên. Hãy thử lại hoặc chọn ảnh khác.",
+    "need": {
+      "upload": "Hãy đợi ảnh tải lên xong.",
+      "answer": "Hãy trả lời câu hỏi về người thật.",
+      "people": "Hãy chọn ảnh có người thật.",
+      "confirmation": "Hãy xác nhận bạn được phép dùng hình ảnh người thật."
+    }
   },
   "styles": {
     "3d": "Hoạt hình 3D",
@@ -328,6 +348,7 @@
     "story_refused": "Người viết kịch bản từ chối câu chuyện này.",
     "writer_busy": "Người viết kịch bản đang bận. Hãy thử lại sau.",
     "writer_unavailable": "Hiện chưa dùng được người viết kịch bản.",
+    "pictures_gone": "Ảnh tham khảo của phim này không còn. Hãy làm phim mới và chọn lại ảnh.",
     "insufficient_credits": "Không đủ điểm để làm tiếp.",
     "image_refused": "Dịch vụ AI từ chối nội dung này.",
     "picture_unfit": "Có hình cảnh không dùng để quay được. Làm tiếp để vẽ lại hình đó.",

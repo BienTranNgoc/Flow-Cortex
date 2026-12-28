@@ -7,6 +7,12 @@ public final class FilmPrompts {
 
     private static final String NO_TEXT = " No text, letters, numbers, signs or watermarks anywhere.";
 
+    private static final String SHOWS_CHARACTER = " The reference picture shows this character: keep the face, hair, "
+            + "build and clothes, drawn in the style named first. A change asked for goes before the picture.";
+    private static final String SHOWS_PLACE = " The reference picture shows this place: keep its buildings, furniture "
+            + "and colours, drawn in the style named first and without anybody who is in the picture. A change asked "
+            + "for goes before the picture.";
+
     private FilmPrompts() {
     }
 
@@ -14,11 +20,14 @@ public final class FilmPrompts {
     public static String characterSheet(FilmStyle style, Film.Cast character, String note) {
         return style.drawing() + ". Character reference sheet of one single character on a plain light background: on "
                 + "the left the whole figure from head to feet, standing and facing forward; on the right a large view "
-                + "of the face. " + character.look() + asked("Change asked for this picture", note) + NO_TEXT;
+                + "of the face. " + character.look()
+                + (character.referenceId() == null ? "" : SHOWS_CHARACTER)
+                + asked("Change asked for this picture", note) + NO_TEXT;
     }
 
     public static String place(FilmStyle style, Film.Place place, String note) {
         return style.drawing() + ". A wide view of an empty setting. No people and no animals. " + place.look()
+                + (place.referenceId() == null ? "" : SHOWS_PLACE)
                 + asked("Change asked for this picture", note) + NO_TEXT;
     }
 

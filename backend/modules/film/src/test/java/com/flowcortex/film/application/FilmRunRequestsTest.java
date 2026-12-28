@@ -27,6 +27,33 @@ class FilmRunRequestsTest {
     }
 
     @Test
+    void aSheetAndAPlaceAreDrawnFromTheirPictureAtEveryTryAndASceneNeverIs() {
+        String words = prompt(request(FilmTake.Kind.CHARACTER, film.girl.id()));
+        assertThat(request(FilmTake.Kind.CHARACTER, film.girl.id()).sources()).isEmpty();
+        assertThat(words).doesNotContain("reference picture");
+        film.girlFrom = UUID.randomUUID();
+        film.yardFrom = UUID.randomUUID();
+
+        assertThat(request(FilmTake.Kind.CHARACTER, film.girl.id()).sources())
+                .containsExactly(SystemRunRequest.Source.filmPicture("reference", film.girlFrom));
+        assertThat(prompt(request(FilmTake.Kind.CHARACTER, film.girl.id()))).contains("reference picture");
+        assertThat(request(FilmTake.Kind.PLACE, film.yard.id()).sources())
+                .containsExactly(SystemRunRequest.Source.filmPicture("reference", film.yardFrom));
+
+        film.storyboard();
+        FilmTake again = film.with(film.take(FilmTake.Kind.CHARACTER, film.girl.id(), 2, FilmTake.Status.STARTING,
+                null, null), new FilmTake.With(null, null, "a red dress"), false, null);
+        SystemRunRequest redrawn = FilmRunRequests.of(film.content(),
+                new Item(FilmTake.Kind.CHARACTER, film.girl.id()), again.id(), List.of(), null);
+        assertThat(redrawn.sources())
+                .containsExactly(SystemRunRequest.Source.filmPicture("reference", film.girlFrom));
+        assertThat(prompt(redrawn)).contains("<<<a red dress>>>");
+
+        assertThat(request(FilmTake.Kind.PICTURE, film.second.id()).sources())
+                .extracting(SystemRunRequest.Source::filmPictureId).containsOnlyNulls();
+    }
+
+    @Test
     void aLineCarriesTheVoiceAndItsGender() {
         JsonNode input = JSON.readTree(request(FilmTake.Kind.LINE, film.told.id()).input());
 

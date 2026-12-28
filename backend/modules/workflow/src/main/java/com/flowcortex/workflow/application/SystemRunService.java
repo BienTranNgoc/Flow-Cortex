@@ -223,10 +223,15 @@ class SystemRunService implements SystemRuns {
 
     /** The owner-verified asset behind a source, under the source's name. */
     private MediaAssetInput resolve(UUID ownerId, SystemRunRequest.Source source) {
-        MediaAssetInput asset = source.uploadId() != null
-                ? mediaJobs.resolveImageUploads(UploadPurpose.RUN_INPUT, ownerId, List.of(source.uploadId()))
-                        .getFirst()
-                : output(ownerId, source);
+        MediaAssetInput asset;
+        if (source.uploadId() != null) {
+            asset = mediaJobs.resolveImageUploads(UploadPurpose.RUN_INPUT, ownerId, List.of(source.uploadId()))
+                    .getFirst();
+        } else if (source.filmPictureId() != null) {
+            asset = mediaJobs.filmPicture(ownerId, source.filmPictureId()).orElseThrow(() -> notFound(source));
+        } else {
+            asset = output(ownerId, source);
+        }
         MediaJobInput stored = asset.input();
         return new MediaAssetInput(asset.assetId(),
                 new MediaJobInput(source.name(), stored.bucket(), stored.objectKey()));
@@ -240,9 +245,12 @@ class SystemRunService implements SystemRuns {
                 .filter(output -> output.name().equals(source.outputName()))
                 .findFirst()
                 .flatMap(output -> mediaJobs.outputAsset(ownerId, output.bucket(), output.objectKey()))
-                .orElseThrow(() -> new NotFoundException(
-                        new LocalizedMessage("workflow.systemRun.sourceNotFound", source.name()),
-                        "workflow.systemRun.sourceNotFound"));
+                .orElseThrow(() -> notFound(source));
+    }
+
+    private static NotFoundException notFound(SystemRunRequest.Source source) {
+        return new NotFoundException(new LocalizedMessage("workflow.systemRun.sourceNotFound", source.name()),
+                "workflow.systemRun.sourceNotFound");
     }
 
     /** The request's steps as run definitions; refuses a request the engine could not run. */

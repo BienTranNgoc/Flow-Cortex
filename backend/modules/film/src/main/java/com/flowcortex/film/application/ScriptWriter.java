@@ -62,10 +62,11 @@ class ScriptWriter {
         return worstCase;
     }
 
-    Outcome write(Film.Input input, FilmStyle style, List<Voice> voices) {
-        Answer draft = ask(WRITER_SLOT, ScriptInstructions.WRITER, input, style, voices, "", List.of());
+    /** The writer alone sees the member's pictures and says which character or place is drawn from which. */
+    Outcome write(Film.Input input, FilmStyle style, List<Voice> voices, FilmReferences.Given pictures) {
+        Answer draft = ask(WRITER_SLOT, ScriptInstructions.WRITER, input, style, voices, pictures, "", List.of());
         if (draft.broken()) {
-            draft = ask(WRITER_SLOT, ScriptInstructions.WRITER, input, style, voices, draft.json(),
+            draft = ask(WRITER_SLOT, ScriptInstructions.WRITER, input, style, voices, pictures, draft.json(),
                     draft.result().broken());
         }
         Outcome ended = ended(draft);
@@ -73,13 +74,16 @@ class ScriptWriter {
             return ended;
         }
         String script = draft.json();
-        Answer review = ask(REVIEWER_SLOT, ScriptInstructions.REVIEWER, input, style, voices, script, List.of());
+        FilmReferences.Given none = FilmReferences.Given.NOTHING;
+        Answer review = ask(REVIEWER_SLOT, ScriptInstructions.REVIEWER, input, style, voices, none, script,
+                List.of());
         if (review.broken()) {
-            review = ask(REVIEWER_SLOT, ScriptInstructions.REVIEWER, input, style, voices,
+            review = ask(REVIEWER_SLOT, ScriptInstructions.REVIEWER, input, style, voices, none,
                     review.json().isEmpty() ? script : review.json(), review.result().broken());
         }
         ended = ended(review);
-        return ended != null ? ended : new Outcome.Written(review.result().script());
+        return ended != null ? ended
+                : new Outcome.Written(review.result().script().withReferencesOf(draft.result().script()));
     }
 
     /** The outcome of an answer that gave no accepted script, or {@code null} when it did. */
@@ -91,12 +95,14 @@ class ScriptWriter {
     }
 
     private Answer ask(String slot, String instruction, Film.Input input, FilmStyle style, List<Voice> voices,
-            String script, List<String> broken) {
+            FilmReferences.Given pictures, String script, List<String> broken) {
+        int given = pictures.references().size();
         LlmJsonResult result = llm.generateJson(new LlmSlotRequest(slot, instruction,
-                ScriptInstructions.material(input, style, voices, script, broken), ScriptSchema.SCHEMA, null));
+                ScriptInstructions.material(input, style, voices, pictures.references(), script, broken),
+                given == 0 ? ScriptSchema.SCHEMA : ScriptSchema.WITH_PICTURES, null, null, null, pictures.images()));
         return switch (result) {
             case LlmJsonResult.Answered answered ->
-                    new Answer(answered.json(), ScriptCheck.check(answered.json()), null);
+                    new Answer(answered.json(), ScriptCheck.check(answered.json(), given), null);
             case LlmJsonResult.Blocked blocked -> none(FilmFailure.STORY_REFUSED);
             case LlmJsonResult.Failed failed -> switch (failed.kind()) {
                 case UNUSABLE -> new Answer("", ScriptCheck.check(""), null);

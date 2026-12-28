@@ -14,6 +14,7 @@ import com.flowcortex.workflow.api.SystemRuns;
 import com.flowcortex.workflow.api.WorkflowEstimateView;
 import java.time.Clock;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -69,6 +70,17 @@ class FilmPricesTest {
         assertThat(asked("live", "9:16")).isNotEmpty();
         assertThat(asked("live", "9:16").stream().map(steps -> steps.replace("16:9", "frame")).toList())
                 .isEqualTo(asked("3d", "16:9"));
+    }
+
+    @Test
+    void theMembersPicturesChangeNoQuote() {
+        film.recipeVersion = 2;
+        List<String> words = asked("3d", "16:9");
+
+        film.girlFrom = UUID.randomUUID();
+        film.yardFrom = UUID.randomUUID();
+
+        assertThat(asked("3d", "16:9")).isNotEmpty().isEqualTo(words);
     }
 
     @Test

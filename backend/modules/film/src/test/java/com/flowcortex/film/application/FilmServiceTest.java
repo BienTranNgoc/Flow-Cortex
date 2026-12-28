@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -14,15 +15,21 @@ import static org.mockito.Mockito.when;
 import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.credit.api.InsufficientCreditsException;
 import com.flowcortex.film.domain.Film;
+import com.flowcortex.film.domain.PeopleConsent;
 import com.flowcortex.film.infrastructure.FilmStore;
+import com.flowcortex.media.api.CheckedUploadImage;
+import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.UnprocessableEntityException;
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -36,12 +43,101 @@ class FilmServiceTest {
     private final FilmPrices prices = mock(FilmPrices.class);
     private final CreditAccounts credits = mock(CreditAccounts.class);
     private final FilmRunner runner = mock(FilmRunner.class);
+    private final MediaJobs media = mock(MediaJobs.class);
 
     private FilmService service(boolean enabled) {
         FilmProperties properties = new FilmProperties(enabled, "nano-banana-2-lite", "clip", "720p", "voice",
                 List.of(), 3, 4, 2, 2, 20);
         return new FilmService(store, writer, properties, prices, credits, runner,
-                new FilmScripts(store, Limits.of(2, 20), Clock.systemUTC()), Clock.systemUTC());
+                new FilmScripts(store, Limits.of(2, 20), Clock.systemUTC()),
+                new FilmReferences(store, media, mock(ApplicationEventPublisher.class)),
+                Clock.systemUTC());
+    }
+
+    private static final UUID PICTURE = UUID.randomUUID();
+
+    private static FilmStart drawnFrom(List<UUID> pictures, FilmStart.RealPeople answer) {
+        return new FilmStart("key-1", "Story", null, null, null, null, null, 120L, pictures, answer);
+    }
+
+    private static FilmStart.RealPeople yes(List<UUID> pictures, String text) {
+        return new FilmStart.RealPeople(true, pictures, text, "vi");
+    }
+
+    @Test
+    void picturesWithoutAnAnswerOrAConfirmationMakeNoCopyAndNoFilm() {
+        when(writer.available()).thenReturn(true);
+        List<UUID> one = List.of(PICTURE);
+        Map<String, List<FilmStart>> refused = Map.of(
+                "FILM_PEOPLE_ANSWER", List.of(drawnFrom(one, null),
+                        drawnFrom(one, new FilmStart.RealPeople(null, null, null, null)),
+                        drawnFrom(one, new FilmStart.RealPeople(false, one, null, null))),
+                "FILM_PEOPLE_PICTURES", List.of(drawnFrom(one, yes(List.of(), PeopleConsent.VI.text())),
+                        drawnFrom(one, yes(List.of(UUID.randomUUID()), PeopleConsent.VI.text()))),
+                "FILM_PEOPLE_CONFIRMATION", List.of(drawnFrom(one, yes(one, null)),
+                        drawnFrom(one, yes(one, "Tôi đồng ý.")), drawnFrom(one, yes(one, PeopleConsent.EN.text()))),
+                "FILM_REFERENCE_COUNT", List.of(drawnFrom(List.of(PICTURE, PICTURE), null),
+                        drawnFrom(Stream.generate(UUID::randomUUID).limit(7).toList(), null)));
+
+        refused.forEach((code, starts) -> starts.forEach(start ->
+                assertThatThrownBy(() -> service(true).start(OWNER, start)).as(code)
+                        .isInstanceOfSatisfying(UnprocessableEntityException.class,
+                                e -> assertThat(e.getCode()).isEqualTo(code))));
+
+        verifyNoInteractions(media, runner);
+        verify(store, never()).insertCounted(any(), any(), anyInt(), anyInt());
+    }
+
+    @Test
+    void aMemberWhoCannotPayGetsNoCopyOfAPicture() {
+        when(writer.available()).thenReturn(true);
+        when(credits.enabled()).thenReturn(true);
+        when(prices.estimate(any(), any())).thenReturn(new FilmPrices.Estimate(100L, 300L, 30L));
+
+        assertThatThrownBy(() -> service(true).start(OWNER,
+                drawnFrom(List.of(PICTURE), new FilmStart.RealPeople(false, null, null, null))))
+                .isInstanceOf(InsufficientCreditsException.class);
+
+        verifyNoInteractions(media);
+    }
+
+    @Test
+    void aStartKeepsThePicturesAndTheConfirmationApartFromTheInputAndASecondPressCopiesNothing() {
+        when(writer.available()).thenReturn(true);
+        when(store.scriptRoom(eq(OWNER), any(), eq(2), eq(20))).thenReturn(FilmStore.ScriptStart.STARTED);
+        when(store.insertCounted(any(), any(), anyInt(), anyInt())).thenReturn(FilmStore.ScriptStart.STARTED);
+        when(media.inspectRunImage(OWNER, PICTURE)).thenReturn(
+                new CheckedUploadImage("image/jpeg", new byte[] {1}, "f"));
+        FilmStart start = drawnFrom(List.of(PICTURE), yes(List.of(PICTURE), PeopleConsent.VI.text()));
+
+        service(true).start(OWNER, start);
+
+        ArgumentCaptor<Film.New> film = ArgumentCaptor.forClass(Film.New.class);
+        verify(store).insertCounted(film.capture(), any(), eq(2), eq(20));
+        UUID copy = film.getValue().references().getFirst().id();
+        assertThat(copy).isNotEqualTo(PICTURE);
+        assertThat(film.getValue().confirmation())
+                .isEqualTo(new Film.Confirmation("vi", PeopleConsent.VI.text(), List.of(copy)));
+        assertThat(film.getValue().givenInput()).doesNotContain("pictures", "realPeople", PICTURE.toString());
+
+        when(store.findIdByRequestKey(OWNER, "key-1")).thenReturn(Optional.of(film.getValue().id()));
+        assertThat(service(true).start(OWNER, start).created()).isFalse();
+        // The page asks like this for the film of a press whose pictures the member took back.
+        assertThat(service(true).start(OWNER, start("")).filmId()).isEqualTo(film.getValue().id());
+        verify(media, times(1)).putFilmPicture(any(), any());
+    }
+
+    @Test
+    void aStartWithPicturesAboveALimitCopiesNone() {
+        when(writer.available()).thenReturn(true);
+        when(store.scriptRoom(eq(OWNER), any(), eq(2), eq(20))).thenReturn(FilmStore.ScriptStart.PER_DAY);
+
+        assertThatThrownBy(() -> service(true).start(OWNER,
+                drawnFrom(List.of(PICTURE), new FilmStart.RealPeople(false, null, null, null))))
+                .isInstanceOf(FilmScriptLimitException.class);
+
+        verifyNoInteractions(media);
+        verify(store, never()).insertCounted(any(), any(), anyInt(), anyInt());
     }
 
     @Test

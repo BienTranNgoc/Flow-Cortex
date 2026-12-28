@@ -83,6 +83,76 @@
   gap: var(--sp-2);
 }
 
+.film-refs {
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-top: 1px solid var(--card-edge);
+}
+
+.film-refs p {
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+.film-refs__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.film-refs__list li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  max-width: 100%;
+  padding-left: 0.4rem;
+  border: 1px solid var(--card-edge);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-sm);
+}
+
+.film-refs__list span {
+  min-width: 0;
+}
+
+.film-refs__list img {
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+
+.film-refs fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sp-4);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.film-refs legend {
+  padding: 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.film-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  min-height: var(--hit-min);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
 /* The list of tiles hangs from the whole edge of the box, so it has its full width on a phone. */
 .film-tiles {
   position: absolute;

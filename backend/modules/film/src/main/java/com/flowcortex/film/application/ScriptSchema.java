@@ -11,12 +11,14 @@ final class ScriptSchema {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
-    static final String SCHEMA = build();
+    static final String SCHEMA = build(false);
+    /** For a writer that is given pictures: each character and place may name the one it is drawn from. */
+    static final String WITH_PICTURES = build(true);
 
     private ScriptSchema() {
     }
 
-    private static String build() {
+    private static String build(boolean pictures) {
         ObjectNode character = object("id", "name", "look");
         put(character, "id", string());
         put(character, "name", string());
@@ -26,6 +28,10 @@ final class ScriptSchema {
         put(place, "id", string());
         put(place, "name", string());
         put(place, "look", string());
+        if (pictures) {
+            put(character, "reference", JSON.createObjectNode().put("type", "INTEGER"));
+            put(place, "reference", JSON.createObjectNode().put("type", "INTEGER"));
+        }
 
         ObjectNode line = object("speaker", "text");
         put(line, "speaker", string());

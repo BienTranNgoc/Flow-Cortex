@@ -44,12 +44,19 @@ public final class ScriptCheck {
     }
 
     private final List<String> broken = new ArrayList<>();
+    private final int pictures;
 
-    private ScriptCheck() {
+    private ScriptCheck(int pictures) {
+        this.pictures = pictures;
     }
 
     public static Result check(String answer) {
-        ScriptCheck check = new ScriptCheck();
+        return check(answer, 0);
+    }
+
+    /** {@code pictures} is how many the member gave: a role that names another number is drawn from words. */
+    public static Result check(String answer, int pictures) {
+        ScriptCheck check = new ScriptCheck(pictures);
         Script script = check.read(answer);
         return new Result(check.broken.isEmpty() ? script : null, List.copyOf(check.broken));
     }
@@ -105,7 +112,12 @@ public final class ScriptCheck {
             require(!name.isEmpty() && !look.isEmpty(), "The " + label + " needs a name and a look.");
             require(!NARRATOR.equalsIgnoreCase(key) && !NARRATOR.equalsIgnoreCase(name),
                     "The narrator is never a " + what + ".");
-            roles.add(new Script.Role(key, name, look, blankToNull(text(entry, "voice"))));
+            // Never a broken rule: a good script is not thrown away for a picture nobody gave.
+            JsonNode reference = entry.path("reference");
+            boolean given = reference.isIntegralNumber() && reference.canConvertToInt()
+                    && reference.intValue() >= 1 && reference.intValue() <= pictures;
+            roles.add(new Script.Role(key, name, look, blankToNull(text(entry, "voice")),
+                    given ? reference.intValue() : null));
         }
         require(!roles.isEmpty() && roles.size() <= most,
                 "A script has 1 to " + most + " " + what + "s, not " + roles.size() + ".");

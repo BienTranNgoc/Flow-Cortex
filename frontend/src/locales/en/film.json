@@ -56,9 +56,29 @@
     "tooLong": "The story is too long. Cut {{count, number}} characters.",
     "boardPrice": "The storyboard costs about {{price}} credits.",
     "secondPrice": "Shooting costs about {{price}} credits for each second of film.",
-    "provider": "Your story is sent to a hosted model provider that writes the script, draws the pictures and reads the lines.",
+    "provider": "Your story and your pictures are sent to a hosted model provider that writes the script, draws the pictures and reads the lines.",
     "lost": "We could not confirm that the film was made. Press again: the same press never makes two films.",
     "examples": "Story ideas"
+  },
+  "references": {
+    "pictures": "Reference pictures",
+    "picture": "Picture {{number}}",
+    "sending": "{{name}}, uploading",
+    "remove": "Remove {{name}}",
+    "question": "Does any picture show a real person?",
+    "no": "No",
+    "yes": "Yes",
+    "which": "Pictures of a real person",
+    "confirmation": "I have permission to use this person's likeness, and this person is at least 18 years old.",
+    "type": "Only JPEG, PNG or WebP pictures can be used.",
+    "tooMany": "At most 6 reference pictures.",
+    "failed": "The picture “{{name}}” could not be uploaded. Try again or pick another one.",
+    "need": {
+      "upload": "Wait until the pictures are uploaded.",
+      "answer": "Answer the question about real people.",
+      "people": "Choose the pictures that show a real person.",
+      "confirmation": "Confirm that you may use the likeness of the real person."
+    }
   },
   "styles": {
     "3d": "3D animation",
@@ -328,6 +348,7 @@
     "story_refused": "The script writer refused this story.",
     "writer_busy": "The script writer is busy. Try again later.",
     "writer_unavailable": "The script writer cannot be used right now.",
+    "pictures_gone": "The reference pictures of this film are gone. Make a new film and pick them again.",
     "insufficient_credits": "There are not enough credits to go on.",
     "image_refused": "The AI service refused this content.",
     "picture_unfit": "A scene picture cannot be used for the shoot. Continue to draw it again.",

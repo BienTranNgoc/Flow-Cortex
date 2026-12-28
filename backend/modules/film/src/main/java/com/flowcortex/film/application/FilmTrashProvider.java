@@ -28,10 +28,12 @@ class FilmTrashProvider implements TrashProvider {
     private static final int PURGE_RANK = 40;
 
     private final FilmStore store;
+    private final FilmReferences references;
     private final Clock clock;
 
-    FilmTrashProvider(FilmStore store, Clock clock) {
+    FilmTrashProvider(FilmStore store, FilmReferences references, Clock clock) {
         this.store = store;
+        this.references = references;
         this.clock = clock;
     }
 
@@ -68,6 +70,8 @@ class FilmTrashProvider implements TrashProvider {
         if (id == null) {
             return new PurgeOutcome.Gone();
         }
+        // Before the rows go; files of a film that stays after all are not given up.
+        references.releaseOncePurged(id);
         FilmStore.Purge outcome = store.purge(item.ownerId(), id);
         LOG.info("film.trash outcome=purge filmId={} result={}", id, outcome);
         return switch (outcome) {

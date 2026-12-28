@@ -128,8 +128,11 @@ class FilmStoreIT extends AbstractPostgresBootTest {
         UUID owner = UUID.randomUUID();
         LocalDate day = LocalDate.of(2026, 12, 25);
         Film.New first = film(owner, "a");
+        assertThat(store.scriptRoom(owner, day, 1, 2)).isEqualTo(FilmStore.ScriptStart.STARTED);
         assertThat(store.insertCounted(first, day, 5, 2)).isEqualTo(FilmStore.ScriptStart.STARTED);
+        assertThat(store.scriptRoom(owner, day, 1, 2)).isEqualTo(FilmStore.ScriptStart.AT_ONCE);
         failed(first);
+        assertThat(store.scriptRoom(owner, day, 1, 1)).isEqualTo(FilmStore.ScriptStart.PER_DAY);
 
         assertThat(store.rewriteCounted(owner, first.id(), day, 5, 2, NOW)).isEqualTo(FilmStore.ScriptStart.STARTED);
         assertThat(store.rewriteCounted(owner, first.id(), day, 5, 3, NOW)).isEqualTo(FilmStore.ScriptStart.SKIPPED);

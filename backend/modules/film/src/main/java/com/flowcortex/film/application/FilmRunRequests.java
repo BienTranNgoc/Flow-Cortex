@@ -54,12 +54,12 @@ final class FilmRunRequests {
             case CHARACTER -> {
                 Film.Cast character = find(content.characters(), Film.Cast::id, item.id());
                 yield picture(film, "sheet", SHEET_ASPECT, FilmPrompts.characterSheet(style(film), character,
-                        madeWith(content, item, takeId).note()), List.of());
+                        madeWith(content, item, takeId).note()), reference(character.referenceId()));
             }
             case PLACE -> {
                 Film.Place place = find(content.places(), Film.Place::id, item.id());
                 yield picture(film, "place", film.frame(), FilmPrompts.place(style(film), place,
-                        madeWith(content, item, takeId).note()), List.of());
+                        madeWith(content, item, takeId).note()), reference(place.referenceId()));
             }
             case PICTURE -> {
                 Film.Scene scene = find(content.scenes(), Film.Scene::id, item.id());
@@ -104,6 +104,11 @@ final class FilmRunRequests {
             case MIX -> mix(content, madeWith(content, item, takeId), music);
             case CUT -> content.film().captioned() ? captions(content) : join(content);
         };
+    }
+
+    /** The member's picture a sheet or a place is drawn from, the same one at every try. */
+    private static List<Source> reference(UUID pictureId) {
+        return pictureId == null ? List.of() : List.of(Source.filmPicture("reference", pictureId));
     }
 
     /** What the try was taken to be made with. */

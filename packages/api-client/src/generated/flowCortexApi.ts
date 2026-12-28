@@ -1055,6 +1055,7 @@ export const MeResponsePermissionsItem = {
   useraccountadjust_credit: 'user.account.adjust_credit',
   paymentreviewview: 'payment.review.view',
   contentfilm_samplemanage: 'content.film_sample.manage',
+  contentfilm_confirmationview: 'content.film_confirmation.view',
 } as const;
 
 export interface TotpState {
@@ -1466,6 +1467,7 @@ export const RoleResponsePermissionsItem = {
   useraccountadjust_credit: 'user.account.adjust_credit',
   paymentreviewview: 'payment.review.view',
   contentfilm_samplemanage: 'content.film_sample.manage',
+  contentfilm_confirmationview: 'content.film_confirmation.view',
 } as const;
 
 export interface RoleResponse {
@@ -3325,6 +3327,13 @@ export interface AccountDeletionCancelled {
   cancelledAt: string;
 }
 
+export interface FilmRealPeople {
+  shown?: boolean;
+  pictures?: string[];
+  confirmation?: string;
+  language?: string;
+}
+
 export interface FilmStart {
   requestKey?: string;
   story?: string;
@@ -3334,6 +3343,8 @@ export interface FilmStart {
   wishedSecondsMin?: number;
   wishedSecondsMax?: number;
   ceilingCredits?: number;
+  pictures?: string[];
+  realPeople?: FilmRealPeople;
 }
 
 export interface FilmCreated {
@@ -8446,6 +8457,7 @@ export const PermissionCatalogEntryKey = {
   useraccountadjust_credit: 'user.account.adjust_credit',
   paymentreviewview: 'payment.review.view',
   contentfilm_samplemanage: 'content.film_sample.manage',
+  contentfilm_confirmationview: 'content.film_confirmation.view',
 } as const;
 
 export interface PermissionCatalogEntry {
@@ -8552,6 +8564,15 @@ export interface PageViewMediaJobResponse {
   page: number;
   size: number;
   total: number;
+}
+
+export interface FilmPeopleConfirmation {
+  filmId: string;
+  ownerId: string;
+  confirmedAt: string;
+  language: string;
+  text: string;
+  pictureIds: string[];
 }
 
 export interface AdminFeature {
@@ -36719,6 +36740,30 @@ export const listAdminMediaJobs = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<listAdminMediaJobsResponse> => {
   return customFetch<listAdminMediaJobsResponse>(getListAdminMediaJobsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getFilmPeopleConfirmationResponse200 = {
+  data: FilmPeopleConfirmation;
+  status: 200;
+};
+
+export type getFilmPeopleConfirmationResponseSuccess = getFilmPeopleConfirmationResponse200 & {
+  headers: Headers;
+};
+export type getFilmPeopleConfirmationResponse = getFilmPeopleConfirmationResponseSuccess;
+
+export const getGetFilmPeopleConfirmationUrl = (id: string) => {
+  return `/api/v1/admin/films/${id}/people-confirmation`;
+};
+
+export const getFilmPeopleConfirmation = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getFilmPeopleConfirmationResponse> => {
+  return customFetch<getFilmPeopleConfirmationResponse>(getGetFilmPeopleConfirmationUrl(id), {
     ...options,
     method: 'GET',
   });
