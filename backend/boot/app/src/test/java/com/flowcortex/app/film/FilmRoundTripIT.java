@@ -1695,11 +1695,15 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         assertThat(ledger(owner)).isEqualTo(rebuilt.path("spentCredits").asLong());
     }
 
-    /** Waits for the run of a voice track, which stays under way: no worker answers outside {@code work}. */
+    /**
+     * Waits for the run of a voice track and for its charge, which comes a moment later. The track stays under way: no
+     * worker answers outside {@code work}.
+     */
     private void voiceTrackUnderWay(UserView owner) throws InterruptedException {
         Instant deadline = Instant.now().plus(WAIT);
         while (count("SELECT count(*) FROM film_take t JOIN film f ON f.id = t.film_id WHERE f.owner_id = ? "
-                + "AND t.item_kind = 'track' AND t.status = 'running'", owner.id()) != 1) {
+                + "AND t.item_kind = 'track' AND t.status = 'running' "
+                + "AND EXISTS (SELECT 1 FROM credit_ledger l WHERE l.run_id = t.run_id)", owner.id()) != 1) {
             assertThat(Instant.now()).isBefore(deadline);
             Thread.sleep(50);
         }
