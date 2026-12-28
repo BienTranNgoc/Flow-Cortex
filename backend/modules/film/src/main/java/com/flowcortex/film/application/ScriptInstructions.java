@@ -20,6 +20,8 @@ import static com.flowcortex.film.domain.ScriptRules.USUAL_MAX_FILM_SECONDS;
 import static com.flowcortex.film.domain.ScriptRules.USUAL_MIN_FILM_SECONDS;
 
 import com.flowcortex.film.domain.Film;
+import com.flowcortex.film.domain.FilmPrompts;
+import com.flowcortex.film.domain.FilmStyle;
 import com.flowcortex.film.domain.Voice;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,9 +33,9 @@ final class ScriptInstructions {
     private static final String RULES = rules();
 
     static final String WRITER = "You turn a story that a person gives you into the shooting script of a short "
-            + "animated film. Answer with one JSON object in the requested shape and nothing else.\n\n" + RULES;
+            + "film. Answer with one JSON object in the requested shape and nothing else.\n\n" + RULES;
 
-    static final String REVIEWER = "You check the shooting script of a short animated film against the story it was "
+    static final String REVIEWER = "You check the shooting script of a short film against the story it was "
             + "made from and against the rules below. Return the whole script in the same JSON shape, corrected. "
             + "Change only what breaks a rule, loses part of the story or does not fit its scene; keep everything "
             + "else word for word. Remove every stage direction from the spoken lines. Answer with the JSON object "
@@ -97,8 +99,10 @@ final class ScriptInstructions {
     }
 
     /** The material of one call; {@code script} and {@code broken} are left out when empty. */
-    static String material(Film.Input input, List<Voice> voices, String script, List<String> broken) {
-        StringBuilder text = new StringBuilder(length(input));
+    static String material(Film.Input input, FilmStyle style, List<Voice> voices, String script,
+            List<String> broken) {
+        StringBuilder text = new StringBuilder(length(input))
+                .append("\nThe style of the film is ").append(style.label()).append('.');
         section(text, "STORY", input.story());
         section(text, "NOTE", input.note());
         section(text, "VOICES", voices.stream().map(voice -> voice.id() + ": " + voice.description())
@@ -110,7 +114,8 @@ final class ScriptInstructions {
 
     private static void section(StringBuilder text, String name, String value) {
         if (value != null && !value.isBlank()) {
-            text.append("\n\n<<<").append(name).append(">>>\n").append(value).append("\n<<<END ").append(name)
+            text.append("\n\n<<<").append(name).append(">>>\n").append(FilmPrompts.unmarked(value)).append("\n<<<END ")
+                    .append(name)
                     .append(">>>");
         }
     }

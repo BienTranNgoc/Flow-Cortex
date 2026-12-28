@@ -25,8 +25,14 @@ describe('film pages at 375 px', () => {
     expect(css.match(/overflow-x:/g)).toHaveLength(1);
   });
 
+  it('keeps an upright player inside the screen', () => {
+    expect(ruleOf(css, '.film-page--upright .film-screen')).toContain(
+      'width: min(100%, 70dvh * 9 / 16);',
+    );
+  });
+
   it('keeps touch targets at 44 px', () => {
-    for (const selector of ['.film-btn', '.film-tabs button']) {
+    for (const selector of ['.film-btn', '.film-tabs button', '.film-tile']) {
       expect(ruleOf(css, selector), selector).toContain('min-height: var(--hit-min);');
     }
     expect(ruleOf(css, '.film-icon-btn')).toContain('width: var(--hit-min);');

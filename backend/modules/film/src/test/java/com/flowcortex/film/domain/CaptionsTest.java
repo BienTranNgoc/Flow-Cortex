@@ -15,7 +15,16 @@ class CaptionsTest {
 
     private List<Captions.Word> one(String words, int soundMs, double speedUp) {
         return Captions.of(List.of(new LineTrack.Placed(first, 1, speedUp)), Map.of(first, words),
-                Map.of(first, soundMs), 60);
+                Map.of(first, soundMs), 60, FilmFrame.LANDSCAPE.captionWords());
+    }
+
+    @Test
+    void anUprightFilmHoldsFiveWordsACaption() {
+        List<Captions.Word> words = Captions.of(List.of(new LineTrack.Placed(first, 1, 1)),
+                Map.of(first, "một hai ba bốn năm sáu"), Map.of(first, 3000), 60,
+                FilmFrame.PORTRAIT.captionWords());
+
+        assertThat(shown(words)).containsExactly("một hai ba", "bốn năm sáu");
     }
 
     /** The captions as shown, one string each. */
@@ -66,7 +75,7 @@ class CaptionsTest {
     void twoLinesNeverShareACaptionNorRunIntoEachOther() {
         List<Captions.Word> words = Captions.of(
                 List.of(new LineTrack.Placed(first, 0.25, 1), new LineTrack.Placed(second, 1.25, 1)),
-                Map.of(first, "Dạ vâng", second, "Trời tối"), Map.of(first, 2000, second, 1000), 60);
+                Map.of(first, "Dạ vâng", second, "Trời tối"), Map.of(first, 2000, second, 1000), 60, 7);
 
         assertThat(shown(words)).containsExactly("Dạ vâng", "Trời tối");
         assertThat(words.get(1).end()).isEqualTo(1.25);
@@ -77,7 +86,7 @@ class CaptionsTest {
     void nothingPassesTheEndOfTheFilm() {
         List<Captions.Word> words = Captions.of(
                 List.of(new LineTrack.Placed(first, 3, 1), new LineTrack.Placed(second, 5.2, 1)),
-                Map.of(first, "Dạ vâng", second, "Trời tối"), Map.of(first, 4000, second, 1000), 5);
+                Map.of(first, "Dạ vâng", second, "Trời tối"), Map.of(first, 4000, second, 1000), 5, 7);
 
         assertThat(words).extracting(Captions.Word::word).containsExactly("Dạ", "vâng");
         assertThat(words.getLast().end()).isEqualTo(5);

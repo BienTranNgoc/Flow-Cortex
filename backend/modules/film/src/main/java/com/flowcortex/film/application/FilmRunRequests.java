@@ -2,6 +2,7 @@ package com.flowcortex.film.application;
 
 import com.flowcortex.film.domain.Captions;
 import com.flowcortex.film.domain.Film;
+import com.flowcortex.film.domain.FilmFrame;
 import com.flowcortex.film.domain.FilmPrompts;
 import com.flowcortex.film.domain.FilmSituation;
 import com.flowcortex.film.domain.FilmSituation.Item;
@@ -26,8 +27,10 @@ import tools.jackson.databind.json.JsonMapper;
 final class FilmRunRequests {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    /** Pictures, and the finished film, are 16:9 in this recipe. */
-    private static final String ASPECT = "16:9";
+    /** A sheet shows the whole figure beside a large face, so it is wide in a film of either frame. */
+    private static final String SHEET_ASPECT = "16:9";
+    /** Of the height, which is the longer side of an upright film. */
+    private static final double PORTRAIT_FONT_PCT = 3.1;
     private static final String PICTURE_SOURCE = "picture";
     private static final String PLACE_SOURCE = "place";
     private static final String NARRATION = "narration";
@@ -50,12 +53,12 @@ final class FilmRunRequests {
         return switch (item.kind()) {
             case CHARACTER -> {
                 Film.Cast character = find(content.characters(), Film.Cast::id, item.id());
-                yield picture(film, "sheet", FilmPrompts.characterSheet(style(film), character,
+                yield picture(film, "sheet", SHEET_ASPECT, FilmPrompts.characterSheet(style(film), character,
                         madeWith(content, item, takeId).note()), List.of());
             }
             case PLACE -> {
                 Film.Place place = find(content.places(), Film.Place::id, item.id());
-                yield picture(film, "place", FilmPrompts.place(style(film), place,
+                yield picture(film, "place", film.frame(), FilmPrompts.place(style(film), place,
                         madeWith(content, item, takeId).note()), List.of());
             }
             case PICTURE -> {
@@ -75,7 +78,7 @@ final class FilmRunRequests {
                                 : find(content.characters(), Film.Cast::id, source.id()).name(), note));
                     }
                 }
-                yield picture(film, "picture", FilmPrompts.scene(style(film), scene, content.characters(),
+                yield picture(film, "picture", film.frame(), FilmPrompts.scene(style(film), scene, content.characters(),
                         with.note(), with.all(), looks), sources);
             }
             case LINE -> {
@@ -128,8 +131,9 @@ final class FilmRunRequests {
     /** A request that prices like the run of {@code kind}: its sources are only names, a quote reads none. */
     static SystemRunRequest forPrice(Film film, FilmTake.Kind kind, int references) {
         return switch (kind) {
-            case CHARACTER, PLACE -> picture(film, "picture", "price", List.of());
-            case PICTURE -> picture(film, "picture", "price", IntStream.range(0, references)
+            // A picture has one price for every shape, so a sheet and a place are asked as one.
+            case CHARACTER, PLACE -> picture(film, "picture", SHEET_ASPECT, "price", List.of());
+            case PICTURE -> picture(film, "picture", film.frame(), "price", IntStream.range(0, references)
                     .mapToObj(i -> standIn("sheet_" + i))
                     .toList());
             case LINE -> speech(film, "{}");
@@ -149,11 +153,12 @@ final class FilmRunRequests {
         return Source.upload(name, new UUID(0, 0));
     }
 
-    private static SystemRunRequest picture(Film film, String name, String prompt, List<Source> sources) {
+    private static SystemRunRequest picture(Film film, String name, String aspect, String prompt,
+            List<Source> sources) {
         Map<String, Object> config = new LinkedHashMap<>();
         config.put("model", film.models().imageModel());
         config.put("prompt", prompt);
-        config.put("aspectRatio", ASPECT);
+        config.put("aspectRatio", aspect);
         if (!sources.isEmpty()) {
             config.put("runInput", sources.stream().map(Source::name).toList());
         }
@@ -268,12 +273,24 @@ final class FilmRunRequests {
         sounds.forEach((line, take) -> words.put(line, take.madeWith() != null ? take.madeWith().words()
                 : FilmSituation.row(content, new Item(FilmTake.Kind.LINE, line)).words()));
         Map<UUID, Integer> lengths = lengths(sounds);
+        FilmFrame frame = FilmFrame.of(film.frame()).orElseThrow();
         String config = json("runInput", List.of(Map.of("source", "mix", "as", "video")),
                 "words", Captions.of(LineTrack.place(content.scenes(), content.lines(), lengths), words, lengths,
-                        seconds(content)),
-                "style", CAPTION_STYLE, "preview", false);
+                        seconds(content), frame.captionWords()),
+                "style", captionStyle(frame), "preview", false);
         return new SystemRunRequest(film.title(), List.of(new Step("film", "caption_burn", config)), film.title(),
                 List.of(output("mix", mix)), true);
+    }
+
+    /** A wide film keeps the style it always had; an upright one has fewer words a line and smaller letters. */
+    private static Map<String, Object> captionStyle(FilmFrame frame) {
+        if (frame == FilmFrame.LANDSCAPE) {
+            return CAPTION_STYLE;
+        }
+        Map<String, Object> style = new LinkedHashMap<>(CAPTION_STYLE);
+        style.put("maxSyllablesPerLine", frame.captionWords());
+        style.put("fontSizePct", PORTRAIT_FONT_PCT);
+        return style;
     }
 
     /**

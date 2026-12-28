@@ -15,12 +15,22 @@ import { formatCredits } from '../credits/formatCredits';
 import { invalidateBalance } from '../credits/useBalance';
 import { newUuidV4 } from '../support/uuid';
 import { startProblem } from '../workflow/startProblem';
+import { FilmChoice } from './FilmChoice';
+import { FRAME_ART, STYLE_ART } from './filmChoiceArt';
 import type { PressProblem } from './useFilm';
 import './film.css';
 
 const MAX_INPUT = 50_000;
 const MAX_ADDRESS_STORY = 4000;
 const IDEAS = ['lamp', 'kite', 'bakery', 'robot'] as const;
+const STYLES = ['3d', '2d', 'folk', 'live'] as const;
+/** Styles whose look nobody has judged enough yet. */
+const BETA_STYLES: ReadonlySet<string> = new Set(['folk', 'live']);
+/** The frames, each with the name of its text: a colon cannot be part of a text key. */
+const FRAMES = [
+  ['16:9', 'wide'],
+  ['9:16', 'tall'],
+] as const;
 
 interface Press {
   body: {
@@ -33,6 +43,7 @@ interface Press {
     wishedSecondsMax: null;
     ceilingCredits: number | null;
   };
+  /** Nobody knows whether it made a film. */
   lost: boolean;
 }
 
@@ -41,17 +52,34 @@ function isLost(error: unknown): boolean {
   return !(error instanceof ApiError) || (error.status >= 500 && error.status !== 503);
 }
 
+/** Answers given before the server looks the key up, so they tell nothing of an earlier send. */
+const BEFORE_THE_KEY: readonly number[] = [401, 403, 408, 429];
+
+/** The server knows the key and made no film under it. */
+function isRefused(error: unknown): boolean {
+  return error instanceof ApiError && error.status < 500 && !BEFORE_THE_KEY.includes(error.status);
+}
+
+async function send(press: Press): Promise<string> {
+  try {
+    return (await unwrap(createFilm(press.body as unknown as FilmStart, authHeaders()))).id;
+  } catch (error) {
+    // Once an answer was lost, a server that is merely away says nothing about that first film.
+    press.lost = press.lost ? !isRefused(error) : isLost(error);
+    throw error;
+  }
+}
+
 /**
  * Sends a press, and once more when its answer is lost: the same key gives the first film, so this
  * can neither make nor charge a second one.
  */
-async function createOnceMore(body: Press['body']): Promise<string> {
-  const send = () => unwrap(createFilm(body as unknown as FilmStart, authHeaders()));
+async function createOnceMore(press: Press): Promise<string> {
   try {
-    return (await send()).id;
+    return await send(press);
   } catch (error) {
     if (!isLost(error)) throw error;
-    return (await send()).id;
+    return await send(press);
   }
 }
 
@@ -61,10 +89,12 @@ export function FilmStartPage() {
   const queryClient = useQueryClient();
   const [params] = useSearchParams();
   const [story, setStory] = useState(() => (params.get('story') ?? '').slice(0, MAX_ADDRESS_STORY));
+  const [style, setStyle] = useState<string>('3d');
+  const [frame, setFrame] = useState<string>('16:9');
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<PressProblem | null>(null);
   const busy = useRef(false);
-  /** The last press sent; `lost` while nobody knows whether it made a film. */
+  /** The last press sent. */
   const sent = useRef<Press>();
   const estimate = useQuery({
     queryKey: ['films', 'estimate'],
@@ -87,26 +117,29 @@ export function FilmStartPage() {
     setSending(true);
     setProblem(null);
     try {
+      // Everything the member can set; a press that differs in any of it is a new one.
+      const unchanged = (body: Press['body']) =>
+        body.story === story && body.style === style && body.frame === frame;
       const earlier = sent.current;
-      // An edited story after a lost answer first asks for the film of the old press.
-      if (earlier?.lost && earlier.body.story !== story) {
+      // An edited form after a lost answer first asks for the film of the old press.
+      if (earlier?.lost && !unchanged(earlier.body)) {
         try {
-          open(await createOnceMore(earlier.body));
+          open(await createOnceMore(earlier));
           return;
         } catch (error) {
-          if (isLost(error)) throw error;
+          if (earlier.lost) throw error;
           sent.current = undefined;
         }
       }
-      if (sent.current?.body.story !== story) {
+      if (!sent.current || !unchanged(sent.current.body)) {
         // A press before the price arrived waits for it, so that the ceiling goes with it.
         const known = estimate.data ?? (await estimate.refetch({ cancelRefetch: false })).data;
         const body = {
           requestKey: newUuidV4(),
           story,
           note: null,
-          style: '3d',
-          frame: '16:9',
+          style,
+          frame,
           wishedSecondsMin: null,
           wishedSecondsMax: null,
           ceilingCredits: known?.highestCredits ?? null,
@@ -119,9 +152,8 @@ export function FilmStartPage() {
         }
         sent.current = { body, lost: false };
       }
-      open(await createOnceMore(sent.current.body));
+      open(await createOnceMore(sent.current));
     } catch (error) {
-      if (sent.current) sent.current.lost = isLost(error);
       const shown = startProblem(error, undefined, t, activeLocale());
       const api = error instanceof ApiError ? error : undefined;
       if (shown.kind === 'credits') {
@@ -152,10 +184,35 @@ export function FilmStartPage() {
           onChange={(event) => setStory(event.target.value)}
         />
         <div className="film-box__edge">
-          <ul className="film-box__options" aria-label={t('film.start.options')}>
-            <li className="film-chip">{t('film.start.style')}</li>
-            <li className="film-chip">{t('film.start.frame')}</li>
-          </ul>
+          <div className="film-box__options" role="group" aria-label={t('film.start.options')}>
+            <FilmChoice
+              name={t('film.start.styleList')}
+              buttonLabel={t('film.start.style', { name: t(`film.styles.${style}`) })}
+              buttonText={t(`film.styles.${style}`)}
+              value={style}
+              onChange={setStyle}
+              options={STYLES.map((value) => ({
+                value,
+                label: t(`film.styles.${value}`),
+                art: STYLE_ART[value],
+                ...(BETA_STYLES.has(value) ? { badge: t('film.start.beta') } : {}),
+              }))}
+            />
+            <FilmChoice
+              name={t('film.start.frameList')}
+              buttonLabel={t('film.start.frame', {
+                name: t(`film.frames.${frame === '9:16' ? 'tall' : 'wide'}`),
+              })}
+              buttonText={frame}
+              value={frame}
+              onChange={setFrame}
+              options={FRAMES.map(([value, key]) => ({
+                value,
+                label: t(`film.frames.${key}`),
+                art: FRAME_ART[value],
+              }))}
+            />
+          </div>
           <button
             type="submit"
             className="cortex-btn cortex-btn--primary film-btn"
