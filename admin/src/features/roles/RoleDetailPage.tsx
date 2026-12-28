@@ -434,7 +434,6 @@ function RoleEditor({
   return (
     <div className="roles-page roles-detail">
       <PageHeading
-        eyebrow={t('roles.title')}
         title={
           isNew ? t('roles.detail.titleNew') : t('roles.detail.titleView', { name: displayName })
         }

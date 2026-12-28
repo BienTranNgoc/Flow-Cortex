@@ -16,6 +16,8 @@ export interface AttachmentItem {
   fileName: string;
   status: 'uploading' | 'ready' | 'problem';
   uploadId?: string;
+  /** The picked file of an image that is uploading or ready, for a preview in this tab. */
+  file?: File;
   problem?: AttachmentProblem;
 }
 
@@ -87,7 +89,7 @@ export function useAttachments(max: number): Attachments {
         } else {
           accepted += 1;
           const localId = nextId.current++;
-          added.push({ localId, fileName: file.name, status: 'uploading' });
+          added.push({ localId, fileName: file.name, status: 'uploading', file });
           void upload(localId, file);
         }
       }

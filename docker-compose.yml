@@ -413,6 +413,8 @@ services:
       FLOWCORTEX_RUN_INSIGHT_CALL_TIMEOUT:
       FLOWCORTEX_CHAT_MEMORY_MODELS:
       FLOWCORTEX_CHAT_MEMORY_CALL_TIMEOUT:
+      FLOWCORTEX_CHAT_SCRIPT_MODELS:
+      FLOWCORTEX_CHAT_SCRIPT_CALL_TIMEOUT:
       # Admin-console kill switch: off answers /api/v1/admin/** with 503; the member API is unaffected.
       FLOWCORTEX_ADMIN_ENABLED: ${FLOWCORTEX_ADMIN_ENABLED:-true}
       # false forces role and permission edits off; empty lets the super admin decide.

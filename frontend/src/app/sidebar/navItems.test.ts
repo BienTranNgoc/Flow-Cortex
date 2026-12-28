@@ -15,8 +15,8 @@ describe('primaryNavItems', () => {
 
     expect(items.map((item) => [item.label, item.to, item.icon])).toEqual([
       ['Home', '/', House],
+      ['Assistant', '/chat', ChatsCircle],
       ['Explore', '/explore', Compass],
-      ['Chat', '/chat', ChatsCircle],
       ['My space', '/workflows', Folders],
       ['Community', '/community', UsersThree],
       ['Settings', '/profile', GearSix],
@@ -24,7 +24,7 @@ describe('primaryNavItems', () => {
     expect(DOCS_ICON).toBe(BookOpen);
   });
 
-  it('leaves Chat and Community out while their switches are off', () => {
+  it('leaves the assistant and Community out while their switches are off', () => {
     expect(primaryNavItems().map((item) => item.label)).toEqual([
       'Home',
       'Explore',

@@ -17,6 +17,7 @@ import ch.qos.logback.core.read.ListAppender;
 import com.flowcortex.chat.cards.Attachment;
 import com.flowcortex.chat.cards.CardStore;
 import com.flowcortex.chat.conversation.ConversationStore.StoredMessage;
+import com.flowcortex.chat.script.VideoScriptWriter;
 import com.flowcortex.chat.turn.ChatEvents;
 import com.flowcortex.llm.api.LlmChatClient;
 import com.flowcortex.llm.api.LlmChatListener;
@@ -68,7 +69,7 @@ class ChatToolsTest {
     private final WorkflowEstimates estimates = mock(WorkflowEstimates.class);
     private final RunHistoryService history = mock(RunHistoryService.class);
     private final ChatTools tools = new ChatTools(workflows, runs, estimates, history, cards, events, JSON,
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            Clock.fixed(NOW, ZoneOffset.UTC), mock(VideoScriptWriter.class));
     private final ToolRegistry registry = new ToolRegistry(ChatToolsConfig.builtIn());
     private final SurfaceProfiles profiles = new SurfaceProfiles(registry, ChatToolsConfig.builtInProfiles());
     private final ToolDecider policy = new ToolDecider(registry, profiles);

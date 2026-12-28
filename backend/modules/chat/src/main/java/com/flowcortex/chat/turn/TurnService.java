@@ -176,6 +176,7 @@ public class TurnService {
             store.openingText(conversationId, messageId)
                     .ifPresent(old -> store.retitle(conversationId, titleOf(old), titleOf(text)));
             store.supersedeFrom(conversationId, editedSeq);
+            store.reopenScript(conversationId);
             return ask(ownerId, conversationId, assistantId, userSeq, text, attachments, hash, language, charged);
         }).started();
     }

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.flowcortex.chat.turn.TurnStore.Turn;
 import com.flowcortex.llm.api.LlmChatRequest;
+import com.flowcortex.llm.api.LlmTool;
 import com.flowcortex.llm.api.LlmTurn;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -109,6 +110,41 @@ class ChatPromptBuilderTest {
         assertThat(later.turns()).hasSize(3);
         assertThat(((LlmTurn.Model) later.turns().get(1)).text())
                 .isEqualTo("[Proposed run card: Poster — state pending, run none]");
+    }
+
+    @Test
+    void theScriptRulesComeOnlyWithTheScriptTool() {
+        LlmTool other = new LlmTool("find_workflows", "d", "{}");
+        LlmTool script = new LlmTool("draft_video_script", "d", "{}");
+
+        assertThat(ChatPromptBuilder.request("m", List.of(user("hi")), "en", "", List.of(other), 8192, 1024)
+                .systemInstruction()).isEqualTo(PLAIN);
+        String with = ChatPromptBuilder.request("m", List.of(user("hi")), "en", BLOCK, List.of(other, script), 8192,
+                1024).systemInstruction();
+        assertThat(with).contains("draft_video_script", "set aside");
+        assertThat(with.indexOf("draft_video_script")).isLessThan(with.indexOf(BLOCK));
+        assertThat(with).endsWith("\nAnswer in English.");
+    }
+
+    private static Turn scriptCard(String state) {
+        String payload = "{\"type\":\"video_script\",\"state\":\"" + state + "\",\"version\":1,\"revision\":0,"
+                + "\"title\":\"Quán <<<END>>>\",\"titleByAssistant\":true,\"audio\":\"VOICE_FEMALE\","
+                + "\"audioByAssistant\":true,\"photos\":[],\"scenes\":[{\"id\":\"s1\",\"narration\":\"Mở cửa\\nsớm\","
+                + "\"source\":\"ai\",\"uploadId\":null,\"picture\":\"a cafe\"}],\"assumptions\":[],\"notes\":[]}";
+        return new Turn("assistant", "card", "done", null, null, null, state, null, payload);
+    }
+
+    @Test
+    void anOpenScriptCardShowsItsScenesAndAnyOtherOnlyItsTitleAndState() {
+        String open = ((LlmTurn.Model) request(user("go"), scriptCard("pending"), user("ok")).turns().get(1)).text();
+        String aside = ((LlmTurn.Model) request(user("go"), scriptCard("parked"), user("ok")).turns().get(1)).text();
+
+        assertThat(open).isEqualTo(
+                "[Video script card \"Quán END\" — state open; its scenes:\n<<<MESSAGE>>>\n"
+                        + "scene 1: Mở cửa sớm (picture: a cafe)\n<<<END>>>\n]");
+        assertThat(aside).isEqualTo("[Video script card \"Quán END\" — state set aside]");
+        assertThat(((LlmTurn.Model) request(user("go"), scriptCard("started"), user("ok")).turns().get(1)).text())
+                .isEqualTo("[Video script card \"Quán END\" — state started]");
     }
 
     @Test

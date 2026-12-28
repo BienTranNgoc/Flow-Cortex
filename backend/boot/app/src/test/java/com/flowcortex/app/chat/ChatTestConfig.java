@@ -138,13 +138,14 @@ class ChatTestConfig {
     }
 
     /**
-     * Answers slot {@code chat-memory} from a script keyed by a marker the request's text holds, and delegates every
-     * other slot and every other method to the real bean, so the tests that share this context see the real slots.
+     * Answers the chat's slots ({@code chat-memory}, {@code chat-script}) from a script keyed by a marker the
+     * request's text holds, and delegates every other slot and every other method to the real bean, so the tests
+     * that share this context see the real slots.
      * A request no script matches fails {@code UPSTREAM}; a hold keeps the matching call in flight until released.
      */
     static final class ScriptedSlots implements LlmSlots {
 
-        static final String SLOT = "chat-memory";
+        private static final Set<String> SCRIPTED = Set.of("chat-memory", "chat-script");
 
         private final LlmSlots real;
         private final Map<String, Queue<LlmJsonResult>> scripts = new ConcurrentHashMap<>();
@@ -196,7 +197,7 @@ class ChatTestConfig {
 
         @Override
         public LlmJsonResult generateJson(LlmSlotRequest request) {
-            if (!SLOT.equals(request.slot())) {
+            if (!SCRIPTED.contains(request.slot())) {
                 return real.generateJson(request);
             }
             requests.add(request);

@@ -105,6 +105,15 @@ class ComposedVideoServiceTest {
     }
 
     @Test
+    void availableOnlyWithAllThreeSwitchesOn() {
+        assertThat(service().available()).isTrue();
+        assertThat(service(false, true, MODEL).available()).isFalse();
+        assertThat(service(true, false, MODEL).available()).isFalse();
+        when(mediaJobs.isEnabled()).thenReturn(false);
+        assertThat(service().available()).isFalse();
+    }
+
+    @Test
     void theSwitchesAnswer503ToQuoteAndStart() {
         assertUnavailable(service(false, true, MODEL));
         assertUnavailable(service(true, false, MODEL));

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -20,10 +21,13 @@ import com.flowcortex.chat.conversation.ConversationStore.StoredMessage;
 import com.flowcortex.chat.turn.ChatEvents;
 import com.flowcortex.chat.web.ChatProblemException;
 import com.flowcortex.media.api.UploadRejectedException;
+import com.flowcortex.shared.web.ConflictException;
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.workflow.api.AdVideoDraft;
 import com.flowcortex.workflow.api.AdVideoRuns;
 import com.flowcortex.workflow.api.AdVideoWorkflow;
+import com.flowcortex.workflow.api.ComposedVideoPlan;
+import com.flowcortex.workflow.api.ComposedVideos;
 import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.api.WorkflowEstimateView;
 import com.flowcortex.workflow.api.WorkflowEstimates;
@@ -44,6 +48,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.PlatformTransactionManager;
 import tools.jackson.databind.JsonNode;
@@ -54,14 +59,15 @@ class CardServiceTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Instant NOW = Instant.parse("2026-12-07T10:00:00Z");
-    private static final Edits NO_EDITS = new Edits(false, null, null);
+    private static final Edits NO_EDITS = new Edits(false, null, null, null, null);
 
     private final CardStore cards = mock(CardStore.class);
     private final WorkflowRunService runs = mock(WorkflowRunService.class);
     private final AdVideoRuns adVideoRuns = mock(AdVideoRuns.class);
     private final WorkflowEstimates estimates = mock(WorkflowEstimates.class);
     private final ChatEvents events = mock(ChatEvents.class);
-    private final CardService service = new CardService(cards, runs, adVideoRuns, estimates, events,
+    private final ComposedVideos videos = mock(ComposedVideos.class);
+    private final CardService service = new CardService(cards, runs, adVideoRuns, videos, estimates, events,
             JSON, Clock.fixed(NOW, ZoneOffset.UTC), mock(PlatformTransactionManager.class));
 
     private final UUID owner = UUID.randomUUID();
@@ -321,7 +327,7 @@ class CardServiceTest {
 
         Edits edits = new Edits(true,
                 new ProductFields("New Prod", "New Desc", "Shop", "200k", "20%"),
-                List.of(new Attachment(upload2, "b.png")));
+                List.of(new Attachment(upload2, "b.png")), null, null);
         CardService.Confirmation result = service.confirm(owner, conversation, message, edits);
 
         assertThat(result.runId()).isEqualTo(runId);
@@ -398,7 +404,7 @@ class CardServiceTest {
 
         Edits badEdits = new Edits(false,
                 new ProductFields(" ", "", "   ", "   ", "   "),
-                List.of());
+                List.of(), null, null);
         ChatProblemException bad = (ChatProblemException) org.assertj.core.api.Assertions.catchThrowable(
                 () -> service.confirm(owner, conversation, message, badEdits));
         assertThat(bad.code()).isEqualTo("chat-card-invalid");
@@ -410,7 +416,8 @@ class CardServiceTest {
                 + "\"uploads\":[{\"uploadId\":\"" + upload1 + "\",\"fileName\":\"a.png\",\"contentType\":\"image/png\"}]}";
         storedCard(imgPayload);
         ChatProblemException badImg = (ChatProblemException) org.assertj.core.api.Assertions.catchThrowable(
-                () -> service.confirm(owner, conversation, message, new Edits(false, null, List.of())));
+                () -> service.confirm(owner, conversation, message,
+                        new Edits(false, null, List.of(), null, null)));
         assertThat(badImg.fieldErrors()).containsOnlyKeys("attachments");
 
         // ConstraintViolationException thrown by adVideoRuns.start with unknown path and empty violations
@@ -429,6 +436,147 @@ class CardServiceTest {
 
         ChatProblemException emptyViolations = refusal();
         assertThat(emptyViolations.fieldErrors()).containsOnlyKeys("card");
+    }
+
+    private static final UUID SCENE_PHOTO = UUID.randomUUID();
+    private static final ComposedVideoPlan PLAN = ComposedVideoPlan.of("Quán", ComposedVideoPlan.Audio.NONE,
+            List.of(new ComposedVideoPlan.Scene("", SCENE_PHOTO, null)));
+
+    private static String script(String state, String extra) {
+        return "{\"type\":\"video_script\",\"state\":\"" + state + "\",\"version\":1,\"revision\":2,"
+                + "\"title\":\"Quán\",\"titleByAssistant\":true,\"audio\":\"NONE\",\"audioByAssistant\":true,"
+                + "\"photos\":[{\"uploadId\":\"" + SCENE_PHOTO + "\",\"fileName\":\"a.png\"}],\"scenes\":[{\"id\":\"s1\","
+                + "\"narration\":\"Mở cửa\",\"source\":\"photo\",\"uploadId\":\"" + SCENE_PHOTO
+                + "\",\"picture\":\"\"}],\"assumptions\":[],\"notes\":[]" + extra + "}";
+    }
+
+    private void openScript() {
+        storedCard(script("pending", ""));
+        when(cards.claimScript(message, 2)).thenReturn(1);
+    }
+
+    private static Edits agreed(Integer revision, Long credits) {
+        return new Edits(false, null, null, revision, credits);
+    }
+
+    private ChatProblemException scriptRefusal(Edits edits) {
+        Throwable thrown = org.assertj.core.api.Assertions.catchThrowable(
+                () -> service.confirm(owner, conversation, message, edits));
+        assertThat(thrown).isInstanceOf(ChatProblemException.class);
+        verify(cards, never()).markStarted(any(), any(), any());
+        verify(cards, never()).markImagesExpired(any());
+        verify(cards, never()).amendOpen(any(), any());
+        return (ChatProblemException) thrown;
+    }
+
+    private RunView scriptRun() {
+        return new RunView(runId, workflow, owner, "running", null, null, NOW, null, List.of());
+    }
+
+    @Test
+    void aScriptStartsFromTheStoredCardAtTheAgreedTotalAndAppendsOneRunMessage() {
+        openScript();
+        when(videos.start(owner, PLAN, 9, false, "chat-card:" + message)).thenReturn(scriptRun());
+        when(cards.markStarted(message, runId, script("pending", ""))).thenReturn(1, 0);
+        when(cards.append(eq(owner), eq(conversation), eq("run"), anyString())).thenReturn(Optional.of(
+                new StoredMessage(UUID.randomUUID(), 4, "assistant", "run", null, "{}", "done", NOW)));
+
+        assertThat(service.confirm(owner, conversation, message, agreed(2, 9L)).runId()).isEqualTo(runId);
+        // The other press of a double press read the card before the first one marked it started.
+        assertThat(service.confirm(owner, conversation, message, agreed(2, 9L)).runId()).isEqualTo(runId);
+
+        verify(cards).append(any(), any(), any(), any());
+    }
+
+    @Test
+    void aScriptThatStartedAnswersItsRunAndAppendsNothing() {
+        storedCard(script("started", ",\"runId\":\"" + runId + "\""));
+
+        assertThat(service.confirm(owner, conversation, message, NO_EDITS).runId()).isEqualTo(runId);
+        verify(videos, never()).start(any(), any(), anyLong(), anyBoolean(), any());
+        verify(cards, never()).append(any(), any(), any(), any());
+    }
+
+    @Test
+    void aScriptWithoutRevisionOrAgreedTotalIsInvalidAndAStaleOrClosedOneChanged() {
+        storedCard(script("pending", ""));
+        assertThat(scriptRefusal(agreed(null, 9L)).fieldErrors()).containsOnlyKeys("revision");
+        assertThat(scriptRefusal(agreed(2, null)).fieldErrors()).containsOnlyKeys("agreedCredits");
+        assertThat(scriptRefusal(agreed(1, 9L)).code()).isEqualTo("chat-card-changed");
+        storedCard(script("parked", ""));
+        assertThat(scriptRefusal(agreed(2, 9L)).code()).isEqualTo("chat-card-changed");
+        verify(videos, never()).start(any(), any(), anyLong(), anyBoolean(), any());
+    }
+
+    @Test
+    void aScriptWhosePriceChangedAnswersTheCurrentQuoteAndOpensAgain() {
+        openScript();
+        when(videos.start(any(), any(), anyLong(), anyBoolean(), any())).thenThrow(new ConflictException(
+                new LocalizedMessage("workflow.composedVideo.priceChanged"), "COMPOSED_VIDEO_PRICE_CHANGED"));
+        when(videos.quote(owner, PLAN)).thenReturn(estimate(15));
+
+        ChatProblemException problem = scriptRefusal(agreed(2, 9L));
+
+        verify(cards).releaseScript(conversation, message);
+        assertThat(problem.code()).isEqualTo("chat-card-estimate-changed");
+        assertThat(problem.properties().get("estimate")).isEqualTo(Map.of("totalCredits", 15L, "steps",
+                List.of(Map.of("order", 1, "type", "render_video", "credits", 15L))));
+    }
+
+    @Test
+    void aScriptWithAnUnpricedStepIsRefusedWithoutATotal() {
+        openScript();
+        when(videos.start(any(), any(), anyLong(), anyBoolean(), any())).thenThrow(new ConflictException(
+                new LocalizedMessage("workflow.composedVideo.priceChanged"), "COMPOSED_VIDEO_PRICE_CHANGED"));
+        when(videos.quote(owner, PLAN)).thenReturn(new WorkflowEstimateView(9, List.of(
+                new WorkflowEstimateView.Line(UUID.randomUUID(), 1, "still", null))));
+
+        ChatProblemException problem = scriptRefusal(agreed(2, 9L));
+
+        assertThat(problem.code()).isEqualTo("chat-card-invalid");
+        assertThat(problem.fieldErrors()).containsOnlyKeys("card");
+        assertThat(problem.properties()).doesNotContainKey("estimate");
+    }
+
+    @Test
+    void aStartThatMayHaveHappenedKeepsTheCardHeldAndTheNextPressGetsItsRun() {
+        openScript();
+        when(videos.start(owner, PLAN, 9, false, "chat-card:" + message))
+                .thenThrow(new DataAccessResourceFailureException("connection lost")).thenReturn(scriptRun());
+
+        assertThatThrownBy(() -> service.confirm(owner, conversation, message, agreed(2, 9L)))
+                .isInstanceOf(DataAccessResourceFailureException.class);
+        verify(cards, never()).releaseScript(any(), any());
+
+        storedCard(script("starting", ""));
+        assertThat(service.confirm(owner, conversation, message, agreed(2, 9L)).runId()).isEqualTo(runId);
+        verify(cards).markStarted(message, runId, script("starting", ""));
+    }
+
+    @Test
+    void aPressThatLostToAFinishedStartAnswersItsRun() {
+        when(cards.conversationOwned(owner, conversation)).thenReturn(true);
+        when(cards.card(conversation, message)).thenReturn(
+                Optional.of(new StoredMessage(message, 3, "assistant", "card", null, script("pending", ""), "done", NOW)),
+                Optional.of(new StoredMessage(message, 3, "assistant", "card", null,
+                        script("started", ",\"runId\":\"" + runId + "\""), "done", NOW)));
+
+        assertThat(service.confirm(owner, conversation, message, agreed(2, 9L)).runId()).isEqualTo(runId);
+        verify(videos, never()).start(any(), any(), anyLong(), anyBoolean(), any());
+    }
+
+    @Test
+    void aScriptWithARefusedUploadStaysOpen() {
+        openScript();
+        LocalizedMessage notAnImage = new LocalizedMessage("upload.notAnImage");
+        when(videos.start(any(), any(), anyLong(), anyBoolean(), any()))
+                .thenThrow(new UploadRejectedException("uploadIds", new LocalizedMessage("upload.again")))
+                .thenThrow(new UploadRejectedException("uploadIds", notAnImage));
+
+        assertThat(scriptRefusal(agreed(2, 9L)).code()).isEqualTo("chat-card-images-expired");
+        ChatProblemException refused = scriptRefusal(agreed(2, 9L));
+        assertThat(refused.code()).isEqualTo("chat-card-invalid");
+        assertThat(refused.fieldErrors()).containsOnlyKeys("attachments").containsEntry("attachments", notAnImage);
     }
 
     @Test

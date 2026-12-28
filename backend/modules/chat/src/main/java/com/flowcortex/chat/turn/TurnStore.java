@@ -39,10 +39,16 @@ class TurnStore {
 
     /**
      * A message of the prompt window, oldest first; {@code attachmentNames} is null without attached images.
-     * {@code cardName} and {@code cardState} describe a card, {@code runId} a card's run or a run message.
+     * {@code cardName} and {@code cardState} describe a card, {@code runId} a card's run or a run message,
+     * {@code script} is the payload of a video script card.
      */
     record Turn(String role, String kind, String status, String body, String attachmentNames, String cardName,
-            String cardState, String runId) {
+            String cardState, String runId, String script) {
+
+        Turn(String role, String kind, String status, String body, String attachmentNames, String cardName,
+                String cardState, String runId) {
+            this(role, kind, status, body, attachmentNames, cardName, cardState, runId, null);
+        }
     }
 
     /** What the answer row of a turn needs to be retried. */
@@ -179,6 +185,22 @@ class TurnStore {
                 + "AND seq >= ? AND superseded_at IS NULL", conversationId, seq);
     }
 
+    /**
+     * Opens the script card again that a card hidden by an edit had replaced, so the member's script is not lost with
+     * the message that asked for its change. Nothing while another script card is open.
+     */
+    int reopenScript(UUID conversationId) {
+        return jdbcTemplate.update("UPDATE chat_message SET payload = payload || '{\"state\":\"pending\"}'::jsonb "
+                + "WHERE id = (SELECT old.id FROM chat_message old JOIN chat_message newer "
+                + "ON newer.conversation_id = old.conversation_id AND newer.id::text = old.payload->>'replacedBy' "
+                + "WHERE old.conversation_id = ? AND old.kind = 'card' AND old.superseded_at IS NULL "
+                + "AND old.payload->>'type' = 'video_script' AND old.payload->>'state' = 'replaced' "
+                + "AND newer.superseded_at IS NOT NULL ORDER BY newer.seq DESC LIMIT 1) "
+                + "AND NOT EXISTS (SELECT 1 FROM chat_message WHERE conversation_id = ? AND kind = 'card' "
+                + "AND superseded_at IS NULL AND payload->>'type' = 'video_script' "
+                + "AND payload->>'state' = 'pending')", conversationId, conversationId);
+    }
+
     /** Sets {@code stop_requested} on a still-streaming message; the number of rows that took it. */
     int requestStop(UUID conversationId, UUID messageId) {
         return jdbcTemplate.update("UPDATE chat_message SET stop_requested = true WHERE id = ? "
@@ -197,11 +219,13 @@ class TurnStore {
                 + "(SELECT string_agg(a->>'fileName', ', ') FROM jsonb_array_elements("
                 + "CASE WHEN jsonb_typeof(payload->'attachments') = 'array' THEN payload->'attachments' "
                 + "ELSE '[]'::jsonb END) a) AS attachment_names, payload->>'workflowName' AS card_name, "
-                + "payload->>'state' AS card_state, payload->>'runId' AS run_id FROM chat_message "
+                + "payload->>'state' AS card_state, payload->>'runId' AS run_id, "
+                + "CASE WHEN payload->>'type' = 'video_script' THEN payload::text END AS script FROM chat_message "
                 + "WHERE conversation_id = ? AND seq <= ? AND superseded_at IS NULL ORDER BY seq DESC LIMIT ?",
                 (rs, n) -> new Turn(rs.getString("role"), rs.getString("kind"), rs.getString("status"),
                         rs.getString("body"), rs.getString("attachment_names"), rs.getString("card_name"),
-                        rs.getString("card_state"), rs.getString("run_id")), conversationId, untilSeq, limit);
+                        rs.getString("card_state"), rs.getString("run_id"), rs.getString("script")), conversationId,
+                untilSeq, limit);
         return newestFirst.reversed();
     }
 
@@ -217,6 +241,12 @@ class TurnStore {
     int checkpoint(UUID messageId, String body) {
         return jdbcTemplate.update("UPDATE chat_message SET body = ? WHERE id = ? AND status = 'streaming'",
                 body, messageId);
+    }
+
+    /** What a streaming answer is busy with, shown while it streams; null clears it. */
+    int activity(UUID messageId, String payloadJson) {
+        return jdbcTemplate.update("UPDATE chat_message SET payload = ?::jsonb WHERE id = ? AND status = 'streaming'",
+                payloadJson, messageId);
     }
 
     /**

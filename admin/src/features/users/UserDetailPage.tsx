@@ -129,7 +129,6 @@ export function UserDetailPage() {
         <ArrowLeft size={16} aria-hidden="true" /> {t('users.detail.allUsers')}
       </Link>
       <PageHeading
-        eyebrow={t('users.detail.eyebrow')}
         title={name || email || t('users.detail.userFallback')}
         description={email}
         actions={

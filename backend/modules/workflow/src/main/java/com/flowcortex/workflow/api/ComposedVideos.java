@@ -6,6 +6,12 @@ import java.util.UUID;
 public interface ComposedVideos {
 
     /**
+     * Whether composed videos, workflows and the media engine are all switched on. While false, {@link #quote} and
+     * {@link #start} answer 503.
+     */
+    boolean available();
+
+    /**
      * The credits of each step a start of {@code plan} would run, in step order. Stores and charges nothing and does
      * not read the member's uploads.
      * @throws jakarta.validation.ConstraintViolationException if the plan is outside its limits

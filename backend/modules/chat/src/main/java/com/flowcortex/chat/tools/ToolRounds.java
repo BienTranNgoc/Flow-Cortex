@@ -33,8 +33,13 @@ public final class ToolRounds {
      *        pending calls
      * @param limitReached the model still asked for tools after the last allowed round
      * @param cardProposed some call of the turn put a confirm card in the thread
+     * @param failure the error code of a turn a tool failed, or null
      */
-    public record Result(LlmChatOutcome outcome, boolean limitReached, boolean cardProposed) {
+    public record Result(LlmChatOutcome outcome, boolean limitReached, boolean cardProposed, String failure) {
+
+        Result(LlmChatOutcome outcome, boolean limitReached, boolean cardProposed) {
+            this(outcome, limitReached, cardProposed, null);
+        }
     }
 
     /**
@@ -85,6 +90,14 @@ public final class ToolRounds {
                 paused |= handled.paused();
                 turns.add(new LlmTurn.FunctionCall(call.name(), call.argsJson(), call.providerState()));
                 turns.add(new LlmTurn.FunctionResult(call.name(), handled.result().json()));
+                ToolResult.Ending ending = handled.result().ending();
+                if (ending == ToolResult.Ending.STOPPED
+                        || (ending == ToolResult.Ending.DRAFT_FAILED && listener.cancelled())) {
+                    return new Result(new LlmChatOutcome.Cancelled(), false, cardProposed);
+                }
+                if (ending == ToolResult.Ending.DRAFT_FAILED) {
+                    return new Result(total, false, cardProposed, ScriptTool.FAILURE);
+                }
             }
             if (paused) {
                 return new Result(total, false, cardProposed);

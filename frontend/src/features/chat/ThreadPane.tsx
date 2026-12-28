@@ -9,6 +9,7 @@ import { isLiveRunStatus } from '../workflow/useRunEvents';
 import { threadRunIds } from './cards/cardModel';
 import { loadsUnasked, useFinishedRuns } from './cards/finishedRuns';
 import { runQueryOptions } from './cards/runQuery';
+import { isWritingScript } from './cards/scriptModel';
 import { chatProblem } from './chatProblem';
 import { chatTopics } from './stream/topicSet';
 import { useChatStream } from './stream/useChatStream';
@@ -113,6 +114,9 @@ export function ThreadPane({ conversationId, chatEnabled }: Readonly<ThreadPaneP
   // A card proposed mid-turn sits after the answer still being written, so the last row is not enough.
   const streamingId = items.find((message) => message.status === 'streaming')?.id;
   const answering = streamingId !== undefined;
+  const writingScript = items.some(
+    (message) => message.status === 'streaming' && isWritingScript(message.payload),
+  );
   const lastAnswer = items.filter((message) => message.role === 'assistant' && message.kind === 'text').at(-1);
   const current = messages.isSuccess && !messages.isFetching && !answering && !send.isPending;
   const queue = useSendQueue({
@@ -154,6 +158,8 @@ export function ThreadPane({ conversationId, chatEnabled }: Readonly<ThreadPaneP
               <MessageItem
                 key={message.id ?? message.seq}
                 isLast={index === lastIndex}
+                answering={answering}
+                writingScript={writingScript}
                 canEdit={!chatOff && !answering && !send.isPending && queue.sendingKey === null}
                 onEdited={() => logRef.current?.focus()}
                 conversationId={conversationId}

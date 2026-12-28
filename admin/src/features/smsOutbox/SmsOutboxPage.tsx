@@ -23,7 +23,6 @@ export function SmsOutboxPage() {
   return (
     <div>
       <PageHeading
-        eyebrow={t('smsOutbox.eyebrow')}
         title={t('smsOutbox.title')}
         description={t('smsOutbox.description')}
       />

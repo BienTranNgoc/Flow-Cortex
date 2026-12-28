@@ -138,7 +138,15 @@ class ComposedVideoService implements ComposedVideos {
                 pricer::typePrices);
     }
 
+    @Override
+    public boolean available() {
+        return enabled && workflowEnabled && mediaJobs.isEnabled();
+    }
+
     private void requireAvailable() {
+        if (available()) {
+            return;
+        }
         if (!enabled) {
             throw new LocalizedStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     new LocalizedMessage("workflow.composedVideo.disabled"));
@@ -147,8 +155,6 @@ class ComposedVideoService implements ComposedVideos {
             throw new LocalizedStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     new LocalizedMessage("workflow.disabled"));
         }
-        if (!mediaJobs.isEnabled()) {
-            throw new LocalizedStatusException(HttpStatus.SERVICE_UNAVAILABLE, new LocalizedMessage("media.disabled"));
-        }
+        throw new LocalizedStatusException(HttpStatus.SERVICE_UNAVAILABLE, new LocalizedMessage("media.disabled"));
     }
 }
