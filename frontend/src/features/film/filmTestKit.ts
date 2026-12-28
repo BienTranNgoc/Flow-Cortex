@@ -81,8 +81,25 @@ export function film(over: Partial<Film> = {}): Film {
     waitingForTurn: false,
     voices: [],
     music: NONE,
+    rebuild: NONE,
     ...over,
   };
+}
+
+/** A finished film whose first line was read again: a rebuild at 150 credits is offered. */
+export function changedFilm(over: Partial<Film> = {}): Film {
+  const clip = { state: 'DONE', url: NONE, failureCode: NONE, tries: 1, behind: false } as const;
+  return film({
+    status: 'DONE',
+    offers: [{ action: 'REBUILD', credits: 150 }],
+    scenes: [redoableScene(1, { clip }), redoableScene(2, { clip })],
+    film: {
+      playUrl: 'https://files.test/film.mp4?sig=1',
+      downloadUrl: 'https://files.test/film.mp4?dl=1',
+    },
+    rebuild: { credits: 150, after: 4, failureCode: NONE },
+    ...over,
+  });
 }
 
 /** A storyboard whose pictures and lines can each be made again, at 12 and 3 credits. */

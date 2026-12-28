@@ -35,6 +35,18 @@ function ShootProgress({ film }: Readonly<{ film: Film }>) {
   );
 }
 
+/** The music the film will have once it is put together. */
+function Music({ film }: Readonly<{ film: Film }>) {
+  const { t } = useTranslation();
+  return (
+    <p className="film-muted">
+      {film.music
+        ? t('film.cost.music', { mood: t(`film.mood.${film.music}`) })
+        : t('film.cost.noMusic')}
+    </p>
+  );
+}
+
 /** Under the strip: the price of what is left, or how far the work is. */
 export function FilmCost({ film, waiting }: Readonly<{ film: Film; waiting: boolean }>) {
   const { t } = useTranslation();
@@ -45,18 +57,30 @@ export function FilmCost({ film, waiting }: Readonly<{ film: Film; waiting: bool
     return (
       <section className="film-card film-cost">
         <p>{t('film.progress.waiting')}</p>
+        {film.film && <p className="film-muted">{t('film.rebuild.keeps')}</p>}
       </section>
     );
   }
   if (film.status === 'FINISHING') {
     return (
       <section className="film-card film-cost">
-        <p className="film-running">{t('film.progress.finishing')}</p>
-        <p className="film-muted">{t('film.progress.close')}</p>
+        <p className="film-running">
+          {t(film.film ? 'film.rebuild.running' : 'film.progress.finishing')}
+        </p>
+        <p className="film-muted">{t(film.film ? 'film.rebuild.keeps' : 'film.progress.close')}</p>
       </section>
     );
   }
-  if (film.status === 'DONE') return null;
+  if (film.status === 'DONE') {
+    if (!film.rebuild) return null;
+    return (
+      <section className="film-card film-cost">
+        <h2>{t('film.rebuild.title')}</h2>
+        <p>{t('film.rebuild.what')}</p>
+        <Music film={film} />
+      </section>
+    );
+  }
 
   const offer = film.offers[0];
   const { clipsDone, clipsTotal } = film.progress;
@@ -119,13 +143,7 @@ export function FilmCost({ film, waiting }: Readonly<{ film: Film; waiting: bool
           </>
         )}
       </dl>
-      {!boardRest && (
-        <p className="film-muted">
-          {film.music
-            ? t('film.cost.music', { mood: t(`film.mood.${film.music}`) })
-            : t('film.cost.noMusic')}
-        </p>
-      )}
+      {!boardRest && <Music film={film} />}
       {wallet && total > wallet.balance && (
         <Link to="/billing/topup" className="action-link">
           {t('film.action.addCredits')}

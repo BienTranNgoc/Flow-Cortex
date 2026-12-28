@@ -783,6 +783,7 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
                 "/storyboard", Map.of("credits", credits),
                 "/shoot", Map.of("credits", credits),
                 "/resume", Map.of("credits", credits),
+                "/rebuild", Map.of("after", 4, "credits", credits),
                 "/scenes/reshoot", Map.of("sceneIds", List.of(picture), "credits", credits),
                 "/items/" + picture + "/redo", Map.of("kind", "PICTURE", "after", 1, "credits", credits),
                 "/looks", Map.of("change", "Áo đỏ", "credits", credits));
@@ -1242,6 +1243,236 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
                 UUID.fromString(scene.path("id").asString()));
         assertThat(bytes(frame.path("objectKey").asString())).isEqualTo(bytes(made));
         assertThat(ledger(owner)).isEqualTo(done.path("spentCredits").asLong());
+    }
+
+    private static JsonNode firstLine(JsonNode film) {
+        return film.path("scenes").get(0).path("lines").get(0);
+    }
+
+    /** The first line of a finished film read once more, up to the offer of a rebuild. */
+    private JsonNode readFirstLineAgain(String token, JsonNode film) throws Exception {
+        String id = film.path("id").asString();
+        JsonNode line = firstLine(film);
+        int tries = line.path("sound").path("tries").asInt();
+        assertThat(call(HttpMethod.POST, "/api/v1/films/" + id + "/items/" + line.path("id").asString() + "/redo",
+                token, Map.of("kind", "LINE", "after", tries, "credits",
+                        line.path("sound").path("retryCredits").asLong()))).isEqualTo(HttpStatus.ACCEPTED);
+        return work(token, id, it -> offers(it, "REBUILD")
+                && firstLine(it).path("sound").path("tries").asInt() == tries + 1);
+    }
+
+    private HttpStatusCode rebuild(String token, JsonNode film) {
+        JsonNode offered = film.path("rebuild");
+        return call(HttpMethod.POST, "/api/v1/films/" + film.path("id").asString() + "/rebuild", token,
+                Map.of("after", offered.path("after").asInt(), "credits", offered.path("credits").asLong()));
+    }
+
+    /** Whether the finished film matches its lines and clips and nothing of it is being made. */
+    private static boolean upToDate(JsonNode film) {
+        return "DONE".equals(film.path("status").asString()) && !film.path("rebuild").isObject();
+    }
+
+    private static String playedFile(JsonNode film) {
+        return film.path("film").path("playUrl").asString().split("\\?")[0];
+    }
+
+    @Test
+    void newWordsOfAFinishedFilmAreReadOnceAndRebuiltOnceAndTheCaptionsShowThem() throws Exception {
+        UserView owner = fundedMember("film-rebuild", 100_000);
+        String token = loginAs(owner);
+        JsonNode done = shot(token, storyboard(token));
+        String id = done.path("id").asString();
+        assertThat(upToDate(done)).isTrue();
+        assertThat(offers(done, "REBUILD")).isFalse();
+        JsonNode line = firstLine(done);
+        long reading = line.path("sound").path("retryCredits").asLong();
+
+        assertThat(call(HttpMethod.PUT, "/api/v1/films/" + id + "/lines/" + line.path("id").asString(), token,
+                Map.of("words", "Bé Na đợi bà.", "after", 1, "credits", reading))).isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode beingRead = read(get("/api/v1/films/" + id, token, String.class));
+        assertThat(beingRead.path("status").asString()).isEqualTo("DONE");
+        assertThat(playedFile(beingRead)).isEqualTo(playedFile(done));
+
+        JsonNode changed = work(token, id, film -> offers(film, "REBUILD"));
+        long price = changed.path("rebuild").path("credits").asLong();
+        assertThat(price).isEqualTo(150);
+        assertThat(playedFile(changed)).isEqualTo(playedFile(done));
+        assertThat(call(HttpMethod.POST, "/api/v1/films/" + id + "/rebuild", token,
+                Map.of("after", changed.path("rebuild").path("after").asInt() - 1, "credits", price)))
+                .isEqualTo(HttpStatus.CONFLICT);
+
+        received.clear();
+        CountDownLatch together = new CountDownLatch(2);
+        List<CompletableFuture<HttpStatusCode>> presses = IntStream.range(0, 2)
+                .mapToObj(i -> CompletableFuture.supplyAsync(() -> {
+                    together.countDown();
+                    try {
+                        together.await();
+                    } catch (InterruptedException e) {
+                        throw new IllegalStateException(e);
+                    }
+                    return rebuild(token, changed);
+                }))
+                .toList();
+        assertThat(presses).extracting(CompletableFuture::join)
+                .containsExactly(HttpStatus.ACCEPTED, HttpStatus.ACCEPTED);
+        JsonNode building = read(get("/api/v1/films/" + id, token, String.class));
+        assertThat(building.path("status").asString()).isEqualTo("FINISHING");
+        assertThat(playedFile(building)).isEqualTo(playedFile(done));
+        assertThat(call(HttpMethod.PUT, "/api/v1/films/" + id + "/lines/" + line.path("id").asString(), token,
+                Map.of("words", "Lời khác.", "after", 2, "credits", reading))).isEqualTo(HttpStatus.CONFLICT);
+        JsonNode rebuilt = work(token, id, FilmRoundTripIT::upToDate);
+
+        assertThat(playedFile(rebuilt)).isNotEqualTo(playedFile(done));
+        assertThat(received).extracting(job -> job.path("capability").asString())
+                .containsExactly("timeline_audio", "compose_dub", "caption_burn");
+        assertThat(job("caption_burn").path("params").path("words").get(0).path("word").asString()).isEqualTo("Bé");
+        assertThat(rebuilt.path("spentCredits").asLong())
+                .isEqualTo(done.path("spentCredits").asLong() + reading + price);
+        assertThat(ledger(owner)).isEqualTo(rebuilt.path("spentCredits").asLong());
+        assertThat(runsLike(owner, "film:%:CLIP:%")).isEqualTo(SECONDS.size());
+
+        // The first press once more, as after a lost answer.
+        assertThat(rebuild(token, changed)).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(runsLike(owner, "film:%:CUT:%")).isEqualTo(2);
+    }
+
+    @Test
+    void aRebuildWhoseMixFailsKeepsTheEarlierFilmAndTheNextPressPaysOnlyTheRest() throws Exception {
+        UserView owner = fundedMember("film-rebuild-failed", 100_000);
+        String token = loginAs(owner);
+        JsonNode done = shot(token, storyboard(token));
+        String id = done.path("id").asString();
+        JsonNode changed = readFirstLineAgain(token, done);
+        failOnce = "compose_dub";
+
+        assertThat(rebuild(token, changed)).isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode failed = work(token, id, film -> film.path("rebuild").path("failureCode").isString());
+
+        assertThat(failed.path("status").asString()).isEqualTo("DONE");
+        assertThat(playedFile(failed)).isEqualTo(playedFile(done));
+        assertThat(failed.path("rebuild").path("credits").asLong()).isEqualTo(100);
+        assertThat(failed.path("spentCredits").asLong()).isEqualTo(changed.path("spentCredits").asLong() + 50);
+        assertThat(ledger(owner)).isEqualTo(failed.path("spentCredits").asLong());
+        assertThat(runsLike(owner, "film:%:CUT:%")).isEqualTo(1);
+        assertThat(rebuild(token, changed)).as("the first press once more").isEqualTo(HttpStatus.CONFLICT);
+
+        assertThat(rebuild(token, failed)).isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode rebuilt = work(token, id, FilmRoundTripIT::upToDate);
+
+        assertThat(playedFile(rebuilt)).isNotEqualTo(playedFile(done));
+        assertThat(runsLike(owner, "film:%:TRACK:%")).isEqualTo(2);
+        assertThat(runsLike(owner, "film:%:JOIN:%")).isEqualTo(1);
+        assertThat(runsLike(owner, "film:%:MIX:%")).isEqualTo(3);
+        assertThat(runsLike(owner, "film:%:CUT:%")).isEqualTo(2);
+        assertThat(rebuilt.path("spentCredits").asLong()).isEqualTo(changed.path("spentCredits").asLong() + 150);
+        assertThat(ledger(owner)).isEqualTo(rebuilt.path("spentCredits").asLong());
+    }
+
+    /** Waits for the run of a voice track, which stays under way: no worker answers outside {@code work}. */
+    private void voiceTrackUnderWay(UserView owner) throws InterruptedException {
+        Instant deadline = Instant.now().plus(WAIT);
+        while (count("SELECT count(*) FROM film_take t JOIN film f ON f.id = t.film_id WHERE f.owner_id = ? "
+                + "AND t.item_kind = 'track' AND t.status = 'running'", owner.id()) != 1) {
+            assertThat(Instant.now()).isBefore(deadline);
+            Thread.sleep(50);
+        }
+    }
+
+    @Test
+    void aRebuildThatRunsOutOfCreditsMakesNoLaterStepAndTheNextPressPaysOnlyTheRest() throws Exception {
+        UserView owner = fundedMember("film-rebuild-poor", 100_000);
+        String token = loginAs(owner);
+        JsonNode done = shot(token, storyboard(token));
+        String id = done.path("id").asString();
+        JsonNode changed = readFirstLineAgain(token, done);
+
+        assertThat(rebuild(token, changed)).isEqualTo(HttpStatus.ACCEPTED);
+        voiceTrackUnderWay(owner);
+        jdbc.update("UPDATE credit_wallet SET balance = 0 WHERE user_id = ?", owner.id());
+        JsonNode stopped = work(token, id, film -> film.path("rebuild").path("failureCode").isString());
+
+        assertThat(stopped.path("rebuild").path("failureCode").asString()).isEqualTo("insufficient_credits");
+        assertThat(stopped.path("rebuild").path("credits").asLong()).isEqualTo(100);
+        assertThat(playedFile(stopped)).isEqualTo(playedFile(done));
+        assertThat(stopped.path("spentCredits").asLong()).isEqualTo(changed.path("spentCredits").asLong() + 50);
+        assertThat(ledger(owner)).isEqualTo(stopped.path("spentCredits").asLong());
+        assertThat(runsLike(owner, "film:%:MIX:%")).isEqualTo(1);
+        assertThat(runsLike(owner, "film:%:CUT:%")).isEqualTo(1);
+
+        jdbc.update("UPDATE credit_wallet SET balance = 100000 WHERE user_id = ?", owner.id());
+        assertThat(rebuild(token, stopped)).isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode rebuilt = work(token, id, FilmRoundTripIT::upToDate);
+
+        assertThat(runsLike(owner, "film:%:TRACK:%")).isEqualTo(2);
+        assertThat(rebuilt.path("spentCredits").asLong()).isEqualTo(changed.path("spentCredits").asLong() + 150);
+        assertThat(ledger(owner)).isEqualTo(rebuilt.path("spentCredits").asLong());
+    }
+
+    @Test
+    void aFilmDeletedWhileItIsPutTogetherPaysOnlyTheStepThatRanAndStartsNothingAfterARestore() throws Exception {
+        UserView owner = fundedMember("film-rebuild-deleted", 100_000);
+        String token = loginAs(owner);
+        JsonNode done = shot(token, storyboard(token));
+        String id = done.path("id").asString();
+        JsonNode changed = readFirstLineAgain(token, done);
+
+        assertThat(rebuild(token, changed)).isEqualTo(HttpStatus.ACCEPTED);
+        voiceTrackUnderWay(owner);
+        assertThat(call(HttpMethod.DELETE, "/api/v1/films/" + id, token, null)).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(rebuild(token, changed)).isEqualTo(HttpStatus.NOT_FOUND);
+        workUntil(() -> count("SELECT count(*) FROM film WHERE owner_id = ? AND moving", owner.id()) == 0);
+
+        assertThat(trash.restore(owner.id(), new ItemRef("film", id)).status())
+                .isEqualTo(TrashItemActions.Status.SUCCEEDED);
+        ClusterJob sweep = jobs.stream().filter(job -> job.name().equals("film.drive")).findFirst().orElseThrow();
+        for (int pass = 0; pass < 3; pass++) {
+            sweep.run();
+        }
+        JsonNode back = read(get("/api/v1/films/" + id, token, String.class));
+        assertThat(back.path("status").asString()).isEqualTo("DONE");
+        assertThat(playedFile(back)).isEqualTo(playedFile(done));
+        assertThat(offers(back, "REBUILD")).isTrue();
+        assertThat(back.path("rebuild").path("credits").asLong()).isEqualTo(100);
+        assertThat(back.path("spentCredits").asLong()).isEqualTo(changed.path("spentCredits").asLong() + 50);
+        assertThat(ledger(owner)).isEqualTo(back.path("spentCredits").asLong());
+        assertThat(runsLike(owner, "film:%:MIX:%")).isEqualTo(1);
+
+        assertThat(rebuild(token, back)).isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode rebuilt = work(token, id, FilmRoundTripIT::upToDate);
+        assertThat(ledger(owner)).isEqualTo(rebuilt.path("spentCredits").asLong());
+    }
+
+    @Test
+    void aRebuiltFilmPlaysItsOwnersMusicAgainAndNoneAtTheSamePriceOnceTheFileIsGone() throws Exception {
+        UserView owner = fundedMember("film-rebuild-music", 100_000);
+        String token = loginAs(owner);
+        JsonNode board = work(token, create(token, withMusic("own", upload(owner, "audio/wav", sound()))),
+                film -> offers(film, "SHOOT"));
+        UUID filmId = UUID.fromString(board.path("id").asString());
+
+        JsonNode changed = readFirstLineAgain(token, shot(token, board));
+        assertThat(changed.path("music").asString()).isEqualTo("own");
+        received.clear();
+        assertThat(rebuild(token, changed)).isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode rebuilt = work(token, filmId.toString(), FilmRoundTripIT::upToDate);
+        assertThat(job("compose_dub").path("inputs")).extracting(input -> input.path("key").asString())
+                .containsExactlyInAnyOrder("video", "voice", "background");
+
+        delete(MEDIA_BUCKET, "content/film/" + store.find(filmId).orElseThrow().ownMusic());
+        JsonNode again = readFirstLineAgain(token, rebuilt);
+        assertThat(again.path("rebuild").path("credits").asLong())
+                .isEqualTo(changed.path("rebuild").path("credits").asLong());
+        received.clear();
+        assertThat(rebuild(token, again)).isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode silent = work(token, filmId.toString(), FilmRoundTripIT::upToDate);
+
+        assertThat(job("compose_dub").path("inputs")).extracting(input -> input.path("key").asString())
+                .containsExactlyInAnyOrder("video", "voice");
+        assertThat(silent.path("music").isString()).isFalse();
+        assertThat(silent.path("spentCredits").asLong()).isEqualTo(again.path("spentCredits").asLong()
+                + again.path("rebuild").path("credits").asLong());
+        assertThat(ledger(owner)).isEqualTo(silent.path("spentCredits").asLong());
     }
 
     private static byte[] bytes(String objectKey) {

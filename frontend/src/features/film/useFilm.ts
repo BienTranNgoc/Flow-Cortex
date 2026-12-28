@@ -4,6 +4,7 @@ import {
   changeFilmLook,
   changeFilmVoice,
   getFilm,
+  rebuildFilm,
   redoFilmItem,
   reshootFilmScenes,
   resumeFilm,
@@ -90,8 +91,11 @@ function pressKey(press: Press): string | undefined {
   }
 }
 
-function send(id: string, press: Press, credits: number, options: RequestInit) {
+function send(film: Film, press: Press, credits: number, options: RequestInit) {
+  const { id } = film;
   switch (press.action) {
+    case 'REBUILD':
+      return rebuildFilm(id, { after: film.rebuild?.after ?? 0, credits }, options);
     case 'RESHOOT':
       return reshootFilmScenes(id, { sceneIds: [press.sceneId], credits }, options);
     case 'REDO': {
@@ -152,9 +156,10 @@ function stamp(film: Film, key?: string): string {
       .map((item) => [item.state, item.tries, item.failureCode, item.retryCredits == null].join())
       .join(';');
   }
-  const { status, spentCredits, progress, offers } = film;
+  const { status, spentCredits, progress, offers, rebuild } = film;
   const { storyboardDone, clipsDone } = progress;
-  return [status, spentCredits, storyboardDone, clipsDone, offers[0]?.action].join();
+  const board = [status, spentCredits, storyboardDone, clipsDone, offers[0]?.action];
+  return [...board, rebuild?.after, rebuild?.failureCode].join();
 }
 
 /** Whether the items of `key` in `fresh` show a try that `before` did not have, or one to come. */
@@ -319,7 +324,7 @@ export function useFilmPress(film: Film) {
     try {
       await queryClient.cancelQueries({ queryKey: filmKey(id) });
       const answer = await unwrap(
-        send(id, offer, offer.credits, {
+        send(film, offer, offer.credits, {
           ...authHeaders(),
           signal: AbortSignal.timeout(PRESS_LIMIT_MS),
         }),

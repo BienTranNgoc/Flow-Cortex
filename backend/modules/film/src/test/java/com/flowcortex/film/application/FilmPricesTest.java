@@ -8,6 +8,9 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.flowcortex.film.domain.Film;
+import com.flowcortex.film.domain.FilmSituation;
+import com.flowcortex.film.domain.FilmTake;
 import com.flowcortex.film.domain.Films;
 import com.flowcortex.workflow.api.SystemRunRequest;
 import com.flowcortex.workflow.api.SystemRuns;
@@ -91,6 +94,70 @@ class FilmPricesTest {
         film.ownMusic = UUID.randomUUID();
 
         assertThat(asked("3d", "16:9")).anyMatch(steps -> steps.contains("compose_dub")).isEqualTo(without);
+    }
+
+    @Test
+    void aRebuildIsPricedByItsStepsOutOfDateAndNothingElseOfAFinishedFilmIsLeft() {
+        when(runs.quote(any(), any())).thenReturn(new WorkflowEstimateView(50, true, List.of()));
+        film.recipeVersion = 2;
+        film.finished();
+        assertThat(prices.rebuild(film.content(), true)).isZero();
+
+        film.readAgain(film.line);
+        assertThat(prices.rebuild(film.content(), true)).as("a new line").isEqualTo(150);
+        assertThat(prices.remaining(film.content(), true, true)).as("nobody asked for it yet").isZero();
+        film.readAgain(film.line);
+        assertThat(prices.rebuild(film.content(), true)).as("the same line again").isEqualTo(150);
+        film.take(FilmTake.Kind.CLIP, film.first.id(), 2, FilmTake.Status.SUCCEEDED, 10L, null);
+        assertThat(prices.rebuild(film.content(), true)).as("a line and a clip").isEqualTo(200);
+
+        for (FilmSituation.Item step : FilmSituation.toBuild(film.content())) {
+            film.wished(step.kind(), film.id);
+        }
+        assertThat(prices.remaining(film.content(), true, true)).as("asked for").isEqualTo(200);
+        film.step(FilmTake.Kind.TRACK);
+        assertThat(prices.remaining(film.content(), true, true)).as("one step made").isEqualTo(150);
+    }
+
+    @Test
+    void aFilmOfTheFirstRecipeIsRebuiltInItsTwoSteps() {
+        when(runs.quote(any(), any())).thenReturn(new WorkflowEstimateView(50, true, List.of()));
+        film.finished();
+        film.readAgain(film.line);
+
+        assertThat(prices.rebuild(film.content(), true)).isEqualTo(100);
+    }
+
+    @Test
+    void anUnfinishedFilmStillPaysForAVoiceTrackThatWentOutOfDate() {
+        when(runs.quote(any(), any())).thenReturn(new WorkflowEstimateView(50, true, List.of()));
+        film.recipeVersion = 2;
+        film.storyboard();
+        film.done(FilmTake.Kind.CLIP, film.first.id());
+        film.done(FilmTake.Kind.CLIP, film.second.id());
+        film.step(FilmTake.Kind.TRACK);
+        film.step(FilmTake.Kind.JOIN);
+        assertThat(prices.remaining(film.content(), true, true)).isEqualTo(100);
+
+        film.readAgain(film.line);
+
+        assertThat(prices.remaining(film.content(), true, true)).isEqualTo(150);
+    }
+
+    @Test
+    void aFilmIsPricedWithTheModelsItWasStartedWithWhateverTheDefaultsAreNow() {
+        when(runs.quote(any(), any())).thenReturn(new WorkflowEstimateView(5, true, List.of()));
+        film.models = new Film.Models("older-image", "older-clip", "480p", "older-voice");
+
+        prices.remaining(film.content(), false, true);
+        prices.shoot(film.content(), true);
+
+        ArgumentCaptor<SystemRunRequest> requests = ArgumentCaptor.forClass(SystemRunRequest.class);
+        verify(runs, atLeastOnce()).quote(any(), requests.capture());
+        assertThat(requests.getAllValues()).flatExtracting(SystemRunRequest::steps)
+                .filteredOn(step -> List.of("image.gen", "generate_speech", "generate_video").contains(step.type()))
+                .isNotEmpty()
+                .allSatisfy(step -> assertThat(step.config()).contains("older-"));
     }
 
     @Test

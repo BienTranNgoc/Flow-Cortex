@@ -2,7 +2,7 @@ import type { FilmItem } from '@flow-cortex/api-client';
 import { useTranslation } from 'react-i18next';
 import { activeLocale } from '../../lib/i18n';
 import { formatCredits } from '../credits/formatCredits';
-import { failureText } from './filmModel';
+import { redoFailureText } from './filmModel';
 
 interface PaidButtonProps {
   readonly label: string;
@@ -49,22 +49,13 @@ export function PaidButton({ label, of, price, held, sending, onPay }: PaidButto
   );
 }
 
-/** Codes whose usual sentence says that the film stopped, which a failed redo does not do. */
-const OWN_REASON = {
-  price_changed: 'film.redo.priceChanged',
-  picture_unfit: 'film.redo.pictureUnfit',
-} as const;
-
 /** A later try failed, so the item still shows the earlier one. */
 export function RedoFailed({ item }: Readonly<{ item: FilmItem }>) {
   const { t } = useTranslation();
   if (item.state !== 'DONE' || !item.failureCode) return null;
   return (
     <p className="film-bad">
-      {t('film.redo.kept')}{' '}
-      {item.failureCode in OWN_REASON
-        ? t(OWN_REASON[item.failureCode as keyof typeof OWN_REASON])
-        : failureText(item.failureCode, t)}
+      {t('film.redo.kept')} {redoFailureText(item.failureCode, t)}
     </p>
   );
 }

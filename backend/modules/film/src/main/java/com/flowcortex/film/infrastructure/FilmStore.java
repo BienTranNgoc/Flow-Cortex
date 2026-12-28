@@ -58,6 +58,8 @@ public class FilmStore {
     private static final Duration RUNNING_COUNTED_FOR = Duration.ofHours(1);
     /** A try whose start gets no run gives its place to others after this. */
     private static final Duration STARTING_COUNTED_FOR = Duration.ofMinutes(2);
+    /** The steps that put a film together, as SQL. */
+    private static final String FINISHING_KINDS = "'track', 'join', 'mix', 'cut'";
     /** A waiting film that has not asked for this long no longer comes before others. */
     private static final Duration TURN_KEPT_FOR = Duration.ofSeconds(60);
 
@@ -531,22 +533,33 @@ public class FilmStore {
      */
     @Transactional
     public boolean change(UUID filmId, Long totalCredits, Instant seenUpdatedAt, List<Wish> wishes, Instant now) {
-        return storeChange(filmId, false, totalCredits, seenUpdatedAt, wishes, now);
+        return storeChange(filmId, false, "ceiling_credits", totalCredits, seenUpdatedAt, wishes, now);
     }
 
     /** As {@link #change}, for a film whose shoot began: the shoot's total and start stay as they are. */
     @Transactional
     public boolean changeShot(UUID filmId, Long totalCredits, Instant seenUpdatedAt, List<Wish> wishes,
             Instant now) {
-        return storeChange(filmId, true, totalCredits, seenUpdatedAt, wishes, now);
+        return storeChange(filmId, true, "ceiling_credits", totalCredits, seenUpdatedAt, wishes, now);
     }
 
-    private boolean storeChange(UUID filmId, boolean shot, Long totalCredits, Instant seenUpdatedAt,
+    /**
+     * As {@link #changeShot}, for a press on the shoot itself: {@code totalCredits} is the shoot's total, and the
+     * storyboard's stays. Of two presses decided on one reading only one is stored, so neither writes over the total
+     * of the other.
+     */
+    @Transactional
+    public boolean changeShoot(UUID filmId, long totalCredits, Instant seenUpdatedAt, List<Wish> wishes,
+            Instant now) {
+        return storeChange(filmId, true, "shoot_agreed_credits", totalCredits, seenUpdatedAt, wishes, now);
+    }
+
+    /** {@code total} is the column of the total that {@code totalCredits}, when given, replaces. */
+    private boolean storeChange(UUID filmId, boolean shot, String total, Long totalCredits, Instant seenUpdatedAt,
             List<Wish> wishes, Instant now) {
         // The film row before the take rows, as in startTake.
-        int rows = jdbc.update("""
-                UPDATE film SET ceiling_credits = COALESCE(CAST(:credits AS bigint), ceiling_credits),
-                                updated_at = :now, moving = TRUE
+        int rows = jdbc.update("UPDATE film SET " + total + " = COALESCE(CAST(:credits AS bigint), " + total + """
+                ), updated_at = :now, moving = TRUE
                 WHERE id = :film AND (shoot_started_at IS NOT NULL) = :shot AND updated_at = :seen
                   AND deleted_at IS NULL""",
                 params("film", filmId).addValue("credits", totalCredits).addValue("shot", shot)
@@ -786,8 +799,9 @@ public class FilmStore {
 
     /**
      * Whether something the item is made from is being made or is wished to be made again: the sheets and place of a
-     * scene picture, the picture of a clip, the lines of the voice track, the clips of the join, and for the mix its
-     * join, its voice track and the lines under that.
+     * scene picture, the picture of a clip, the lines of the voice track, the clips of the join, for the mix its join,
+     * its voice track and the lines under that, and for the finished film its mix, or the voice track and the clips
+     * of a film without one.
      */
     private boolean sourceChanging(UUID filmId, FilmTake.Kind kind, UUID itemId) {
         String source = switch (kind) {
@@ -799,7 +813,8 @@ public class FilmStore {
             case TRACK -> "src.item_kind = 'line'";
             case JOIN -> "src.item_kind = 'clip'";
             case MIX -> "src.item_kind IN ('line', 'track', 'join')";
-            case CHARACTER, PLACE, LINE, CUT -> null;
+            case CUT -> "src.item_kind IN ('mix', 'track', 'clip')";
+            case CHARACTER, PLACE, LINE -> null;
         };
         if (source == null) {
             return false;
@@ -896,12 +911,13 @@ public class FilmStore {
 
     /**
      * Before a failed end that may drop wishes writes take rows: the film row first, and touched, so that a press
-     * decided before it decides again. That is an end that stops the film, or one of a sheet or a place.
+     * decided before it decides again. That is an end that stops the film, or one of a sheet, a place or a step of the
+     * finishing.
      */
     private void lockFilmToGiveUp(UUID takeId, String code, Instant now) {
         if (code != null) {
             jdbc.update("UPDATE film SET updated_at = :now WHERE id = (SELECT film_id FROM film_take "
-                    + "WHERE id = :take AND (:stop OR item_kind IN ('character', 'place')))",
+                    + "WHERE id = :take AND (:stop OR item_kind IN ('character', 'place', " + FINISHING_KINDS + ")))",
                     params("take", takeId).addValue("stop", FilmSituation.stopCode(code))
                             .addValue("now", Timestamp.from(now)));
         }
@@ -909,9 +925,10 @@ public class FilmStore {
 
     /**
      * After a failed end. A sheet or place that keeps an earlier picture takes the wishes of the scene pictures that
-     * show it with it: none of them is drawn from the sheet it was to replace. After a stop, the changes still wished
-     * for items that have a result are dropped: those items keep their result, and none of them is started only to
-     * fail the same way.
+     * show it with it: none of them is drawn from the sheet it was to replace. A step of the finishing takes the wishes
+     * of the steps that have a result with it, so that no later one is made, and paid, from the step it was to
+     * replace: the film keeps its earlier cut. After a stop, the changes still wished for items that have a result are
+     * dropped: those items keep their result, and none of them is started only to fail the same way.
      */
     private void giveUpChanges(UUID takeId, String code) {
         if (code != null) {
@@ -925,6 +942,14 @@ public class FilmStore {
                                       AND n.item_kind = m.item_kind AND n.try_number > m.try_number)
                       AND EXISTS (SELECT 1 FROM film_take r WHERE r.item_id = m.item_id
                                   AND r.item_kind = m.item_kind AND r.status = 'succeeded')""",
+                    params("take", takeId));
+            jdbc.update("UPDATE film_take t SET again = FALSE, asked = NULL FROM film_take m "
+                    + "WHERE m.id = :take AND m.item_kind IN (" + FINISHING_KINDS + ") AND t.film_id = m.film_id "
+                    + "AND t.item_kind IN (" + FINISHING_KINDS + ") AND t.again "
+                    + "AND NOT EXISTS (SELECT 1 FROM film_take n WHERE n.item_id = m.item_id "
+                    + "AND n.item_kind = m.item_kind AND n.try_number > m.try_number) "
+                    + "AND EXISTS (SELECT 1 FROM film_take r WHERE r.item_id = t.item_id "
+                    + "AND r.item_kind = t.item_kind AND r.status = 'succeeded')",
                     params("take", takeId));
         }
         if (FilmSituation.stopCode(code)) {

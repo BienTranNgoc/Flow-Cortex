@@ -17,9 +17,10 @@ import java.util.UUID;
  * @param shootFinishCredits the rest of it, for the voice track and the join not made yet
  * @param ceilingCredits what the storyboard may cost, {@code null} when the owner agreed to no price
  * @param spentCredits what the made and failed tries have cost so far
- * @param film        the finished film, only when the status is {@code DONE}
+ * @param film        the finished film, also while a newer one is put together
  * @param waitingForTurn nothing of the film is under way because other films have the places
  * @param music       the mood of the film's music, {@code own} for the member's own, {@code null} when it gets none
+ * @param rebuild     set while the finished film no longer matches its lines and clips
  */
 @Schema(name = "Film")
 public record FilmView(
@@ -45,7 +46,8 @@ public record FilmView(
         Finished film,
         @Schema(requiredMode = RequiredMode.REQUIRED) boolean waitingForTurn,
         @Schema(requiredMode = RequiredMode.REQUIRED) List<Voice> voices,
-        String music) {
+        String music,
+        Rebuild rebuild) {
 
     /** A voice a speaker can be given; {@code gender} is {@code female} or {@code male}. */
     @Schema(name = "FilmVoice")
@@ -127,6 +129,20 @@ public record FilmView(
     public record Offer(
             @Schema(requiredMode = RequiredMode.REQUIRED) FilmSituation.Action action,
             Long credits) {
+    }
+
+    /**
+     * Putting the finished film together again; it is offered once nothing is being made.
+     *
+     * @param credits     the price of the steps that no longer match, {@code null} when unknown
+     * @param after       how often the steps were tried so far; the press names it
+     * @param failureCode why the last rebuild stopped, or {@code null}
+     */
+    @Schema(name = "FilmRebuild")
+    public record Rebuild(
+            Long credits,
+            @Schema(requiredMode = RequiredMode.REQUIRED) int after,
+            String failureCode) {
     }
 
     /** {@code downloadUrl} saves an MP4 named after the film. */

@@ -147,7 +147,9 @@
     "resumeShoot": "Continue shooting",
     "resumeFinish": "Put the film together again",
     "rewrite": "Write the script again",
+    "rebuild": "Rebuild the film",
     "download": "Download the film",
+    "downloadOld": "Download the old film",
     "noPrice": "You cannot press this yet: the price is not known right now.",
     "sending": "Sending your request.",
     "priceChanged": "The price changed. Look at the new price and press again.",
@@ -192,6 +194,14 @@
     "stopped": "Stopped with scenes left to shoot: {{count, number}}. The scenes already shot are kept, and you can continue at any time.",
     "kept": "Everything already made is kept.",
     "boardOver": "The storyboard costs more than you agreed to. Check the price of what is left and continue."
+  },
+  "rebuild": {
+    "title": "The film has changes that are not in it yet",
+    "what": "A rebuild joins the clips in use and adds the sound and the captions. No scene is shot again. You can watch the old film meanwhile.",
+    "running": "Rebuilding the film",
+    "keeps": "The old film stays until the new one is ready.",
+    "wait": "Wait until what is being made is done, then rebuild.",
+    "failed": "The last rebuild did not work, the old film stays."
   },
   "progress": {
     "label": "Shoot progress",

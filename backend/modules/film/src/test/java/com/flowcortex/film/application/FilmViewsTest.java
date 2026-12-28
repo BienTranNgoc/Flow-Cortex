@@ -225,6 +225,54 @@ class FilmViewsTest {
                 anyString(), any());
     }
 
+    private void assertStillPlays(FilmView view) {
+        assertThat(view.film().playUrl()).isEqualTo("INLINE/Đèn.mp4");
+        assertThat(view.film().downloadUrl()).isEqualTo("ATTACHMENT/Đèn.mp4");
+    }
+
+    @Test
+    void theEarlierFilmPlaysWhileALineIsReadWhileItIsPutTogetherAndAfterAFailedStep() {
+        signs();
+        when(prices.rebuild(any(), anyBoolean())).thenReturn(150L);
+        film.recipeVersion = 2;
+        film.finished();
+        assertThat(views.of(film.content()).rebuild()).as("nobody touched it").isNull();
+
+        film.wished(FilmTake.Kind.LINE, film.line.id());
+        FilmView reading = views.of(film.content());
+        assertThat(reading.status()).isEqualTo(FilmSituation.Status.DONE);
+        assertStillPlays(reading);
+
+        film.readAgain(film.line);
+        FilmView changed = views.of(film.content());
+        assertThat(changed.status()).isEqualTo(FilmSituation.Status.DONE);
+        assertThat(changed.offers()).containsExactly(new FilmView.Offer(FilmSituation.Action.REBUILD, 150L));
+        assertThat(changed.rebuild()).isEqualTo(new FilmView.Rebuild(150L, 4, null));
+        assertStillPlays(changed);
+
+        film.wished(FilmTake.Kind.LINE, film.told.id());
+        FilmView held = views.of(film.content());
+        assertThat(held.offers()).isEmpty();
+        assertThat(held.rebuild()).as("it stays while something is made").isNotNull();
+        film.readAgain(film.told);
+
+        FilmTake track = film.take(FilmTake.Kind.TRACK, film.id, 2, FilmTake.Status.RUNNING, null, null);
+        FilmView building = views.of(film.content());
+        assertThat(building.status()).isEqualTo(FilmSituation.Status.FINISHING);
+        assertThat(building.offers()).isEmpty();
+        assertThat(building.rebuild()).isEqualTo(new FilmView.Rebuild(150L, 5, null));
+        assertStillPlays(building);
+
+        film.takes.remove(track);
+        film.failed(FilmTake.Kind.TRACK, film.id, 2, "run_timeout", true, false);
+        FilmView failed = views.of(film.content());
+        assertThat(failed.status()).isEqualTo(FilmSituation.Status.DONE);
+        assertThat(failed.failureCode()).isNull();
+        assertThat(failed.rebuild()).isEqualTo(new FilmView.Rebuild(150L, 5, "run_timeout"));
+        assertThat(failed.offers()).hasSize(1);
+        assertStillPlays(failed);
+    }
+
     @Test
     void twoServersHandOutOneLinkForADayAndANewOneAfterMidnightInVietnam() {
         signs();

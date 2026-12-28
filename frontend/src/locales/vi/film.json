@@ -147,7 +147,9 @@
     "resumeShoot": "Quay tiếp",
     "resumeFinish": "Ghép lại phim",
     "rewrite": "Viết lại kịch bản",
+    "rebuild": "Dựng lại phim",
     "download": "Tải phim",
+    "downloadOld": "Tải bản cũ",
     "noPrice": "Chưa bấm được vì chưa biết giá lúc này.",
     "sending": "Đang gửi yêu cầu.",
     "priceChanged": "Giá đã thay đổi. Hãy xem giá mới rồi bấm lại.",
@@ -192,6 +194,14 @@
     "stopped": "Đã dừng khi còn {{count, number}} cảnh chưa quay. Các cảnh đã quay được giữ nguyên, bạn quay tiếp lúc nào cũng được.",
     "kept": "Mọi phần đã làm xong được giữ nguyên.",
     "boardOver": "Bảng phân cảnh tốn hơn mức bạn đã đồng ý. Xem giá phần còn lại rồi bấm làm tiếp."
+  },
+  "rebuild": {
+    "title": "Phim có thay đổi chưa dựng",
+    "what": "Dựng lại sẽ ghép các clip đang dùng, thêm tiếng và phụ đề. Không quay lại cảnh nào. Bản cũ vẫn xem được trong lúc dựng.",
+    "running": "Đang ghép lại phim",
+    "keeps": "Bản cũ vẫn xem được cho tới khi bản mới xong.",
+    "wait": "Chờ phần đang làm xong rồi dựng lại.",
+    "failed": "Lần dựng lại gần nhất chưa được, bản cũ vẫn xem được."
   },
   "progress": {
     "label": "Tiến độ quay",

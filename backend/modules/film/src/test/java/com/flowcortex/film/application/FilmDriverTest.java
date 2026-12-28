@@ -535,6 +535,46 @@ class FilmDriverTest {
     }
 
     @Test
+    void aRebuildStartsWithItsVoiceTrackAndTakesTheMixOnlyOnceThatIsMade() {
+        film.recipeVersion = 2;
+        film.finished();
+        film.readAgain(film.line);
+        for (FilmTake.Kind kind : List.of(FilmTake.Kind.TRACK, FilmTake.Kind.MIX, FilmTake.Kind.CUT)) {
+            film.wished(kind, film.id);
+        }
+        RunView run = mock(RunView.class);
+        when(run.id()).thenReturn(UUID.randomUUID());
+        when(runs.start(any(), any(), anyLong(), anyString())).thenReturn(run);
+        storeTakes();
+
+        driver.advance(film.id);
+
+        verify(store).startTake(eq(film.id), eq(FilmTake.Kind.TRACK), eq(film.id), eq(2), any(), any());
+        verify(store, never()).takeTurn(any(), any(), any(), anyInt(), any(), anyInt(), any());
+
+        film.takes.removeIf(take -> take.status() == FilmTake.Status.STARTING);
+        FilmTake track = film.step(FilmTake.Kind.TRACK);
+        FilmTake join = result(FilmTake.Kind.JOIN, film.id);
+        driver.advance(film.id);
+
+        verify(store).takeTurn(film.id, FilmTake.Kind.MIX, film.id, 2,
+                new FilmTake.With(null, null, null, null, List.of(join.id(), track.id())), 2, Films.NOW);
+        verify(store, times(1)).takeTurn(any(), any(), any(), anyInt(), any(), anyInt(), any());
+        verify(runs).start(eq(film.owner), any(), anyLong(), eq("film:" + film.id + ":MIX:" + film.id + ":2"));
+    }
+
+    @Test
+    void aFinishedFilmNobodyTouchedStartsNothing() {
+        film.finished();
+        when(prices.remaining(any(), anyBoolean(), anyBoolean())).thenReturn(0L);
+
+        driver.advance(film.id);
+
+        verify(store).rest(film.id, Films.NOW);
+        verify(runs, never()).start(any(), any(), anyLong(), anyString());
+    }
+
+    @Test
     void aRestingFilmIsLeftToItsOwner() {
         film.storyboard();
 

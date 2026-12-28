@@ -101,7 +101,10 @@ final class FilmRunRequests {
             case TRACK -> track(content, madeWith(content, item, takeId));
             case JOIN -> silentJoin(content, madeWith(content, item, takeId));
             case MIX -> mix(content, madeWith(content, item, takeId), music);
-            case CUT -> content.film().captioned() ? captions(content) : join(content);
+            case CUT -> {
+                FilmTake.With with = madeWith(content, item, takeId);
+                yield film.captioned() ? captions(content, with) : join(content, with);
+            }
         };
     }
 
@@ -268,9 +271,9 @@ final class FilmRunRequests {
      * The finished film: the mix with its captions burned in. They show the words of the sounds that the voice track
      * under this mix was made from, at the places it gave them.
      */
-    private static SystemRunRequest captions(Film.Content content) {
+    private static SystemRunRequest captions(Film.Content content, FilmTake.With with) {
         Film film = content.film();
-        FilmTake mix = resultOf(content, new Item(FilmTake.Kind.MIX, film.id()));
+        FilmTake mix = used(content, new Item(FilmTake.Kind.MIX, film.id()), with);
         FilmTake track = used(content, new Item(FilmTake.Kind.TRACK, film.id()), mix.madeWith());
         Map<UUID, FilmTake> sounds = sounds(content, track.madeWith());
         Map<UUID, String> words = new LinkedHashMap<>();
@@ -302,11 +305,11 @@ final class FilmRunRequests {
      * the narration's sound, so the clips' own sound is dropped; a muted join ({@code dropAudio}) would drop the
      * narration too.
      */
-    private static SystemRunRequest join(Film.Content content) {
+    private static SystemRunRequest join(Film.Content content, FilmTake.With with) {
         Film film = content.film();
         List<Source> sources = new ArrayList<>();
-        List<Map<String, Object>> inputs = clips(content, null, sources);
-        sources.add(output(content, NARRATION, new Item(FilmTake.Kind.TRACK, film.id())));
+        List<Map<String, Object>> inputs = clips(content, with, sources);
+        sources.add(output(NARRATION, used(content, new Item(FilmTake.Kind.TRACK, film.id()), with)));
         inputs.add(Map.of("source", NARRATION, "as", NARRATION));
         String config = json("runInput", inputs, "fit", "cover", "aspectRatio", film.frame(), "durationPolicy",
                 "match_video", "clipSeconds", content.scenes().stream().map(Film.Scene::seconds).toList());

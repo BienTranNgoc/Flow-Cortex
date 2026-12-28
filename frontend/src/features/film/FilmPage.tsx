@@ -14,6 +14,7 @@ import {
   failedScene,
   failureText,
   filmLang,
+  rebuildFailure,
   redoing,
   shotChanging,
   speakerName,
@@ -38,7 +39,7 @@ function onlyOneSounds(event: SyntheticEvent<HTMLDivElement>) {
 /** What is announced: each status change once, never the status found on opening. */
 function useAnnouncement(film: Film) {
   const { t } = useTranslation();
-  const failure = film.failureCode ? failureText(film.failureCode, t) : '';
+  const failure = film.failureCode ? failureText(film.failureCode, t) : rebuildFailure(film, t);
   const now = [statusText({ ...film, progress: { ...film.progress, clipsDone: 0 } }, t), failure]
     .filter(Boolean)
     .join('. ');
@@ -103,7 +104,7 @@ function FilmView({ film, read }: Readonly<{ film: Film; read: () => Promise<Fil
   }, [film]);
 
   const pick = (index: number) => {
-    setChoice(done && picked === index ? null : index);
+    setChoice(film.film && picked === index ? null : index);
     player.current?.scrollIntoView?.({ block: 'nearest' });
   };
 

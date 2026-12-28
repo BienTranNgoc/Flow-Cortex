@@ -51,7 +51,19 @@ Trước khi bấm quay, chủ phim làm lại được từng hình cảnh ho�
 - **Giá và chống bấm lặp** — Giá của phần được làm lại nằm ở `retryCredits` của hình hoặc tiếng. Mỗi lệnh làm lại và sửa lời gửi số lần làm trang đang thấy (`tries`); số khác thì 409, nên bấm lại sau khi mất phản hồi không tốn thêm điểm. Phần đang làm: `FILM_ITEM_RUNNING`; không được mời: `FILM_ACTION_NOT_OFFERED`; giá đổi: `FILM_PRICE_CHANGED` kèm giá; sau 5 lần ghi trượt vì phim vừa đổi: `FILM_BUSY`.
 - **Kết quả cũ** — Kết quả mới thay kết quả cũ. Làm lại bị lỗi thì kết quả cũ vẫn dùng, lý do nằm ở phần đó (`failureCode` trên phần `DONE`) và phim vẫn quay được. Thiếu điểm, giá tăng hoặc không khởi động được thì các phần đã có kết quả đang chờ làm lại cũng được bỏ, không tốn điểm.
 - **Trong lúc làm lại** — Phim giữ trạng thái `STORYBOARD`, chưa mời quay. Lệnh quay và lệnh sửa chỉ được lưu khi phim còn đúng như lúc đọc, nên không có clip nào mở trên hình đang bị thay.
-- **Sau khi bấm quay** — Khi việc quay đang nghỉ, vẫn vẽ lại được hình của cảnh chưa có clip và làm lại, sửa lời, đổi giọng được câu thoại khi phim chưa có rãnh tiếng. Nhân vật, bối cảnh và diện mạo thì không. Phần sửa được làm trước, tính vào giá bảng phân cảnh; trong lúc đó không clip nào bắt đầu và phim ở trạng thái `STORYBOARD`. Xong thì phim mời đúng những gì đã mời trước đó, tổng giá quay giữ nguyên. Đang quay hoặc đang ghép thì mọi lệnh sửa bị từ chối.
+- **Sau khi bấm quay** — Khi việc quay đang nghỉ, vẫn vẽ lại được hình của cảnh chưa có clip và làm lại, sửa lời, đổi giọng được câu thoại khi phim chưa có rãnh tiếng. Nhân vật, bối cảnh và diện mạo thì không. Phần sửa được làm trước, tính vào giá bảng phân cảnh; trong lúc đó không clip nào bắt đầu và phim ở trạng thái `STORYBOARD`. Xong thì phim mời đúng những gì đã mời trước đó, tổng giá quay giữ nguyên. Đang quay hoặc đang ghép thì mọi lệnh sửa bị từ chối. Phim đã xong thì theo mục dưới.
+
+### Dựng lại phim đã xong
+
+Câu thoại của phim đã xong được đọc lại, sửa lời và đổi giọng như trước khi quay. Khi có thay đổi, chủ phim bấm «Dựng lại phim» để ghép thay đổi vào phim.
+
+- **Trả cho phần phải làm lại** — Mỗi bước hoàn thiện ghi lại các lần làm mà nó được làm từ đó. Chỉ bước có nguồn đã đổi và các bước sau nó được làm và trả điểm: sau khi đổi một câu là rãnh tiếng, trộn và phụ đề, không nối lại clip. Phim hai bước dựng lại đúng hai bước của nó. Phim không có thay đổi thì không có lời mời và không có lượt chạy nào.
+- **Lệnh** — `POST /api/v1/films/{id}/rebuild` nhận giá và `after`, là tổng số lần các bước hoàn thiện đã được làm mà trang đang thấy (`rebuild.after`). Số khác thì 409 `FILM_ACTION_NOT_OFFERED`, nên lần bấm cũ tới muộn không tốn điểm. Hai lần bấm cùng lúc chỉ có một lần dựng. Tổng giá quay chỉ tăng khi phim còn đúng như lúc đọc giá.
+- **Bản cũ** — Phim cũ xem và tải được trong lúc đọc lại câu, trong lúc dựng và sau khi dựng lỗi.
+- **Thứ tự** — Không bước nào được làm từ nguồn đã cũ hoặc đang đổi. Trong lúc dựng, mọi lệnh sửa bị từ chối; trong lúc đọc lại câu, nút dựng chờ.
+- **Bước lỗi** — Bước lỗi được hoàn điểm, các bước còn chờ được bỏ, phim trở lại `DONE` với bản cũ. `rebuild.failureCode` giữ lý do. Lần bấm sau chỉ trả cho bước còn phải làm.
+- **Nhạc** — Phim giữ bản nhạc đã có. File nhạc không còn thì bản dựng lại không có nhạc, giá không đổi.
+- **Thùng rác** — Xóa trong lúc dựng thì chỉ trả cho bước đang chạy; khôi phục không tự chạy gì, phim mời dựng lại với giá phải đồng ý lại.
 
 #### Nhân vật, bối cảnh và diện mạo
 
@@ -68,8 +80,8 @@ Trước khi bấm quay, chủ phim làm lại được từng hình cảnh ho�
 | `DRAFTING` | Chỉ tiến độ từng loại phần việc |
 | `STORYBOARD` | Trình phát bảng phân cảnh, dải cảnh, bảng giá, thẻ Cảnh, Kịch bản, Vai và bối cảnh, nút quay hoặc làm tiếp |
 | `SHOOTING` | Số cảnh đã quay, clip đã xong xem được ngay |
-| `FINISHING` | Đang ghép phim |
-| `DONE` | Trình phát cả phim, chọn cảnh để xem clip, nút tải |
+| `FINISHING` | Đang ghép phim; khi dựng lại thì bản cũ vẫn phát và tải được |
+| `DONE` | Trình phát cả phim, chọn cảnh để xem clip, nút tải; có thay đổi thì nút «Dựng lại phim» kèm giá là nút chính, nút tải ghi «Tải bản cũ» |
 | `FAILED` | Lý do và nút làm tiếp |
 
 - **Cảnh lỗi trong thẻ Cảnh** — Lý do đứng tại cảnh, kể cả khi hai cảnh lỗi giống nhau; chỉ ẩn khi phim nghỉ vì đúng một phần lỗi đã được nêu phía trên trình phát. Cảnh được mời quay lại có nút riêng ghi giá của clip, kèm câu nói rằng đủ cảnh thì phim tự ghép trong mức đã đồng ý. Sau khi bấm, cảnh vẫn được chọn và nút giữ tiêu điểm trong lúc clip được làm.
@@ -84,10 +96,11 @@ Trước khi bấm quay, chủ phim làm lại được từng hình cảnh ho�
 - **Chưa bấm được** — Giá chỉ hiện khi mọi phần cộng vào đều có giá; chưa đủ, ô trống hoặc không đổi gì thì nút chờ và nói lý do.
 - **Hình theo bản cũ** — Dải cảnh và thẻ Cảnh đánh dấu hình vẽ trước khi nhân vật hoặc bối cảnh được vẽ lại. Dấu không chặn gì.
 - **Sửa phim đã quay một phần** — Khi máy chủ mời, vẫn vẽ lại, sửa lời, đọc lại và đổi giọng được; trang nói hình mới chỉ được dùng khi cảnh được quay. Trong lúc làm, trang ở lại, nút quay tiếp và quay lại cảnh đứng chờ, có nói lý do.
+- **Phim đã xong có thay đổi** — Thẻ dưới dải cảnh nói phim có thay đổi chưa dựng, dựng lại làm gì và phim sẽ có nhạc nào. Trong lúc đọc lại câu, nút dựng ở lại, không bấm được và nói lý do. Dựng lỗi thì trang nói lý do và bản cũ vẫn xem được.
 
 ### Máy chủ
 
-- `POST /api/v1/films`, `GET /api/v1/films/estimate`, `GET /api/v1/films/{id}`, `POST /api/v1/films/{id}/storyboard`, `/shoot`, `/resume`, `/scenes/reshoot`, `/items/{itemId}/redo`, `/looks`; `PUT /api/v1/films/{id}/lines/{lineId}`, `/speakers/{who}/voice`; `GET /api/v1/films`, `PATCH` và `DELETE /api/v1/films/{id}`, `GET /api/v1/films/samples` và `/samples/{id}`. Hợp đồng: [OpenAPI](../../openapi.yaml). Dữ liệu: [ERD](../../ERD.md).
+- `POST /api/v1/films`, `GET /api/v1/films/estimate`, `GET /api/v1/films/{id}`, `POST /api/v1/films/{id}/storyboard`, `/shoot`, `/resume`, `/rebuild`, `/scenes/reshoot`, `/items/{itemId}/redo`, `/looks`; `PUT /api/v1/films/{id}/lines/{lineId}`, `/speakers/{who}/voice`; `GET /api/v1/films`, `PATCH` và `DELETE /api/v1/films/{id}`, `GET /api/v1/films/samples` và `/samples/{id}`. Hợp đồng: [OpenAPI](../../openapi.yaml). Dữ liệu: [ERD](../../ERD.md).
 - Phim của người khác được trả lời như phim không tồn tại.
 - `GET /api/v1/admin/films/{id}/people-confirmation` cho quản trị viên có quyền `content.film_confirmation.view` đọc ai đã xác nhận, lúc nào, đúng câu chữ và ngôn ngữ đã hiện, và mã các ảnh. Mỗi lần đọc được ghi vào nhật ký kiểm toán. Quyền này chưa gán sẵn cho vai trò nào. Xác nhận được giữ cả khi phim đã xóa vĩnh viễn; trang phim không hiện nó.
 - Địa chỉ file của phim (hình, tiếng, clip, phim hoàn chỉnh) là liên kết ký sẵn giữ nguyên trong một ngày theo giờ Việt Nam, trên mọi máy chủ, và sống 25 giờ tính từ đầu ngày: đọc lại phim trong ngày không làm trình phát tải lại. Đổi lại, ai có được liên kết thì mở được đúng file đó tối đa 25 giờ. Kho file không dùng khóa cố định (quyền theo vai trò) thì trả liên kết ngắn hạn như thường, 15 phút. Các file khác của hệ thống vẫn dùng liên kết 15 phút.
@@ -113,7 +126,7 @@ Trước khi bấm quay, chủ phim làm lại được từng hình cảnh ho�
 ### Phim mẫu
 
 - Quản trị viên có quyền `content.film_sample.manage` đánh dấu hoặc bỏ dấu một phim đã xong bằng `PUT` và `DELETE /api/v1/admin/films/{id}/sample`; cả hai được ghi nhật ký. Phim làm từ ảnh, nhân vật đã lưu hoặc nhạc của thành viên không làm phim mẫu được, vì mọi thành viên đều xem và nghe phim mẫu. Phim mẫu mang tên của phim lúc đánh dấu, chủ đổi tên sau đó không đổi tên mẫu.
-- Trang bắt đầu hiện tối đa 4 phim mẫu (đọc 12 phim được đánh dấu lâu nhất, lọc phim đã xong và không ở Thùng rác; máy chủ giữ danh sách 2 phút).
+- Trang bắt đầu hiện tối đa 4 phim mẫu (đọc 12 phim được đánh dấu lâu nhất, lọc phim đã xong và không ở Thùng rác; máy chủ giữ danh sách 2 phút). Phim mẫu vẫn hiện trong lúc chủ phim sửa câu hoặc dựng lại.
 - Mọi thành viên đăng nhập xem được: câu chuyện, vai, bối cảnh, các cảnh, phim và cách phim được làm. Không có giá, ghi chú, địa chỉ tải hay chủ phim; nút duy nhất là dùng cốt truyện (điền sẵn câu chuyện, phong cách và khung hình vào form). Liên kết xem sống tối đa 25 giờ.
 
 ## Chưa có

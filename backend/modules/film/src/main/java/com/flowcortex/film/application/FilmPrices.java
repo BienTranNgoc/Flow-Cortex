@@ -87,10 +87,19 @@ public class FilmPrices {
         return finish == null ? new ShootPrice(null, null) : new ShootPrice(clips, finish);
     }
 
+    /** What putting the film together again costs now, also while that is not offered. */
+    Long rebuild(Film.Content content, boolean fresh) {
+        return total(content, FilmSituation.toBuild(content), new HashMap<>(), fresh);
+    }
+
     private Long sum(Film.Content content, List<Item> items, Map<Key, Long> asked, boolean fresh) {
+        return total(content, items.stream().filter(item -> FilmSituation.left(content, item)).toList(), asked, fresh);
+    }
+
+    private Long total(Film.Content content, List<Item> items, Map<Key, Long> asked, boolean fresh) {
         Long total = 0L;
         for (Item item : items) {
-            if (total != null && FilmSituation.state(content, item) != FilmSituation.ItemState.DONE) {
+            if (total != null) {
                 Key key = key(content.film(), item.kind(), references(content, item));
                 if (!asked.containsKey(key)) {
                     asked.put(key, price(content.film(), key, fresh));

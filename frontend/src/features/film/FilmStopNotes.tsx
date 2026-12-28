@@ -1,6 +1,6 @@
 import type { Film } from '@flow-cortex/api-client';
 import { useTranslation } from 'react-i18next';
-import { failureText, shootBegan } from './filmModel';
+import { failureText, rebuildFailure, shootBegan } from './filmModel';
 
 /** Why the storyboard waits for a press: only a price above the ceiling is «more than agreed». */
 function boardNote(film: Film, price: number | null | undefined): string {
@@ -14,6 +14,14 @@ function boardNote(film: Film, price: number | null | undefined): string {
 /** Above the player: why the film failed or stopped, told here and nowhere else. */
 export function FilmStopNotes({ film }: Readonly<{ film: Film }>) {
   const { t } = useTranslation();
+  const rebuild = rebuildFailure(film, t);
+  if (rebuild) {
+    return (
+      <div className="film-note film-note--bad">
+        <p>{rebuild}</p>
+      </div>
+    );
+  }
   if (film.status !== 'STORYBOARD' && film.status !== 'FAILED' && !film.failureCode) return null;
   const offer = film.offers[0];
   const { clipsDone, clipsTotal } = film.progress;

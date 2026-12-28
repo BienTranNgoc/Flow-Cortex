@@ -407,4 +407,216 @@ class FilmSituationTest {
         assertThat(unknown.move()).isEqualTo(Move.REST);
         assertThat(unknown.offers()).containsExactly(new Offer(Action.STORYBOARD, null));
     }
+
+    private void captioned() {
+        film.recipeVersion = 2;
+        film.finished();
+    }
+
+    /** With everything made nothing is left to pay but the rebuild. */
+    private FilmSituation finishedNow() {
+        return FilmSituation.of(film.content(), 0L, 0L, 150L);
+    }
+
+    @Test
+    void aFinishedFilmNobodyTouchedOffersNothing() {
+        captioned();
+
+        assertThat(FilmSituation.toBuild(film.content())).isEmpty();
+        assertThat(finishedNow().status()).isEqualTo(Status.DONE);
+        assertThat(finishedNow().move()).isEqualTo(Move.REST);
+        assertThat(finishedNow().offers()).isEmpty();
+    }
+
+    @Test
+    void aLineReadAgainOffersToMakeTheVoiceTrackTheMixAndTheFilmAgainAndNotTheJoin() {
+        captioned();
+        film.readAgain(film.line);
+
+        assertThat(FilmSituation.toBuild(film.content()))
+                .containsExactly(finishing(Kind.TRACK), finishing(Kind.MIX), finishing(Kind.CUT));
+        assertThat(finishedNow().status()).isEqualTo(Status.DONE);
+        assertThat(finishedNow().offers()).containsExactly(new Offer(Action.REBUILD, 150L));
+    }
+
+    @Test
+    void anotherClipInUseIsJoinedAgainAndTheClipOfTheRecordPutBackOffersNothing() {
+        captioned();
+        film.take(Kind.CLIP, film.first.id(), 2, FilmTake.Status.SUCCEEDED, 10L, null);
+
+        assertThat(FilmSituation.toBuild(film.content()))
+                .containsExactly(finishing(Kind.JOIN), finishing(Kind.MIX), finishing(Kind.CUT));
+        film.readAgain(film.line);
+        assertThat(FilmSituation.toBuild(film.content())).hasSize(4);
+
+        film.takes.removeIf(take -> take.tryNumber() == 2);
+        assertThat(FilmSituation.toBuild(film.content())).isEmpty();
+    }
+
+    @Test
+    void aFilmFinishedBeforeItsSourcesWereRecordedIsOutOfDateOnlyAfterALaterLine() {
+        for (int recipe : new int[] {1, 2}) {
+            film.takes.clear();
+            film.recipeVersion = recipe;
+            film.finished();
+            for (FilmTake take : List.copyOf(film.takes)) {
+                film.with(take, null, false, null);
+            }
+            assertThat(FilmSituation.toBuild(film.content())).as("recipe %s", recipe).isEmpty();
+
+            film.readAgain(film.line);
+
+            assertThat(FilmSituation.toBuild(film.content())).as("recipe %s", recipe)
+                    .containsExactlyElementsOf(recipe == 1
+                            ? List.of(finishing(Kind.TRACK), finishing(Kind.CUT))
+                            : List.of(finishing(Kind.TRACK), finishing(Kind.MIX), finishing(Kind.CUT)));
+        }
+    }
+
+    @Test
+    void aFilmRecordsWhatItWasPutTogetherFrom() {
+        film.finished();
+        assertThat(newest(finishing(Kind.CUT)).madeWith().sources()).containsExactly(
+                newest(finishing(Kind.TRACK)).id(), newest(clip(film.first)).id(), newest(clip(film.second)).id());
+
+        film.takes.clear();
+        captioned();
+        assertThat(newest(finishing(Kind.CUT)).madeWith().sources())
+                .containsExactly(newest(finishing(Kind.MIX)).id());
+    }
+
+    @Test
+    void aRebuildMakesItsStepsInOrderAndNoneFromAnEarlierSource() {
+        captioned();
+        film.readAgain(film.line);
+        for (Kind kind : new Kind[] {Kind.TRACK, Kind.JOIN, Kind.MIX, Kind.CUT}) {
+            film.wished(kind, film.id);
+        }
+
+        assertThat(now().next()).containsExactly(finishing(Kind.TRACK), finishing(Kind.JOIN));
+        assertThat(now().status()).isEqualTo(Status.FINISHING);
+        assertThat(now().offers()).isEmpty();
+
+        film.step(Kind.JOIN);
+        assertThat(now().next()).containsExactly(finishing(Kind.TRACK));
+        film.step(Kind.TRACK);
+        assertThat(now().next()).as("not the captions, although an earlier mix is there")
+                .containsExactly(finishing(Kind.MIX));
+        FilmTake mixing = film.take(Kind.MIX, film.id, 2, FilmTake.Status.RUNNING, null, null);
+        assertThat(now().next()).isEmpty();
+        assertThat(now().move()).isEqualTo(Move.WAIT);
+        film.takes.remove(mixing);
+        film.step(Kind.MIX);
+        assertThat(now().next()).containsExactly(finishing(Kind.CUT));
+        film.step(Kind.CUT);
+        assertThat(finishedNow().status()).isEqualTo(Status.DONE);
+        assertThat(finishedNow().offers()).isEmpty();
+    }
+
+    @Test
+    void afterAFailedStepNoLaterOneStartsFromTheEarlierSourceEvenWhileItIsWished() {
+        captioned();
+        film.readAgain(film.line);
+        film.failed(Kind.TRACK, film.id, 2, "run_timeout", true, false);
+        film.wished(Kind.MIX, film.id);
+        film.wished(Kind.CUT, film.id);
+        assertThat(now().next()).isEmpty();
+
+        film.with(newest(finishing(Kind.MIX)), newest(finishing(Kind.MIX)).madeWith(), false, null);
+        assertThat(now().next()).as("the captions of a mix that is out of date").isEmpty();
+
+        film.with(newest(finishing(Kind.CUT)), newest(finishing(Kind.CUT)).madeWith(), false, null);
+        assertThat(finishedNow().status()).isEqualTo(Status.DONE);
+        assertThat(finishedNow().offers()).containsExactly(new Offer(Action.REBUILD, 150L));
+    }
+
+    @Test
+    void aFilmOfTheFirstRecipeIsNotJoinedAgainUnderItsEarlierVoiceTrack() {
+        film.finished();
+        film.readAgain(film.line);
+        film.wished(Kind.TRACK, film.id);
+        film.wished(Kind.CUT, film.id);
+
+        assertThat(now().next()).containsExactly(finishing(Kind.TRACK));
+        film.step(Kind.TRACK);
+        assertThat(now().next()).containsExactly(finishing(Kind.CUT));
+    }
+
+    @Test
+    void aFinishedFilmStaysDoneWhileALineIsReadAndOffersNoRebuildUntilThen() {
+        captioned();
+        film.readAgain(film.line);
+        film.wished(Kind.LINE, film.told.id());
+
+        assertThat(finishedNow().status()).isEqualTo(Status.DONE);
+        assertThat(finishedNow().next()).containsExactly(line(film.told));
+        assertThat(finishedNow().offers()).isEmpty();
+        assertThat(FilmSituation.of(film.content(), null, null, null).offers()).as("a wish that cannot start yet")
+                .isEmpty();
+
+        film.take(Kind.LINE, film.told.id(), 2, FilmTake.Status.RUNNING, null, null);
+        assertThat(finishedNow().status()).isEqualTo(Status.DONE);
+        assertThat(finishedNow().move()).isEqualTo(Move.WAIT);
+        assertThat(finishedNow().offers()).isEmpty();
+    }
+
+    /** The run of a line given up long ago can be found made while the film is put together. */
+    @Test
+    void aWishedMixWhoseVoiceTrackWentOutOfDateIsOfferedAgainInsteadOfWaitingForEver() {
+        captioned();
+        film.readAgain(film.line);
+        film.step(Kind.TRACK);
+        film.wished(Kind.MIX, film.id);
+        film.wished(Kind.CUT, film.id);
+        film.readAgain(film.told);
+
+        assertThat(finishedNow().move()).isEqualTo(Move.REST);
+        assertThat(finishedNow().status()).isEqualTo(Status.DONE);
+        assertThat(finishedNow().offers()).containsExactly(new Offer(Action.REBUILD, 150L));
+        assertThat(FilmSituation.of(film.content(), 0L, null, null).offers()).as("while no price is known").isEmpty();
+    }
+
+    @Test
+    void theLinesOfAFinishedFilmAreOpenButNotWhileItIsPutTogether() {
+        captioned();
+        assertThat(FilmSituation.redoable(film.content(), line(film.line), 0L, 0L)).isTrue();
+        assertThat(FilmSituation.redoable(film.content(), picture(film.first), 0L, 0L)).isFalse();
+        assertThat(FilmSituation.redoable(film.content(), sheet(), 0L, 0L)).isFalse();
+
+        film.readAgain(film.line);
+        film.wished(Kind.CUT, film.id);
+        assertThat(FilmSituation.redoable(film.content(), line(film.line), 0L, 0L)).isFalse();
+        assertThat(FilmSituation.redoable(film.content(), line(film.line), 0L, null))
+                .as("a rebuild that waits for its price").isFalse();
+
+        film.take(Kind.CUT, film.id, 2, FilmTake.Status.RUNNING, null, null);
+        assertThat(FilmSituation.redoable(film.content(), line(film.line), 0L, 0L)).isFalse();
+    }
+
+    @Test
+    void aFilmThatFailedAfterItsVoiceTrackKeepsItsLinesClosed() {
+        shotInFourSteps();
+        film.step(Kind.TRACK);
+        film.failed(Kind.JOIN, film.id, 1, "run_timeout", true, false);
+
+        assertThat(FilmSituation.redoable(film.content(), line(film.line), 0L, 100L)).isFalse();
+        assertThat(now().status()).isEqualTo(Status.FAILED);
+    }
+
+    /** The run of a line given up long ago can be found made after the voice track was. */
+    @Test
+    void anUnfinishedFilmWhoseVoiceTrackIsOutOfDateIsResumedInsteadOfWaitingForEver() {
+        shotInFourSteps();
+        film.step(Kind.JOIN);
+        film.step(Kind.TRACK);
+        film.readAgain(film.line);
+
+        assertThat(now().next()).as("no mix from the earlier voice track").isEmpty();
+        assertThat(now().offers()).containsExactly(new Offer(Action.RESUME, 500L));
+        assertThat(FilmSituation.left(film.content(), finishing(Kind.TRACK))).isTrue();
+        assertThat(FilmSituation.left(film.content(), finishing(Kind.JOIN))).isFalse();
+
+        film.wished(Kind.TRACK, film.id);
+        assertThat(now().next()).containsExactly(finishing(Kind.TRACK));
+    }
 }

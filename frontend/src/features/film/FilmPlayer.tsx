@@ -177,7 +177,7 @@ interface FilmPlayerProps {
 export function FilmPlayer({ film, picked, onWhole, onExpired }: FilmPlayerProps) {
   const { t } = useTranslation();
   const scene = picked === null ? undefined : film.scenes[picked];
-  const whole = film.status === 'DONE' && !scene ? film.film : undefined;
+  const whole = scene ? undefined : film.film;
   let screen: ReactNode;
   if (whole) {
     screen = (
@@ -200,7 +200,7 @@ export function FilmPlayer({ film, picked, onWhole, onExpired }: FilmPlayerProps
         seconds={scene.seconds}
         onExpired={onExpired}
         extra={
-          film.status === 'DONE' && (
+          film.film && (
             <button type="button" className="cortex-btn cortex-btn--secondary" onClick={onWhole}>
               {t('film.player.whole')}
             </button>

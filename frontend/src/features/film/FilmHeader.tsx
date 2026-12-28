@@ -33,14 +33,16 @@ function Download({ film, onRead }: Pick<FilmHeaderProps, 'film' | 'onRead'>) {
     setReading(false);
     if (url) startDownload(url, `${film.title ?? 'film'}.mp4`);
   };
+  // A newer film is on offer or in the making.
+  const old = film.status === 'FINISHING' || !!film.rebuild;
   return (
     <button
       type="button"
-      className="cortex-btn cortex-btn--primary film-btn"
+      className={`cortex-btn cortex-btn--${old ? 'secondary' : 'primary'} film-btn`}
       aria-busy={reading}
       onClick={() => void download()}
     >
-      {t('film.action.download')}
+      {t(old ? 'film.action.downloadOld' : 'film.action.download')}
     </button>
   );
 }
@@ -52,11 +54,16 @@ export function FilmHeader(props: FilmHeaderProps) {
   const price = (amount: number) => formatCredits(amount, activeLocale());
   const offer = film.offers[0];
   const unknown = offer !== undefined && offer.credits == null;
-  const credits = offer ? offer.credits : film.shootCredits;
-  const heldLabel = () =>
-    changing
+  // The rebuild waits for what is being made; the button stays and says so.
+  const held = !offer && film.status === 'DONE' && !!film.rebuild;
+  const heldCredits = held ? film.rebuild?.credits : film.shootCredits;
+  const credits = offer ? offer.credits : heldCredits;
+  const heldLabel = () => {
+    if (held) return t('film.action.rebuild');
+    return changing
       ? offerLabel(film, { action: 'RESUME' } as FilmOffer, t)
       : t('film.action.shoot', { seconds: film.seconds });
+  };
   return (
     <header className="film-head">
       <Link to="/films" className="film-icon-btn" aria-label={t('film.page.back')}>
@@ -84,32 +91,33 @@ export function FilmHeader(props: FilmHeaderProps) {
       </div>
       <FilmMenu film={film} />
       <div className="film-head__action">
-        {(offer || waiting || changing) && (
-          <button
-            type="button"
-            className="cortex-btn cortex-btn--primary film-btn"
-            aria-disabled={!offer || unknown || pressing.sending}
-            aria-busy={pressing.sending && !pressing.sendingKey}
-            aria-describedby="film-why"
-            onClick={() => {
-              if (offer) void pressing.press(offer);
-            }}
-          >
-            {offer ? offerLabel(film, offer, t) : heldLabel()}
-            {!!credits && (
-              <span className="film-btn__price">
-                {t('film.action.points', { price: price(credits) })}
-              </span>
-            )}
-          </button>
-        )}
-        {film.status === 'DONE' && film.film?.downloadUrl && (
-          <Download film={film} onRead={onRead} />
-        )}
+        <div className="film-head__buttons">
+          {(offer || waiting || changing || held) && (
+            <button
+              type="button"
+              className="cortex-btn cortex-btn--primary film-btn"
+              aria-disabled={!offer || unknown || pressing.sending}
+              aria-busy={pressing.sending && !pressing.sendingKey}
+              aria-describedby="film-why"
+              onClick={() => {
+                if (offer) void pressing.press(offer);
+              }}
+            >
+              {offer ? offerLabel(film, offer, t) : heldLabel()}
+              {!!credits && (
+                <span className="film-btn__price">
+                  {t('film.action.points', { price: price(credits) })}
+                </span>
+              )}
+            </button>
+          )}
+          {film.film?.downloadUrl && <Download film={film} onRead={onRead} />}
+        </div>
         <p id="film-why" className="film-muted" role="status">
           {unknown && t('film.action.noPrice')}
           {waiting && t('film.redo.wait')}
           {changing && t('film.redo.waitShot')}
+          {held && t('film.rebuild.wait')}
           {pressing.sending && !pressing.sendingKey && t('film.action.sending')}
         </p>
       </div>

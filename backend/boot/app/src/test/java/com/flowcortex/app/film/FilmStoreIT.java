@@ -1,6 +1,7 @@
 package com.flowcortex.app.film;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.flowcortex.AbstractPostgresBootTest;
 import com.flowcortex.film.domain.Film;
@@ -777,6 +778,149 @@ class FilmStoreIT extends AbstractPostgresBootTest {
                 .isEmpty();
         assertThat(store.startTake(film.id(), FilmTake.Kind.CLIP, scenes.second(), 1, null, NOW.plusSeconds(6)))
                 .isPresent();
+    }
+
+    private UUID madeStep(Film.New film, FilmTake.Kind kind) {
+        UUID take = store.startTake(film.id(), kind, film.id(), 1, null, NOW).orElseThrow();
+        store.takeRunning(take, UUID.randomUUID(), NOW);
+        store.settleTake(take, FilmTake.Settled.succeeded(new FilmTake.Output("media", "k/video.mp4", "video/mp4"),
+                null, 50L), NOW);
+        return take;
+    }
+
+    /** A shot film whose finishing was made once: its voice track, join, mix and cut. */
+    private record Finished(Film.New film, UUID line, UUID track, UUID join, UUID mix, UUID cut) {
+
+        List<FilmStore.Wish> rebuild() {
+            return List.of(after(track, FilmTake.Status.SUCCEEDED, null), after(mix, FilmTake.Status.SUCCEEDED, null),
+                    after(cut, FilmTake.Status.SUCCEEDED, null));
+        }
+    }
+
+    private Finished finished() {
+        Film.New film = writtenFilm();
+        UUID line = made(film, UUID.randomUUID());
+        assertThat(store.markShootStarted(film.ownerId(), film.id(), 200, seen(film), NOW.plusSeconds(1))).isTrue();
+        return new Finished(film, line, madeStep(film, FilmTake.Kind.TRACK), madeStep(film, FilmTake.Kind.JOIN),
+                madeStep(film, FilmTake.Kind.MIX), madeStep(film, FilmTake.Kind.CUT));
+    }
+
+    @Test
+    void aFailedStepOfARebuildEndsTheWishesOfTheLaterStepsAndTouchesTheFilm() {
+        Finished made = finished();
+        Film.New film = made.film();
+        assertThat(store.changeShoot(film.id(), 350, seen(film), made.rebuild(), NOW.plusSeconds(1))).isTrue();
+        UUID again = store.startTake(film.id(), FilmTake.Kind.TRACK, film.id(), 2, null, NOW.plusSeconds(2))
+                .orElseThrow();
+        store.takeRunning(again, UUID.randomUUID(), NOW.plusSeconds(3));
+
+        assertThat(store.settleTake(again, FilmTake.Settled.failed("run_timeout", null, 0L), NOW.plusSeconds(4)))
+                .isTrue();
+
+        assertThat(takes(film)).filteredOn(take -> take.kind().ofShoot()).hasSize(5).noneMatch(FilmTake::again);
+        assertThat(seen(film)).as("a press decided before decides again").isEqualTo(NOW.plusSeconds(4));
+    }
+
+    @Test
+    void aStepThatWasNeverMadeKeepsItsWishWhenAnotherOneFails() {
+        Film.New film = writtenFilm();
+        UUID track = madeStep(film, FilmTake.Kind.TRACK);
+        UUID mix = store.startTake(film.id(), FilmTake.Kind.MIX, film.id(), 1, null, NOW).orElseThrow();
+        store.failStart(mix, "run_timeout", NOW);
+        store.askAgain(film.id(), true, null, List.of(after(mix, FilmTake.Status.FAILED, null)), NOW);
+        UUID join = store.startTake(film.id(), FilmTake.Kind.JOIN, film.id(), 1, null, NOW).orElseThrow();
+
+        store.failStart(join, "run_timeout", NOW);
+
+        assertThat(found(film, mix).again()).isTrue();
+        assertThat(found(film, track).again()).isFalse();
+    }
+
+    @Test
+    void theCaptionsAreNotTakenWhileTheMixIsWishedOrMadeAlsoFromAnotherServer() throws Exception {
+        Finished made = finished();
+        Film.New film = made.film();
+        assertThat(store.changeShoot(film.id(), 300, seen(film),
+                List.of(after(made.mix(), FilmTake.Status.SUCCEEDED, null),
+                        after(made.cut(), FilmTake.Status.SUCCEEDED, null)), NOW.plusSeconds(1))).isTrue();
+
+        List<Optional<UUID>> taken = atOnce(2, i -> store.startTake(film.id(),
+                i == 0 ? FilmTake.Kind.MIX : FilmTake.Kind.CUT, film.id(), 2, null, NOW.plusSeconds(2)));
+
+        assertThat(taken.get(0)).isPresent();
+        assertThat(taken.get(1)).isEmpty();
+        store.takeRunning(taken.getFirst().orElseThrow(), UUID.randomUUID(), NOW.plusSeconds(3));
+        store.settleTake(taken.getFirst().orElseThrow(), FilmTake.Settled.succeeded(
+                new FilmTake.Output("media", "k/video.mp4", "video/mp4"), null, 50L), NOW.plusSeconds(4));
+        assertThat(store.startTake(film.id(), FilmTake.Kind.CUT, film.id(), 2, null, NOW.plusSeconds(5))).isPresent();
+    }
+
+    @Test
+    void aFilmOfTheFirstRecipeIsNotJoinedAgainWhileItsVoiceTrackIsMade() {
+        Film.New film = writtenFilm();
+        UUID track = madeStep(film, FilmTake.Kind.TRACK);
+        madeStep(film, FilmTake.Kind.CUT);
+        store.askAgain(film.id(), true, null, List.of(after(track, FilmTake.Status.SUCCEEDED, null)), NOW);
+
+        assertThat(store.startTake(film.id(), FilmTake.Kind.CUT, film.id(), 2, null, NOW)).isEmpty();
+        store.startTake(film.id(), FilmTake.Kind.TRACK, film.id(), 2, null, NOW).orElseThrow();
+        assertThat(store.startTake(film.id(), FilmTake.Kind.CUT, film.id(), 2, null, NOW)).isEmpty();
+    }
+
+    @Test
+    void ofARebuildAndALineChangeDecidedOnOneReadingOneIsStoredWithItsOwnTotal() throws Exception {
+        Finished made = finished();
+        Film.New film = made.film();
+        Instant read = seen(film);
+
+        List<Boolean> won = atOnce(2, i -> i == 0
+                ? store.changeShoot(film.id(), 350, read, made.rebuild(), NOW.plusSeconds(5))
+                : store.changeShot(film.id(), 70L, read,
+                        List.of(after(made.line(), FilmTake.Status.SUCCEEDED, null)), NOW.plusSeconds(6)));
+
+        assertThat(won).containsExactlyInAnyOrder(true, false);
+        Film stored = store.find(film.id()).orElseThrow();
+        assertThat(stored.shootAgreedCredits()).isEqualTo(won.getFirst() ? 350L : 200L);
+        assertThat(stored.ceilingCredits()).isEqualTo(won.getFirst() ? 50L : 70L);
+        assertThat(takes(film)).filteredOn(FilmTake::again).hasSize(won.getFirst() ? 3 : 1);
+    }
+
+    @Test
+    void twoRebuildPressesDecidedOnOneReadingAskForOne() throws Exception {
+        Finished made = finished();
+        Film.New film = made.film();
+        Instant read = seen(film);
+
+        List<Boolean> won = atOnce(2,
+                i -> store.changeShoot(film.id(), 350, read, made.rebuild(), NOW.plusSeconds(5 + i)));
+
+        assertThat(won).containsExactlyInAnyOrder(true, false);
+        assertThat(takes(film)).filteredOn(FilmTake::again).hasSize(3);
+    }
+
+    @Test
+    void aDeletionTakesBackTheTotalOfARebuildAndItsWishesAndARestoreGivesNeitherBack() {
+        Finished made = finished();
+        Film.New film = made.film();
+        assertThat(store.changeShoot(film.id(), 350, seen(film), made.rebuild(), NOW.plusSeconds(1))).isTrue();
+
+        store.trash(film.ownerId(), film.id(), NOW.plusSeconds(2));
+        assertThat(store.changeShoot(film.id(), 350, NOW.plusSeconds(2), made.rebuild(), NOW.plusSeconds(3)))
+                .isFalse();
+        assertThat(store.restore(film.ownerId(), film.id(), NOW.plusSeconds(4))).isTrue();
+
+        assertThat(store.find(film.id()).orElseThrow().shootAgreedCredits()).isZero();
+        assertThat(takes(film)).noneMatch(FilmTake::again);
+    }
+
+    @Test
+    void aStoredSettingThatCannotBeReadIsAnErrorAndNeverIgnored() {
+        Film.New film = writtenFilm();
+        jdbc.update("UPDATE film SET models = models || '{\"unknownSetting\":\"x\"}'::jsonb WHERE id = ?", film.id());
+
+        assertThatThrownBy(() -> store.read(film.id())).hasStackTraceContaining("unknownSetting");
+        // A film other tests sweep must be readable.
+        jdbc.update("UPDATE film SET models = models - 'unknownSetting' WHERE id = ?", film.id());
     }
 
     private int openPictures() {

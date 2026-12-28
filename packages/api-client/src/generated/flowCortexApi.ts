@@ -600,6 +600,7 @@ export const FilmOfferAction = {
   STORYBOARD: 'STORYBOARD',
   SHOOT: 'SHOOT',
   RESUME: 'RESUME',
+  REBUILD: 'REBUILD',
 } as const;
 
 export interface FilmOffer {
@@ -616,6 +617,12 @@ export interface FilmFinished {
 export interface FilmVoice {
   id: string;
   gender: string;
+}
+
+export interface FilmRebuild {
+  credits?: number;
+  after: number;
+  failureCode?: string;
 }
 
 export interface Film {
@@ -642,6 +649,7 @@ export interface Film {
   waitingForTurn: boolean;
   voices: FilmVoice[];
   music?: string;
+  rebuild?: FilmRebuild;
 }
 
 export interface FilmWords {
@@ -3359,6 +3367,11 @@ export interface FilmAgreement {
 
 export interface FilmReshoot {
   sceneIds: string[];
+  credits: number;
+}
+
+export interface FilmRebuildPress {
+  after: number;
   credits: number;
 }
 
@@ -21102,6 +21115,52 @@ export const resumeFilm = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(filmAgreement),
+  });
+};
+
+export type rebuildFilmResponse202 = {
+  data: Film;
+  status: 202;
+};
+
+export type rebuildFilmResponseSuccess = rebuildFilmResponse202 & {
+  headers: Headers;
+};
+export type rebuildFilmResponse = rebuildFilmResponseSuccess;
+
+export const getRebuildFilmUrl = (id: string) => {
+  return `/api/v1/films/${id}/rebuild`;
+};
+
+export const rebuildFilm = async (
+  id: string,
+  filmRebuildPress: FilmRebuildPress,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<rebuildFilmResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<rebuildFilmResponse>(getRebuildFilmUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(filmRebuildPress),
   });
 };
 

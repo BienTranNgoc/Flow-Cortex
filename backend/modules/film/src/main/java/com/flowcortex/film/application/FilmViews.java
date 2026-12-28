@@ -13,6 +13,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -53,7 +54,8 @@ public class FilmViews {
     FilmSituation situation(Film.Content content, boolean fresh) {
         boolean written = content.film().scriptState() == Film.ScriptState.WRITTEN;
         return FilmSituation.of(content, written ? prices.remaining(content, false, fresh) : null,
-                written ? prices.remaining(content, true, fresh) : null);
+                written ? prices.remaining(content, true, fresh) : null,
+                FilmSituation.finished(content) ? prices.rebuild(content, fresh) : null);
     }
 
     /** What shooting one scene again costs, read from the rates again, for a press. */
@@ -71,7 +73,8 @@ public class FilmViews {
         boolean written = film.scriptState() == Film.ScriptState.WRITTEN;
         FilmPrices.ShootPrice shoot = written ? prices.shoot(content, false) : new FilmPrices.ShootPrice(null, null);
         Long board = written ? prices.remaining(content, false, false) : null;
-        FilmSituation now = FilmSituation.of(content, board, shoot.total());
+        Long rebuild = FilmSituation.finished(content) ? prices.rebuild(content, false) : null;
+        FilmSituation now = FilmSituation.of(content, board, shoot.total(), rebuild);
         List<FilmView.Entry> characters = content.characters().stream()
                 .map(it -> entry(content, FilmTake.Kind.CHARACTER, it.id(), it.name(), now))
                 .toList();
@@ -95,11 +98,26 @@ public class FilmViews {
                 now.storyboardPrice(), now.shootPrice(), shoot.clips(), shoot.finish(), film.ceilingCredits(),
                 FilmSituation.spent(content, false) + FilmSituation.spent(content, true),
                 now.offers().stream().map(offer -> new FilmView.Offer(offer.action(), offer.credits())).toList(),
-                now.status() == FilmSituation.Status.DONE ? finished(content) : null,
+                finished(content),
                 now.working() && film.turnSince() != null
                         && content.takes().stream().noneMatch(FilmSituation::open),
                 properties.voices().stream().map(voice -> new FilmView.Voice(voice.id(), voice.gender())).toList(),
-                music(film));
+                music(film), rebuild(content, now, rebuild));
+    }
+
+    /** What is told of a finished film that no longer matches its lines and clips, or {@code null} when it does. */
+    private static FilmView.Rebuild rebuild(Film.Content content, FilmSituation now, Long credits) {
+        List<Item> steps = FilmSituation.finished(content) ? FilmSituation.toBuild(content) : List.<Item>of();
+        if (steps.isEmpty()) {
+            return null;
+        }
+        // Why the last one stopped, until the next one is under way.
+        String failure = now.status() == FilmSituation.Status.FINISHING ? null : steps.stream()
+                .flatMap(step -> FilmSituation.newest(content, step).stream())
+                .filter(take -> take.status() == FilmTake.Status.FAILED)
+                .max(Comparator.comparing(FilmTake::createdAt))
+                .map(FilmTake::failureCode).orElse(null);
+        return new FilmView.Rebuild(credits, FilmSituation.finishingTries(content), failure);
     }
 
     private String music(Film film) {
