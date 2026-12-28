@@ -469,15 +469,38 @@
   font-size: var(--fs-sm);
 }
 
-/* The words of a card, in the middle as in the finished film. */
-.film-card-text {
+/* The words of a card, in the middle as in the finished film; higher when the caption needs the room. */
+.film-screen:has(> .film-card-text) {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto 1fr / minmax(0, 1fr);
+}
+
+.film-screen:has(> .film-card-text) .film-pic {
   position: absolute;
   inset: 0;
+}
+
+.film-card-text {
+  position: relative;
+  grid-row: 2;
   display: grid;
-  place-items: center;
+  justify-items: center;
   margin: 0;
   text-align: center;
   pointer-events: none;
+}
+
+.film-card-text + .film-caption {
+  position: relative;
+  bottom: auto;
+  grid-row: 3;
+  align-self: end;
+  /* 4% of the height of the frame, told as a share of its width. */
+  padding: 0.25rem 4% 2.25%;
+}
+
+.film-page--upright .film-card-text + .film-caption {
+  padding-bottom: 7.1%;
 }
 
 .film-card-text span {

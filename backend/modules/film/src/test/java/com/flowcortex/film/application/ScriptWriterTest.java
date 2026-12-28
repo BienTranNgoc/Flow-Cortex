@@ -21,6 +21,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 class ScriptWriterTest {
@@ -183,6 +185,30 @@ class ScriptWriterTest {
         assertThat(calls.get(0).systemInstruction()).contains("ending", "gore", "health", "brand", "leftOut",
                 "stage direction", "8 syllables", "17 syllables", "morning, noon, afternoon, sunset, night");
         assertThat(calls.get(1).userText()).contains("<<<SCRIPT>>>", "Chiếc đèn lồng của bà");
+    }
+
+    @Test
+    void bothModelsAreToldTheRulesOfCardsAndMayAnswerWithOne() {
+        ObjectNode script = ScriptAnswers.accepted();
+        ScriptAnswers.card(script, 2, 3, "Nửa đêm.");
+        when(llm.generateJson(any(LlmSlotRequest.class))).thenReturn(answered(script));
+
+        assertThat(write()).isInstanceOfSatisfying(ScriptWriter.Outcome.Written.class, written ->
+                assertThat(written.script().scenes()).extracting(Script.Scene::cardText)
+                        .containsExactly(null, null, "Nửa đêm.", null, null));
+
+        assertThat(calls(2)).allSatisfy(call -> {
+            assertThat(call.systemInstruction()).contains("cardText", "At most 3 cards", "1 to 60 characters",
+                    "never the first scene", "Only the narrator may speak over a card", "lasts at least 4 seconds",
+                    "Every scene but a card has a cast");
+            JsonNode scene = JsonMapper.shared().readTree(call.responseSchemaJson())
+                    .path("properties").path("scenes").path("items");
+            assertThat(scene.path("properties").path("cardText").path("type").asString()).isEqualTo("STRING");
+            assertThat(scene.path("properties").path("seconds").path("minimum").asInt()).isEqualTo(3);
+            assertThat(scene.path("properties").path("cast").path("minItems").asInt()).isZero();
+            assertThat(scene.path("required")).extracting(JsonNode::asString).contains("cast", "motion")
+                    .doesNotContain("cardText");
+        });
     }
 
     @Test

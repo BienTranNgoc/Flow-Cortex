@@ -44,7 +44,7 @@ public record Layout(String title, String narratorVoice, List<String> leftOut, S
         for (Script.Scene written : script.scenes()) {
             Film.Scene scene = new Film.Scene(UUID.randomUUID(), scenes.size() + 1, placeIds.get(written.place()),
                     written.seconds(), written.time(), written.summary(), written.picture(), written.motion(),
-                    written.cast().stream().map(characterIds::get).toList());
+                    written.cast().stream().map(characterIds::get).toList(), written.cardText());
             scenes.add(scene);
             for (Script.Line line : written.lines()) {
                 lines.add(new Film.Line(UUID.randomUUID(), scene.id(), lines.size() + 1,
