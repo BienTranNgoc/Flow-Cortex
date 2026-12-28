@@ -618,6 +618,7 @@ class FilmViewsTest {
         FilmView board = views.of(film.content());
 
         assertThat(board.scenes()).extracting(FilmView.Scene::cardText).containsExactly(null, null, "Nửa đêm.");
+        assertThat(board.scenes()).extracting(FilmView.Scene::cardTextOpen).containsExactly(false, false, true);
         FilmView.Scene card = board.scenes().getLast();
         assertThat(card.picture().url()).isEqualTo("INLINE/scene-3.png");
         assertThat(card.picture().retryCredits()).isEqualTo(40L);
@@ -645,6 +646,8 @@ class FilmViewsTest {
         assertThat(card.picture().url()).isEqualTo("INLINE/scene-3.png");
         assertThat(card.picture().retryCredits()).isNull();
         assertThat(card.picture().behind()).isFalse();
+        assertThat(card.cardText()).isEqualTo("Nửa đêm.");
+        assertThat(card.cardTextOpen()).isFalse();
         assertThat(card.clip().retryCredits()).isNull();
         assertThat(card.takes()).isEmpty();
         assertThat(card.preview()).isNull();

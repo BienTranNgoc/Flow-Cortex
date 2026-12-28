@@ -494,6 +494,15 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
                 : startable.stream().filter(item -> result(content, item).isPresent()).toList();
     }
 
+    /**
+     * Whether the words of a card can be changed: from the first whole storyboard until the shoot began. Nothing that
+     * is made before the shoot holds them, so a picture or line being made again closes nothing.
+     */
+    public static boolean cardTextOpen(Film.Content content, Film.Scene scene) {
+        return scene.card() && content.film().shootStartedAt() == null
+                && storyboardItems(content).stream().allMatch(item -> result(content, item).isPresent());
+    }
+
     /** Whether a storyboard item is being made or waits to be made again. */
     public static boolean boardAtWork(Film.Content content) {
         return storyboardItems(content).stream().anyMatch(item -> changing(content, item));

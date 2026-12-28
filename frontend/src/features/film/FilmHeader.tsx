@@ -19,6 +19,8 @@ interface FilmHeaderProps {
   readonly waiting: boolean;
   /** The same for a partly shot film: the button to go on stays and waits. */
   readonly changing: boolean;
+  /** The position of a card with words not saved: the shoot, which closes them for good, waits. */
+  readonly unsavedCard: number | undefined;
   /** Reads the film again, for a link that is still good. */
   readonly onRead: () => Promise<Film | undefined>;
 }
@@ -54,6 +56,7 @@ export function FilmHeader(props: FilmHeaderProps) {
   const price = (amount: number) => formatCredits(amount, activeLocale());
   const offer = film.offers[0];
   const unknown = offer !== undefined && offer.credits == null;
+  const unsaved = offer?.action === 'SHOOT' && !unknown ? props.unsavedCard : undefined;
   // The rebuild waits for what is being made; the button stays and says so.
   const held = !offer && film.status === 'DONE' && !!film.rebuild;
   const heldCredits = held ? film.rebuild?.credits : film.shootCredits;
@@ -96,11 +99,11 @@ export function FilmHeader(props: FilmHeaderProps) {
             <button
               type="button"
               className="cortex-btn cortex-btn--primary film-btn"
-              aria-disabled={!offer || unknown || pressing.sending}
+              aria-disabled={!offer || unknown || unsaved !== undefined || pressing.sending}
               aria-busy={pressing.sending && !pressing.sendingKey}
               aria-describedby="film-why"
               onClick={() => {
-                if (offer) void pressing.press(offer);
+                if (offer && unsaved === undefined) void pressing.press(offer);
               }}
             >
               {offer ? offerLabel(film, offer, t) : heldLabel()}
@@ -115,6 +118,7 @@ export function FilmHeader(props: FilmHeaderProps) {
         </div>
         <p id="film-why" className="film-muted" role="status">
           {unknown && t('film.action.noPrice')}
+          {unsaved !== undefined && t('film.card.holdsShoot', { n: unsaved })}
           {waiting && t('film.redo.wait')}
           {changing && t('film.redo.waitShot')}
           {held && t('film.rebuild.wait')}

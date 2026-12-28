@@ -617,6 +617,7 @@ export interface FilmScene {
   lines: FilmLine[];
   lineFit?: FilmSceneLineFit;
   cardText?: string;
+  cardTextOpen: boolean;
 }
 
 export interface FilmProgress {
@@ -688,6 +689,10 @@ export interface Film {
 
 export interface FilmTakeChoice {
   takeId: string;
+}
+
+export interface FilmCardWords {
+  text: string;
 }
 
 export interface FilmWords {
@@ -12054,6 +12059,53 @@ export const chooseFilmTake = async (
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(filmTakeChoice),
+  });
+};
+
+export type rewriteFilmCardResponse200 = {
+  data: Film;
+  status: 200;
+};
+
+export type rewriteFilmCardResponseSuccess = rewriteFilmCardResponse200 & {
+  headers: Headers;
+};
+export type rewriteFilmCardResponse = rewriteFilmCardResponseSuccess;
+
+export const getRewriteFilmCardUrl = (id: string, sceneId: string) => {
+  return `/api/v1/films/${id}/scenes/${sceneId}/card`;
+};
+
+export const rewriteFilmCard = async (
+  id: string,
+  sceneId: string,
+  filmCardWords: FilmCardWords,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<rewriteFilmCardResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<rewriteFilmCardResponse>(getRewriteFilmCardUrl(id, sceneId), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(filmCardWords),
   });
 };
 

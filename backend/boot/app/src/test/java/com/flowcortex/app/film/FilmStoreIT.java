@@ -1270,6 +1270,14 @@ class FilmStoreIT extends AbstractPostgresBootTest {
     }
 
     private WithACard withACard() {
+        WithACard made = boardWithACard();
+        Film.New film = made.film();
+        assertThat(store.markShootStarted(film.ownerId(), film.id(), 200, seen(film), NOW.plusSeconds(1))).isTrue();
+        return made;
+    }
+
+    /** The same film before its shoot. */
+    private WithACard boardWithACard() {
         Film.New film = film(UUID.randomUUID(), "k");
         store.insert(film);
         Film.Cast girl = new Film.Cast(UUID.randomUUID(), 1, "girl", "Na", "look", "v1");
@@ -1284,7 +1292,6 @@ class FilmStoreIT extends AbstractPostgresBootTest {
                 List.of(yard), List.of(cast, card), List.of()), null, NOW);
         UUID castPicture = madeImage(film, FilmTake.Kind.PICTURE, cast.id());
         UUID cardPicture = madeImage(film, FilmTake.Kind.PICTURE, card.id());
-        assertThat(store.markShootStarted(film.ownerId(), film.id(), 200, seen(film), NOW.plusSeconds(1))).isTrue();
         return new WithACard(film, cast, card, castPicture, cardPicture);
     }
 
@@ -1295,6 +1302,74 @@ class FilmStoreIT extends AbstractPostgresBootTest {
         assertThat(store.read(made.film().id()).orElseThrow().scenes()).containsExactly(made.cast(), made.card());
         assertThatThrownBy(() -> jdbc.update("UPDATE film_scene SET card_text = ' ' WHERE id = ?", made.card().id()))
                 .hasStackTraceContaining("card_text");
+    }
+
+    /** The words of each scene in order, {@code null} for a cast scene. */
+    private List<String> words(Film.New film) {
+        return store.read(film.id()).orElseThrow().scenes().stream().map(Film.Scene::cardText).toList();
+    }
+
+    @Test
+    void newWordsOfACardAreStoredOnlyOnTheFilmAsReadOutsideTheTrashAndBeforeTheShoot() {
+        WithACard made = boardWithACard();
+        Film.New film = made.film();
+        UUID card = made.card().id();
+        String old = made.card().cardText();
+        Instant read = seen(film);
+        Instant at = NOW.plusSeconds(5);
+        Film.New another = boardWithACard().film();
+
+        assertThat(store.rewriteCard(film.id(), made.cast().id(), "Sáng hôm sau", read, at)).isFalse();
+        assertThat(store.rewriteCard(another.id(), card, "Sáng hôm sau", seen(another), at)).isFalse();
+        assertThat(store.rewriteCard(film.id(), card, "Sáng hôm sau", read.minusMillis(1), at)).isFalse();
+        assertThat(words(film)).containsExactly(null, old);
+        assertThat(seen(film)).as("a refused change touches nothing").isEqualTo(read);
+
+        assertThat(store.rewriteCard(film.id(), card, "Sáng hôm sau", read, at)).isTrue();
+        assertThat(words(film)).containsExactly(null, "Sáng hôm sau");
+        assertThat(seen(film)).isEqualTo(at);
+        assertThat(store.find(film.id()).orElseThrow().ceilingCredits()).isEqualTo(50L);
+        assertThat(takes(film)).hasSize(2).noneMatch(FilmTake::again);
+        assertThat(store.rewriteCard(film.id(), card, "Ba năm sau", read, at)).as("read before that").isFalse();
+
+        store.trash(film.ownerId(), film.id(), NOW.plusSeconds(6));
+        assertThat(store.rewriteCard(film.id(), card, "Ba năm sau", seen(film), NOW.plusSeconds(7))).isFalse();
+        store.restore(film.ownerId(), film.id(), NOW.plusSeconds(8));
+        assertThat(store.markShootStarted(film.ownerId(), film.id(), 200, seen(film), NOW.plusSeconds(9))).isTrue();
+        assertThat(store.rewriteCard(film.id(), card, "Ba năm sau", seen(film), NOW.plusSeconds(10))).isFalse();
+        assertThat(words(film)).containsExactly(null, "Sáng hôm sau");
+    }
+
+    @Test
+    void ofAShootAndNewWordsOfACardDecidedOnOneReadingOneIsStored() throws Exception {
+        for (int round = 0; round < 5; round++) {
+            WithACard made = boardWithACard();
+            Film.New film = made.film();
+            Instant read = seen(film);
+
+            List<Boolean> stored = atOnce(2, i -> i == 0
+                    ? store.markShootStarted(film.ownerId(), film.id(), 200, read, NOW.plusSeconds(5))
+                    : store.rewriteCard(film.id(), made.card().id(), "Sáng hôm sau", read, NOW.plusSeconds(6)));
+
+            assertThat(stored).containsExactlyInAnyOrder(true, false);
+            assertThat(store.find(film.id()).orElseThrow().shootStartedAt() != null).isEqualTo(stored.getFirst());
+            assertThat(words(film).getLast())
+                    .isEqualTo(stored.getFirst() ? made.card().cardText() : "Sáng hôm sau");
+        }
+    }
+
+    @Test
+    void ofTwoTextsForOneCardDecidedOnOneReadingOneIsStored() throws Exception {
+        WithACard made = boardWithACard();
+        Film.New film = made.film();
+        Instant read = seen(film);
+        List<String> typed = List.of("Sáng hôm sau", "Ba năm sau");
+
+        List<Boolean> stored = atOnce(2, i -> store.rewriteCard(film.id(), made.card().id(), typed.get(i), read,
+                NOW.plusSeconds(5 + i)));
+
+        assertThat(stored).containsExactlyInAnyOrder(true, false);
+        assertThat(words(film).getLast()).isEqualTo(typed.get(stored.indexOf(true)));
     }
 
     @Test

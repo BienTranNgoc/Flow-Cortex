@@ -2,6 +2,7 @@ package com.flowcortex.film.application;
 
 import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.credit.api.InsufficientCreditsException;
+import com.flowcortex.film.domain.CardText;
 import com.flowcortex.film.domain.Film;
 import com.flowcortex.film.domain.FilmSituation;
 import com.flowcortex.film.domain.FilmSituation.Action;
@@ -26,6 +27,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
@@ -121,8 +123,12 @@ public class FilmActions {
         });
     }
 
-    /** Starts the shoot: offered, length, price, balance, clip region, then the one mark. */
+    /**
+     * Starts the shoot: offered, length, price, balance, clip region, then the one mark. Refused when the words of a
+     * card changed while the press was decided: once the shoot began they are closed.
+     */
     public void shoot(UUID ownerId, UUID filmId, Long agreedCredits) {
+        AtomicReference<List<String>> read = new AtomicReference<>();
         decide(() -> {
             Film.Content content = films.get(ownerId, filmId);
             // Before any price is asked. The planned length: the join cuts each clip to its scene.
@@ -137,6 +143,10 @@ public class FilmActions {
                     return true;
                 }
                 throw notOffered();
+            }
+            List<String> cards = content.scenes().stream().map(Film.Scene::cardText).toList();
+            if (!read.compareAndSet(null, cards) && !cards.equals(read.get())) {
+                throw new ConflictException(new LocalizedMessage("film.card.changed"), "FILM_BUSY");
             }
             FilmSituation.Offer offer = now.offer(Action.SHOOT)
                     .orElseThrow(() -> new ConflictException(new LocalizedMessage("film.notReady"), "FILM_NOT_READY"));
@@ -539,6 +549,31 @@ public class FilmActions {
         });
     }
 
+    /** Gives a card other words until the shoot begins, for nothing; the same words again store nothing. */
+    public void rewriteCard(UUID ownerId, UUID filmId, UUID sceneId, String words) {
+        decide(() -> {
+            Film.Content content = films.get(ownerId, filmId);
+            Film.Scene card = content.scenes().stream()
+                    .filter(scene -> scene.id().equals(sceneId) && FilmSituation.cardTextOpen(content, scene))
+                    .findFirst().orElseThrow(FilmActions::notOffered);
+            CardText typed = CardText.of(Objects.requireNonNullElse(words, ""));
+            if (!typed.broken().isEmpty()) {
+                throw unprocessable(refusal(typed.broken().getFirst()), "FILM_CARD_TEXT");
+            }
+            return typed.text().equals(card.cardText())
+                    || store.rewriteCard(filmId, sceneId, typed.text(), content.film().updatedAt(), clock.instant());
+        });
+    }
+
+    private static LocalizedMessage refusal(CardText.Rule rule) {
+        return switch (rule) {
+            case ONE_LINE -> new LocalizedMessage("film.card.oneLine");
+            case A_WORD -> new LocalizedMessage("film.card.word");
+            case LENGTH -> new LocalizedMessage("film.card.length", ScriptRules.MAX_CARD_TEXT);
+            case CHARACTERS -> new LocalizedMessage("film.card.characters");
+        };
+    }
+
     /** Gives a line other words, which are read again in the voice in use. */
     public void rewrite(UUID ownerId, UUID filmId, UUID lineId, String words, Integer after, Long agreedCredits) {
         decide(() -> {
@@ -639,7 +674,11 @@ public class FilmActions {
                 return;
             }
         }
-        throw new ConflictException(new LocalizedMessage("film.busy"), "FILM_BUSY");
+        throw busy();
+    }
+
+    private static ConflictException busy() {
+        return new ConflictException(new LocalizedMessage("film.busy"), "FILM_BUSY");
     }
 
     private static UUID require(Stream<UUID> ids, UUID wanted) {

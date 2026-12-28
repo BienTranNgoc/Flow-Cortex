@@ -303,6 +303,14 @@
     "cutWords": "Lời dài hơn cảnh, hãy bớt chữ.",
     "behind": "Nhân vật hoặc bối cảnh đã được vẽ lại sau hình này. Hình này vẫn dùng được."
   },
+  "card": {
+    "label": "Sửa chữ trên hình của cảnh {{n}}",
+    "help": "Một dòng ngắn. Sửa được cho tới khi quay phim.",
+    "save": "Lưu chữ",
+    "keepOld": "Giữ chữ cũ",
+    "holdsShoot": "Chữ mới của cảnh {{n}} chưa lưu. Hãy lưu hoặc giữ chữ cũ rồi mới quay.",
+    "free": "Miễn phí"
+  },
   "takes": {
     "title": "Các lần quay",
     "number": "Lần {{take}}",
@@ -419,6 +427,7 @@
       "voice": "Đã đổi giọng của {{who}}.",
       "clip": "Đã quay lại xong cảnh {{n}}.",
       "take": "Đã đổi lần quay đang dùng của cảnh {{n}}.",
+      "card": "Đã lưu chữ của cảnh {{n}}.",
       "try": "Đã vẽ thử xong cảnh {{n}}.",
       "apply": "Đã quay lại cảnh {{n}} từ hình mới.",
       "tryLook": "Đã vẽ thử diện mạo mới của {{who}} ở các cảnh."

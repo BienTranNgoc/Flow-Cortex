@@ -231,7 +231,7 @@ public final class ScriptCheck {
         }
         // From the answer itself: a cleaned text shows no line break any more.
         CardText card = CardText.of(scene.path("cardText").asString());
-        card.broken().forEach(rule -> require(false, label + rule));
+        card.broken().forEach(rule -> require(false, label + rule.told()));
         return card.text();
     }
 

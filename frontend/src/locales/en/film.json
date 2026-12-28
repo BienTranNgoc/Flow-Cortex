@@ -303,6 +303,14 @@
     "cutWords": "The lines are longer than the scene: take out some words.",
     "behind": "A character or the place was redrawn after this picture. This picture can still be used."
   },
+  "card": {
+    "label": "Change the text on the picture of scene {{n}}",
+    "help": "One short line. It can be changed until the film is shot.",
+    "save": "Save the text",
+    "keepOld": "Keep the old text",
+    "holdsShoot": "The new text of scene {{n}} is not saved. Save it or keep the old text before shooting.",
+    "free": "Free"
+  },
   "takes": {
     "title": "Takes",
     "number": "Take {{take}}",
@@ -419,6 +427,7 @@
       "voice": "The voice of {{who}} was changed.",
       "clip": "Scene {{n}} was shot again.",
       "take": "Another take of scene {{n}} is now in use.",
+      "card": "The text of scene {{n}} is saved.",
       "try": "The preview of scene {{n}} is ready.",
       "apply": "Scene {{n}} was shot again from the new picture.",
       "tryLook": "The new look of {{who}} was tried in the scenes."

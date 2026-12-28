@@ -117,6 +117,13 @@ Danh mục ca tiêu biểu cho [UC-FS-01](README.md#uc-fs-01--từ-câu-chuyện
 | FS-UT-134 | Người viết và người soát được dặn cùng luật cảnh chữ, và khuôn trả lời cho phép cảnh chữ | [ScriptWriterTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/application/ScriptWriterTest.java) |
 | FS-UT-135 | Cảnh chữ được xếp vào phim với chữ và câu của người dẫn chuyện, không có nhân vật | [LayoutTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/domain/LayoutTest.java) |
 | FS-IT-120 | Kịch bản có một cảnh chữ thành phim: bớt một clip, bước ghép nhận hình và chữ đã làm sạch, bảng phân cảnh không vượt giá cao nhất, sổ điểm bằng số điểm phim đã tiêu | [FilmRoundTripIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmRoundTripIT.java) |
+| FS-UT-140 | Sửa chữ của cảnh chữ mở từ bảng phân cảnh đầu tiên đủ phần, vẫn mở khi một hình được vẽ lại, đóng khi đã bấm quay; trang được cho biết ở từng cảnh | [FilmSituationTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/domain/FilmSituationTest.java), [FilmViewsTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/application/FilmViewsTest.java) |
+| FS-UT-141 | Chữ được lưu như phim sẽ hiện, không hỏi giá, không trừ điểm, không chạy gì; chữ giống chữ đang có thì không ghi | [FilmActionsTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/application/FilmActionsTest.java) |
+| FS-UT-142 | Mỗi loại chữ sai bị từ chối với câu của đúng luật đó và không nhắc lại chữ; cảnh có người, bảng chưa xong và phim đã quay bị từ chối | [FilmActionsTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/application/FilmActionsTest.java) |
+| FS-UT-143 | Phim đổi giữa chừng: lệnh sửa chữ được xét lại; lệnh quay không bắt đầu với chữ vừa đổi, nhưng vẫn xét lại sau thay đổi khác và nhận việc quay đã bắt đầu ở nơi khác | [FilmActionsTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/application/FilmActionsTest.java) |
+| FS-IT-130 | Chữ chỉ được ghi vào cảnh chữ của đúng phim, trên phim như lúc đọc, ngoài Thùng rác và trước khi quay; lần bị từ chối không đụng tới gì | [FilmStoreIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmStoreIT.java) |
+| FS-IT-131 | Lưu chữ và bấm quay cùng lúc trên hai máy chủ, hoặc lưu hai chữ cùng lúc: đúng một việc được lưu | [FilmStoreIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmStoreIT.java) |
+| FS-IT-132 | Qua HTTP: người khác nhận 404, chữ sai 422 bằng hai ngôn ngữ, chữ mới không đổi giá, sổ điểm hay hình, tới được bước ghép; bấm quay rồi thì 409 | [FilmRoundTripIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmRoundTripIT.java) |
 
 ## Worker
 
@@ -204,6 +211,9 @@ Danh mục ca tiêu biểu cho [UC-FS-01](README.md#uc-fs-01--từ-câu-chuyện
 | FS-CT-122 | Thời gian của bảng: theo thời gian thật, chờ tiếng tải chậm rồi theo tiếng, bỏ qua tiếng không tới; tua vào giữa câu và tạm dừng giữ đúng chỗ | [FilmBoardSound.test](../../../frontend/src/features/film/FilmBoardSound.test.tsx) |
 | FS-CT-123 | Trang và phim chia phụ đề cùng một cách, với cùng ví dụ ở hai bên | [filmCaptions.test](../../../frontend/src/features/film/filmCaptions.test.ts), [CaptionsTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/domain/CaptionsTest.java) |
 | FS-CT-130 | Cảnh chữ: dải cảnh, thẻ Cảnh và trình phát ghi chữ bằng chữ thật; nút duy nhất là vẽ lại hình, phim đã xong thì không có nút, còn trình phát có nút xem cả phim; không làm bảng phân cảnh thành phim đã quay và không được đếm khi thử diện mạo | [FilmCard.test](../../../frontend/src/features/film/FilmCard.test.tsx) |
+| FS-CT-140 | Ô sửa chữ có chữ đang dùng, số ký tự (chữ có dấu gõ rời vẫn tính một) và nút miễn phí; lưu bằng nút hoặc Enter gửi một lệnh, trình phát và thẻ Cảnh hiện chữ máy chủ trả, tiêu điểm ở lại nút | [FilmCard.test](../../../frontend/src/features/film/FilmCard.test.tsx) |
+| FS-CT-141 | Bị từ chối hoặc xem cảnh khác thì chữ đã gõ ở lại; phim đã quay ở thẻ khác thì ô mất, chỉ còn chữ và lý do; mất phản hồi nhưng đã lưu thì không báo lỗi | [FilmCard.test](../../../frontend/src/features/film/FilmCard.test.tsx) |
+| FS-CT-142 | Còn chữ chưa lưu thì nút quay chờ, nêu số cảnh và không gửi lệnh nào; «Giữ chữ cũ» mở lại nút; chữ gõ thêm trong lúc lưu không mất; mất phản hồi mà phim có chữ khác thì nói chưa rõ | [FilmCard.test](../../../frontend/src/features/film/FilmCard.test.tsx) |
 
 **Không kiểm tra được:** không ai kiểm tra câu trả lời «Không có» người thật có đúng hay không. Các ca trên chỉ chứng minh câu hỏi phải được trả lời và lời xác nhận được lưu.
 

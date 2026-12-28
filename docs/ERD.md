@@ -1565,7 +1565,7 @@ Phần hoàn thiện theo `film.recipe_version`: 2 có bốn loại `item_kind` 
 
 `V2026.12.28.930` thêm `film_line_hearing`: mỗi tiếng đọc có nhiều nhất một dòng, vì tiếng không bao giờ đổi. Dòng đã có `ended_at` không được ghi lại. Có `heard` là đã nghe được (danh sách rỗng là không nghe thấy từ nào), có `failure_code` là chưa kiểm tra được. Kết luận đủ hay thiếu lời không được lưu: nó được tính lại mỗi lần đọc phim. Bảng này không phải một loại `film_take`, để không quy tắc nào của phim chờ nó.
 
-`V2026.12.28.950` thêm `film_scene.card_text` (tối đa 60 ký tự, không trống): cảnh có giá trị là cảnh chữ, không có clip và được phim dùng bằng hình của nó. NULL là cảnh có người, như mọi cảnh đã lưu trước. Cột được ghi một lần, khi lưu kịch bản, với chữ đã làm sạch.
+`V2026.12.28.950` thêm `film_scene.card_text` (tối đa 60 ký tự, không trống): cảnh có giá trị là cảnh chữ, không có clip và được phim dùng bằng hình của nó. NULL là cảnh có người, như mọi cảnh đã lưu trước. Cột được ghi khi lưu kịch bản và khi thành viên sửa chữ trước lúc quay, luôn với chữ đã làm sạch; NULL không bao giờ đổi thành chữ hay ngược lại.
 
 `owner_id` và `run_id` không có khóa ngoại sang module khác; các bảng con xóa theo `film`. Người kể chuyện không phải nhân vật: dòng thoại của người kể có `speaker_id` rỗng. `film_take` là một lần làm một mục (nhân vật, bối cảnh, ảnh cảnh, lời thoại, clip, bản dựng); mỗi mục có nhiều nhất một lần đang mở và mỗi số thứ tự chỉ một lần.
 

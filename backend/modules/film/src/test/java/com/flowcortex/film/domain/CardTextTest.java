@@ -89,23 +89,23 @@ class CardTextTest {
 
     @ParameterizedTest
     @CsvSource({
-        "'🌅', word",
-        "'{}\\', word",
-        "'...', word",
-        "'', word",
-        "'Sông ‖ núi', plain punctuation",
-        "'Nửa đêm 日本', plain punctuation",
-        "'Zoë', plain punctuation",
+        "'🌅', A_WORD",
+        "'{}\\', A_WORD",
+        "'...', A_WORD",
+        "'', A_WORD",
+        "'Sông ‖ núi', CHARACTERS",
+        "'Nửa đêm 日本', CHARACTERS",
+        "'Zoë', CHARACTERS",
     })
-    void aTextTheFilmCannotShowIsRefused(String typed, String rule) {
-        assertThat(CardText.of(typed).broken()).singleElement().asString().contains(rule);
+    void aTextTheFilmCannotShowIsRefused(String typed, CardText.Rule rule) {
+        assertThat(CardText.of(typed).broken()).containsExactly(rule);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"\n", "\r\n", "\r", "\u0085", "\u2028", "\u2029", "\\n", "\\N"})
     void aBreakBetweenWordsIsRefused(String lineBreak) {
         assertThat(CardText.of("Nửa đêm" + lineBreak + "nước dâng").broken())
-                .singleElement().asString().contains("line break");
+                .containsExactly(CardText.Rule.ONE_LINE);
     }
 
     @Test
@@ -113,6 +113,6 @@ class CardTextTest {
         String sixty = "ế".repeat(60);
 
         assertThat(CardText.of(" " + Normalizer.normalize(sixty, Normalizer.Form.NFD) + " 🌅{}").broken()).isEmpty();
-        assertThat(CardText.of(sixty + "ế").broken()).singleElement().asString().contains("1 to 60");
+        assertThat(CardText.of(sixty + "ế").broken()).containsExactly(CardText.Rule.LENGTH);
     }
 }

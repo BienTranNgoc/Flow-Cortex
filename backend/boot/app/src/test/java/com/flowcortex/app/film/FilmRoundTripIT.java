@@ -706,6 +706,58 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         assertThat(job("timeline_audio").path("params").path("clips").size()).isEqualTo(5);
     }
 
+    /** Writes {@code words} on the scene with this index. */
+    private ResponseEntity<String> writeCard(String token, String language, JsonNode film, int scene, String words) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        headers.set(HttpHeaders.ACCEPT_LANGUAGE, language);
+        return restTemplate.exchange("/api/v1/films/" + film.path("id").asString() + "/scenes/"
+                + film.path("scenes").get(scene).path("id").asString() + "/card", HttpMethod.PUT,
+                new HttpEntity<>(Map.of("text", words), headers), String.class);
+    }
+
+    @Test
+    void theMembersWordsForACardAreFreeReachTheFilmAndAreClosedOnceTheShootBegan() throws Exception {
+        when(llm.generateJson(any(LlmSlotRequest.class)))
+                .thenReturn(new LlmJsonResult.Answered(scriptWithACard(), "fake", 1, 1));
+        UserView owner = fundedMember("film-card-words", 100_000);
+        String token = loginAs(owner);
+        JsonNode board = storyboard(token);
+        assertThat(board.path("scenes")).extracting(scene -> scene.path("cardTextOpen").asBoolean())
+                .containsExactly(false, false, true, false, false);
+
+        String stranger = loginAs(newUser("film-card-stranger"));
+        assertThat(writeCard(stranger, "vi", board, 2, "Sáng hôm sau").getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(writeCard(token, "vi", board, 1, "Sáng hôm sau").getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        ResponseEntity<String> refused = writeCard(token, "vi", board, 2, "Sông\nnúi");
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        JsonNode problem = JSON.readTree(refused.getBody());
+        assertThat(problem.path("code").asString()).isEqualTo("FILM_CARD_TEXT");
+        assertThat(problem.path("detail").asString()).contains("một dòng").doesNotContain("núi");
+        assertThat(JSON.readTree(writeCard(token, "en", board, 2, "ế".repeat(61)).getBody()).path("detail")
+                .asString()).contains("60 characters");
+
+        JsonNode saved = read(writeCard(token, "vi", board, 2, " {Sáng} hôm sau 🌅"));
+        assertThat(saved.path("scenes").get(2).path("cardText").asString()).isEqualTo("Sáng hôm sau");
+        assertThat(saved.path("scenes").get(2).path("picture").path("behind").asBoolean()).isFalse();
+        assertThat(offers(saved, "SHOOT")).isTrue();
+        assertThat(saved.path("shootCredits").asLong()).isEqualTo(board.path("shootCredits").asLong());
+        assertThat(saved.path("spentCredits").asLong()).isEqualTo(board.path("spentCredits").asLong());
+        assertThat(ledger(owner)).isEqualTo(board.path("spentCredits").asLong());
+        assertThat(runsLike(owner, "film:%:PICTURE:%")).isEqualTo(5);
+
+        String id = board.path("id").asString();
+        assertThat(post("/api/v1/films/" + id + "/shoot", token,
+                Map.of("credits", saved.path("shootCredits").asLong()), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.ACCEPTED);
+        assertThat(writeCard(token, "vi", board, 2, "Ba năm sau").getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        work(token, id, film -> "DONE".equals(film.path("status").asString()));
+
+        assertThat(job("concat_video").path("params").path("cards")).singleElement()
+                .satisfies(card -> assertThat(card.path("text").asString()).isEqualTo("Sáng hôm sau"));
+    }
+
     @Test
     void anUprightFilmReachesItsCutAtThePriceOfAWideOne() throws Exception {
         when(images.generate(anyString(), any())).thenAnswer(call -> {
@@ -866,6 +918,8 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
                 Map.of("voice", "v2", "credits", credits))).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(call(HttpMethod.PUT, root + "/scenes/" + picture + "/take", token,
                 Map.of("takeId", UUID.randomUUID()))).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(call(HttpMethod.PUT, root + "/scenes/" + picture + "/card", token, Map.of("text", "Nửa đêm")))
+                .isEqualTo(HttpStatus.NOT_FOUND);
     }
 
     private HttpStatusCode call(HttpMethod method, String path, String token, Object body) {

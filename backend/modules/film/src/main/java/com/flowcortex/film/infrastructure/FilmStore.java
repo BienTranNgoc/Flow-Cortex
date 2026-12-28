@@ -635,6 +635,25 @@ public class FilmStore {
         return chosen;
     }
 
+    /**
+     * Gives a card other words, only while the film is as the press read it, at {@code seenUpdatedAt}, and not shot;
+     * false, with nothing stored, when it changed meanwhile. Starts nothing.
+     */
+    @Transactional
+    public boolean rewriteCard(UUID filmId, UUID sceneId, String text, Instant seenUpdatedAt, Instant now) {
+        MapSqlParameterSource of = params("film", filmId).addValue("scene", sceneId).addValue("text", text)
+                .addValue("seen", Timestamp.from(seenUpdatedAt)).addValue("now", Timestamp.from(now));
+        // The film row first, and touched: a shoot decided on the earlier words decides again.
+        boolean stored = jdbc.update("UPDATE film SET updated_at = :now WHERE id = :film AND updated_at = :seen "
+                + "AND shoot_started_at IS NULL AND deleted_at IS NULL", of) == 1
+                && jdbc.update("UPDATE film_scene SET card_text = :text "
+                        + "WHERE id = :scene AND film_id = :film AND card_text IS NOT NULL", of) == 1;
+        if (!stored) {
+            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+        }
+        return stored;
+    }
+
     private int mark(UUID filmId, List<Wish> wishes) {
         // A choice also counts a try that waited then and was given up before it was made. The one asked for now gets
         // that number, and must come into use.
