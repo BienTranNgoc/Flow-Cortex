@@ -101,7 +101,7 @@ Giới hạn đệm là tương đối, không tuyệt đối. `MAX_PAD_RATIO = 
 
 ## Nghe lại một câu thoại (`hear_speech`)
 
-`hear_speech` nghe một file tiếng ngắn bằng tiếng Việt hoặc tiếng Anh và trả về các từ nghe được kèm thời điểm, để máy chủ so với lời đã viết. Hiện chưa có tính năng nào gọi nó.
+`hear_speech` nghe một file tiếng ngắn bằng tiếng Việt hoặc tiếng Anh và trả về các từ nghe được kèm thời điểm, để máy chủ so với lời đã viết. [Xưởng Phim](features/film-studio/README.md#nghe-thử-lời-đọc) gọi nó cho mỗi câu vừa đọc xong.
 
 | Quy tắc | Nơi thể hiện |
 |---|---|
@@ -110,3 +110,15 @@ Giới hạn đệm là tương đối, không tuyệt đối. `MAX_PAD_RATIO = 
 | File dài hơn 60 giây bị từ chối trước khi chạy mô hình: một câu thoại có tối đa 240 ký tự. Bộ nhận dạng hỏng thì được thử lại; file không giải mã được thì không. | `hear_speech.py` |
 | Miễn phí: giá 0, không ghi sổ điểm, và lượt chạy của một phim vẫn bắt đầu khi thành viên đã hết điểm. Vì vậy chỉ lượt chạy do máy chủ tạo được dùng: trình soạn không liệt kê, và quy trình của thành viên nêu bước này bị từ chối khi lưu, nhập hoặc khôi phục phiên bản. | [`StepTypesView.NEVER_SAVED`](../backend/modules/workflow/src/main/java/com/flowcortex/workflow/application/StepTypesView.java), [`KnownStepTypes`](../backend/modules/workflow/src/main/java/com/flowcortex/workflow/application/KnownStepTypes.java) |
 | Chỉ dịch vụ `audio-worker` chạy bước này, tối đa 2 phút (`FLOWCORTEX_MEDIA_MAX_RUNTIME_HEAR_SPEECH`). Triển khai worker trước backend: worker cũ từ chối bước này. | [`docker-compose.yml`](../docker-compose.yml), [`worker/README.md`](../worker/README.md) |
+
+## Xem vài khung hình của một clip (`clip_frames`)
+
+`clip_frames` lấy từ 2 đến 6 khung hình của một clip và xếp chúng thành một hình, để một mô hình xem clip. Hiện chưa có tính năng nào gọi nó.
+
+| Quy tắc | Nơi thể hiện |
+|---|---|
+| Đúng một đầu vào `video`, tham số `atMs` là 2 đến 6 số nguyên tăng dần (mili giây). Kết quả là `{"frames": n}` và file `frames.jpg`. | [`clip_frames.py`](../worker/src/flowcortex_worker/handlers/clip_frames.py) · [`test_clip_frames.py`](../worker/tests/test_clip_frames.py) |
+| Mỗi khung hình bằng nửa cỡ clip, cách nhau bằng dải xám trơn 24 px. Không có chữ, số hay thời điểm nào trên hình, vì mô hình sẽ tưởng đó là lỗi của clip. Clip ngang xếp hai cột, clip dọc xếp một hàng, đọc từ trái sang phải rồi xuống dòng; chỗ trống cuối cùng có màu của dải. | `clip_frames.py` |
+| Dưới 2 khung hình vẫn là thành công, không có file: clip hỏng, chỉ có tiếng, hoặc ngắn hơn các thời điểm đã hỏi. Mọi trục trặc khác (file quá lớn, công cụ bị dừng, hết bộ nhớ, hết giờ) làm lượt chạy thất bại. Nhờ vậy «clip không có hình» không lẫn với «chưa xem được». | `clip_frames.py` |
+| Miễn phí và chỉ máy chủ được dùng, như `hear_speech`. | [`StepTypesView.NEVER_SAVED`](../backend/modules/workflow/src/main/java/com/flowcortex/workflow/application/StepTypesView.java) |
+| Dịch vụ `worker` chạy bước này ở hàng chờ mặc định, tối đa 2 phút (`FLOWCORTEX_MEDIA_MAX_RUNTIME_CLIP_FRAMES`). Triển khai worker trước backend: worker cũ từ chối bước này. | [`docker-compose.yml`](../docker-compose.yml), [`worker/README.md`](../worker/README.md) |

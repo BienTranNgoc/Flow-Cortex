@@ -1,6 +1,7 @@
 package com.flowcortex.film.application;
 
 import com.flowcortex.film.domain.FilmSituation;
+import com.flowcortex.film.domain.LineCheck;
 import com.flowcortex.film.domain.LineTrack;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
@@ -158,7 +159,12 @@ public record FilmView(
             LineTrack.Fit lineFit) {
     }
 
-    /** {@code speakerId} is {@code null} for the narrator. */
+    /**
+     * {@code speakerId} is {@code null} for the narrator.
+     *
+     * @param check whether the voice says the words, as heard in the sound in use; {@code null} without a sound, while
+     *              another one is made and for a sound that is not heard at all. Nothing waits for it
+     */
     @Schema(name = "FilmLine")
     public record Line(
             @Schema(requiredMode = RequiredMode.REQUIRED) UUID id,
@@ -166,7 +172,8 @@ public record FilmView(
             @Schema(requiredMode = RequiredMode.REQUIRED) String voice,
             @Schema(requiredMode = RequiredMode.REQUIRED) String words,
             @Schema(requiredMode = RequiredMode.REQUIRED) Item sound,
-            Integer durationMs) {
+            Integer durationMs,
+            LineCheck.State check) {
     }
 
     @Schema(name = "FilmProgress")

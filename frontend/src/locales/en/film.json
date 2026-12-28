@@ -244,7 +244,14 @@
     "tried": "Has a preview",
     "tryFailed": "Preview not drawn",
     "queued": "Waiting for a machine",
+    "listenAgain": "Listen to the lines",
     "heard": "Last signal: {{time}}"
+  },
+  "check": {
+    "HEARING": "This line is being checked by ear.",
+    "GOOD": "The voice says all the words.",
+    "BAD": "The voice may have words too many or missing. Listen to it, then read it again or edit the words if needed.",
+    "UNKNOWN": "This line could not be checked. Please listen to it."
   },
   "mood": {
     "cheerful": "cheerful",

@@ -192,6 +192,11 @@ export function FilmLineRow({ film, scene, line, pressing, drafts, onExpired }: 
       ) : (
         <p className="film-muted">{t('film.panel.noSound')}</p>
       )}
+      {line.check && (
+        <p className={line.check === 'BAD' ? undefined : 'film-muted'}>
+          {t(`film.check.${line.check}`)}
+        </p>
+      )}
       <LineRedo
         film={film}
         line={line}

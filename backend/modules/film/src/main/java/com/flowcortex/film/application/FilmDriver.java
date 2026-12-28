@@ -53,20 +53,31 @@ public class FilmDriver {
     private final FilmProperties properties;
     private final MediaJobs media;
     private final FilmMusic music;
+    private final FilmHearing hearing;
     private final Clock clock;
 
     FilmDriver(FilmStore store, SystemRuns runs, FilmPrices prices, FilmProperties properties, MediaJobs media,
-            FilmMusic music, Clock clock) {
+            FilmMusic music, FilmHearing hearing, Clock clock) {
         this.store = store;
         this.runs = runs;
         this.prices = prices;
         this.properties = properties;
         this.media = media;
         this.music = music;
+        this.hearing = hearing;
         this.clock = clock;
     }
 
     void advance(UUID filmId) {
+        try {
+            move(filmId);
+        } finally {
+            // Last, so that nothing of the film waits for it.
+            hearing.advance(filmId);
+        }
+    }
+
+    private void move(UUID filmId) {
         Film.Content content = store.read(filmId).orElse(null);
         if (content == null || content.film().scriptState() != Film.ScriptState.WRITTEN) {
             return;

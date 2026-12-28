@@ -745,6 +745,9 @@ flowcortex:
     # Joins, mixes and caption steps of all films made at the same time: the render worker takes one job at a time
     # and every member's videos wait behind them.
     finishing-at-once: ${FLOWCORTEX_FILM_FINISHING_AT_ONCE:2}
+    # Each new voice line is heard on the audio worker, for nothing, and compared with its words. Nothing waits for it.
+    # Switch it off on a host too small for the speech recogniser.
+    hear-lines: ${FLOWCORTEX_FILM_HEAR_LINES:true}
     # Scripts per member, written at once and per day: the starting values of film.script.* in the admin settings.
     scripts-at-once: 2
     scripts-per-day: 20
@@ -1112,6 +1115,7 @@ flowcortex:
       compose_sales_dub: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_COMPOSE_SALES_DUB:10m}
       timeline_audio: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_TIMELINE_AUDIO:5m}
       hear_speech: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_HEAR_SPEECH:2m}
+      clip_frames: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CLIP_FRAMES:2m}
     # The broker's per-delivery ack deadline; must outlast every max run time.
     consumer-timeout: ${FLOWCORTEX_MEDIA_CONSUMER_TIMEOUT:20m}
     # The provider runtime runs on the same ack deadline, so its ceilings are checked against

@@ -17,12 +17,14 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param finishingAtOnce as {@code clipsAtOnce}, for joins, mixes and finished cuts, which share the render worker
  * @param scriptsAtOnce the configured value of the setting {@code film.script.at_once}
  * @param scriptsPerDay the configured value of the setting {@code film.script.per_day}
+ * @param hearLines     whether the sound of each new line is heard by the speech recogniser and compared with its words
  */
 @ConfigurationProperties("flowcortex.film")
 public record FilmProperties(boolean enabled, String imageModel, String videoProfile, String videoResolution,
         String speechProfile, List<Voice> voices, @DefaultValue("3") int clipsAtOnce,
         @DefaultValue("4") int picturesAtOnce, @DefaultValue("2") int finishingAtOnce,
-        @DefaultValue("2") int scriptsAtOnce, @DefaultValue("20") int scriptsPerDay) {
+        @DefaultValue("2") int scriptsAtOnce, @DefaultValue("20") int scriptsPerDay,
+        @DefaultValue("true") boolean hearLines) {
 
     /** The sheets of a full cast, the place and, for a change tried on a shot scene, the scene's picture. */
     static final int REFERENCE_PICTURES = ScriptRules.MAX_CHARACTERS + 2;

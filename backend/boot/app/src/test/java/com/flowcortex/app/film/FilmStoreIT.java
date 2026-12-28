@@ -8,7 +8,9 @@ import com.flowcortex.film.domain.Film;
 import com.flowcortex.film.domain.FilmSituation;
 import com.flowcortex.film.domain.FilmTake;
 import com.flowcortex.film.domain.Layout;
+import com.flowcortex.film.domain.LineHearing;
 import com.flowcortex.film.infrastructure.FilmStore;
+import com.flowcortex.film.infrastructure.LineHearingStore;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -45,6 +47,9 @@ class FilmStoreIT extends AbstractPostgresBootTest {
     private FilmStore store;
 
     @Autowired
+    private LineHearingStore hearings;
+
+    @Autowired
     private JdbcTemplate jdbc;
 
     @Autowired
@@ -63,6 +68,7 @@ class FilmStoreIT extends AbstractPostgresBootTest {
         // and no wait is left for the next test.
         jdbc.update("UPDATE film_take SET status = 'failed', finished_at = now() "
                 + "WHERE status IN ('starting', 'running')");
+        jdbc.update("UPDATE film_line_hearing SET ended_at = now() WHERE ended_at IS NULL");
         jdbc.update("UPDATE film SET turn_since = NULL");
         jdbc.update("UPDATE scheduled_job SET next_run_at = now() WHERE name = 'film.drive'");
     }
@@ -1126,6 +1132,82 @@ class FilmStoreIT extends AbstractPostgresBootTest {
 
         assertThat(won).containsExactlyInAnyOrder(true, false);
         assertThat(takes(film)).filteredOn(FilmTake::again).hasSize(1);
+    }
+
+    private List<LineHearing> hearings(Film.New film) {
+        return store.read(film.id()).orElseThrow().hearings();
+    }
+
+    @Test
+    void twoServersHearASoundOnceAndNoMoreThanThreeOfAFilm() throws Exception {
+        Film.New film = writtenFilm();
+        List<UUID> sounds = IntStream.range(0, 5).mapToObj(i -> made(film, UUID.randomUUID())).toList();
+
+        List<Boolean> same = atOnce(2, i -> hearings.take(film.id(), sounds.getFirst(), 3, NOW));
+        assertThat(same).containsExactlyInAnyOrder(true, false);
+
+        List<Boolean> others = atOnce(8, i -> hearings.take(film.id(), sounds.get(1 + i % 4), 3, NOW));
+        assertThat(others).filteredOn(Boolean::booleanValue).hasSize(2);
+        assertThat(hearings(film)).hasSize(3).allSatisfy(hearing -> assertThat(hearing.open()).isTrue());
+
+        assertThat(hearings.failed(sounds.getFirst(), "run_failed", NOW)).isTrue();
+        assertThat(hearings.take(film.id(), sounds.getFirst(), 3, NOW)).as("heard once for good").isFalse();
+    }
+
+    @Test
+    void aFilmRestsWithAnOpenHearingAndIsStillSweptAndToldOfItsRunUntilThatEnds() {
+        Film.New film = writtenFilm();
+        UUID sound = made(film, UUID.randomUUID());
+        Instant seen = seen(film);
+        UUID run = UUID.randomUUID();
+
+        assertThat(hearings.take(film.id(), sound, 3, NOW.plusSeconds(1))).isTrue();
+        assertThat(store.findAwaiting(film.ownerId(), run)).as("its run is not stored yet").containsExactly(film.id());
+        assertThat(hearings.running(sound, run)).isTrue();
+        assertThat(hearings.running(sound, UUID.randomUUID())).isFalse();
+
+        assertThat(seen(film)).as("no press is decided again").isEqualTo(seen);
+        store.rest(film.id(), seen);
+        assertThat(jdbc.queryForObject("SELECT moving FROM film WHERE id = ?", Boolean.class, film.id())).isFalse();
+        assertThat(store.findMoving(10_000, NOW)).contains(film.id());
+        assertThat(store.findAwaiting(film.ownerId(), run)).containsExactly(film.id());
+        assertThat(store.findAwaiting(film.ownerId(), UUID.randomUUID())).isEmpty();
+
+        List<LineHearing.Word> words = List.of(new LineHearing.Word("Dạ", 120, 400));
+        assertThat(hearings.heard(sound, words, NOW.plusSeconds(2))).isTrue();
+        assertThat(hearings.failed(sound, "not_heard_in_time", NOW.plusSeconds(3))).isFalse();
+        assertThat(hearings(film)).containsExactly(new LineHearing(sound, run, NOW.plusSeconds(1),
+                NOW.plusSeconds(2), null, words));
+        assertThat(store.findMoving(10_000, NOW)).doesNotContain(film.id());
+        assertThat(store.findAwaiting(film.ownerId(), run)).isEmpty();
+    }
+
+    @Test
+    void noHearingIsTakenInTheTrashAndAnOpenOneHoldsUpNoPurge() {
+        Film.New film = writtenFilm();
+        UUID open = made(film, UUID.randomUUID());
+        UUID next = made(film, UUID.randomUUID());
+        assertThat(hearings.take(film.id(), open, 3, NOW)).isTrue();
+        store.rest(film.id(), seen(film));
+        store.trash(film.ownerId(), film.id(), NOW.plusSeconds(1));
+
+        assertThat(hearings.take(film.id(), next, 3, NOW.plusSeconds(2))).isFalse();
+        assertThat(store.findMoving(10_000, NOW)).as("the open one is read to its end").contains(film.id());
+
+        assertThat(store.purge(film.ownerId(), film.id())).isEqualTo(FilmStore.Purge.PURGED);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM film_line_hearing WHERE film_id = ?", Long.class,
+                film.id())).isZero();
+    }
+
+    @Test
+    void heardWordsThatCannotBeReadDoNotKeepTheFilmFromBeingRead() {
+        Film.New film = writtenFilm();
+        UUID sound = made(film, UUID.randomUUID());
+        hearings.take(film.id(), sound, 3, NOW);
+        jdbc.update("UPDATE film_line_hearing SET ended_at = now(), heard = '{\"words\":1}'::jsonb WHERE take_id = ?",
+                sound);
+
+        assertThat(hearings(film)).singleElement().satisfies(hearing -> assertThat(hearing.heard()).isNull());
     }
 
     @Test

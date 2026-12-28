@@ -18,6 +18,7 @@ from test_provider_capabilities import (
 from flowcortex_worker.handlers import (
     align_audio,
     caption_burn,
+    clip_frames,
     compose_dub,
     compose_sales_dub,
     concat_video,
@@ -59,6 +60,7 @@ def _declared(step_type: str) -> set[str]:
         ("align_audio", {align_audio.OUTPUT_NAME, align_audio.MANIFEST_NAME}),
         ("render_video", {render_video.VIDEO_NAME, render_video.MANIFEST_NAME}),
         ("contact_sheet", {contact_sheet.SHEET_NAME}),
+        ("clip_frames", {clip_frames.FRAMES_NAME}),
         ("still", {still.OUTPUT_NAME}),
         ("flip", {flip.OUTPUT_NAME}),
         ("reframe", {reframe.OUTPUT_NAME}),
