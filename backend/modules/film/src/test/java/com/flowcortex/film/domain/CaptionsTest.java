@@ -64,6 +64,25 @@ class CaptionsTest {
                 .containsExactly("a b c d e", "f g h i j", "k l m n o");
     }
 
+    private List<String> onTheStoryboard(String words) {
+        return shown(Captions.of(List.of(new LineTrack.Placed(first, 1, 1)), Map.of(first, words),
+                Map.of(first, 4000), 60, 8));
+    }
+
+    /** The same lines and parts as in {@code filmCaptions.test.ts}, whose page splits them itself. */
+    @Test
+    void aStoryboardOfEightWordsACaption() {
+        assertThat(onTheStoryboard("w1 w2 w3 w4 w5 w6 w7 w8")).containsExactly("w1 w2 w3 w4 w5 w6 w7 w8");
+        assertThat(onTheStoryboard("w1 w2 w3 w4 w5 w6 w7 w8 w9"))
+                .containsExactly("w1 w2 w3 w4 w5", "w6 w7 w8 w9");
+        assertThat(onTheStoryboard(
+                "w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15 w16 w17 w18 w19 w20"))
+                .containsExactly("w1 w2 w3 w4 w5 w6 w7", "w8 w9 w10 w11 w12 w13 w14", "w15 w16 w17 w18 w19 w20");
+        assertThat(onTheStoryboard("– a b ... c d ! e f g h i"))
+                .containsExactly("– a b ... c d ! e", "f g h i");
+        assertThat(onTheStoryboard("...")).containsExactly("...");
+    }
+
     @Test
     void aSignStaysWithTheWordBeforeItAndOneAtTheStartWithTheWordAfter() {
         assertThat(one("– Trời ơi ... đẹp !", 3000, 1)).extracting(Captions.Word::word)

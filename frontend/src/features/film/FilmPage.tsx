@@ -24,16 +24,17 @@ import { FilmPanel } from './FilmPanel';
 import { FilmPlayer } from './FilmPlayer';
 import { FilmStopNotes } from './FilmStopNotes';
 import { FilmStrip } from './FilmStrip';
+import { stopOthers } from './useBoardStop';
 import { isGone, useFilmPress, useFilmQuery, type Press, type RedoNews } from './useFilm';
 import './film.css';
 
-/** Starting one video or line stops the others; a muted one neither stops nor is stopped. */
+/**
+ * Starting one video or line stops the others; a muted one neither stops nor is stopped. The lines
+ * and the music of the player sound together.
+ */
 function onlyOneSounds(event: SyntheticEvent<HTMLDivElement>) {
   const started = event.target as HTMLMediaElement;
-  if (started.muted) return;
-  event.currentTarget.querySelectorAll<HTMLMediaElement>('audio, video').forEach((media) => {
-    if (media !== started && !media.muted && !media.paused) media.pause();
-  });
+  if (!started.muted) stopOthers(event.currentTarget, started.closest('.film-player') ?? started);
 }
 
 /** What is announced: each status change once, never the status found on opening. */

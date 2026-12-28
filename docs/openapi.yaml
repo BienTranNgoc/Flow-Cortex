@@ -18979,6 +18979,8 @@ components:
             $ref: "#/components/schemas/FilmVoice"
         music:
           type: string
+        musicUrl:
+          type: string
         rebuild:
           $ref: "#/components/schemas/FilmRebuild"
         choosable:

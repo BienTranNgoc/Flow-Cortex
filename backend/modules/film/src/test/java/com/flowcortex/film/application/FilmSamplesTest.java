@@ -104,6 +104,16 @@ class FilmSamplesTest {
     }
 
     @Test
+    void neitherASampleNorTheListOfFilmsHoldsALinkToMusic() {
+        assertThat(Stream.of(FilmSamples.Sample.class, FilmSamples.Video.class, FilmSamples.Card.class,
+                        FilmLibrary.Card.class)
+                .flatMap(view -> Stream.of(view.getRecordComponents()))
+                .map(RecordComponent::getName))
+                .contains("name")
+                .noneMatch(name -> name.startsWith("music"));
+    }
+
+    @Test
     void aSampleShowsItsCastAndPlacesAsTheyArePlayedAndNoLookOnlyTried() {
         Films film = finished();
         FilmViews views = mock(FilmViews.class);

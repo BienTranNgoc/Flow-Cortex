@@ -1,13 +1,30 @@
 import type { Film, FilmLine, FilmScene } from '@flow-cortex/api-client';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MutableRefObject,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { useTranslation } from 'react-i18next';
+import { FilmBoardMusic } from './FilmBoardMusic';
+import { captionAt } from './filmCaptions';
 import { FilmControls } from './FilmControls';
-import { boardTimes, filmLang, sceneAt, speakerName, takeInUse } from './filmModel';
+import {
+  boardTimes,
+  filmLang,
+  lineAt,
+  samePlace,
+  sceneAt,
+  speakerName,
+  takeInUse,
+} from './filmModel';
 import { FilmPicture } from './FilmPicture';
+import { useBoardClock, type BoardCue } from './useBoardClock';
 import { useBoardStop } from './useBoardStop';
 import { useStableUrl } from './useStableUrl';
-
-const TICK_SECONDS = 0.1;
 
 interface VideoScreenProps {
   readonly url: string;
@@ -73,57 +90,92 @@ function VideoScreen({ url, posterUrl, label, seconds, onExpired, extra }: Video
   );
 }
 
+interface BoardSoundProps {
+  readonly audio: RefObject<HTMLAudioElement>;
+  /** Set once the sound is over: played again it would start from its beginning. */
+  readonly over: MutableRefObject<boolean>;
+  readonly line: FilmLine;
+  /** Where in the line the sound starts: past its beginning only when the board was moved there. */
+  readonly offset: number;
+  readonly cue: BoardCue;
+  readonly playing: boolean;
+  readonly muted: boolean;
+  readonly onExpired: () => void;
+}
+
 /** The sound of the line shown, played while the board plays. */
-function BoardSound({
-  line,
-  playing,
-  muted,
-  onExpired,
-}: Readonly<{ line: FilmLine; playing: boolean; muted: boolean; onExpired: () => void }>) {
-  const audio = useRef<HTMLAudioElement>(null);
+function BoardSound(props: BoardSoundProps) {
+  const { audio, over, line, offset, cue, playing, muted, onExpired } = props;
   const { src, renew } = useStableUrl(line.sound.url, onExpired);
+  useEffect(() => {
+    over.current = false;
+    if (audio.current) audio.current.currentTime = offset;
+  }, [audio, over, offset, cue, src]);
   useEffect(() => {
     const element = audio.current;
     if (!element) return;
-    if (playing) void element.play()?.catch(() => {});
+    if (playing && !over.current) void element.play()?.catch(() => {});
     else if (!element.paused) element.pause();
-  }, [playing, src]);
-  return src ? <audio ref={audio} src={src} muted={muted} onError={renew} /> : null;
+  }, [audio, over, playing, cue, src]);
+  if (!src) return null;
+  return (
+    <audio
+      ref={audio}
+      src={src}
+      muted={muted}
+      onLoadedMetadata={(event) => {
+        // Some browsers forget a position set before the sound was loaded.
+        const element = event.currentTarget;
+        if (element.currentTime < offset) element.currentTime = offset;
+      }}
+      onEnded={() => (over.current = true)}
+      onError={renew}
+    />
+  );
 }
 
 interface BoardScreenProps {
   readonly film: Film;
   readonly scenes: readonly FilmScene[];
+  readonly musicUrl: string | null | undefined;
   readonly onExpired: () => void;
 }
 
 /** The storyboard played as pictures, each for its scene's length, with its lines and captions. */
-function BoardScreen({ film, scenes, onExpired }: BoardScreenProps) {
+function BoardScreen({ film, scenes, musicUrl, onExpired }: BoardScreenProps) {
   const { t } = useTranslation();
   const timed = scenes.map((scene) => ({ ...scene, ...boardTimes(scene) }));
   const length = timed.reduce((sum, scene) => sum + scene.seconds, 0);
-  const [time, setTime] = useState(0);
   const [running, setRunning] = useState(false);
   const [muted, setMuted] = useState(false);
-  const playing = running && time < length;
+  const board = useBoardClock(running, length);
+  const { time, cue, playing, seek, voice, voiceFrom, voiceOver } = board;
+  const layout = JSON.stringify(timed.map((scene) => [scene.id, scene.seconds, scene.lengths]));
+  const [laid, setLaid] = useState({ layout, timed });
+  if (laid.layout !== layout) {
+    // A line was read again with another length: the board stays at the moment it shows.
+    setLaid({ layout, timed });
+    seek(samePlace(laid.timed, timed, time));
+  }
   const sound = useRef<HTMLDivElement>(null);
   const stop = useCallback(() => setRunning(false), []);
   useBoardStop(sound, playing && !muted, stop);
   useEffect(() => {
-    if (!playing) return undefined;
-    const timer = setInterval(
-      () => setTime((value) => Math.min(length, value + TICK_SECONDS)),
-      TICK_SECONDS * 1000,
-    );
-    return () => clearInterval(timer);
-  }, [playing, length]);
+    // Else it would go on by itself when a later read makes the board longer.
+    if (time >= length) stop();
+  }, [time, length, stop]);
   const now = sceneAt(timed, time);
   if (!now) return null;
-  const { scene, into } = now;
+  const { scene, start, into } = now;
   // The last line that has begun; before the first one begins its words are already shown.
-  const begun = scene.starts.filter((start) => into >= start).length - 1;
-  const line = scene.lines[Math.max(0, begun)];
+  const begun = lineAt(scene, into);
+  const shown = Math.max(0, begun);
+  const line = scene.lines[shown];
+  const lineFrom = scene.starts[shown] ?? 0;
+  const lineLength = scene.lengths[shown] ?? 0;
   const who = line && (speakerName(film, line.speakerId) ?? t('film.panel.narrator'));
+  const offset = Math.max(0, cue.at - start - lineFrom);
+  voiceFrom.current = start + lineFrom;
   return (
     <>
       <div
@@ -133,21 +185,41 @@ function BoardScreen({ film, scenes, onExpired }: BoardScreenProps) {
       >
         <FilmPicture key={scene.id} item={scene.picture} onExpired={onExpired} />
         {line && (
-          <p className="film-caption">
-            <span lang={filmLang(film)}>{`${who}: ${line.words}`}</span>
+          <p className="film-caption" aria-hidden="true">
+            <span lang={filmLang(film)}>
+              {`${who}: ${captionAt(line.words, (into - lineFrom) / lineLength)}`}
+            </span>
           </p>
         )}
       </div>
+      {line && (
+        <p className="visually-hidden" lang={filmLang(film)}>
+          {`${who}: ${line.words}`}
+        </p>
+      )}
       <div ref={sound}>
-        {line && begun >= 0 && (
+        {line && begun >= 0 && offset < lineLength && (
           <BoardSound
             key={line.id}
+            audio={voice}
+            over={voiceOver}
             line={line}
+            offset={offset}
+            cue={cue}
             playing={playing}
             muted={muted}
             onExpired={onExpired}
           />
         )}
+        <FilmBoardMusic
+          url={musicUrl}
+          playing={playing}
+          muted={muted}
+          cue={cue}
+          time={time}
+          length={length}
+          onExpired={onExpired}
+        />
       </div>
       <FilmControls
         playing={playing}
@@ -155,11 +227,11 @@ function BoardScreen({ film, scenes, onExpired }: BoardScreenProps) {
         time={time}
         length={length}
         onToggle={() => {
-          if (!playing && time >= length) setTime(0);
+          if (!playing && time >= length) seek(0);
           setRunning(!playing);
         }}
         onMute={() => setMuted((value) => !value)}
-        onSeek={setTime}
+        onSeek={seek}
       />
     </>
   );
@@ -215,6 +287,7 @@ export function FilmPlayer({ film, picked, onWhole, onExpired }: FilmPlayerProps
         key={scene?.id ?? 'board'}
         film={film}
         scenes={scene ? [scene] : film.scenes}
+        musicUrl={scene ? undefined : film.musicUrl}
         onExpired={onExpired}
       />
     );
