@@ -16,10 +16,12 @@ import com.flowcortex.film.domain.Films;
 import com.flowcortex.film.infrastructure.FilmStore;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.UnprocessableEntityException;
+import java.lang.reflect.RecordComponent;
 import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 class FilmSamplesTest {
@@ -65,6 +67,23 @@ class FilmSamplesTest {
         assertThat(samples.get(film.id).name()).isEqualTo("Marked");
         film.take(FilmTake.Kind.TRACK, film.id, 2, FilmTake.Status.RUNNING, null, null);
         assertThat(samples.get(film.id).name()).isEqualTo("Marked");
+    }
+
+    @Test
+    void aSamplePlaysTheFilmItWasMarkedWithWhileItsOwnerShootsAgainAndTellsNothingOfTheTakes() {
+        Films film = finished();
+        when(clock.instant()).thenReturn(Films.NOW);
+        when(store.readSample(film.id))
+                .thenAnswer(call -> Optional.of(new FilmStore.Sample("Marked", film.content())));
+        FilmSamples.Sample before = samples.get(film.id);
+
+        film.wished(FilmTake.Kind.CLIP, film.first.id());
+        assertThat(samples.get(film.id)).isEqualTo(before);
+        film.with(film.shotAgain(film.first), new FilmTake.With(null, null, "slowly"), false, null);
+
+        assertThat(samples.get(film.id)).isEqualTo(before);
+        assertThat(Stream.of(FilmSamples.Scene.class.getRecordComponents()).map(RecordComponent::getName))
+                .containsExactly("position", "seconds", "summary", "pictureUrl", "lines");
     }
 
     @Test

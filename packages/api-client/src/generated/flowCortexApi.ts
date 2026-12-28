@@ -556,6 +556,14 @@ export interface FilmEntry {
   picture: FilmItem;
 }
 
+export interface FilmTake {
+  id: string;
+  number: number;
+  url?: string;
+  note?: string;
+  inUse: boolean;
+}
+
 export interface FilmLine {
   id: string;
   speakerId?: string;
@@ -583,6 +591,7 @@ export interface FilmScene {
   characterIds: string[];
   picture: FilmItem;
   clip: FilmItem;
+  takes: FilmTake[];
   lines: FilmLine[];
   lineFit?: FilmSceneLineFit;
 }
@@ -650,6 +659,11 @@ export interface Film {
   voices: FilmVoice[];
   music?: string;
   rebuild?: FilmRebuild;
+  choosable: boolean;
+}
+
+export interface FilmTakeChoice {
+  takeId: string;
 }
 
 export interface FilmWords {
@@ -3365,8 +3379,14 @@ export interface FilmAgreement {
   credits: number;
 }
 
+export interface FilmRetake {
+  sceneId: string;
+  after: number;
+  note?: string;
+}
+
 export interface FilmReshoot {
-  sceneIds: string[];
+  scenes: FilmRetake[];
   credits: number;
 }
 
@@ -11956,6 +11976,53 @@ export const changeFilmVoice = async (
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(filmVoiceChange),
+  });
+};
+
+export type chooseFilmTakeResponse200 = {
+  data: Film;
+  status: 200;
+};
+
+export type chooseFilmTakeResponseSuccess = chooseFilmTakeResponse200 & {
+  headers: Headers;
+};
+export type chooseFilmTakeResponse = chooseFilmTakeResponseSuccess;
+
+export const getChooseFilmTakeUrl = (id: string, sceneId: string) => {
+  return `/api/v1/films/${id}/scenes/${sceneId}/take`;
+};
+
+export const chooseFilmTake = async (
+  id: string,
+  sceneId: string,
+  filmTakeChoice: FilmTakeChoice,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<chooseFilmTakeResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<chooseFilmTakeResponse>(getChooseFilmTakeUrl(id, sceneId), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(filmTakeChoice),
   });
 };
 

@@ -237,6 +237,9 @@
     "shot": "Shot",
     "shootFailed": "Not shot",
     "waiting": "Waiting to be shot",
+    "shootingAgain": "Shooting again",
+    "waitingAgain": "Waiting to be shot again",
+    "againFailed": "Not shot again",
     "queued": "Waiting for a machine",
     "heard": "Last signal: {{time}}"
   },
@@ -284,6 +287,23 @@
     "faster": "The lines are a little long and will be read a little faster.",
     "cutWords": "The lines are longer than the scene: take out some words.",
     "behind": "A character or the place was redrawn after this picture. This picture can still be used."
+  },
+  "takes": {
+    "title": "Takes",
+    "number": "Take {{take}}",
+    "clip": "Take {{take}} of scene {{n}}",
+    "inUse": "In use",
+    "use": "Use take {{take}}",
+    "ofScene": "of scene {{n}}",
+    "free": "Choosing another take costs nothing.",
+    "shooting": "This scene is being shot.",
+    "waiting": "This scene waits to be shot again.",
+    "stillCharged": "If you choose another take now, the clip being made is still charged but does not replace your choice.",
+    "building": "Wait until the film is put together before shooting again or choosing another take.",
+    "direction": "Direction for the new take, optional",
+    "example": "For example: the camera moves back more slowly",
+    "keeps": "The new take is used as soon as it is ready. The earlier ones stay.",
+    "again": "Shoot one more time"
   },
   "look": {
     "open": "Change {{who}}",
@@ -353,7 +373,9 @@
       "all": "The scene pictures were changed.",
       "picture": "The picture of scene {{n}} was drawn again.",
       "line": "The line of {{who}}, scene {{n}}, was read again.",
-      "voice": "The voice of {{who}} was changed."
+      "voice": "The voice of {{who}} was changed.",
+      "clip": "Scene {{n}} was shot again.",
+      "take": "Another take of scene {{n}} is now in use."
     },
     "notDone": {
       "sheet": "The sample picture of {{who}} could not be drawn again.",
@@ -361,7 +383,8 @@
       "all": "Not all scene pictures could be changed.",
       "picture": "The picture of scene {{n}} could not be drawn again.",
       "line": "The line of {{who}}, scene {{n}}, could not be read again.",
-      "voice": "The voice of {{who}} could not be changed."
+      "voice": "The voice of {{who}} could not be changed.",
+      "clip": "Scene {{n}} could not be shot again."
     }
   },
   "failure": {

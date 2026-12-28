@@ -111,7 +111,8 @@ function FilmView({ film, read }: Readonly<{ film: Film; read: () => Promise<Fil
   // The scene stays chosen, although the film then no longer rests on it.
   const reshoot = (index: number, sceneId: string, credits: number) => {
     setChoice(index);
-    void pressing.press({ action: 'RESHOOT', sceneId, credits });
+    const after = film.scenes[index]?.clip.tries ?? 0;
+    void pressing.press({ action: 'RESHOOT', sceneId, after, credits });
   };
 
   // Once shown, the board stays while a failed item of it is made again.

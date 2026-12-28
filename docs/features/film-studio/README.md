@@ -53,6 +53,20 @@ Trước khi bấm quay, chủ phim làm lại được từng hình cảnh ho�
 - **Trong lúc làm lại** — Phim giữ trạng thái `STORYBOARD`, chưa mời quay. Lệnh quay và lệnh sửa chỉ được lưu khi phim còn đúng như lúc đọc, nên không có clip nào mở trên hình đang bị thay.
 - **Sau khi bấm quay** — Khi việc quay đang nghỉ, vẫn vẽ lại được hình của cảnh chưa có clip và làm lại, sửa lời, đổi giọng được câu thoại khi phim chưa có rãnh tiếng. Nhân vật, bối cảnh và diện mạo thì không. Phần sửa được làm trước, tính vào giá bảng phân cảnh; trong lúc đó không clip nào bắt đầu và phim ở trạng thái `STORYBOARD`. Xong thì phim mời đúng những gì đã mời trước đó, tổng giá quay giữ nguyên. Đang quay hoặc đang ghép thì mọi lệnh sửa bị từ chối. Phim đã xong thì theo mục dưới.
 
+### Quay thêm và chọn lần quay
+
+Khi phim đã xong, chủ phim quay thêm được từng cảnh hoặc nhiều cảnh trong một lần bấm. Mọi lần quay đã xong của một cảnh đều được giữ và xem lại được.
+
+- **Quay thêm** — `POST /api/v1/films/{id}/scenes/reshoot` nhận danh sách cảnh, mỗi cảnh kèm `after` là số lần làm trang đang thấy (`clip.tries`) và chỉ dẫn, cùng giá của tất cả. Mỗi cảnh là một lượt chạy và một lần trừ điểm. Một cảnh lạ, chưa quay, bị nêu hai lần hoặc có `after` cũ thì cả lệnh bị từ chối và không trừ điểm; danh sách trống cũng vậy. Cảnh đang quay thì 409 `FILM_ITEM_RUNNING`, cảnh khác vẫn quay được.
+- **Chỉ dẫn** — Tối đa 300 ký tự. Không gửi thì giữ chỉ dẫn của clip đang dùng, gửi trống thì bỏ. Clip mới mở từ đúng hình mà clip đang dùng đã mở.
+- **Clip đang dùng** — Clip mới tự được dùng khi quay xong, cả khi không ai mở trang. Khi có nhiều lần quay, lần được yêu cầu sau cùng được dùng, không phải lần xong sau cùng.
+- **Chọn lại** — `PUT /api/v1/films/{id}/scenes/{sceneId}/take` đặt một lần quay đã xong làm clip đang dùng, không trừ điểm. Lần quay đang chờ hoặc đang chạy lúc đó không tự thay lựa chọn; clip đang quay vẫn quay xong và được tính điểm. Bị từ chối khi phim ở Thùng rác hoặc khi một bước hoàn thiện đang chờ hay đang chạy.
+- **Lỗi** — Clip lỗi được hoàn điểm, clip đang dùng ở lại, `clip.failureCode` giữ lý do và cảnh được mời quay lại.
+- **Làm cùng lúc** — Clip và câu thoại của phim đã xong được làm song song, mỗi loại trong tổng giá đã đồng ý của nó. Clip đang dùng khác với clip trong phim thì phim được mời dựng lại; đặt lại đúng clip của phim thì không mời gì.
+- **Phim dừng khi hoàn thiện** — Phim đã quay đủ cảnh và dừng vì một bước hoàn thiện lỗi vẫn chọn lại lần quay được. Quay thêm được khi phần còn lại nằm trong giá đã đồng ý. Bấm làm tiếp thì phim được ghép với clip đang dùng, theo giá đang hiện. Phim dừng vì lý do khác thì phải bấm làm tiếp trước.
+- **Thùng rác** — Xóa phim bỏ các lần quay chưa bắt đầu và giá đã đồng ý, giữ các lần quay và lựa chọn. Khôi phục không tự chạy gì.
+- **Triển khai** — Mọi máy chủ phải chạy phiên bản này trước khi bật công tắc `filmStudio`. Máy chủ cũ không đọc `film_take.chosen_over` nên sẽ dùng clip mới nhất thay cho clip được chọn.
+
 ### Dựng lại phim đã xong
 
 Câu thoại của phim đã xong được đọc lại, sửa lời và đổi giọng như trước khi quay. Khi có thay đổi, chủ phim bấm «Dựng lại phim» để ghép thay đổi vào phim.
@@ -60,7 +74,7 @@ Câu thoại của phim đã xong được đọc lại, sửa lời và đổi 
 - **Trả cho phần phải làm lại** — Mỗi bước hoàn thiện ghi lại các lần làm mà nó được làm từ đó. Chỉ bước có nguồn đã đổi và các bước sau nó được làm và trả điểm: sau khi đổi một câu là rãnh tiếng, trộn và phụ đề, không nối lại clip. Phim hai bước dựng lại đúng hai bước của nó. Phim không có thay đổi thì không có lời mời và không có lượt chạy nào.
 - **Lệnh** — `POST /api/v1/films/{id}/rebuild` nhận giá và `after`, là tổng số lần các bước hoàn thiện đã được làm mà trang đang thấy (`rebuild.after`). Số khác thì 409 `FILM_ACTION_NOT_OFFERED`, nên lần bấm cũ tới muộn không tốn điểm. Hai lần bấm cùng lúc chỉ có một lần dựng. Tổng giá quay chỉ tăng khi phim còn đúng như lúc đọc giá.
 - **Bản cũ** — Phim cũ xem và tải được trong lúc đọc lại câu, trong lúc dựng và sau khi dựng lỗi.
-- **Thứ tự** — Không bước nào được làm từ nguồn đã cũ hoặc đang đổi. Trong lúc dựng, mọi lệnh sửa bị từ chối; trong lúc đọc lại câu, nút dựng chờ.
+- **Thứ tự** — Không bước nào được làm từ nguồn đã cũ hoặc đang đổi. Trong lúc dựng, mọi lệnh sửa bị từ chối; trong lúc đọc lại câu hoặc quay thêm cảnh, nút dựng chờ.
 - **Bước lỗi** — Bước lỗi được hoàn điểm, các bước còn chờ được bỏ, phim trở lại `DONE` với bản cũ. `rebuild.failureCode` giữ lý do. Lần bấm sau chỉ trả cho bước còn phải làm.
 - **Nhạc** — Phim giữ bản nhạc đã có. File nhạc không còn thì bản dựng lại không có nhạc, giá không đổi.
 - **Thùng rác** — Xóa trong lúc dựng thì chỉ trả cho bước đang chạy; khôi phục không tự chạy gì, phim mời dựng lại với giá phải đồng ý lại.
@@ -97,10 +111,11 @@ Câu thoại của phim đã xong được đọc lại, sửa lời và đổi 
 - **Hình theo bản cũ** — Dải cảnh và thẻ Cảnh đánh dấu hình vẽ trước khi nhân vật hoặc bối cảnh được vẽ lại. Dấu không chặn gì.
 - **Sửa phim đã quay một phần** — Khi máy chủ mời, vẫn vẽ lại, sửa lời, đọc lại và đổi giọng được; trang nói hình mới chỉ được dùng khi cảnh được quay. Trong lúc làm, trang ở lại, nút quay tiếp và quay lại cảnh đứng chờ, có nói lý do.
 - **Phim đã xong có thay đổi** — Thẻ dưới dải cảnh nói phim có thay đổi chưa dựng, dựng lại làm gì và phim sẽ có nhạc nào. Trong lúc đọc lại câu, nút dựng ở lại, không bấm được và nói lý do. Dựng lỗi thì trang nói lý do và bản cũ vẫn xem được.
+- **Các lần quay** — Thẻ Cảnh của cảnh đã quay liệt kê từng lần quay với video nhỏ, chỉ dẫn, dấu «Đang dùng» hoặc nút «Dùng lần N». Dưới đó là ô chỉ dẫn (300 ký tự, có đếm, điền sẵn chỉ dẫn đang dùng) và nút «Quay thêm một lần» kèm giá. Khi chưa bấm được thì trang nói lý do: cảnh đang quay, đang chờ, phim đang ghép hoặc chưa biết giá. Trong lúc quay và sau khi lỗi, clip cũ vẫn phát; dải cảnh ghi đang quay lại, chờ quay lại hoặc chưa quay lại được.
 
 ### Máy chủ
 
-- `POST /api/v1/films`, `GET /api/v1/films/estimate`, `GET /api/v1/films/{id}`, `POST /api/v1/films/{id}/storyboard`, `/shoot`, `/resume`, `/rebuild`, `/scenes/reshoot`, `/items/{itemId}/redo`, `/looks`; `PUT /api/v1/films/{id}/lines/{lineId}`, `/speakers/{who}/voice`; `GET /api/v1/films`, `PATCH` và `DELETE /api/v1/films/{id}`, `GET /api/v1/films/samples` và `/samples/{id}`. Hợp đồng: [OpenAPI](../../openapi.yaml). Dữ liệu: [ERD](../../ERD.md).
+- `POST /api/v1/films`, `GET /api/v1/films/estimate`, `GET /api/v1/films/{id}`, `POST /api/v1/films/{id}/storyboard`, `/shoot`, `/resume`, `/rebuild`, `/scenes/reshoot`, `/items/{itemId}/redo`, `/looks`; `PUT /api/v1/films/{id}/lines/{lineId}`, `/speakers/{who}/voice`, `/scenes/{sceneId}/take`; `GET /api/v1/films`, `PATCH` và `DELETE /api/v1/films/{id}`, `GET /api/v1/films/samples` và `/samples/{id}`. Hợp đồng: [OpenAPI](../../openapi.yaml). Dữ liệu: [ERD](../../ERD.md).
 - Phim của người khác được trả lời như phim không tồn tại.
 - `GET /api/v1/admin/films/{id}/people-confirmation` cho quản trị viên có quyền `content.film_confirmation.view` đọc ai đã xác nhận, lúc nào, đúng câu chữ và ngôn ngữ đã hiện, và mã các ảnh. Mỗi lần đọc được ghi vào nhật ký kiểm toán. Quyền này chưa gán sẵn cho vai trò nào. Xác nhận được giữ cả khi phim đã xóa vĩnh viễn; trang phim không hiện nó.
 - Địa chỉ file của phim (hình, tiếng, clip, phim hoàn chỉnh) là liên kết ký sẵn giữ nguyên trong một ngày theo giờ Việt Nam, trên mọi máy chủ, và sống 25 giờ tính từ đầu ngày: đọc lại phim trong ngày không làm trình phát tải lại. Đổi lại, ai có được liên kết thì mở được đúng file đó tối đa 25 giờ. Kho file không dùng khóa cố định (quyền theo vai trò) thì trả liên kết ngắn hạn như thường, 15 phút. Các file khác của hệ thống vẫn dùng liên kết 15 phút.

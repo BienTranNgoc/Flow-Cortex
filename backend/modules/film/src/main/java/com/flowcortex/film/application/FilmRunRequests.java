@@ -19,7 +19,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.BiFunction;
 import java.util.stream.IntStream;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -48,7 +47,6 @@ final class FilmRunRequests {
      */
     static SystemRunRequest of(Film.Content content, Item item, UUID takeId, List<Voice> voices, Source music) {
         Film film = content.film();
-        BiFunction<String, Item, Source> made = (name, source) -> output(content, name, source);
         return switch (item.kind()) {
             case CHARACTER -> {
                 Film.Cast character = find(content.characters(), Film.Cast::id, item.id());
@@ -94,9 +92,10 @@ final class FilmRunRequests {
             }
             case CLIP -> {
                 Film.Scene scene = find(content.scenes(), Film.Scene::id, item.id());
+                FilmTake.With with = madeWith(content, item, takeId);
                 yield clip(film, scene.seconds(),
-                        json("prompt", FilmPrompts.clip(scene), "sourceRevisionId", takeId),
-                        made.apply(PICTURE_SOURCE, new Item(FilmTake.Kind.PICTURE, scene.id())));
+                        json("prompt", FilmPrompts.clip(scene, with.note()), "sourceRevisionId", takeId),
+                        output(PICTURE_SOURCE, used(content, new Item(FilmTake.Kind.PICTURE, scene.id()), with)));
             }
             case TRACK -> track(content, madeWith(content, item, takeId));
             case JOIN -> silentJoin(content, madeWith(content, item, takeId));
@@ -321,16 +320,7 @@ final class FilmRunRequests {
         return new SystemRunRequest(film.title(), List.of(step), input, sources);
     }
 
-    /** The file of the item's newest result, as a source of another run. */
-    private static Source output(Film.Content content, String name, Item item) {
-        return output(name, resultOf(content, item));
-    }
-
-    private static FilmTake resultOf(Film.Content content, Item item) {
-        return FilmSituation.result(content, item)
-                .orElseThrow(() -> new IllegalStateException("A source is not made: " + item));
-    }
-
+    /** The file of a made try, as a source of another run. */
     private static Source output(String name, FilmTake take) {
         String key = take.output().objectKey();
         // An item's own run has one step.

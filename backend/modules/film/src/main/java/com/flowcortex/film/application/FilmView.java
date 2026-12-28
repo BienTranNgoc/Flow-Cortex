@@ -21,6 +21,7 @@ import java.util.UUID;
  * @param waitingForTurn nothing of the film is under way because other films have the places
  * @param music       the mood of the film's music, {@code own} for the member's own, {@code null} when it gets none
  * @param rebuild     set while the finished film no longer matches its lines and clips
+ * @param choosable   whether another made clip of a scene can be put in use now
  */
 @Schema(name = "Film")
 public record FilmView(
@@ -47,7 +48,8 @@ public record FilmView(
         @Schema(requiredMode = RequiredMode.REQUIRED) boolean waitingForTurn,
         @Schema(requiredMode = RequiredMode.REQUIRED) List<Voice> voices,
         String music,
-        Rebuild rebuild) {
+        Rebuild rebuild,
+        @Schema(requiredMode = RequiredMode.REQUIRED) boolean choosable) {
 
     /** A voice a speaker can be given; {@code gender} is {@code female} or {@code male}. */
     @Schema(name = "FilmVoice")
@@ -68,11 +70,12 @@ public record FilmView(
      * A thing to be made: its state and, once made, the address of its file.
      *
      * @param failureCode  why the item failed; on an item that is done, why its newest try failed
-     * @param retryCredits the price of making this item again on its own, a failed clip, a sheet, a place, a scene
-     *                     picture or a line's sound, {@code null} when not offered
+     * @param retryCredits the price of making this item again on its own, a clip, a sheet, a place, a scene picture or
+     *                     a line's sound, {@code null} when not offered
      * @param heardAt      when a clip under way was last heard from, or a silent one was given up
      * @param tries        the number of the newest try, 0 when never tried; a change of the item names it
-     * @param note         the change asked of a sheet, a place or a scene picture, or {@code null}
+     * @param note         the change asked of a sheet, a place or a scene picture, or the direction of a clip, or
+     *                     {@code null}
      * @param behind       a scene picture drawn from another sheet or place picture than the one in use now
      * @param allScenes    the change asked of all scenes that this scene picture carries, or {@code null}
      */
@@ -89,7 +92,25 @@ public record FilmView(
             String allScenes) {
     }
 
-    /** {@code lineFit} is {@code null} until every line of the scene has its sound. */
+    /**
+     * A made clip of a scene.
+     *
+     * @param number counts the made clips of the scene from 1, without the failed ones
+     * @param note   the direction it was shot with, or {@code null}
+     */
+    @Schema(name = "FilmTake")
+    public record Take(
+            @Schema(requiredMode = RequiredMode.REQUIRED) UUID id,
+            @Schema(requiredMode = RequiredMode.REQUIRED) int number,
+            String url,
+            String note,
+            @Schema(requiredMode = RequiredMode.REQUIRED) boolean inUse) {
+    }
+
+    /**
+     * {@code takes} are the made clips, oldest first; {@code lineFit} is {@code null} until every line of the scene
+     * has its sound.
+     */
     @Schema(name = "FilmScene")
     public record Scene(
             @Schema(requiredMode = RequiredMode.REQUIRED) UUID id,
@@ -101,6 +122,7 @@ public record FilmView(
             @Schema(requiredMode = RequiredMode.REQUIRED) List<UUID> characterIds,
             @Schema(requiredMode = RequiredMode.REQUIRED) Item picture,
             @Schema(requiredMode = RequiredMode.REQUIRED) Item clip,
+            @Schema(requiredMode = RequiredMode.REQUIRED) List<Take> takes,
             @Schema(requiredMode = RequiredMode.REQUIRED) List<Line> lines,
             LineTrack.Fit lineFit) {
     }

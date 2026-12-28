@@ -42,9 +42,13 @@ class FilmController {
             @Schema(requiredMode = RequiredMode.REQUIRED) Long credits) {
     }
 
-    /** The failed scenes to shoot again and the price of their clips. */
-    record FilmReshoot(@Schema(requiredMode = RequiredMode.REQUIRED) List<UUID> sceneIds,
+    /** The scenes to shoot again and the price of their clips together. */
+    record FilmReshoot(@Schema(requiredMode = RequiredMode.REQUIRED) List<FilmActions.Retake> scenes,
             @Schema(requiredMode = RequiredMode.REQUIRED) Long credits) {
+    }
+
+    /** The made clip of the scene to put in use. */
+    record FilmTakeChoice(@Schema(requiredMode = RequiredMode.REQUIRED) UUID takeId) {
     }
 
     /**
@@ -169,7 +173,15 @@ class FilmController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     @Operation(operationId = "reshootFilmScenes")
     FilmView reshoot(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @RequestBody FilmReshoot reshoot) {
-        actions.reshoot(owner(jwt), id, reshoot.sceneIds(), reshoot.credits());
+        actions.reshoot(owner(jwt), id, reshoot.scenes(), reshoot.credits());
+        return view(owner(jwt), id);
+    }
+
+    @PutMapping("/{id}/scenes/{sceneId}/take")
+    @Operation(operationId = "chooseFilmTake")
+    FilmView choose(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @PathVariable UUID sceneId,
+            @RequestBody FilmTakeChoice choice) {
+        actions.choose(owner(jwt), id, sceneId, choice.takeId());
         return view(owner(jwt), id);
     }
 

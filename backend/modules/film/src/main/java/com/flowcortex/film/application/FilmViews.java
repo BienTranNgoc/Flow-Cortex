@@ -5,6 +5,7 @@ import com.flowcortex.film.domain.FilmSituation;
 import com.flowcortex.film.domain.FilmSituation.Item;
 import com.flowcortex.film.domain.FilmTake;
 import com.flowcortex.film.domain.LineTrack;
+import com.flowcortex.film.domain.SceneTakes;
 import com.flowcortex.media.api.AssetFiles;
 import com.flowcortex.media.api.AssetFiles.Disposition;
 import com.flowcortex.media.api.AssetFileLink;
@@ -20,6 +21,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.IntStream;
 import org.springframework.stereotype.Component;
 
 /** Computes the view of a film from its rows, its two prices and links to its files. */
@@ -86,8 +88,7 @@ public class FilmViews {
         List<FilmView.Scene> scenes = content.scenes().stream()
                 .map(scene -> scene(content, scene, now, clipPrice, heard))
                 .toList();
-        int clipsDone = (int) scenes.stream()
-                .filter(scene -> scene.clip().state() == FilmSituation.ItemState.DONE).count();
+        int clipsDone = clipsDone(content);
         List<Item> storyboard = FilmSituation.storyboardItems(content);
         int made = (int) storyboard.stream()
                 .filter(it -> FilmSituation.state(content, it) == FilmSituation.ItemState.DONE).count();
@@ -102,7 +103,13 @@ public class FilmViews {
                 now.working() && film.turnSince() != null
                         && content.takes().stream().noneMatch(FilmSituation::open),
                 properties.voices().stream().map(voice -> new FilmView.Voice(voice.id(), voice.gender())).toList(),
-                music(film), rebuild(content, now, rebuild));
+                music(film), rebuild(content, now, rebuild), SceneTakes.choosable(content, now.shootPrice()));
+    }
+
+    /** The scenes that have a clip, also while another one is made. */
+    static int clipsDone(Film.Content content) {
+        return (int) content.scenes().stream()
+                .filter(scene -> !SceneTakes.made(content, scene.id()).isEmpty()).count();
     }
 
     /** What is told of a finished film that no longer matches its lines and clips, or {@code null} when it does. */
@@ -189,8 +196,20 @@ public class FilmViews {
                 new Item(FilmTake.Kind.PICTURE, scene.id()), now);
         return new FilmView.Scene(scene.id(), scene.position(), scene.seconds(), scene.summary(), scene.timeOfDay(),
                 scene.placeId(), scene.characterIds(), picture,
-                clip(content, scene.id(), name, now.shootPrice(), clipPrice, heard), lines,
-                sounds.size() == spoken.size() ? LineTrack.fit(scene.seconds(), sounds) : null);
+                clip(content, scene.id(), name, now.shootPrice(), clipPrice, heard), takes(content, scene.id(), name),
+                lines, sounds.size() == spoken.size() ? LineTrack.fit(scene.seconds(), sounds) : null);
+    }
+
+    private List<FilmView.Take> takes(Film.Content content, UUID sceneId, String name) {
+        List<FilmTake> made = SceneTakes.made(content, sceneId);
+        UUID used = FilmSituation.result(content, new Item(FilmTake.Kind.CLIP, sceneId)).map(FilmTake::id).orElse(null);
+        return IntStream.range(0, made.size())
+                .mapToObj(i -> {
+                    FilmTake take = made.get(i);
+                    return new FilmView.Take(take.id(), i + 1, shown(take, name),
+                            take.madeWith() == null ? null : take.madeWith().note(), take.id().equals(used));
+                })
+                .toList();
     }
 
     /** The item with the price of making it again, when that is offered. */
@@ -231,8 +250,11 @@ public class FilmViews {
         } else if ("lease_expired".equals(clip.failureCode())) {
             heardAt = newest.finishedAt();
         }
-        return new FilmView.Item(clip.state(), clip.url(), clip.failureCode(),
-                FilmSituation.reshootable(content, sceneId, shootPrice) ? clipPrice : null, heardAt, clip.tries(),
+        boolean offered = SceneTakes.begun(content)
+                ? SceneTakes.open(content, shootPrice) && !SceneTakes.changing(content, sceneId)
+                : FilmSituation.reshootable(content, sceneId, shootPrice);
+        return new FilmView.Item(clip.state(), clip.url(), clip.failureCode(), offered ? clipPrice : null, heardAt,
+                clip.tries(),
                 clip.note(), false, null);
     }
 
@@ -250,9 +272,11 @@ public class FilmViews {
 
     /** The address that shows the item's result, or {@code null} when it has none. */
     String shown(Film.Content content, Item item, String name) {
-        return FilmSituation.result(content, item)
-                .map(take -> link(take.output(), Disposition.INLINE, name + extension(take.output())))
-                .orElse(null);
+        return FilmSituation.result(content, item).map(take -> shown(take, name)).orElse(null);
+    }
+
+    private String shown(FilmTake take, String name) {
+        return link(take.output(), Disposition.INLINE, name + extension(take.output()));
     }
 
     /** A signed link to a stored file, or {@code null} when none can be made. */

@@ -60,6 +60,7 @@ class FilmActionsTest {
         when(credits.enabled()).thenReturn(true);
         when(credits.balance(film.owner)).thenReturn(1000L);
         when(store.change(any(), any(), any(), any(), any())).thenReturn(true);
+        when(store.changeShoot(any(), anyLong(), any(), any(), any())).thenReturn(true);
         when(store.markShootStarted(any(), any(), anyLong(), any(), any())).thenReturn(true);
     }
 
@@ -181,7 +182,8 @@ class FilmActionsTest {
         film.take(FilmTake.Kind.CLIP, film.second.id(), 1, FilmTake.Status.RUNNING, null, null);
         when(prices.clip(any(), anyBoolean())).thenReturn(200L);
         read();
-        List<UUID> scene = List.of(film.first.id());
+        List<FilmActions.Retake> scene = again(film.first, 1);
+        assertCode(() -> actions.reshoot(film.owner, film.id, again(film.first, 0), 200L), "FILM_ACTION_NOT_OFFERED");
 
         assertThatThrownBy(() -> actions.reshoot(film.owner, film.id, scene, 199L)).isInstanceOfSatisfying(
                 FilmPriceChangedException.class, refused -> assertThat(refused.credits()).isEqualTo(200L));
@@ -200,24 +202,29 @@ class FilmActionsTest {
                 eq(List.of(new FilmStore.Wish(failed.id(), FilmTake.Status.FAILED, null))), any());
 
         // The other scene is under way: a press for it adds nothing.
-        actions.reshoot(film.owner, film.id, List.of(film.second.id()), 200L);
+        actions.reshoot(film.owner, film.id, again(film.second, 1), 200L);
         verify(runner).advance(film.id);
+        verify(store, never()).changeShoot(any(), anyLong(), any(), any(), any());
+        assertCode(() -> actions.reshoot(film.owner, film.id,
+                List.of(new FilmActions.Retake(film.first.id(), 1, "slowly")), 200L), "FILM_ACTION_NOT_OFFERED");
+    }
+
+    private static List<FilmActions.Retake> again(Film.Scene scene, int after) {
+        return List.of(new FilmActions.Retake(scene.id(), after, null));
     }
 
     @Test
     void aSceneMadeAtItsFirstTryAnUnknownOneAndAShootNotBegunAreNotOffered() {
         film.storyboard();
         read();
-        assertCode(() -> actions.reshoot(film.owner, film.id, List.of(film.first.id()), 0L),
-                "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> actions.reshoot(film.owner, film.id, again(film.first, 0), 0L), "FILM_ACTION_NOT_OFFERED");
 
         film.shootAgreed = 1000L;
         film.done(FilmTake.Kind.CLIP, film.first.id());
         read();
-        assertCode(() -> actions.reshoot(film.owner, film.id, List.of(film.first.id()), 0L),
-                "FILM_ACTION_NOT_OFFERED");
-        assertCode(() -> actions.reshoot(film.owner, film.id, List.of(UUID.randomUUID()), 0L),
-                "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> actions.reshoot(film.owner, film.id, again(film.first, 1), 0L), "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> actions.reshoot(film.owner, film.id,
+                List.of(new FilmActions.Retake(UUID.randomUUID(), 0, null)), 0L), "FILM_ACTION_NOT_OFFERED");
         assertCode(() -> actions.reshoot(film.owner, film.id, List.of(), 0L), "FILM_ACTION_NOT_OFFERED");
         verifyNoInteractions(store, runner);
     }
@@ -261,7 +268,7 @@ class FilmActionsTest {
         assertThatThrownBy(() -> actions.resume(film.owner, film.id, 500L))
                 .isInstanceOf(ClipRegionBlockedException.class);
 
-        verify(store, never()).askAgain(any(), anyBoolean(), any(), any(), any());
+        verify(store, never()).changeShoot(any(), anyLong(), any(), any(), any());
     }
 
     private FilmTake result(FilmTake.Kind kind, UUID item) {
@@ -412,7 +419,7 @@ class FilmActionsTest {
         film.take(FilmTake.Kind.PICTURE, film.first.id(), 2, FilmTake.Status.RUNNING, null, null);
         read();
 
-        assertCode(() -> actions.reshoot(film.owner, film.id, List.of(film.first.id()), 200L), "FILM_ITEM_RUNNING");
+        assertCode(() -> actions.reshoot(film.owner, film.id, again(film.first, 1), 200L), "FILM_ITEM_RUNNING");
 
         verify(store, never()).askAgain(any(), anyBoolean(), any(), any(), any());
     }
@@ -610,8 +617,159 @@ class FilmActionsTest {
         actions.resume(film.owner, film.id, 500L);
 
         // Two clips at ten and two steps at fifty, then the price of what is left.
-        verify(store).askAgain(eq(film.id), eq(true), eq(620L), eq(List.of(step(FilmTake.Kind.TRACK))), any());
+        verify(store).changeShoot(eq(film.id), eq(620L), eq(Films.NOW), eq(List.of(step(FilmTake.Kind.TRACK))),
+                any());
         verifyNoInteractions(runs);
+    }
+
+    private FilmStore.Wish clipWish(FilmTake after, String direction, FilmTake picture) {
+        return new FilmStore.Wish(after.id(), after.status(),
+                new FilmTake.With(null, null, direction, null, List.of(picture.id())));
+    }
+
+    private void reshoot(long agreed, FilmActions.Retake... scenes) {
+        actions.reshoot(film.owner, film.id, List.of(scenes), agreed);
+    }
+
+    @Test
+    void aSceneAtItsSecondTryIsReallyShotAgainOnThePictureAndWithTheDirectionOfItsClipInUse() {
+        finished();
+        when(prices.clip(any(), anyBoolean())).thenReturn(200L);
+        FilmTake picture = result(FilmTake.Kind.PICTURE, film.first.id());
+        FilmTake second = film.shotAgain(film.first);
+        second = film.with(second, new FilmTake.With(null, null, "slowly", null, List.of(picture.id())), false,
+                null);
+        read();
+
+        assertCode(() -> reshoot(200, new FilmActions.Retake(film.first.id(), 1, null)), "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> reshoot(200, new FilmActions.Retake(film.first.id(), null, null)),
+                "FILM_ACTION_NOT_OFFERED");
+        reshoot(200, new FilmActions.Retake(film.first.id(), 2, null));
+        reshoot(200, new FilmActions.Retake(film.first.id(), 2, "  [x] faster "));
+        reshoot(200, new FilmActions.Retake(film.first.id(), 2, " "));
+
+        // Three clips at ten and four steps at fifty were spent on the shoot.
+        verify(store).changeShoot(eq(film.id), eq(430L), eq(Films.NOW),
+                eq(List.of(clipWish(second, "slowly", picture))), any());
+        verify(store).changeShoot(eq(film.id), eq(430L), eq(Films.NOW),
+                eq(List.of(clipWish(second, "faster", picture))), any());
+        verify(store).changeShoot(eq(film.id), eq(430L), eq(Films.NOW),
+                eq(List.of(clipWish(second, null, picture))), any());
+        verify(store, never()).askAgain(any(), anyBoolean(), any(), any(), any());
+    }
+
+    @Test
+    void aDirectionIsCutAtThreeHundredCharacters() {
+        finished();
+        when(prices.clip(any(), anyBoolean())).thenReturn(200L);
+        read();
+
+        reshoot(200, new FilmActions.Retake(film.first.id(), 1, "a".repeat(301)));
+
+        verify(store).changeShoot(any(), anyLong(), any(), eq(List.of(clipWish(
+                result(FilmTake.Kind.CLIP, film.first.id()), "a".repeat(300),
+                result(FilmTake.Kind.PICTURE, film.first.id())))), any());
+    }
+
+    @Test
+    void onePressOnTwoScenesAsksForBothAtOnePriceAndOneWrongSceneRefusesThePress() {
+        finished();
+        when(prices.clip(any(), anyBoolean())).thenReturn(200L);
+        read();
+        FilmActions.Retake first = new FilmActions.Retake(film.first.id(), 1, null);
+        FilmActions.Retake second = new FilmActions.Retake(film.second.id(), 1, null);
+
+        assertCode(() -> reshoot(400, first, new FilmActions.Retake(UUID.randomUUID(), 1, null)),
+                "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> reshoot(400, first, first), "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> reshoot(0), "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> reshoot(200, first, second), "FILM_PRICE_CHANGED");
+        when(credits.balance(film.owner)).thenReturn(399L);
+        assertThatThrownBy(() -> reshoot(400, first, second)).isInstanceOf(InsufficientCreditsException.class);
+        when(credits.balance(film.owner)).thenReturn(400L);
+        doThrow(new ClipRegionBlockedException()).when(runs).requireClipRegion();
+        assertThatThrownBy(() -> reshoot(400, first, second)).isInstanceOf(ClipRegionBlockedException.class);
+        verify(store, never()).changeShoot(any(), anyLong(), any(), any(), any());
+
+        org.mockito.Mockito.reset(runs);
+        reshoot(400, first, second);
+        verify(store).changeShoot(eq(film.id), eq(620L), eq(Films.NOW), eq(List.of(
+                clipWish(result(FilmTake.Kind.CLIP, film.first.id()), null,
+                        result(FilmTake.Kind.PICTURE, film.first.id())),
+                clipWish(result(FilmTake.Kind.CLIP, film.second.id()), null,
+                        result(FilmTake.Kind.PICTURE, film.second.id())))), any());
+        verify(runner).advance(film.id);
+    }
+
+    @Test
+    void aSceneBeingShotIsRefusedAnotherOneIsNotAndNoneWhileTheFilmIsPutTogether() {
+        finished();
+        when(prices.clip(any(), anyBoolean())).thenReturn(200L);
+        when(prices.remaining(any(), eq(true), anyBoolean())).thenReturn(200L);
+        FilmTake running = film.take(FilmTake.Kind.CLIP, film.first.id(), 2, FilmTake.Status.RUNNING, null, null);
+        read();
+
+        assertCode(() -> reshoot(200, new FilmActions.Retake(film.first.id(), 2, null)), "FILM_ITEM_RUNNING");
+        reshoot(200, new FilmActions.Retake(film.second.id(), 1, null));
+        // What was spent, the clip under way and the new one.
+        verify(store).changeShoot(eq(film.id), eq(620L), any(), any(), any());
+
+        film.takes.remove(running);
+        film.wished(FilmTake.Kind.CUT, film.id);
+        read();
+        assertCode(() -> reshoot(200, new FilmActions.Retake(film.second.id(), 1, null)),
+                "FILM_ACTION_NOT_OFFERED");
+    }
+
+    @Test
+    void aFilmThatStoppedAtItsMixAgreesToTheClipAndToTheJoinItWillMakeOutOfDate() {
+        film.recipeVersion = 2;
+        film.storyboard();
+        film.shootAgreed = 1000L;
+        film.done(FilmTake.Kind.CLIP, film.first.id());
+        film.done(FilmTake.Kind.CLIP, film.second.id());
+        film.step(FilmTake.Kind.TRACK);
+        film.step(FilmTake.Kind.JOIN);
+        film.failed(FilmTake.Kind.MIX, film.id, 1, "run_timeout", true, false);
+        when(prices.clip(any(), anyBoolean())).thenReturn(200L);
+        read();
+
+        reshoot(200, new FilmActions.Retake(film.first.id(), 1, null));
+
+        // 120 spent, 500 left, the clip at 200 and the join at 7.
+        verify(store).changeShoot(eq(film.id), eq(827L), eq(Films.NOW), any(), any());
+
+        film.take(FilmTake.Kind.CLIP, film.first.id(), 2, FilmTake.Status.RUNNING, null, null);
+        read();
+        assertCode(() -> actions.resume(film.owner, film.id, 500L), "FILM_ACTION_NOT_OFFERED");
+    }
+
+    @Test
+    void aMadeClipOfTheSceneIsPutInUseForNothingAndEveryOtherOneIsRefused() {
+        finished();
+        when(store.choose(any(), any(), any(), any())).thenReturn(true);
+        FilmTake first = result(FilmTake.Kind.CLIP, film.first.id());
+        FilmTake other = result(FilmTake.Kind.CLIP, film.second.id());
+        film.shotAgain(film.first);
+        FilmTake failed = film.failed(FilmTake.Kind.CLIP, film.first.id(), 3, "run_timeout", true, false);
+        read();
+
+        assertCode(() -> actions.choose(film.owner, film.id, film.first.id(), other.id()),
+                "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> actions.choose(film.owner, film.id, film.first.id(), failed.id()),
+                "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> actions.choose(film.owner, film.id, film.first.id(), null), "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> actions.choose(film.owner, film.id, UUID.randomUUID(), first.id()),
+                "FILM_ACTION_NOT_OFFERED");
+        actions.choose(film.owner, film.id, film.first.id(), first.id());
+
+        verify(store).choose(eq(film.id), eq(first.id()), eq(Films.NOW), any());
+        verifyNoInteractions(runner, runs, credits);
+
+        film.wished(FilmTake.Kind.JOIN, film.id);
+        read();
+        assertCode(() -> actions.choose(film.owner, film.id, film.first.id(), first.id()),
+                "FILM_ACTION_NOT_OFFERED");
     }
 
     @Test

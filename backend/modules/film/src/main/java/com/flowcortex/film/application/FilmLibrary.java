@@ -68,11 +68,8 @@ public class FilmLibrary {
                         "scene-" + scene.position()))
                 .filter(Objects::nonNull)
                 .findFirst().orElse(null);
-        int clipsDone = (int) content.scenes().stream()
-                .filter(scene -> FilmSituation.state(content, new Item(FilmTake.Kind.CLIP, scene.id()))
-                        == FilmSituation.ItemState.DONE)
-                .count();
-        return new Card(film.id(), film.title(), now.status(), picture, clipsDone, content.scenes().size());
+        return new Card(film.id(), film.title(), now.status(), picture, FilmViews.clipsDone(content),
+                content.scenes().size());
     }
 
     /**

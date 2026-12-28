@@ -1527,6 +1527,7 @@ erDiagram
     boolean again "đã bấm làm thêm một lần sau lần này"
     jsonb made_with "lần này làm với lời, giọng hoặc ghi chú nào"
     jsonb asked "lần sau phải làm với gì, khi người dùng đổi"
+    int chosen_over "chủ phim chọn lần này khi đã có tới số thứ tự đó"
   }
 ```
 
@@ -1543,6 +1544,8 @@ Phần hoàn thiện theo `film.recipe_version`: 2 có bốn loại `item_kind` 
 `V2026.12.28.800` thêm `name` và `description` của `film_reference`: tên và mô tả của nhân vật đã lưu lúc bắt đầu phim, rỗng với ảnh tải lên. Không có liên kết tới nhân vật trong thư viện, vì phim không đổi theo nhân vật đó.
 
 `V2026.12.28.900` thêm `film.own_music` và `own_music_gone`. Phim có `own_music` không bao giờ được gán `music_track`. File mất thì chỉ `own_music_gone` đổi; mã bản sao được giữ để xóa vĩnh viễn phim còn trả bản sao về dạng tự hết hạn.
+
+`V2026.12.28.910` thêm `film_take.chosen_over`, chỉ có trên lần quay được chủ phim chọn: số thứ tự lớn nhất đã được yêu cầu tới lúc chọn. Clip đang dùng là lần xong có số lớn nhất trên số đó, không có thì là lần được chọn; chưa chọn gì thì là lần xong mới nhất, như mọi phim đã lưu trước. Không gì được ghi khi một clip quay xong. `made_with` của một clip giữ chỉ dẫn (`note`) và id lần vẽ hình mà nó mở từ đó (`sources`); clip làm trước đó không có `sources` và được coi là mở từ hình mới nhất của cảnh.
 
 `owner_id` và `run_id` không có khóa ngoại sang module khác; các bảng con xóa theo `film`. Người kể chuyện không phải nhân vật: dòng thoại của người kể có `speaker_id` rỗng. `film_take` là một lần làm một mục (nhân vật, bối cảnh, ảnh cảnh, lời thoại, clip, bản dựng); mỗi mục có nhiều nhất một lần đang mở và mỗi số thứ tự chỉ một lần.
 

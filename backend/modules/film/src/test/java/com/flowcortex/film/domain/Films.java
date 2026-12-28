@@ -105,7 +105,7 @@ public final class Films {
     public FilmTake with(FilmTake take, FilmTake.With madeWith, boolean again, FilmTake.With asked) {
         FilmTake changed = new FilmTake(take.id(), take.kind(), take.itemId(), take.tryNumber(), take.status(),
                 take.runId(), take.failureCode(), take.failureMessage(), take.output(), take.durationMs(),
-                take.credits(), take.createdAt(), take.finishedAt(), again, madeWith, asked);
+                take.credits(), take.createdAt(), take.finishedAt(), again, madeWith, asked, take.chosenOver());
         takes.set(takes.indexOf(take), changed);
         return changed;
     }
@@ -162,5 +162,25 @@ public final class Films {
     public FilmTake wished(FilmTake.Kind kind, UUID item) {
         FilmTake newest = FilmSituation.newest(content(), new FilmSituation.Item(kind, item)).orElseThrow();
         return with(newest, newest.madeWith(), true, null);
+    }
+
+    /** The next clip of the scene, made from what the driver would take it with. */
+    public FilmTake shotAgain(Film.Scene scene) {
+        FilmTake.With with = FilmSituation.toMake(content(), new FilmSituation.Item(FilmTake.Kind.CLIP, scene.id()));
+        now = now.plusSeconds(60);
+        return with(take(FilmTake.Kind.CLIP, scene.id(), next(FilmTake.Kind.CLIP, scene.id()),
+                FilmTake.Status.SUCCEEDED, 10L, null), with, false, null);
+    }
+
+    /** The owner puts this take in use, as the store records it. */
+    public void choose(FilmTake chosen) {
+        FilmTake newest = FilmSituation.newest(content(), new FilmSituation.Item(chosen.kind(), chosen.itemId()))
+                .orElseThrow();
+        int over = newest.tryNumber() + (newest.again() ? 1 : 0);
+        takes.replaceAll(take -> take.kind() != chosen.kind() || !take.itemId().equals(chosen.itemId()) ? take
+                : new FilmTake(take.id(), take.kind(), take.itemId(), take.tryNumber(), take.status(), take.runId(),
+                        take.failureCode(), take.failureMessage(), take.output(), take.durationMs(), take.credits(),
+                        take.createdAt(), take.finishedAt(), take.again(), take.madeWith(), take.asked(),
+                        take.id().equals(chosen.id()) ? over : null));
     }
 }

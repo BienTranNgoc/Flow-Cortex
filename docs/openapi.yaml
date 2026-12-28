@@ -785,6 +785,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Film"
+  /api/v1/films/{id}/scenes/{sceneId}/take:
+    put:
+      tags:
+      - film-controller
+      operationId: chooseFilmTake
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sceneId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilmTakeChoice"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Film"
   /api/v1/films/{id}/lines/{lineId}:
     put:
       tags:
@@ -18919,8 +18950,11 @@ components:
           type: string
         rebuild:
           $ref: "#/components/schemas/FilmRebuild"
+        choosable:
+          type: boolean
       required:
       - characters
+      - choosable
       - frame
       - id
       - leftOut
@@ -19092,6 +19126,10 @@ components:
           $ref: "#/components/schemas/FilmItem"
         clip:
           $ref: "#/components/schemas/FilmItem"
+        takes:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmTake"
         lines:
           type: array
           items:
@@ -19112,7 +19150,27 @@ components:
       - position
       - seconds
       - summary
+      - takes
       - timeOfDay
+    FilmTake:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int32
+        url:
+          type: string
+        note:
+          type: string
+        inUse:
+          type: boolean
+      required:
+      - id
+      - inUse
+      - number
     FilmVoice:
       type: object
       properties:
@@ -19123,6 +19181,14 @@ components:
       required:
       - gender
       - id
+    FilmTakeChoice:
+      type: object
+      properties:
+        takeId:
+          type: string
+          format: uuid
+      required:
+      - takeId
     FilmWords:
       type: object
       properties:
@@ -23289,17 +23355,30 @@ components:
     FilmReshoot:
       type: object
       properties:
-        sceneIds:
+        scenes:
           type: array
           items:
-            type: string
-            format: uuid
+            $ref: "#/components/schemas/FilmRetake"
         credits:
           type: integer
           format: int64
       required:
       - credits
-      - sceneIds
+      - scenes
+    FilmRetake:
+      type: object
+      properties:
+        sceneId:
+          type: string
+          format: uuid
+        after:
+          type: integer
+          format: int32
+        note:
+          type: string
+      required:
+      - after
+      - sceneId
     FilmRebuildPress:
       type: object
       properties:

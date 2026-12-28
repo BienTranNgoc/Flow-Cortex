@@ -83,11 +83,9 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
                 .toList();
     }
 
-    /** The newest succeeded try: what the item shows and what later items are made from. */
+    /** The succeeded try in use: what the item shows and what later items are made from. */
     public static Optional<FilmTake> result(Film.Content content, Item item) {
-        return tries(content, item).stream()
-                .filter(take -> take.status() == FilmTake.Status.SUCCEEDED)
-                .max(Comparator.comparingInt(FilmTake::tryNumber));
+        return SceneTakes.inUse(tries(content, item));
     }
 
     public static Optional<FilmTake> newest(Film.Content content, Item item) {
@@ -252,16 +250,18 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
         if (!recordsSources(item.kind())) {
             return with;
         }
-        return new FilmTake.With(with.words(), with.voice(), with.note(), with.all(), sources(content, item).stream()
-                .flatMap(source -> result(content, source).stream())
-                .map(FilmTake::id)
-                .toList());
+        List<UUID> sources = item.kind() == FilmTake.Kind.CLIP ? SceneTakes.toOpenOn(content, item)
+                : sources(content, item).stream()
+                        .flatMap(source -> result(content, source).stream())
+                        .map(FilmTake::id)
+                        .toList();
+        return new FilmTake.With(with.words(), with.voice(), with.note(), with.all(), sources);
     }
 
     private static boolean recordsSources(FilmTake.Kind kind) {
         return switch (kind) {
-            case PICTURE, TRACK, JOIN, MIX, CUT -> true;
-            case CHARACTER, PLACE, LINE, CLIP -> false;
+            case PICTURE, CLIP, TRACK, JOIN, MIX, CUT -> true;
+            case CHARACTER, PLACE, LINE -> false;
         };
     }
 
@@ -345,7 +345,8 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
             case PICTURE, CLIP, JOIN, CUT -> sources(content, item).stream()
                     .allMatch(source -> usable(content, source));
             case TRACK -> content.scenes().stream()
-                    .allMatch(scene -> made(content, FilmTake.Kind.CLIP, scene.id()));
+                    .allMatch(scene -> made(content, FilmTake.Kind.CLIP, scene.id()))
+                    && sources(content, item).stream().noneMatch(line -> changing(content, line));
             // Also no line under the voice track: the captions come from the mix and name what was read.
             case MIX -> sources(content, item).stream().allMatch(source -> usable(content, source))
                     && sources(content, new Item(FilmTake.Kind.TRACK, item.id())).stream()
@@ -361,7 +362,7 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
         return result(content, new Item(kind, id)).isPresent();
     }
 
-    private static boolean stopped(Film.Content content, List<Item> items) {
+    static boolean stopped(Film.Content content, List<Item> items) {
         return items.stream().anyMatch(item -> state(content, item) == ItemState.FAILED
                 && newest(content, item).filter(take -> stopCode(take.failureCode())).isPresent());
     }
@@ -438,10 +439,21 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
         };
     }
 
-    /** Whether a clip or finishing run of a shot film is under way or about to start. */
+    /**
+     * Whether the shoot is under way or about to go on, so that nothing it reads may change. The lines of a finished
+     * film change beside its clips: only its finishing closes them.
+     */
     public static boolean shootAtWork(Film.Content content, Long shootPrice) {
+        if (finished(content)) {
+            return building(content);
+        }
         return content.takes().stream().anyMatch(take -> take.kind().ofShoot() && open(take))
                 || !next(content, true, shootItems(content), shootPrice).isEmpty();
+    }
+
+    /** Whether a step of the finishing may start now. */
+    static boolean finishingNext(Film.Content content, Long shootPrice) {
+        return next(content, true, shootItems(content), shootPrice).stream().anyMatch(item -> finishing(item.kind()));
     }
 
     /** The items that may start now within the price of their stage. */
@@ -485,11 +497,15 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
         boolean clipsMade = shoot && items.stream().filter(item -> item.kind() == FilmTake.Kind.CLIP)
                 .allMatch(item -> state(content, item) == ItemState.DONE);
         Status stopped = clipsMade ? Status.FAILED : Status.STORYBOARD;
-        List<Item> next = next(content, shoot, items, price);
+        boolean finished = finished(content);
+        // A finished film works on both stages side by side, each within its own total.
+        List<Item> next = finished
+                ? Stream.concat(next(content, false, storyboardItems(content), storyboardPrice).stream(),
+                        next(content, true, shootItems(content), shootPrice).stream()).toList()
+                : next(content, shoot, items, price);
         // The board stays while only items that already have a result are made again.
         boolean drafting = !shot && items.stream().anyMatch(item -> result(content, item).isEmpty()
                 && (state(content, item) == ItemState.RUNNING || next.contains(item)));
-        boolean finished = finished(content);
         Status working;
         if (finished) {
             // It can be watched, so what is made again never takes it back to an earlier stage.
@@ -511,9 +527,10 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
         } else if (finished) {
             // A wished step whose source went out of date meanwhile can never start by itself: it holds the film no
             // longer and is part of the next rebuild.
-            boolean held = building(content) && shoot && price != null
+            boolean sourcesRest = shoot && clips(content).stream().noneMatch(clip -> changing(content, clip));
+            boolean held = building(content) && sourcesRest && shootPrice != null
                     && content.takes().stream().noneMatch(FilmSituation::unsettled);
-            boolean rests = shoot && !building(content) || held;
+            boolean rests = sourcesRest && !building(content) || held;
             status = held ? Status.DONE : working;
             offer = rests && !toBuild(content).isEmpty() ? new Offer(Action.REBUILD, rebuildPrice) : null;
         } else if (shot && !shoot) {

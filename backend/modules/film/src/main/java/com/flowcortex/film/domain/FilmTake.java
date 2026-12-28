@@ -5,7 +5,8 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * One try at one item. An item shows its newest succeeded try and takes its state from its newest one.
+ * One try at one item. An item shows its newest succeeded try, unless its owner chose an earlier one, and takes its
+ * state from its newest one.
  *
  * @param itemId     a character, a place, a scene (its picture or its clip), a line, or the film for each step of
  *                   its finishing
@@ -14,20 +15,36 @@ import java.util.UUID;
  * @param again      a press asked for the next try after this one
  * @param madeWith   what this try was made with, or {@code null} when nothing of it can be changed
  * @param asked      what the next try shall be made with, when a press changed it
+ * @param chosenOver on a clip its owner put in use, the highest number of a try asked for until then: only a later one
+ *                   comes into use by itself; {@code null} on every other try
  */
 public record FilmTake(UUID id, Kind kind, UUID itemId, int tryNumber, Status status, UUID runId, String failureCode,
         String failureMessage, Output output, Integer durationMs, Long credits, Instant createdAt, Instant finishedAt,
-        boolean again, With madeWith, With asked) {
+        boolean again, With madeWith, With asked, Integer chosenOver) {
+
+    /** A try its owner did not choose. */
+    public FilmTake(UUID id, Kind kind, UUID itemId, int tryNumber, Status status, UUID runId, String failureCode,
+            String failureMessage, Output output, Integer durationMs, Long credits, Instant createdAt,
+            Instant finishedAt, boolean again, With madeWith, With asked) {
+        this(id, kind, itemId, tryNumber, status, runId, failureCode, failureMessage, output, durationMs, credits,
+                createdAt, finishedAt, again, madeWith, asked, null);
+    }
 
     /**
-     * What a try is made with: the words and voice of a line, the note of a sheet, place or scene picture, for a
-     * scene picture the change asked of all scenes, and for a scene picture and each step of the finishing the tries
-     * of its sources in use when it was taken. A part that does not belong to the item is {@code null}.
+     * What a try is made with: the words and voice of a line, the note of a sheet, place or scene picture, the
+     * direction of a clip, for a scene picture the change asked of all scenes, and for a scene picture, a clip and
+     * each step of the finishing the tries of its sources. A part that does not belong to the item is {@code null}.
      */
     public record With(String words, String voice, String note, String all, List<UUID> sources) {
 
         public With(String words, String voice, String note) {
             this(words, voice, note, null, null);
+        }
+
+        /** Without the member's words, so that no log line holds them. */
+        @Override
+        public String toString() {
+            return "With[sources=" + sources + "]";
         }
     }
 

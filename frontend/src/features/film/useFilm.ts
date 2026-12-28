@@ -3,6 +3,7 @@ import {
   authHeaders,
   changeFilmLook,
   changeFilmVoice,
+  chooseFilmTake,
   getFilm,
   rebuildFilm,
   redoFilmItem,
@@ -16,12 +17,12 @@ import {
   type FilmOffer,
 } from '@flow-cortex/api-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef, useState, type Reducer } from 'react';
 import { useTranslation } from 'react-i18next';
 import { activeLocale } from '../../lib/i18n';
 import { invalidateBalance } from '../credits/useBalance';
 import { startProblem } from '../workflow/startProblem';
-import { isMaking, keyItems, newsItems, POLL_MS, pollInterval } from './filmModel';
+import { isMaking, keyItems, newsItems, POLL_MS, pollInterval, takeInUse } from './filmModel';
 
 const READ_LIMIT_MS = 30_000;
 const filmKey = (id: string) => ['films', id] as const;
@@ -50,9 +51,19 @@ const PRESS = {
   RESUME: resumeFilm,
 } as const;
 
-/** A paid press on one item, on all lines of one speaker or on the pictures a change reaches. */
+/** A press on one item, on all lines of one speaker or on the pictures a change reaches. */
 export type ItemPress =
-  | { action: 'RESHOOT'; credits: number; sceneId: string }
+  | {
+      action: 'RESHOOT';
+      credits: number;
+      sceneId: string;
+      /** The number of tries the member saw. */
+      after: number;
+      /** The direction of the new clip of a shot scene. */
+      note?: string;
+    }
+  /** A made clip put in use, for nothing. */
+  | { action: 'USE'; credits: 0; sceneId: string; takeId: string }
   | {
       action: 'REDO';
       credits: number;
@@ -70,11 +81,15 @@ export type ItemPress =
 /** A paid press: the film's own offer, or one of an item. */
 export type Press = FilmOffer | ItemPress;
 
+const TAKE_KEY = 'take:';
+
 /** What a press works on, as `keyItems` reads it; `undefined` for the film's own offer. */
 function pressKey(press: Press): string | undefined {
   switch (press.action) {
     case 'RESHOOT':
       return `clip:${press.sceneId}`;
+    case 'USE':
+      return `${TAKE_KEY}${press.sceneId}`;
     case 'REDO': {
       const { kind, itemId } = press;
       if (kind === 'PICTURE' || kind === 'LINE') return `${kind.toLowerCase()}:${itemId}`;
@@ -91,13 +106,18 @@ function pressKey(press: Press): string | undefined {
   }
 }
 
-function send(film: Film, press: Press, credits: number, options: RequestInit) {
+async function send(film: Film, press: Press, credits: number, options: RequestInit) {
   const { id } = film;
   switch (press.action) {
     case 'REBUILD':
       return rebuildFilm(id, { after: film.rebuild?.after ?? 0, credits }, options);
-    case 'RESHOOT':
-      return reshootFilmScenes(id, { sceneIds: [press.sceneId], credits }, options);
+    case 'RESHOOT': {
+      const { sceneId, after, note } = press;
+      const scenes = [{ sceneId, after, ...(note !== undefined && { note }) }];
+      return reshootFilmScenes(id, { scenes, credits }, options);
+    }
+    case 'USE':
+      return chooseFilmTake(id, press.sceneId, { takeId: press.takeId }, options);
     case 'REDO': {
       const { itemId, kind, note, after } = press;
       const body = { kind, ...(note !== undefined && { note }), after, credits };
@@ -151,6 +171,7 @@ interface Refusal {
  * press of an item looks at that item only: others move on while it is sent.
  */
 function stamp(film: Film, key?: string): string {
+  if (key?.startsWith(TAKE_KEY)) return takeInUse(film, key.slice(TAKE_KEY.length)) ?? '';
   if (key) {
     return keyItems(film, key)
       .map((item) => [item.state, item.tries, item.failureCode, item.retryCredits == null].join())
@@ -159,7 +180,9 @@ function stamp(film: Film, key?: string): string {
   const { status, spentCredits, progress, offers, rebuild } = film;
   const { storyboardDone, clipsDone } = progress;
   const board = [status, spentCredits, storyboardDone, clipsDone, offers[0]?.action];
-  return [...board, rebuild?.after, rebuild?.failureCode].join();
+  // Another clip in use changes what a rebuild would make.
+  const used = film.scenes.map((scene) => takeInUse(film, scene.id));
+  return [...board, rebuild?.after, rebuild?.failureCode, ...used].join();
 }
 
 /** Whether the items of `key` in `fresh` show a try that `before` did not have, or one to come. */
@@ -204,7 +227,10 @@ export function useFilmPress(film: Film) {
   const [started, setStarted] = useState<ReadonlySet<string>>(new Set());
   /** The redos to announce once finished, with the tries of their items before the press. */
   const watched = useRef(new Map<string, number[]>());
-  const [news, setNews] = useState<RedoNews>();
+  const [news, tell] = useReducer<Reducer<RedoNews | undefined, readonly [string, boolean]>>(
+    (last, [key, failed]) => ({ id: (last?.id ?? 0) + 1, key, failed }),
+    undefined,
+  );
   const [problem, setProblem] = useState<PressProblem | null>(null);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const lost = problem?.lost;
@@ -223,7 +249,7 @@ export function useFilmPress(film: Film) {
       // Its button must not name this press while a later change of another kind is made.
       setStarted((held) => new Set([...held].filter((it) => it !== key)));
       const failed = tried.some((item) => item.failureCode);
-      setNews((last) => ({ id: (last?.id ?? 0) + 1, key, failed }));
+      tell([key, failed]);
     }
   }, [film]);
 
@@ -302,6 +328,11 @@ export function useFilmPress(film: Film) {
       setProblem({ key, message, lost: before });
       return false;
     }
+    if (key && offer.action === 'USE') {
+      const used = takeInUse(fresh, offer.sceneId) === offer.takeId;
+      if (used) tell([key, false]);
+      return used;
+    }
     const taken = key !== undefined && wasTaken(film, fresh, key);
     if (!taken) forget();
     return taken;
@@ -315,8 +346,9 @@ export function useFilmPress(film: Film) {
     setSending(offer);
     const key = pressKey(offer);
     if (key) setStarted((held) => new Set(held).add(key));
-    // A clip shot again is not announced.
-    if (key && offer.action !== 'RESHOOT') {
+    // The first clip of a scene is not announced, and a chosen take at once.
+    const first = offer.action === 'RESHOOT' && !takeInUse(film, offer.sceneId);
+    if (key && !first && offer.action !== 'USE') {
       const tries = newsItems(film, key).map((item) => item.tries);
       watched.current.set(key, tries);
     }
@@ -332,6 +364,7 @@ export function useFilmPress(film: Film) {
       // A read that began before the answer must not bring the older state back.
       await queryClient.cancelQueries({ queryKey: filmKey(id) });
       queryClient.setQueryData(filmKey(id), answer);
+      if (key && offer.action === 'USE') tell([key, false]);
       return true;
     } catch (error) {
       return await explain(error, offer);

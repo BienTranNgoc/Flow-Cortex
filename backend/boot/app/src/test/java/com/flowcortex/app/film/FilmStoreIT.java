@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.flowcortex.AbstractPostgresBootTest;
 import com.flowcortex.film.domain.Film;
+import com.flowcortex.film.domain.FilmSituation;
 import com.flowcortex.film.domain.FilmTake;
 import com.flowcortex.film.domain.Layout;
 import com.flowcortex.film.infrastructure.FilmStore;
@@ -911,6 +912,151 @@ class FilmStoreIT extends AbstractPostgresBootTest {
 
         assertThat(store.find(film.id()).orElseThrow().shootAgreedCredits()).isZero();
         assertThat(takes(film)).noneMatch(FilmTake::again);
+    }
+
+    private UUID madeClip(Film.New film, UUID scene, int number) {
+        UUID take = store.startTake(film.id(), FilmTake.Kind.CLIP, scene, number, null, NOW).orElseThrow();
+        store.takeRunning(take, UUID.randomUUID(), NOW);
+        store.settleTake(take, FilmTake.Settled.succeeded(new FilmTake.Output("media", "k/clip.mp4", "video/mp4"),
+                null, 200L), NOW);
+        return take;
+    }
+
+    private boolean ask(Film.New film, UUID after) {
+        return store.changeShoot(film.id(), 700, seen(film), List.of(after(after, FilmTake.Status.SUCCEEDED, null)),
+                seen(film).plusSeconds(1));
+    }
+
+    private boolean choose(Film.New film, UUID take) {
+        return store.choose(film.id(), take, seen(film), seen(film).plusSeconds(1));
+    }
+
+    private UUID clipInUse(Film.New film, UUID scene) {
+        return FilmSituation.result(store.read(film.id()).orElseThrow(),
+                new FilmSituation.Item(FilmTake.Kind.CLIP, scene)).orElseThrow().id();
+    }
+
+    @Test
+    void aClipPutBackStaysInUseWhenTheOneThatWaitedIsMadeAndTheNextOneAskedForReplacesIt() {
+        Film.New film = finished().film();
+        UUID scene = UUID.randomUUID();
+        UUID first = madeClip(film, scene, 1);
+        assertThat(clipInUse(film, scene)).as("nobody chose").isEqualTo(first);
+        assertThat(ask(film, first)).isTrue();
+        Instant read = seen(film);
+
+        assertThat(choose(film, first)).isTrue();
+
+        assertThat(seen(film)).as("a press decided before decides again").isAfter(read);
+        UUID second = madeClip(film, scene, 2);
+        assertThat(clipInUse(film, scene)).isEqualTo(first);
+        assertThat(choose(film, second)).isTrue();
+        assertThat(clipInUse(film, scene)).isEqualTo(second);
+        assertThat(takes(film)).filteredOn(take -> take.chosenOver() != null).hasSize(1);
+        assertThat(choose(film, first)).isTrue();
+        assertThat(ask(film, second)).isTrue();
+        UUID third = madeClip(film, scene, 3);
+        assertThat(clipInUse(film, scene)).isEqualTo(third);
+    }
+
+    @Test
+    void aClipPutBackWhileAnotherServerTakesTheNextOneStaysInUseInEitherOrder() throws Exception {
+        for (int round = 0; round < 5; round++) {
+            Film.New film = finished().film();
+            UUID scene = UUID.randomUUID();
+            UUID first = madeClip(film, scene, 1);
+            assertThat(ask(film, first)).isTrue();
+            Instant read = seen(film);
+
+            List<Object> both = atOnce(2, i -> i == 0
+                    ? store.choose(film.id(), first, read, read.plusSeconds(1))
+                    : store.startTake(film.id(), FilmTake.Kind.CLIP, scene, 2, null, read.plusSeconds(2)));
+
+            if (Boolean.FALSE.equals(both.getFirst())) {
+                assertThat(choose(film, first)).as("decided again").isTrue();
+            }
+            assertThat(both.getLast()).isNotEqualTo(Optional.empty());
+            UUID second = takes(film).stream().filter(take -> take.tryNumber() == 2).findFirst().orElseThrow().id();
+            store.takeRunning(second, UUID.randomUUID(), NOW);
+            store.settleTake(second, FilmTake.Settled.succeeded(
+                    new FilmTake.Output("media", "k/clip.mp4", "video/mp4"), null, 200L), NOW);
+            assertThat(clipInUse(film, scene)).isEqualTo(first);
+        }
+    }
+
+    @Test
+    void ofAChoiceAndARebuildDecidedOnOneReadingOneIsStored() throws Exception {
+        Finished made = finished();
+        Film.New film = made.film();
+        UUID scene = UUID.randomUUID();
+        UUID first = madeClip(film, scene, 1);
+        UUID second = madeClip(film, scene, 2);
+        Instant read = seen(film);
+
+        List<Boolean> won = atOnce(2, i -> i == 0
+                ? store.changeShoot(film.id(), 350, read, made.rebuild(), NOW.plusSeconds(5))
+                : store.choose(film.id(), first, read, NOW.plusSeconds(6)));
+
+        assertThat(won).containsExactlyInAnyOrder(true, false);
+        assertThat(clipInUse(film, scene)).isEqualTo(won.getFirst() ? second : first);
+        assertThat(takes(film)).filteredOn(FilmTake::again).hasSize(won.getFirst() ? 3 : 0);
+    }
+
+    @Test
+    void aChoiceChangesNothingInTheTrashNorForATakeOfAnotherFilmOrOneNotMade() {
+        Film.New film = finished().film();
+        UUID scene = UUID.randomUUID();
+        madeClip(film, scene, 1);
+        UUID second = madeClip(film, scene, 2);
+        Film.New other = finished().film();
+        UUID foreign = madeClip(other, UUID.randomUUID(), 1);
+        UUID failed = store.startTake(film.id(), FilmTake.Kind.CLIP, scene, 3, null, NOW).orElseThrow();
+        store.failStart(failed, "run_timeout", NOW);
+        Instant read = seen(film);
+
+        assertThat(store.choose(film.id(), foreign, read, NOW.plusSeconds(3))).isFalse();
+        assertThat(store.choose(film.id(), failed, read, NOW.plusSeconds(3))).isFalse();
+        assertThat(seen(film)).isEqualTo(read);
+        store.trash(film.ownerId(), film.id(), NOW.plusSeconds(4));
+        assertThat(store.choose(film.id(), second, NOW.plusSeconds(4), NOW.plusSeconds(5))).isFalse();
+
+        assertThat(takes(film)).allMatch(take -> take.chosenOver() == null);
+        assertThat(takes(other)).allMatch(take -> take.chosenOver() == null);
+    }
+
+    @Test
+    void aChoiceOutlivesTheTrashAndAClipAskedForAfterADroppedWishComesIntoUse() {
+        Film.New film = finished().film();
+        UUID scene = UUID.randomUUID();
+        UUID first = madeClip(film, scene, 1);
+        UUID second = madeClip(film, scene, 2);
+        assertThat(ask(film, second)).isTrue();
+        // The choice counts the third clip, which waits; the deletion then drops it before it is made.
+        assertThat(choose(film, first)).isTrue();
+        store.trash(film.ownerId(), film.id(), NOW.plusSeconds(20));
+        assertThat(store.restore(film.ownerId(), film.id(), NOW.plusSeconds(21))).isTrue();
+        assertThat(clipInUse(film, scene)).isEqualTo(first);
+        assertThat(takes(film)).noneMatch(FilmTake::again);
+
+        assertThat(ask(film, second)).isTrue();
+        assertThat(clipInUse(film, scene)).as("until the new one is made").isEqualTo(first);
+
+        UUID third = madeClip(film, scene, 3);
+        assertThat(clipInUse(film, scene)).as("it was asked for after the choice").isEqualTo(third);
+    }
+
+    @Test
+    void twoPressesForOneSceneDecidedOnOneReadingMakeOneTry() throws Exception {
+        Film.New film = finished().film();
+        UUID scene = UUID.randomUUID();
+        UUID first = madeClip(film, scene, 1);
+        Instant read = seen(film);
+
+        List<Boolean> won = atOnce(2, i -> store.changeShoot(film.id(), 400, read,
+                List.of(after(first, FilmTake.Status.SUCCEEDED, null)), NOW.plusSeconds(5 + i)));
+
+        assertThat(won).containsExactlyInAnyOrder(true, false);
+        assertThat(takes(film)).filteredOn(FilmTake::again).hasSize(1);
     }
 
     @Test

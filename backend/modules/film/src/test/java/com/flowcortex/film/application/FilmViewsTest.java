@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 import com.flowcortex.film.domain.FilmSituation;
 import com.flowcortex.film.domain.FilmTake;
 import com.flowcortex.film.domain.Films;
+import com.flowcortex.film.domain.SceneTakes;
 import com.flowcortex.film.domain.Voice;
 import com.flowcortex.media.api.AssetFileLink;
 import com.flowcortex.media.api.AssetFiles;
@@ -228,6 +229,85 @@ class FilmViewsTest {
     private void assertStillPlays(FilmView view) {
         assertThat(view.film().playUrl()).isEqualTo("INLINE/Đèn.mp4");
         assertThat(view.film().downloadUrl()).isEqualTo("ATTACHMENT/Đèn.mp4");
+    }
+
+    @Test
+    void aSceneShowsItsTakesOldestFirstAndPlaysTheEarlierClipWhileAnotherIsMadeAndAfterItFailed() {
+        signs();
+        when(prices.clip(any(), anyBoolean())).thenReturn(200L);
+        film.recipeVersion = 2;
+        film.finished();
+        FilmView.Scene once = views.of(film.content()).scenes().getFirst();
+        assertThat(once.clip().retryCredits()).isEqualTo(200L);
+        assertThat(once.takes()).hasSize(1);
+
+        FilmTake wished = film.wished(FilmTake.Kind.CLIP, film.first.id());
+        assertPlays(FilmSituation.ItemState.PENDING);
+        film.with(wished, wished.madeWith(), false, null);
+        FilmTake running = film.take(FilmTake.Kind.CLIP, film.first.id(), 2, FilmTake.Status.RUNNING, null, null);
+        assertPlays(FilmSituation.ItemState.RUNNING);
+        assertThat(views.of(film.content()).scenes().getLast().clip().retryCredits())
+                .as("another scene meanwhile").isEqualTo(200L);
+
+        film.takes.remove(running);
+        film.failed(FilmTake.Kind.CLIP, film.first.id(), 2, "run_timeout", true, false);
+        FilmView.Scene failed = assertPlays(FilmSituation.ItemState.DONE);
+        assertThat(failed.clip().failureCode()).isEqualTo("run_timeout");
+        assertThat(failed.clip().retryCredits()).isEqualTo(200L);
+        assertThat(failed.clip().tries()).isEqualTo(2);
+
+        FilmTake third = film.shotAgain(film.first);
+        third = film.with(third, new FilmTake.With(null, null, "slowly", null, null), false, null);
+        FilmView.Scene shot = views.of(film.content()).scenes().getFirst();
+        assertThat(shot.clip().note()).isEqualTo("slowly");
+        assertThat(shot.takes()).extracting(FilmView.Take::number).containsExactly(1, 2);
+        assertThat(shot.takes()).extracting(FilmView.Take::inUse).containsExactly(false, true);
+        assertThat(shot.takes()).extracting(FilmView.Take::note).containsExactly(null, "slowly");
+        assertThat(shot.takes().getLast().id()).isEqualTo(third.id());
+
+        film.choose(SceneTakes.made(film.content(), film.first.id()).getFirst());
+        assertThat(views.of(film.content()).scenes().getFirst().takes()).extracting(FilmView.Take::inUse)
+                .containsExactly(true, false);
+        assertThat(views.of(film.content()).rebuild()).isNull();
+    }
+
+    @Test
+    void aFilmThatStoppedInItsFinishingAboveItsTotalStillLetsAnEarlierClipBeChosen() {
+        signs();
+        when(prices.clip(any(), anyBoolean())).thenReturn(200L);
+        film.recipeVersion = 2;
+        film.storyboard();
+        film.shootAgreed = 130L;
+        film.done(FilmTake.Kind.CLIP, film.first.id());
+        film.done(FilmTake.Kind.CLIP, film.second.id());
+        assertThat(views.of(film.content()).choosable()).as("before a step failed").isFalse();
+        film.step(FilmTake.Kind.TRACK);
+        film.step(FilmTake.Kind.JOIN);
+        film.failed(FilmTake.Kind.MIX, film.id, 1, "run_timeout", true, false);
+        when(prices.shoot(any(), anyBoolean())).thenReturn(new FilmPrices.ShootPrice(0L, 150L));
+
+        FilmView view = views.of(film.content());
+
+        assertThat(view.choosable()).isTrue();
+        assertThat(view.scenes().getFirst().clip().retryCredits()).as("the resume comes first").isNull();
+    }
+
+    /** The first scene in this state still plays its first clip, and the film counts both scenes as shot. */
+    private FilmView.Scene assertPlays(FilmSituation.ItemState state) {
+        FilmView view = views.of(film.content());
+        FilmView.Scene scene = view.scenes().getFirst();
+        assertThat(scene.clip().state()).isEqualTo(state);
+        assertThat(scene.clip().url()).isEqualTo("INLINE/scene-1.mp4");
+        assertThat(scene.takes()).singleElement().satisfies(take -> {
+            assertThat(take.url()).isEqualTo("INLINE/scene-1.mp4");
+            assertThat(take.inUse()).isTrue();
+        });
+        assertThat(view.progress().clipsDone()).isEqualTo(2);
+        assertThat(view.status()).isEqualTo(FilmSituation.Status.DONE);
+        if (state != FilmSituation.ItemState.DONE) {
+            assertThat(scene.clip().retryCredits()).isNull();
+        }
+        return scene;
     }
 
     @Test
