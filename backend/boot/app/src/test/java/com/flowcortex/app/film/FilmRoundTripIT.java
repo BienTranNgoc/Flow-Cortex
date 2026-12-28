@@ -463,7 +463,7 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
                     List.of(good), List.of(savedCharacter(owner, "Linh", "portrait"), character), nobody),
                     String.class);
             assertThat(refused.getStatusCode()).as(refused.getBody()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
-            answers.add(read(refused).path("detail").asString());
+            answers.add(JSON.readTree(refused.getBody()).path("detail").asString());
         }
         // One answer for all of them: it tells nobody that a character exists.
         assertThat(answers).allSatisfy(answer -> assertThat(answer).contains("2").doesNotContain("Mai"))
