@@ -9,11 +9,17 @@ import { problemDetailOf } from '../../lib/problemMessage';
 import { ActionsMenu } from '../assets/components/ActionsMenu';
 import { filmItems } from './filmModel';
 import { FILM_LIST_KEY } from './FilmShelves';
+import type { useSceneCheck } from './useSceneCheck';
 
 const MAX_TITLE = 120;
 
-/** Rename and move to the Trash, from the film page's header. */
-export function FilmMenu({ film }: Readonly<{ film: Film }>) {
+interface FilmMenuProps {
+  readonly film: Film;
+  readonly checks?: ReturnType<typeof useSceneCheck>;
+}
+
+/** Check the shot scenes, rename and move to the Trash, from the film page's header. */
+export function FilmMenu({ film, checks }: FilmMenuProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -53,6 +59,17 @@ export function FilmMenu({ film }: Readonly<{ film: Film }>) {
       <ActionsMenu
         label={t('film.menu.open')}
         actions={[
+          ...(checks?.offered
+            ? [
+                {
+                  key: 'check',
+                  label: t('film.sceneCheck.press'),
+                  note: t('film.sceneCheck.sent'),
+                  disabled: checks.held,
+                  onSelect: checks.ask,
+                },
+              ]
+            : []),
           {
             key: 'rename',
             label: t('film.menu.rename'),

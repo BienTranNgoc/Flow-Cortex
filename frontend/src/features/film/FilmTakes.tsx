@@ -1,8 +1,9 @@
 import type { Film, FilmScene, FilmTake } from '@flow-cortex/api-client';
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { clipWaits, drawingOf, filmLang, isMadeAgain, isMaking } from './filmModel';
 import { PaidButton, RedoFailed } from './FilmRedoParts';
+import { FilmSceneCheck } from './FilmSceneCheck';
 import type { useFilmPress } from './useFilm';
 import type { Drafts } from './useFilmDrafts';
 import { useStableUrl } from './useStableUrl';
@@ -27,9 +28,11 @@ interface TakeRowProps {
   readonly onUse: (() => void) | undefined;
   readonly held: boolean;
   readonly onExpired: () => void;
+  /** What the check of the clip came to. */
+  readonly children: ReactNode;
 }
 
-function TakeRow({ film, scene, take, mark, onUse, held, onExpired }: TakeRowProps) {
+function TakeRow({ film, scene, take, mark, onUse, held, onExpired, children }: TakeRowProps) {
   const { t } = useTranslation();
   const { src, renew } = useStableUrl(take.url, onExpired);
   const names = { n: scene.position, take: take.number };
@@ -77,6 +80,7 @@ function TakeRow({ film, scene, take, mark, onUse, held, onExpired }: TakeRowPro
           </button>
         )}
       </div>
+      {children}
     </li>
   );
 }
@@ -89,6 +93,8 @@ export function FilmTakes({ film, scene, pressing, drafts, onExpired }: FilmTake
   const used = takes.find((take) => take.inUse);
   const mark = useRef<HTMLSpanElement>(null);
   const chosen = useRef(false);
+  /** Which of the two presses for another clip was used last. */
+  const [asSuggested, setAsSuggested] = useState(false);
   // The button that chose a take went away with the choice.
   useEffect(() => {
     if (chosen.current && document.activeElement === document.body) mark.current?.focus();
@@ -119,15 +125,17 @@ export function FilmTakes({ film, scene, pressing, drafts, onExpired }: FilmTake
     const taken = await pressing.press({ action: 'USE', sceneId: scene.id, takeId, credits: 0 });
     if (!taken) chosen.current = false;
   };
-  const reshoot = async (credits: number) => {
+  const reshoot = async (note: string, credits: number, suggested: boolean) => {
+    setAsSuggested(suggested);
     await pressing.press({
       action: 'RESHOOT',
       sceneId: scene.id,
       after: clip.tries,
-      note: direction,
+      note,
       credits,
     });
   };
+  const sending = pressing.sendingKey === key;
 
   return (
     <div className="film-redo">
@@ -143,7 +151,17 @@ export function FilmTakes({ film, scene, pressing, drafts, onExpired }: FilmTake
             onUse={choosable || building ? () => void use(take.id) : undefined}
             held={pressing.sending || !choosable}
             onExpired={onExpired}
-          />
+          >
+            <FilmSceneCheck
+              film={film}
+              take={take}
+              of={t('film.redo.ofScene', { n: position })}
+              price={offered}
+              held={pressing.sending}
+              sending={sending && asSuggested}
+              onReshoot={(note, credits) => void reshoot(note, credits, true)}
+            />
+          </TakeRow>
         ))}
       </ul>
       {takes.length > 1 && choosable && <p className="film-muted">{t('film.takes.free')}</p>}
@@ -178,8 +196,8 @@ export function FilmTakes({ film, scene, pressing, drafts, onExpired }: FilmTake
             of={t('film.redo.ofScene', { n: position })}
             price={price}
             held={pressing.sending}
-            sending={pressing.sendingKey === key}
-            onPay={(credits) => void reshoot(credits)}
+            sending={sending && !asSuggested}
+            onPay={(credits) => void reshoot(direction, credits, false)}
           />
         </>
       )}

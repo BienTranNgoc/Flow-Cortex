@@ -255,6 +255,43 @@
     "BAD": "The voice may have words too many or missing. Listen to it, then read it again or edit the words if needed.",
     "UNKNOWN": "This line could not be checked. Please listen to it."
   },
+  "sceneCheck": {
+    "press": "Check the shot scenes · free",
+    "sent": "A machine looks at 4 pictures from each clip. They are sent to an outside AI provider with the opening picture and the description of the scene.",
+    "nothing": "There is no clip left to check.",
+    "strip": {
+      "NONE": "Not checked",
+      "CHECKING": "Checking",
+      "CLEAR": "Nothing found",
+      "PROBLEM": "Possible problem",
+      "UNKNOWN": "Could not be checked"
+    },
+    "take": {
+      "CHECKING": "This clip is being checked.",
+      "CLEAR": "Nothing was found in the 4 pictures looked at. You should still watch the whole clip.",
+      "PROBLEM": "Possible problem: {{what}}.",
+      "UNKNOWN": "This clip could not be checked. Please watch it yourself."
+    },
+    "found": {
+      "EXTRA_PEOPLE": "people other than the characters of the scene",
+      "PANELS_OR_CUT": "a split picture or a cut to another shot",
+      "PHOTOREAL_PERSON": "a person who looks photographed",
+      "DRAWN_TEXT": "text in the picture",
+      "NO_PICTURE": "the clip has almost no picture",
+      "OTHER": "something in the clip looks unusual"
+    },
+    "direction": "Suggested direction:",
+    "again": "Shoot again as suggested",
+    "plain": "To shoot it again, press “Shoot one more time” below.",
+    "rebuild": "Rebuilding the film after that is charged separately.",
+    "ended": {
+      "done": "The check is finished.",
+      "problem": "Scenes with a possible problem: {{count, number}}.",
+      "unknown": "Scenes that could not be checked: {{count, number}}.",
+      "unchecked": "Scenes not checked: {{count, number}}.",
+      "clear": "Nothing was found in the pictures looked at."
+    }
+  },
   "mood": {
     "cheerful": "cheerful",
     "warm": "warm",

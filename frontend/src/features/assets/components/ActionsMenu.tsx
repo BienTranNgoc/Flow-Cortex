@@ -5,6 +5,8 @@ import '../assets.css';
 export interface MenuAction {
   readonly key: string;
   readonly label: string;
+  /** A sentence below the label, read out with it: what the member should know before the press. */
+  readonly note?: string;
   readonly icon?: ReactNode;
   readonly danger?: boolean;
   /** Shown but not operable, e.g. Download of a file that is missing. */
@@ -116,7 +118,13 @@ export function ActionsMenu({ label, actions }: Readonly<ActionsMenuProps>) {
               onClick={() => choose(action)}
             >
               {action.icon}
-              {action.label}
+              {action.note ? (
+                <span className="assets-menu__noted">
+                  {action.label} <small>{action.note}</small>
+                </span>
+              ) : (
+                action.label
+              )}
             </button>
           ))}
         </div>
