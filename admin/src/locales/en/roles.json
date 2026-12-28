@@ -164,7 +164,8 @@
         "help_article": "Guide articles",
         "document": "Documents",
         "media": "Media library",
-        "trend_template": "Trend templates"
+        "trend_template": "Trend templates",
+        "film_confirmation": "Real people in films"
       },
       "platform": {
         "setting": "Settings",
@@ -245,6 +246,9 @@
         "trend_template": {
           "view": "View trend templates",
           "manage": "Manage trend templates"
+        },
+        "film_confirmation": {
+          "view": "View confirmations to use a real person's likeness"
         }
       },
       "platform": {

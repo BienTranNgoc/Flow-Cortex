@@ -45,12 +45,14 @@ public class FilmDrafting {
     private final FilmProperties properties;
     private final FilmMusic music;
     private final MediaJobs media;
+    private final FilmReferences references;
     private final Clock clock;
     /** The claims this server is writing under, to give them back when it stops. */
     private final Map<UUID, UUID> held = new ConcurrentHashMap<>();
 
     FilmDrafting(FilmStore store, ScriptWriter writer, FilmProperties properties, FilmMusic music, MediaJobs media,
-            Clock clock) {
+            FilmReferences references, Clock clock) {
+        this.references = references;
         this.store = store;
         this.writer = writer;
         this.properties = properties;
@@ -64,11 +66,16 @@ public class FilmDrafting {
         if (film == null) {
             return Result.SKIPPED;
         }
+        // Before the claim: a store that does not answer costs no attempt, and the sweep asks again.
+        boolean picturesKept = references.keep(film);
         UUID claim = UUID.randomUUID();
         Instant now = clock.instant();
         OptionalInt attempt = store.claimWriting(filmId, claim, now, now.minus(writer.worstCase().plus(MARGIN)));
         if (attempt.isEmpty()) {
             return Result.SKIPPED;
+        }
+        if (!picturesKept) {
+            return fail(filmId, claim, FilmFailure.PICTURES_GONE, "a picture is not in the store");
         }
         // Past the last attempt when the servers of the earlier ones died without saying so.
         if (attempt.getAsInt() > MAX_ATTEMPTS) {
@@ -113,9 +120,11 @@ public class FilmDrafting {
             return fail(filmId, claim, FilmFailure.WRITER_UNAVAILABLE, "no voice is configured");
         }
         FilmStyle style = FilmStyle.of(film.style()).orElseThrow();
-        return switch (writer.write(film.input(), style, properties.voices())) {
+        FilmReferences.Given given = references.read(filmId);
+        return switch (writer.write(film.input(), style, properties.voices(), given)) {
             case ScriptWriter.Outcome.Written written -> {
-                Layout layout = Layout.of(written.script(), Voices.assign(written.script(), properties.voices()));
+                Layout layout = Layout.of(written.script(), Voices.assign(written.script(), properties.voices()),
+                        given.references());
                 // A film of the first recipe has no mix to hold music.
                 String track = film.captioned() ? track(written.script().mood(), filmId) : null;
                 yield store.saveStoryboard(filmId, claim, layout, track, clock.instant())

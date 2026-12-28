@@ -32,7 +32,8 @@ public record SystemRunRequest(String title, List<Step> steps, String input, Lis
     }
 
     /** A file of the owner's, or a sound of the product, that the run starts from, under a name its steps use. */
-    public record Source(String name, UUID runId, int stepOrder, String outputName, UUID uploadId, String stockKey) {
+    public record Source(String name, UUID runId, int stepOrder, String outputName, UUID uploadId, String stockKey,
+            UUID filmPictureId) {
 
         private static final Pattern NAME = Pattern.compile("[a-z0-9_-]{1,32}");
 
@@ -44,12 +45,17 @@ public record SystemRunRequest(String title, List<Step> steps, String input, Lis
 
         /** The file {@code outputName} that step {@code stepOrder} of an earlier run stored. */
         public static Source output(String name, UUID runId, int stepOrder, String outputName) {
-            return new Source(name, runId, stepOrder, outputName, null, null);
+            return new Source(name, runId, stepOrder, outputName, null, null, null);
         }
 
         /** An image the owner uploaded as a run input. */
         public static Source upload(String name, UUID uploadId) {
-            return new Source(name, null, 0, null, uploadId, null);
+            return new Source(name, null, 0, null, uploadId, null, null);
+        }
+
+        /** A picture kept for a film of the owner; another member's is not found when the run starts. */
+        public static Source filmPicture(String name, UUID pictureId) {
+            return new Source(name, null, 0, null, null, null, pictureId);
         }
 
         /**
@@ -57,7 +63,7 @@ public record SystemRunRequest(String title, List<Step> steps, String input, Lis
          * of a member names one.
          */
         public static Source stock(String name, String objectKey) {
-            return new Source(name, null, 0, null, null, objectKey);
+            return new Source(name, null, 0, null, null, objectKey, null);
         }
     }
 

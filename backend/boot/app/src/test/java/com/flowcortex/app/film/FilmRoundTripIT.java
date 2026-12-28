@@ -12,9 +12,11 @@ import com.flowcortex.film.application.FilmService;
 import com.flowcortex.film.domain.Film;
 import com.flowcortex.film.domain.FilmSituation;
 import com.flowcortex.film.domain.FilmTake;
+import com.flowcortex.film.domain.PeopleConsent;
 import com.flowcortex.film.infrastructure.FilmStore;
 import com.flowcortex.jobs.api.ClusterJob;
 import com.flowcortex.llm.api.LlmJsonResult;
+import com.flowcortex.llm.api.LlmSlotRequest;
 import com.flowcortex.llm.api.LlmSlots;
 import com.flowcortex.llm.api.image.GeneratedImage;
 import com.flowcortex.llm.api.image.ImageGeneration;
@@ -34,8 +36,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
@@ -64,6 +68,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.S3Object;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -282,6 +287,135 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
                 .containsExactlyInAnyOrder("video", "voice");
         JsonNode captions = job("caption_burn");
         assertThat(captions.path("params").path("words").get(0).path("word").asString()).isEqualTo("Tối");
+    }
+
+    private static UUID upload(UserView owner, byte[] bytes) {
+        UUID id = UUID.randomUUID();
+        put(UPLOAD_BUCKET, owner.id() + "/" + id, bytes);
+        return id;
+    }
+
+    private static void put(String bucket, String key, byte[] bytes) {
+        try (S3Client objects = objectStore()) {
+            objects.putObject(request -> request.bucket(bucket).key(key).contentType("image/png"),
+                    RequestBody.fromBytes(bytes));
+        }
+    }
+
+    private static List<String> filmPictures() {
+        try (S3Client objects = objectStore()) {
+            return objects.listObjectsV2Paginator(request -> request.bucket(MEDIA_BUCKET).prefix("content/film/"))
+                    .contents().stream().map(S3Object::key).toList();
+        }
+    }
+
+    private static Map<String, Object> drawnFrom(String key, List<UUID> pictures, Map<String, Object> answer) {
+        return Map.of("requestKey", key, "story", "Bà làm đèn cho Na.", "ceilingCredits", 100_000,
+                "pictures", pictures, "realPeople", answer);
+    }
+
+    @Test
+    void aSheetIsDrawnFromTheFilmsOwnCopyOfAPictureAndTheConfirmationOutlivesTheFilm() throws Exception {
+        List<ImageRequest> drawn = new CopyOnWriteArrayList<>();
+        when(images.generate(anyString(), any())).thenAnswer(call -> {
+            drawn.add(call.getArgument(1));
+            return new ImageOutcome.Generated(List.of(new GeneratedImage(picture(), "image/png")));
+        });
+        when(llm.generateJson(any(LlmSlotRequest.class))).thenReturn(new LlmJsonResult.Answered(
+                SCRIPT.replace("\"id\":\"girl\",", "\"id\":\"girl\",\"reference\":1,")
+                        .replace("\"id\":\"gran\",", "\"id\":\"gran\",\"reference\":2,"), "fake", 1, 1));
+        UserView owner = fundedMember("film-pictures", 100_000);
+        String token = loginAs(owner);
+        String plain = String.valueOf(storyboard(token).path("spentCredits").asLong());
+        drawn.clear();
+        UUID given = upload(owner, picture(96));
+        Map<String, Object> start = drawnFrom("pictures", List.of(given, upload(owner, picture(32))),
+                Map.of("shown", true, "pictures", List.of(given), "confirmation", PeopleConsent.VI.text(),
+                        "language", "vi"));
+        String id = create(token, start);
+        UUID filmId = UUID.fromString(id);
+        assertThat(create(token, start)).isEqualTo(id);
+        List<UUID> copies = store.references(filmId).stream().map(Film.Reference::id).toList();
+        assertThat(copies).hasSize(2);
+
+        // The upload is not needed any more.
+        try (S3Client objects = objectStore()) {
+            objects.deleteObject(request -> request.bucket(UPLOAD_BUCKET).key(owner.id() + "/" + given));
+        }
+        JsonNode board = work(token, id, film -> offers(film, "SHOOT"));
+
+        assertThat(String.valueOf(board.path("spentCredits").asLong())).isEqualTo(plain);
+        assertThat(sheetsFromPictures(drawn)).hasSize(2);
+        JsonNode girl = StreamSupport.stream(board.path("characters").spliterator(), false)
+                .filter(it -> "Bé Na".equals(it.path("name").asString())).findFirst().orElseThrow();
+        assertThat(post("/api/v1/films/" + id + "/items/" + girl.path("id").asString() + "/redo", token,
+                Map.of("kind", "CHARACTER", "note", "a red dress", "after", 1, "credits",
+                        girl.path("picture").path("retryCredits").asLong()), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.ACCEPTED);
+        work(token, id, film -> offers(film, "SHOOT") && sheetsFromPictures(drawn).size() == 3);
+        assertThat(sheetsFromPictures(drawn)).allSatisfy(sheet -> assertThat(sheet.referenceImages()).hasSize(1));
+
+        jdbc.update("DELETE FROM film WHERE id = ?", filmId);
+        String route = "/api/v1/admin/films/" + id + "/people-confirmation";
+        JsonNode confirmed = read(get(route, token, String.class));
+        assertThat(confirmed.path("ownerId").asString()).isEqualTo(owner.id().toString());
+        assertThat(confirmed.path("text").asString()).isEqualTo(PeopleConsent.VI.text());
+        assertThat(confirmed.path("pictureIds")).extracting(JsonNode::asString)
+                .containsExactly(copies.getFirst().toString());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM admin_audit_event WHERE action = "
+                + "'film_confirmation.view' AND resource_id = ?", Long.class, id)).isEqualTo(1);
+        // Even the role that holds nearly every other key may not read it.
+        String staff = loginAs(userService.createUser(owner.id(), uniqueEmail("film-staff"), "password123", "Staff",
+                "OPERATION_MANAGER"));
+        assertThat(get(route, staff, String.class).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    private static List<ImageRequest> sheetsFromPictures(List<ImageRequest> drawn) {
+        return drawn.stream().filter(request -> request.prompt().contains("reference picture shows")).toList();
+    }
+
+    @Test
+    void aRefusedStartWithPicturesLeavesNoFilmNoChargeAndNoFile() throws Exception {
+        UserView owner = fundedMember("film-refused", 100_000);
+        UserView other = newUser("film-refused-other");
+        String token = loginAs(owner);
+        Map<String, Object> nobody = Map.of("shown", false);
+        UUID good = upload(owner, picture());
+        List<String> before = filmPictures();
+
+        for (Map<String, Object> start : List.of(
+                drawnFrom("answer", List.of(good), Map.of()),
+                drawnFrom("confirm", List.of(good), Map.of("shown", true, "pictures", List.of(good))),
+                drawnFrom("foreign", List.of(good, upload(other, picture())), nobody),
+                drawnFrom("size", List.of(upload(owner, noise()), upload(owner, noise())), nobody))) {
+            ResponseEntity<String> refused = post("/api/v1/films", token, start, String.class);
+            assertThat(refused.getStatusCode()).as(refused.getBody()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        }
+        jdbc.update("UPDATE credit_wallet SET balance = 0 WHERE user_id = ?", owner.id());
+        assertThat(post("/api/v1/films", token, drawnFrom("poor", List.of(good), nobody), String.class)
+                .getStatusCode().is4xxClientError()).isTrue();
+
+        assertThat(filmPictures()).containsExactlyInAnyOrderElementsOf(before);
+        assertThat(count("SELECT count(*) FROM film WHERE owner_id = ?", owner.id())).isZero();
+        assertThat(ledger(owner)).isZero();
+    }
+
+    /** A picture of about 7 MB that no compression makes smaller. */
+    private static byte[] noise() {
+        BufferedImage image = new BufferedImage(1600, 1500, BufferedImage.TYPE_INT_RGB);
+        Random random = new Random(1);
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                image.setRGB(x, y, random.nextInt());
+            }
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try {
+            ImageIO.write(image, "png", out);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return out.toByteArray();
     }
 
     @Test

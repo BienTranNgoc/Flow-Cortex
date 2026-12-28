@@ -71,6 +71,8 @@ class MediaJobsImpl implements MediaJobs {
     private static final ObjectMapper MAPPER = JsonMapper.builder().build();
     private static final Set<String> PROVIDER_PARAMS_KEYS = Set.of("profile", "payload");
     private static final String CONTENT_PREFIX = "content/";
+    /** The pictures films are drawn from: below the content prefix for its store rights and retention tags. */
+    private static final String FILM_PICTURE_PREFIX = CONTENT_PREFIX + "film/";
     /** Content copies follow the same lifecycle: pending expires, kept stays. */
     private static final String CONTENT_PENDING = "content-pending";
     private static final String CONTENT_KEPT = "content";
@@ -290,8 +292,11 @@ class MediaJobsImpl implements MediaJobs {
 
     @Override
     public CheckedUploadImage inspectRunImage(UUID ownerId, UUID uploadId) {
-        String bucket = properties.s3().uploadBucket();
-        String key = purposes.objectKey(UploadPurpose.RUN_INPUT, ownerId, uploadId);
+        return inspectImage(properties.s3().uploadBucket(),
+                purposes.objectKey(UploadPurpose.RUN_INPUT, ownerId, uploadId));
+    }
+
+    private CheckedUploadImage inspectImage(String bucket, String key) {
         S3MediaStore.StoredObject stored = store.head(bucket, key)
                 .orElseThrow(() -> refused(bucket, key, "no object", new LocalizedMessage("upload.again")));
         String contentType = realTypeOf(bucket, key, stored);
@@ -303,6 +308,51 @@ class MediaJobsImpl implements MediaJobs {
         HardenedImage image = hardenedImage(new MediaJobInput("image", bucket, key), contentType,
                 maxBytes, "uploadIds", reason -> new UploadRejectedException("uploadIds", invalidContentDetail("image")));
         return new CheckedUploadImage(image.contentType(), image.bytes(), image.fingerprint());
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NEVER)
+    public void putFilmPicture(UUID pictureId, CheckedUploadImage image) {
+        store.put(properties.s3().bucket(), filmPictureKey(pictureId), image.mimeType(), image.bytes(),
+                CONTENT_PENDING);
+    }
+
+    @Override
+    public boolean keepFilmPicture(UUID ownerId, UUID pictureId) {
+        String bucket = properties.s3().bucket();
+        String key = filmPictureKey(pictureId);
+        S3MediaStore.StoredObject stored = store.head(bucket, key).orElse(null);
+        if (stored == null) {
+            return false;
+        }
+        assets.insertIfAbsent(pictureId, ownerId, personalSpaces.personalSpaceOf(ownerId), "image", bucket, key,
+                stored.contentType(), stored.size(), stored.checksum(), Instant.now());
+        store.retag(bucket, key, CONTENT_KEPT);
+        return true;
+    }
+
+    @Override
+    public void releaseFilmPicture(UUID pictureId) {
+        String bucket = properties.s3().bucket();
+        String key = filmPictureKey(pictureId);
+        if (store.head(bucket, key).isPresent()) {
+            store.retag(bucket, key, CONTENT_PENDING);
+        }
+    }
+
+    @Override
+    public CheckedUploadImage readFilmPicture(UUID pictureId) {
+        return inspectImage(properties.s3().bucket(), filmPictureKey(pictureId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<MediaAssetInput> filmPicture(UUID ownerId, UUID pictureId) {
+        return outputAsset(ownerId, properties.s3().bucket(), filmPictureKey(pictureId));
+    }
+
+    private static String filmPictureKey(UUID pictureId) {
+        return FILM_PICTURE_PREFIX + pictureId;
     }
 
     private List<MediaAssetInput> copyRunInputs(UUID runId, List<MediaAssetInput> inputs, Set<String> fingerprints,

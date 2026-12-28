@@ -8,10 +8,12 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.flowcortex.media.api.CheckedUploadImage;
 import com.flowcortex.media.api.MediaAssetInput;
 import com.flowcortex.media.api.MediaCapability;
 import com.flowcortex.media.api.MediaJobInput;
@@ -86,6 +88,41 @@ class MediaJobsImplExtraTest {
         UUID runId = UUID.randomUUID();
         return new ProviderJob("1", UUID.randomUUID(), runId, runId, 1, capability, params, List.of(),
                 "runs/" + runId + "/steps/1/attempts/1/", 1, 60, Instant.now());
+    }
+
+    @Test
+    void aFilmPictureExpiresUntilItIsKeptAndAgainOnceItIsReleased() {
+        UUID owner = UUID.randomUUID();
+        UUID space = UUID.randomUUID();
+        UUID picture = UUID.randomUUID();
+        String key = "content/film/" + picture;
+        when(personalSpaces.personalSpaceOf(owner)).thenReturn(space);
+        when(store.head(MEDIA_BUCKET, key)).thenReturn(Optional.empty())
+                .thenReturn(Optional.of(new S3MediaStore.StoredObject(3L, "image/png", "sum")));
+
+        jobs.putFilmPicture(picture, new CheckedUploadImage("image/png", new byte[] {1, 2, 3}, "f"));
+        verify(store).put(MEDIA_BUCKET, key, "image/png", new byte[] {1, 2, 3}, "content-pending");
+
+        assertThat(jobs.keepFilmPicture(owner, picture)).isFalse();
+        verify(store, never()).retag(anyString(), anyString(), anyString());
+
+        assertThat(jobs.keepFilmPicture(owner, picture)).isTrue();
+        verify(assets).insertIfAbsent(eq(picture), eq(owner), eq(space), eq("image"), eq(MEDIA_BUCKET), eq(key),
+                eq("image/png"), eq(3L), eq("sum"), any());
+        verify(store).retag(MEDIA_BUCKET, key, "content");
+
+        jobs.releaseFilmPicture(picture);
+        verify(store).retag(MEDIA_BUCKET, key, "content-pending");
+    }
+
+    @Test
+    void aFilmPictureIsLookedUpWithItsOwner() {
+        UUID owner = UUID.randomUUID();
+        UUID picture = UUID.randomUUID();
+
+        assertThat(jobs.filmPicture(owner, picture)).isEmpty();
+
+        verify(assets).findByOwnerIdAndBucketAndObjectKey(owner, MEDIA_BUCKET, "content/film/" + picture);
     }
 
     @Test

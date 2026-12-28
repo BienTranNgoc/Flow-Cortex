@@ -61,7 +61,8 @@ public enum Permission {
     MODERATION_CONTENT_HIDE("moderation.content.hide", false),
     CHAT_CONVERSATION_VIEW("chat.conversation.view", false),
     USER_ACCOUNT_ADJUST_CREDIT("user.account.adjust_credit", false),
-    PAYMENT_REVIEW_VIEW("payment.review.view", false);
+    PAYMENT_REVIEW_VIEW("payment.review.view", false),
+    CONTENT_FILM_CONFIRMATION_VIEW("content.film_confirmation.view", false);
 
     private static final Map<String, Permission> BY_KEY =
             Arrays.stream(values()).collect(Collectors.toUnmodifiableMap(Permission::key, Function.identity()));

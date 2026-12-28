@@ -17,7 +17,9 @@ import { newUuidV4 } from '../support/uuid';
 import { startProblem } from '../workflow/startProblem';
 import { FilmChoice } from './FilmChoice';
 import { FRAME_ART, STYLE_ART } from './filmChoiceArt';
+import { FilmReferenceButton, FilmReferencePanel } from './FilmReferencePanel';
 import type { PressProblem } from './useFilm';
+import { useFilmReferences, type FilmReferenceFields } from './useFilmReferences';
 import './film.css';
 
 const MAX_INPUT = 50_000;
@@ -42,7 +44,7 @@ interface Press {
     wishedSecondsMin: null;
     wishedSecondsMax: null;
     ceilingCredits: number | null;
-  };
+  } & FilmReferenceFields;
   /** Nobody knows whether it made a film. */
   lost: boolean;
 }
@@ -60,9 +62,9 @@ function isRefused(error: unknown): boolean {
   return error instanceof ApiError && error.status < 500 && !BEFORE_THE_KEY.includes(error.status);
 }
 
-async function send(press: Press): Promise<string> {
+async function send(press: Press, body: Press['body']): Promise<string> {
   try {
-    return (await unwrap(createFilm(press.body as unknown as FilmStart, authHeaders()))).id;
+    return (await unwrap(createFilm(body as unknown as FilmStart, authHeaders()))).id;
   } catch (error) {
     // Once an answer was lost, a server that is merely away says nothing about that first film.
     press.lost = press.lost ? !isRefused(error) : isLost(error);
@@ -74,13 +76,24 @@ async function send(press: Press): Promise<string> {
  * Sends a press, and once more when its answer is lost: the same key gives the first film, so this
  * can neither make nor charge a second one.
  */
-async function createOnceMore(press: Press): Promise<string> {
+async function createOnceMore(press: Press, body = press.body): Promise<string> {
   try {
-    return await send(press);
+    return await send(press, body);
   } catch (error) {
     if (!isLost(error)) throw error;
-    return await send(press);
+    return await send(press, body);
   }
+}
+
+/**
+ * What asks for the film of an earlier press. A picture or an answer about real people that was
+ * taken back since must make no film any more: without a story the server only looks the key up.
+ */
+function askFor({ body }: Press, now: FilmReferenceFields): Press['body'] {
+  const same =
+    JSON.stringify([body.pictures, body.realPeople]) ===
+    JSON.stringify([now.pictures, now.realPeople]);
+  return same ? body : { ...body, story: '', pictures: [], realPeople: null };
 }
 
 export function FilmStartPage() {
@@ -102,7 +115,10 @@ export function FilmStartPage() {
   });
   const price = (amount: number) => formatCredits(amount, activeLocale());
   const { expectedCredits, shootSecondCredits } = estimate.data ?? {};
+  const references = useFilmReferences(activeLocale());
   const empty = story.trim() === '';
+  const { need } = references;
+  const waits = empty || need !== null;
 
   const open = (id: string) => {
     sent.current = undefined;
@@ -112,19 +128,20 @@ export function FilmStartPage() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (busy.current || empty) return;
+    if (busy.current || waits) return;
     busy.current = true;
     setSending(true);
     setProblem(null);
     try {
       // Everything the member can set; a press that differs in any of it is a new one.
+      const form = { story, style, frame, ...references.fields };
       const unchanged = (body: Press['body']) =>
-        body.story === story && body.style === style && body.frame === frame;
+        JSON.stringify({ ...body, ...form }) === JSON.stringify(body);
       const earlier = sent.current;
       // An edited form after a lost answer first asks for the film of the old press.
       if (earlier?.lost && !unchanged(earlier.body)) {
         try {
-          open(await createOnceMore(earlier));
+          open(await createOnceMore(earlier, askFor(earlier, references.fields)));
           return;
         } catch (error) {
           if (earlier.lost) throw error;
@@ -136,10 +153,8 @@ export function FilmStartPage() {
         const known = estimate.data ?? (await estimate.refetch({ cancelRefetch: false })).data;
         const body = {
           requestKey: newUuidV4(),
-          story,
+          ...form,
           note: null,
-          style,
-          frame,
           wishedSecondsMin: null,
           wishedSecondsMax: null,
           ceilingCredits: known?.highestCredits ?? null,
@@ -183,8 +198,10 @@ export function FilmStartPage() {
           placeholder={t('film.start.placeholder')}
           onChange={(event) => setStory(event.target.value)}
         />
+        <FilmReferencePanel references={references} />
         <div className="film-box__edge">
           <div className="film-box__options" role="group" aria-label={t('film.start.options')}>
+            <FilmReferenceButton references={references} />
             <FilmChoice
               name={t('film.start.styleList')}
               buttonLabel={t('film.start.style', { name: t(`film.styles.${style}`) })}
@@ -216,7 +233,7 @@ export function FilmStartPage() {
           <button
             type="submit"
             className="cortex-btn cortex-btn--primary film-btn"
-            aria-disabled={empty || sending}
+            aria-disabled={waits || sending}
             aria-busy={sending}
             aria-describedby="film-start-why"
           >
@@ -231,6 +248,7 @@ export function FilmStartPage() {
       </form>
       <div id="film-start-why" className="film-why">
         {empty && <strong>{t('film.start.needStory')}</strong>}
+        {need && <strong>{t(`film.references.need.${need}`)}</strong>}
         {expectedCredits != null && (
           <span>{t('film.start.boardPrice', { price: price(expectedCredits) })}</span>
         )}

@@ -41,16 +41,48 @@ public record Film(UUID id, UUID ownerId, String title, Input input, String styl
     public record Models(String imageModel, String videoProfile, String videoResolution, String speechProfile) {
     }
 
-    /** A film to store; {@code givenInput} is what the member sent, as JSON, kept apart from the filled input. */
+    /** A picture the member gave, as the film's own copy {@code id}, numbered from 1 as the script writer sees it. */
+    public record Reference(UUID id, int number) {
+    }
+
+    /** What the owner confirmed at the start: the exact text shown and the film's pictures of real people. */
+    public record Confirmation(String language, String text, List<UUID> pictureIds) {
+    }
+
+    /**
+     * A film to store; {@code givenInput} is what the member sent, as JSON, kept apart from the filled input.
+     * {@code confirmation} is {@code null} when no picture shows a real person.
+     */
     public record New(UUID id, UUID ownerId, String requestKey, String givenInput, Input input, String style,
-            String frame, Models models, int recipeVersion, Long ceilingCredits, Instant createdAt) {
+            String frame, Models models, int recipeVersion, Long ceilingCredits, Instant createdAt,
+            List<Reference> references, Confirmation confirmation) {
+
+        /** A film from words alone. */
+        public New(UUID id, UUID ownerId, String requestKey, String givenInput, Input input, String style,
+                String frame, Models models, int recipeVersion, Long ceilingCredits, Instant createdAt) {
+            this(id, ownerId, requestKey, givenInput, input, style, frame, models, recipeVersion, ceilingCredits,
+                    createdAt, List.of(), null);
+        }
     }
 
-    /** A character of a film; {@code voice} is {@code null} for one that never speaks. */
-    public record Cast(UUID id, int position, String key, String name, String look, String voice) {
+    /**
+     * A character of a film; {@code voice} is {@code null} for one that never speaks, {@code referenceId} for one
+     * drawn from words alone.
+     */
+    public record Cast(UUID id, int position, String key, String name, String look, String voice,
+            UUID referenceId) {
+
+        public Cast(UUID id, int position, String key, String name, String look, String voice) {
+            this(id, position, key, name, look, voice, null);
+        }
     }
 
-    public record Place(UUID id, int position, String key, String name, String look) {
+    /** A place; {@code referenceId} as for {@link Cast}. */
+    public record Place(UUID id, int position, String key, String name, String look, UUID referenceId) {
+
+        public Place(UUID id, int position, String key, String name, String look) {
+            this(id, position, key, name, look, null);
+        }
     }
 
     /** A scene; its opening picture and its clip are the items with this scene's id. */

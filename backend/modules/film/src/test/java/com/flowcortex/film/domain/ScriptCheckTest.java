@@ -53,6 +53,22 @@ class ScriptCheckTest {
     }
 
     @Test
+    void aPictureNobodyGaveIsDroppedAndNeverBreaksAScript() {
+        for (int number : new int[] {-1, 0, 3, 4, 7}) {
+            ObjectNode script = ScriptAnswers.accepted();
+            ((ObjectNode) list(script, "characters").get(0)).put("reference", number);
+            ((ObjectNode) list(script, "places").get(0)).put("reference", "1");
+
+            ScriptCheck.Result result = ScriptCheck.check(script.toString(), 3);
+
+            assertThat(result.broken()).isEmpty();
+            assertThat(result.script().characters()).extracting(Script.Role::reference)
+                    .containsExactly(number == 3 ? 3 : null, null);
+            assertThat(result.script().places()).extracting(Script.Role::reference).containsOnlyNulls();
+        }
+    }
+
+    @Test
     void aMoodOutsideTheListOrNoneAtAllNeverBreaksAScript() {
         assertThat(check(script -> script.put("mood", "sad")).script().mood()).isEqualTo("sad");
         for (ScriptCheck.Result result : new ScriptCheck.Result[] {check(script -> { }),

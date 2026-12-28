@@ -42,6 +42,18 @@ class FilmScripts {
     }
 
     /**
+     * Refuses a member who is at a limit already, before work is done for a start that {@link #start} would refuse.
+     *
+     * @throws FilmScriptLimitException above a limit
+     */
+    void requireRoom(UUID ownerId) {
+        LocalDate day = today();
+        int atOnce = settings.get(FilmScriptSettings.AT_ONCE).effective();
+        int perDay = settings.get(FilmScriptSettings.PER_DAY).effective();
+        started(store.scriptRoom(ownerId, day, atOnce, perDay), day, atOnce, perDay);
+    }
+
+    /**
      * Sends a failed script back to the writer; false when it is not failed (any more).
      *
      * @throws FilmScriptLimitException above a limit, and the script stays failed

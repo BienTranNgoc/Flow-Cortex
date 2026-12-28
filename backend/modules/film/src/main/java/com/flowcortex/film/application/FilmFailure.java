@@ -6,7 +6,9 @@ public enum FilmFailure {
     STORY_REFUSED("story_refused"),
     /** No answer for now, a used-up quota included: trying again later can work. */
     WRITER_BUSY("writer_busy"),
-    WRITER_UNAVAILABLE("writer_unavailable");
+    WRITER_UNAVAILABLE("writer_unavailable"),
+    /** A picture the member gave was lost before the film could keep it. */
+    PICTURES_GONE("pictures_gone");
 
     private final String code;
 

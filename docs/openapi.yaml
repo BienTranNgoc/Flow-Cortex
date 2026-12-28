@@ -17125,6 +17125,25 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PageViewMediaJobResponse"
+  /api/v1/admin/films/{id}/people-confirmation:
+    get:
+      tags:
+      - admin-film-confirmation-controller
+      operationId: getFilmPeopleConfirmation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FilmPeopleConfirmation"
   /api/v1/admin/features:
     get:
       tags:
@@ -19602,6 +19621,7 @@ components:
             - chat.conversation.view
             - user.account.adjust_credit
             - payment.review.view
+            - content.film_confirmation.view
         adminDisabled:
           type: boolean
         phoneVerificationRequired:
@@ -20254,6 +20274,7 @@ components:
             - chat.conversation.view
             - user.account.adjust_credit
             - payment.review.view
+            - content.film_confirmation.view
         permissionsVersion:
           type: integer
           format: int32
@@ -23038,6 +23059,20 @@ components:
       required:
       - cancelledAt
       - state
+    FilmRealPeople:
+      type: object
+      properties:
+        shown:
+          type: boolean
+        pictures:
+          type: array
+          items:
+            type: string
+            format: uuid
+        confirmation:
+          type: string
+        language:
+          type: string
     FilmStart:
       type: object
       properties:
@@ -23060,6 +23095,13 @@ components:
         ceilingCredits:
           type: integer
           format: int64
+        pictures:
+          type: array
+          items:
+            type: string
+            format: uuid
+        realPeople:
+          $ref: "#/components/schemas/FilmRealPeople"
     FilmCreated:
       type: object
       properties:
@@ -31681,6 +31723,7 @@ components:
           - chat.conversation.view
           - user.account.adjust_credit
           - payment.review.view
+          - content.film_confirmation.view
         module:
           type: string
         feature:
@@ -31918,6 +31961,34 @@ components:
       - page
       - size
       - total
+    FilmPeopleConfirmation:
+      type: object
+      properties:
+        filmId:
+          type: string
+          format: uuid
+        ownerId:
+          type: string
+          format: uuid
+        confirmedAt:
+          type: string
+          format: date-time
+        language:
+          type: string
+        text:
+          type: string
+        pictureIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+      - confirmedAt
+      - filmId
+      - language
+      - ownerId
+      - pictureIds
+      - text
     AdminFeature:
       type: object
       properties:

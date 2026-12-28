@@ -1472,6 +1472,22 @@ erDiagram
   film_scene ||--o{ film_line : "lời thoại"
   film_character |o--o{ film_line : "người nói"
   film ||--o{ film_take : "lần làm"
+  film ||--o{ film_reference : "ảnh tham khảo"
+  film_reference |o--o{ film_character : "vẽ theo"
+  film_reference |o--o{ film_place : "vẽ theo"
+  film_reference {
+    uuid id PK "cũng là tên bản sao trong kho"
+    uuid film_id FK "UNIQUE cùng number"
+    smallint number "từ 1, như người viết kịch bản thấy"
+  }
+  film_people_confirmation {
+    uuid film_id PK "không có khóa ngoại"
+    uuid owner_id
+    timestamptz confirmed_at
+    varchar language "vi, en"
+    text text "đúng câu đã hiện"
+    jsonb picture_ids "các ảnh có người thật"
+  }
   film {
     uuid id PK
     uuid owner_id "UNIQUE cùng request_key"
@@ -1510,6 +1526,8 @@ erDiagram
 Phần hoàn thiện theo `film.recipe_version`: 2 có bốn loại `item_kind` là `track`, `join`, `mix`, `cut`; 1 (phim bắt đầu trước đó) chỉ có `track` và `cut`. `made_with.sources` của `track`, `join` và `mix` giữ id các lần làm mà chúng được làm từ đó. `turn_lane` còn có giá trị `finish` cho hàng chờ nối, trộn và ghi phụ đề. Không thêm migration.
 
 `V2026.12.28.400` thêm `film.music_track`: mã bản nhạc trong `film/music-tracks.json`, ghi một lần khi lưu kịch bản và chỉ bị xóa khi bản đó không còn lấy được.
+
+`V2026.12.28.700` thêm `film_reference`, cột `reference_id` của `film_character` và `film_place` (rỗng: vẽ từ lời), và `film_people_confirmation`. Bảng xác nhận không có khóa ngoại tới `film` để xác nhận còn lại khi phim bị xóa vĩnh viễn. Migration cũng thêm quyền `content.film_confirmation.view`, chưa gán cho vai trò nào.
 
 `owner_id` và `run_id` không có khóa ngoại sang module khác; các bảng con xóa theo `film`. Người kể chuyện không phải nhân vật: dòng thoại của người kể có `speaker_id` rỗng. `film_take` là một lần làm một mục (nhân vật, bối cảnh, ảnh cảnh, lời thoại, clip, bản dựng); mỗi mục có nhiều nhất một lần đang mở và mỗi số thứ tự chỉ một lần.
 

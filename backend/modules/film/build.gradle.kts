@@ -10,6 +10,7 @@ dependencies {
     implementation(project(":modules:jobs"))
     implementation(project(":modules:settings"))
     implementation(project(":shared:web"))
+    implementation(project(":shared:security"))
 
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     // Gradle exposes a project dependency's `implementation` deps at runtime only,

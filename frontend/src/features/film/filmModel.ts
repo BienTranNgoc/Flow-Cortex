@@ -10,6 +10,7 @@ const FILM_CODES: ReadonlySet<string> = new Set([
   'story_refused',
   'writer_busy',
   'writer_unavailable',
+  'pictures_gone',
   'insufficient_credits',
   'image_refused',
   'picture_unfit',

@@ -4,8 +4,8 @@
  * <p>
  * This is a Spring Modulith application module. It reaches the llm module through its public ports to write the
  * script, the workflow module to run each item and to hear that a run completed, the credit module for the balance,
- * the media module to sign links to a film's files, the jobs module for the sweep that moves films, the settings
- * module for the limits on scripts, plus the shared web library.
+ * the media module to sign links to a film's files and to keep the pictures it is drawn from, the jobs module for the
+ * sweep that moves films, the settings module for the limits on scripts, plus the shared web and security libraries.
  */
 @org.springframework.modulith.ApplicationModule(
         displayName = "Film",
@@ -17,7 +17,8 @@
                 "media :: api",
                 "jobs :: api",
                 "settings :: api",
-                "shared :: web"
+                "shared :: web",
+                "shared :: security"
         }
 )
 package com.flowcortex.film;

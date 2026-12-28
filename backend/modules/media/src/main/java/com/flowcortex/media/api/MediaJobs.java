@@ -73,6 +73,35 @@ public interface MediaJobs {
     CheckedUploadImage inspectRunImage(UUID ownerId, UUID uploadId);
 
     /**
+     * Writes a checked image as picture {@code pictureId} of a film, tagged pending: it expires by the media bucket's
+     * lifecycle rule unless {@link #keepFilmPicture} follows within the day. Writes no database row. Call it outside
+     * any transaction.
+     * @throws org.springframework.transaction.IllegalTransactionStateException if a transaction is active
+     */
+    void putFilmPicture(UUID pictureId, CheckedUploadImage image);
+
+    /**
+     * Keeps a film's picture for good and registers it as an asset of {@code ownerId}; doing it again changes nothing.
+     * @return false when the picture is not in the store (any more)
+     */
+    boolean keepFilmPicture(UUID ownerId, UUID pictureId);
+
+    /**
+     * Marks a film's picture pending again, so that the lifecycle rule expires it: for one no film uses any more.
+     * Does nothing for one that is gone.
+     */
+    void releaseFilmPicture(UUID pictureId);
+
+    /**
+     * A film's picture as it was stored.
+     * @throws UploadRejectedException if it is gone
+     */
+    CheckedUploadImage readFilmPicture(UUID pictureId);
+
+    /** A kept picture of a film of {@code ownerId}, ready to be copied into a run; empty for anybody else's. */
+    Optional<MediaAssetInput> filmPicture(UUID ownerId, UUID pictureId);
+
+    /**
      * Copies already owner-verified assets into {@code runs/<runId>/inputs/<bindingKey>} of the media bucket,
      * for a run that does not exist yet: call it outside any transaction, before the run's own opens, since a
      * video copy can take minutes. The uploads bucket expires objects after a day while an approval may wait far
