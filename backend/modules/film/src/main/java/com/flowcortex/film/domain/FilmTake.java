@@ -21,7 +21,7 @@ public record FilmTake(UUID id, Kind kind, UUID itemId, int tryNumber, Status st
 
     /**
      * What a try is made with: the words and voice of a line, the note of a sheet, place or scene picture, for a
-     * scene picture the change asked of all scenes, and for a scene picture, a voice track, a join or a mix the tries
+     * scene picture the change asked of all scenes, and for a scene picture and each step of the finishing the tries
      * of its sources in use when it was taken. A part that does not belong to the item is {@code null}.
      */
     public record With(String words, String voice, String note, String all, List<UUID> sources) {

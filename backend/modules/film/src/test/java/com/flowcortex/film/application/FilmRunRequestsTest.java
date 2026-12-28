@@ -2,6 +2,7 @@ package com.flowcortex.film.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.flowcortex.film.domain.Film;
 import com.flowcortex.film.domain.FilmSituation;
 import com.flowcortex.film.domain.FilmSituation.Item;
 import com.flowcortex.film.domain.FilmStyle;
@@ -176,6 +177,51 @@ class FilmRunRequestsTest {
                 .containsExactly("Vâng", "ạ.", "Trời", "tối.");
         assertThat(config(cut).path("words").get(0).path("start").asDouble()).isEqualTo(0.25);
         assertThat(config(cut).path("words").get(1).path("lineBreak").asBoolean()).isTrue();
+    }
+
+    @Test
+    void aRebuiltFilmIsMadeFromTheTriesItsStepRecordedAndShowsTheNewWords() {
+        film.recipeVersion = 2;
+        film.finished();
+        film.with(film.readAgain(film.line), new FilmTake.With("Vâng ạ.", "v1", null), false, null);
+        film.step(FilmTake.Kind.TRACK);
+        FilmTake mix = film.step(FilmTake.Kind.MIX);
+        Item cut = new Item(FilmTake.Kind.CUT, film.id);
+        FilmTake taken = film.with(film.take(FilmTake.Kind.CUT, film.id, 2, FilmTake.Status.STARTING, null, null),
+                FilmSituation.toMake(film.content(), cut), false, null);
+
+        SystemRunRequest captions = FilmRunRequests.of(film.content(), cut, taken.id(), List.of(), null);
+
+        assertThat(captions.sources()).extracting(SystemRunRequest.Source::runId).containsExactly(mix.runId());
+        assertThat(config(captions).path("words")).extracting(word -> word.path("word").asString())
+                .containsExactly("Vâng", "ạ.", "Trời", "tối.");
+    }
+
+    @Test
+    void aRebuiltFilmOfTheFirstRecipeIsJoinedUnderTheVoiceTrackItRecorded() {
+        film.finished();
+        film.readAgain(film.line);
+        FilmTake track = film.step(FilmTake.Kind.TRACK);
+        Item cut = new Item(FilmTake.Kind.CUT, film.id);
+        FilmTake taken = film.with(film.take(FilmTake.Kind.CUT, film.id, 2, FilmTake.Status.STARTING, null, null),
+                FilmSituation.toMake(film.content(), cut), false, null);
+
+        SystemRunRequest join = FilmRunRequests.of(film.content(), cut, taken.id(), List.of(), null);
+
+        assertThat(join.steps()).extracting(SystemRunRequest.Step::type).containsExactly("concat_video");
+        assertThat(join.sources()).hasSize(3);
+        assertThat(join.sources().getLast().runId()).isEqualTo(track.runId());
+    }
+
+    @Test
+    void aClipIsShotWithTheModelTheFilmWasStartedWith() {
+        film.models = new Film.Models("older-image", "older-clip", "480p", "older-voice");
+        film.storyboard();
+
+        JsonNode config = config(request(FilmTake.Kind.CLIP, film.first.id()));
+
+        assertThat(config.path("profile").asString()).isEqualTo("older-clip");
+        assertThat(config.path("payloadDefaults").path("resolution").asString()).isEqualTo("480p");
     }
 
     @Test

@@ -166,7 +166,10 @@ public class FilmActions {
             List<FilmStore.Wish> failed = Stream
                     .of(FilmSituation.storyboardItems(content), FilmSituation.shootItems(content))
                     .flatMap(List::stream)
-                    .filter(item -> FilmSituation.state(content, item) == ItemState.FAILED)
+                    // Also a finishing step that is out of date: the steps after it cannot start from it.
+                    .filter(item -> FilmSituation.state(content, item) == ItemState.FAILED
+                            || FilmSituation.state(content, item) == ItemState.DONE
+                                    && FilmSituation.stale(content, item))
                     .map(item -> wish(content, item, null))
                     .toList();
             if (!shoot) {
@@ -177,6 +180,41 @@ public class FilmActions {
                 store.agree(filmId, true, total, clock.instant());
             } else {
                 store.askAgain(filmId, true, total, failed, clock.instant());
+            }
+            runner.advance(filmId);
+            return true;
+        });
+    }
+
+    /**
+     * Puts a finished film together again from the lines and clips in use: only the steps that no longer match them
+     * are made and paid. {@code after} is the number of tries of the steps the member saw, so that a late press makes
+     * nothing; one that finds a rebuild under way adds nothing.
+     */
+    public void rebuild(UUID ownerId, UUID filmId, Integer after, Long agreedCredits) {
+        decide(() -> {
+            Film.Content content = films.get(ownerId, filmId);
+            FilmSituation now = views.situation(content, true);
+            FilmSituation.Offer offer = now.offer(Action.REBUILD).orElse(null);
+            if (offer == null) {
+                if (FilmSituation.finished(content) && FilmSituation.building(content)) {
+                    return true;
+                }
+                throw notOffered();
+            }
+            if (!Objects.equals(after, FilmSituation.finishingTries(content))) {
+                throw notOffered();
+            }
+            long price = agreed(offer.credits(), agreedCredits);
+            requireBalance(ownerId, price);
+            // Nothing else of a finished film is left to pay. A step still wished for is in the price already.
+            List<FilmStore.Wish> wishes = FilmSituation.toBuild(content).stream()
+                    .filter(step -> FilmSituation.state(content, step) != ItemState.PENDING)
+                    .map(step -> wish(content, step, null))
+                    .toList();
+            if (!store.changeShoot(filmId, FilmSituation.spent(content, true) + price, content.film().updatedAt(),
+                    wishes, clock.instant())) {
+                return false;
             }
             runner.advance(filmId);
             return true;

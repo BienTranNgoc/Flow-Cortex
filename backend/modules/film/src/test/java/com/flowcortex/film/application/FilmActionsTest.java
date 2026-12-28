@@ -483,6 +483,137 @@ class FilmActionsTest {
         verify(store, never()).agree(any(), anyBoolean(), anyLong(), any());
     }
 
+    /** A finished film with captions, of which nothing is left to pay but a rebuild at 150. */
+    private void finished() {
+        film.recipeVersion = 2;
+        film.finished();
+        when(prices.remaining(any(), anyBoolean(), anyBoolean())).thenReturn(0L);
+        when(prices.rebuild(any(), anyBoolean())).thenReturn(150L);
+        when(store.changeShot(any(), any(), any(), any(), any())).thenReturn(true);
+        when(store.changeShoot(any(), anyLong(), any(), any(), any())).thenReturn(true);
+    }
+
+    private FilmStore.Wish step(FilmTake.Kind kind) {
+        FilmTake newest = result(kind, film.id);
+        return new FilmStore.Wish(newest.id(), newest.status(), null);
+    }
+
+    @Test
+    void aRebuildAsksForTheStepsOutOfDateAndRaisesTheShootsTotalOnTheReadingItWasDecidedOn() {
+        finished();
+        film.readAgain(film.line);
+        read();
+
+        assertCode(() -> actions.rebuild(film.owner, film.id, 3, 150L), "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> actions.rebuild(film.owner, film.id, null, 150L), "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> actions.rebuild(film.owner, film.id, 4, 200L), "FILM_PRICE_CHANGED");
+        when(credits.balance(film.owner)).thenReturn(149L);
+        assertThatThrownBy(() -> actions.rebuild(film.owner, film.id, 4, 150L))
+                .isInstanceOf(InsufficientCreditsException.class);
+        verify(store, never()).changeShoot(any(), anyLong(), any(), any(), any());
+
+        when(credits.balance(film.owner)).thenReturn(150L);
+        actions.rebuild(film.owner, film.id, 4, 150L);
+
+        // Two clips at ten and four steps at fifty were spent on the shoot.
+        verify(store).changeShoot(eq(film.id), eq(370L), eq(Films.NOW), eq(List.of(step(FilmTake.Kind.TRACK),
+                step(FilmTake.Kind.MIX), step(FilmTake.Kind.CUT))), any());
+        verify(runner).advance(film.id);
+        verify(store, never()).agree(any(), anyBoolean(), anyLong(), any());
+        verify(store, never()).askAgain(any(), anyBoolean(), any(), any(), any());
+        verifyNoInteractions(runs);
+    }
+
+    @Test
+    void aFilmThatMatchesItsLinesIsNotPutTogetherAgainAndALatePressAfterARebuildMakesNothing() {
+        finished();
+        read();
+        assertCode(() -> actions.rebuild(film.owner, film.id, 4, 150L), "FILM_ACTION_NOT_OFFERED");
+
+        film.readAgain(film.line);
+        film.step(FilmTake.Kind.TRACK);
+        film.step(FilmTake.Kind.MIX);
+        film.step(FilmTake.Kind.CUT);
+        film.readAgain(film.line);
+        read();
+        assertCode(() -> actions.rebuild(film.owner, film.id, 4, 150L), "FILM_ACTION_NOT_OFFERED");
+
+        verify(store, never()).changeShoot(any(), anyLong(), any(), any(), any());
+        verifyNoInteractions(runner);
+    }
+
+    @Test
+    void ofTwoRebuildPressesDecidedOnOneReadingTheSecondJoinsTheFirst() {
+        finished();
+        film.readAgain(film.line);
+        Film.Content before = film.content();
+        film.wished(FilmTake.Kind.TRACK, film.id);
+        film.wished(FilmTake.Kind.MIX, film.id);
+        film.wished(FilmTake.Kind.CUT, film.id);
+        when(films.get(film.owner, film.id)).thenReturn(before, film.content());
+        when(store.changeShoot(any(), anyLong(), any(), any(), any())).thenReturn(false);
+
+        actions.rebuild(film.owner, film.id, 4, 150L);
+
+        verify(store, times(1)).changeShoot(any(), anyLong(), any(), any(), any());
+        verifyNoInteractions(runner);
+    }
+
+    @Test
+    void aFilmBackFromTheTrashAgreesToAShootTotalAgain() {
+        finished();
+        film.readAgain(film.line);
+        film.shootAgreed = 0L;
+        film.ceiling = null;
+        read();
+
+        actions.rebuild(film.owner, film.id, 4, 150L);
+
+        verify(store).changeShoot(eq(film.id), eq(370L), any(), any(), any());
+    }
+
+    @Test
+    void aLineOfAFinishedFilmIsRewrittenButNotWhileARebuildWaitsOrRuns() {
+        finished();
+        FilmTake line = result(FilmTake.Kind.LINE, film.line.id());
+        read();
+
+        actions.rewrite(film.owner, film.id, film.line.id(), "Vâng ạ.", 1, 7L);
+
+        verify(store).changeShot(eq(film.id), eq(67L), eq(Films.NOW), eq(List.of(new FilmStore.Wish(line.id(),
+                FilmTake.Status.SUCCEEDED, new FilmTake.With("Vâng ạ.", "v1", null)))), any());
+
+        FilmTake wished = film.wished(FilmTake.Kind.CUT, film.id);
+        read();
+        assertCode(() -> actions.rewrite(film.owner, film.id, film.line.id(), "Vâng ạ.", 1, 7L),
+                "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> actions.voice(film.owner, film.id, "narrator", "v3", 7L), "FILM_ACTION_NOT_OFFERED");
+        film.with(wished, wished.madeWith(), false, null);
+        film.take(FilmTake.Kind.CUT, film.id, 2, FilmTake.Status.RUNNING, null, null);
+        read();
+        assertCode(() -> redo(film.line.id(), FilmActions.Redone.LINE, null, 1, 7L), "FILM_ACTION_NOT_OFFERED");
+        verify(store, times(1)).changeShot(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void aResumeMakesAVoiceTrackThatWentOutOfDateBeforeTheFilmWasFinishedAgain() {
+        film.recipeVersion = 2;
+        film.storyboard();
+        film.shootAgreed = 500L;
+        film.done(FilmTake.Kind.CLIP, film.first.id());
+        film.done(FilmTake.Kind.CLIP, film.second.id());
+        film.step(FilmTake.Kind.TRACK);
+        film.step(FilmTake.Kind.JOIN);
+        film.readAgain(film.line);
+        read();
+
+        actions.resume(film.owner, film.id, 500L);
+
+        // Two clips at ten and two steps at fifty, then the price of what is left.
+        verify(store).askAgain(eq(film.id), eq(true), eq(620L), eq(List.of(step(FilmTake.Kind.TRACK))), any());
+        verifyNoInteractions(runs);
+    }
+
     @Test
     void resumeOfAFailedScriptCostsNothingAndOfAFinishedFilmIsNotOffered() {
         film.scriptState = Film.ScriptState.FAILED;

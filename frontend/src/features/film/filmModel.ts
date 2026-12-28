@@ -31,8 +31,14 @@ export function filmItems(film: Film): FilmItem[] {
 
 /** Every 4 s until the film is done or failed with nothing still being made. */
 export function pollInterval(film: Film): number | false {
-  const settled = film.status === 'DONE' || film.status === 'FAILED';
-  return !settled || filmItems(film).some((item) => item.state === 'RUNNING') ? POLL_MS : false;
+  const done = film.status === 'DONE';
+  if (!done && film.status !== 'FAILED') return POLL_MS;
+  // A rebuild without a price cannot be pressed until a later read brings one.
+  if (film.rebuild && film.rebuild.credits == null) return POLL_MS;
+  // An item of a finished film that waits to be made again is on its way as well.
+  const making = (item: FilmItem) =>
+    item.state === 'RUNNING' || (done && item.tries > 0 && isMaking(item));
+  return filmItems(film).some(making) ? POLL_MS : false;
 }
 
 export function shootBegan(film: Film): boolean {
@@ -123,6 +129,7 @@ export function statusText(film: Standing, t: TFunction): string {
 }
 
 export function offerLabel(film: Film, offer: FilmOffer, t: TFunction): string {
+  if (offer.action === 'REBUILD') return t('film.action.rebuild');
   if (offer.action === 'STORYBOARD') return t('film.action.storyboard');
   if (offer.action === 'SHOOT') return t('film.action.shoot', { seconds: film.seconds });
   if (film.scenes.length === 0) return t('film.action.rewrite');
@@ -136,6 +143,24 @@ export function failureText(code: string | null | undefined, t: TFunction): stri
   if (code && FILM_CODES.has(code)) return t(`film.failure.${code}`);
   const sentence = stepErrorSentence(code ?? undefined, undefined, true, t, activeLocale());
   return code ? t('film.failure.code', { sentence, code }) : sentence;
+}
+
+/** Codes whose usual sentence says that the film stopped, which a failed redo does not do. */
+const REDO_REASON: Readonly<Record<string, string>> = {
+  price_changed: 'film.redo.priceChanged',
+  picture_unfit: 'film.redo.pictureUnfit',
+};
+
+/** As `failureText`, for something made again whose earlier one stays. */
+export function redoFailureText(code: string, t: TFunction): string {
+  const own = REDO_REASON[code];
+  return own ? t(own) : failureText(code, t);
+}
+
+/** Why the last rebuild stopped; nothing while the next one runs. */
+export function rebuildFailure(film: Film, t: TFunction): string | undefined {
+  const code = film.status === 'DONE' ? film.rebuild?.failureCode : undefined;
+  return code ? `${t('film.rebuild.failed')} ${redoFailureText(code, t)}` : undefined;
 }
 
 // shortcut: the view names no language, so it is read from the letters; use the field once there is one.

@@ -53,6 +53,21 @@ class FilmSamplesTest {
     }
 
     @Test
+    void aSampleStaysVisibleWhileItsOwnerChangesALineOrPutsItTogetherAgain() {
+        Films film = finished();
+        when(clock.instant()).thenReturn(Films.NOW);
+        when(store.readSample(film.id))
+                .thenAnswer(call -> Optional.of(new FilmStore.Sample("Marked", film.content())));
+
+        film.wished(FilmTake.Kind.LINE, film.line.id());
+        assertThat(samples.get(film.id).name()).isEqualTo("Marked");
+        film.readAgain(film.line);
+        assertThat(samples.get(film.id).name()).isEqualTo("Marked");
+        film.take(FilmTake.Kind.TRACK, film.id, 2, FilmTake.Status.RUNNING, null, null);
+        assertThat(samples.get(film.id).name()).isEqualTo("Marked");
+    }
+
+    @Test
     void aFilmMadeFromPicturesOfItsOwnerIsNeverASample() {
         Films done = finished();
         when(clock.instant()).thenReturn(Films.NOW);

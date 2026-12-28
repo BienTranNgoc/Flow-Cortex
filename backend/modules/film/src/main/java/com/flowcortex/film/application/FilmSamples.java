@@ -158,10 +158,9 @@ public class FilmSamples {
         }
     }
 
-    /** At rest with every part made and the whole film there; no price is needed to tell. */
+    /** The whole film is there; a sample stays one while its owner changes lines or puts it together again. */
     private static boolean finished(Film.Content content) {
-        return content.film().scriptState() == Film.ScriptState.WRITTEN
-                && FilmSituation.of(content, null, null).status() == FilmSituation.Status.DONE;
+        return content.film().scriptState() == Film.ScriptState.WRITTEN && FilmSituation.finished(content);
     }
 
     private Card card(FilmStore.Sample sample) {

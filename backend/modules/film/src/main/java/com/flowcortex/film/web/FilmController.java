@@ -37,6 +37,11 @@ class FilmController {
     record FilmAgreement(@Schema(requiredMode = RequiredMode.REQUIRED) Long credits) {
     }
 
+    /** The price of the rebuild and the {@code after} the page shows with it. */
+    record FilmRebuildPress(@Schema(requiredMode = RequiredMode.REQUIRED) Integer after,
+            @Schema(requiredMode = RequiredMode.REQUIRED) Long credits) {
+    }
+
     /** The failed scenes to shoot again and the price of their clips. */
     record FilmReshoot(@Schema(requiredMode = RequiredMode.REQUIRED) List<UUID> sceneIds,
             @Schema(requiredMode = RequiredMode.REQUIRED) Long credits) {
@@ -149,6 +154,14 @@ class FilmController {
     @Operation(operationId = "resumeFilm")
     FilmView resume(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @RequestBody FilmAgreement agreement) {
         actions.resume(owner(jwt), id, agreement.credits());
+        return view(owner(jwt), id);
+    }
+
+    @PostMapping("/{id}/rebuild")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @Operation(operationId = "rebuildFilm")
+    FilmView rebuild(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @RequestBody FilmRebuildPress press) {
+        actions.rebuild(owner(jwt), id, press.after(), press.credits());
         return view(owner(jwt), id);
     }
 

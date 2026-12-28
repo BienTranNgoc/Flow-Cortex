@@ -11,7 +11,7 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 /**
- * Where a film stands, read from its rows and two prices and stored nowhere: its status, what may start next and
+ * Where a film stands, read from its rows and its prices and stored nowhere: its status, what may start next and
  * what its owner may press. The driver, the view and the presses all ask here.
  *
  * @param next            the items that may start now, in the order they are made; empty unless {@code move} is
@@ -35,7 +35,7 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
     }
 
     public enum Action {
-        STORYBOARD, SHOOT, RESUME
+        STORYBOARD, SHOOT, RESUME, REBUILD
     }
 
     /** A press the owner has, at the price it needs; {@code credits} is {@code null} while no price is known. */
@@ -65,14 +65,16 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
     public static List<Item> shootItems(Film.Content content) {
         return Stream.concat(
                         content.scenes().stream().map(scene -> new Item(FilmTake.Kind.CLIP, scene.id())),
-                        finishing(content.film()).stream().map(kind -> new Item(kind, content.film().id())))
+                        finishingItems(content).stream())
                 .toList();
     }
 
-    private static List<FilmTake.Kind> finishing(Film film) {
-        return film.captioned()
+    /** The steps of the finishing in the order they are made. */
+    public static List<Item> finishingItems(Film.Content content) {
+        List<FilmTake.Kind> steps = content.film().captioned()
                 ? List.of(FilmTake.Kind.TRACK, FilmTake.Kind.JOIN, FilmTake.Kind.MIX, FilmTake.Kind.CUT)
                 : List.of(FilmTake.Kind.TRACK, FilmTake.Kind.CUT);
+        return steps.stream().map(kind -> new Item(kind, content.film().id())).toList();
     }
 
     public static List<FilmTake> tries(Film.Content content, Item item) {
@@ -112,8 +114,8 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
 
     /**
      * What an item is made from: for a scene picture its sheets, in the scene's order, then its place; for a clip
-     * its picture; for the voice track the lines; for the join the clips; for the mix the join and the voice track.
-     * Empty for every other item.
+     * its picture; for the voice track the lines; for the join the clips; for the mix the join and the voice track; for
+     * the finished film its mix, or the voice track and the clips when it has none. Empty for every other item.
      */
     public static List<Item> sources(Film.Content content, Item item) {
         return switch (item.kind()) {
@@ -126,10 +128,75 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
                     .toList();
             case CLIP -> List.of(new Item(FilmTake.Kind.PICTURE, item.id()));
             case TRACK -> content.lines().stream().map(line -> new Item(FilmTake.Kind.LINE, line.id())).toList();
-            case JOIN -> content.scenes().stream().map(scene -> new Item(FilmTake.Kind.CLIP, scene.id())).toList();
+            case JOIN -> clips(content);
             case MIX -> List.of(new Item(FilmTake.Kind.JOIN, item.id()), new Item(FilmTake.Kind.TRACK, item.id()));
-            default -> List.of();
+            case CUT -> content.film().captioned() ? List.of(new Item(FilmTake.Kind.MIX, item.id()))
+                    : Stream.concat(Stream.of(new Item(FilmTake.Kind.TRACK, item.id())), clips(content).stream())
+                            .toList();
+            case CHARACTER, PLACE, LINE -> List.of();
         };
+    }
+
+    private static List<Item> clips(Film.Content content) {
+        return content.scenes().stream().map(scene -> new Item(FilmTake.Kind.CLIP, scene.id())).toList();
+    }
+
+    /** Whether the film was put together once: from then on it can be watched, whatever is made again. */
+    public static boolean finished(Film.Content content) {
+        return made(content, FilmTake.Kind.CUT, content.film().id());
+    }
+
+    /**
+     * Whether a made finishing step no longer matches what is in use: a source has another try in use than the one it
+     * was made from, or is out of date itself. A step with no record of its sources is out of date once a source in
+     * use ended after that step was taken.
+     */
+    public static boolean stale(Film.Content content, Item step) {
+        if (!finishing(step.kind())) {
+            return false;
+        }
+        FilmTake made = result(content, step).orElse(null);
+        if (made == null) {
+            return false;
+        }
+        List<UUID> madeFrom = made.madeWith() == null ? null : made.madeWith().sources();
+        return sources(content, step).stream().anyMatch(source -> stale(content, source)
+                || result(content, source)
+                        .filter(now -> madeFrom != null ? !madeFrom.contains(now.id())
+                                : now.finishedAt().isAfter(made.createdAt()))
+                        .isPresent());
+    }
+
+    /**
+     * The finishing steps that putting the film together again makes, in order: those not made or out of date. What a
+     * rebuild costs and makes follows from this alone.
+     */
+    public static List<Item> toBuild(Film.Content content) {
+        return finishingItems(content).stream()
+                .filter(step -> result(content, step).isEmpty() || stale(content, step))
+                .toList();
+    }
+
+    /** How often the finishing steps were tried in all: a press for a rebuild names it, so that a late one is known. */
+    public static int finishingTries(Film.Content content) {
+        return (int) content.takes().stream().filter(take -> finishing(take.kind())).count();
+    }
+
+    /** Whether a finishing step is being made or a press wishes it to be made again. */
+    public static boolean building(Film.Content content) {
+        return finishingItems(content).stream().anyMatch(step -> changing(content, step));
+    }
+
+    /**
+     * Whether the stage's agreed total has still to cover the item: it is not made, or it is a finishing step that is
+     * out of date before the film was put together once, without which no later step can start.
+     */
+    public static boolean left(Film.Content content, Item item) {
+        return state(content, item) != ItemState.DONE || !finished(content) && stale(content, item);
+    }
+
+    private static boolean finishing(FilmTake.Kind kind) {
+        return kind.ofShoot() && kind != FilmTake.Kind.CLIP;
     }
 
     /** The scene pictures that show a character or a place. */
@@ -193,8 +260,8 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
 
     private static boolean recordsSources(FilmTake.Kind kind) {
         return switch (kind) {
-            case PICTURE, TRACK, JOIN, MIX -> true;
-            case CHARACTER, PLACE, LINE, CLIP, CUT -> false;
+            case PICTURE, TRACK, JOIN, MIX, CUT -> true;
+            case CHARACTER, PLACE, LINE, CLIP -> false;
         };
     }
 
@@ -271,24 +338,23 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
         };
     }
 
-    /** Whether everything the item is made from is made, and none of it is being replaced. */
+    /** Whether everything the item is made from is made, up to date, and none of it is being replaced. */
     private static boolean sourcesMade(Film.Content content, Item item) {
         return switch (item.kind()) {
             case CHARACTER, PLACE, LINE -> true;
-            case PICTURE, CLIP -> sources(content, item).stream()
-                    .allMatch(source -> result(content, source).isPresent() && !changing(content, source));
+            case PICTURE, CLIP, JOIN, CUT -> sources(content, item).stream()
+                    .allMatch(source -> usable(content, source));
             case TRACK -> content.scenes().stream()
                     .allMatch(scene -> made(content, FilmTake.Kind.CLIP, scene.id()));
-            case JOIN -> sources(content, item).stream()
-                    .allMatch(clip -> result(content, clip).isPresent() && !changing(content, clip));
             // Also no line under the voice track: the captions come from the mix and name what was read.
-            case MIX -> sources(content, item).stream()
-                    .allMatch(source -> result(content, source).isPresent() && !changing(content, source))
+            case MIX -> sources(content, item).stream().allMatch(source -> usable(content, source))
                     && sources(content, new Item(FilmTake.Kind.TRACK, item.id())).stream()
                             .noneMatch(line -> changing(content, line));
-            case CUT -> made(content, content.film().captioned() ? FilmTake.Kind.MIX : FilmTake.Kind.TRACK,
-                    item.id());
         };
+    }
+
+    private static boolean usable(Film.Content content, Item source) {
+        return result(content, source).isPresent() && !changing(content, source) && !stale(content, source);
     }
 
     private static boolean made(Film.Content content, FilmTake.Kind kind, UUID id) {
@@ -359,11 +425,15 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
                 && board.stream().allMatch(item -> state(content, item) == ItemState.DONE);
     }
 
-    /** A picture whose scene has no clip yet, or a line while the voice track is not made. */
+    /**
+     * A picture whose scene has no clip yet, or a line while the voice track is not made. The lines of a finished film
+     * are open again, for its next rebuild, but not while it is put together.
+     */
     private static boolean unused(Film.Content content, Item item) {
         return switch (item.kind()) {
             case PICTURE -> !made(content, FilmTake.Kind.CLIP, item.id());
-            case LINE -> !made(content, FilmTake.Kind.TRACK, content.film().id());
+            case LINE -> finished(content) ? !building(content)
+                    : !made(content, FilmTake.Kind.TRACK, content.film().id());
             default -> false;
         };
     }
@@ -392,7 +462,13 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
         return storyboardItems(content).stream().anyMatch(item -> changing(content, item));
     }
 
+    /** As {@link #of(Film.Content, Long, Long, Long)} where the price of a rebuild does not matter. */
     public static FilmSituation of(Film.Content content, Long storyboardPrice, Long shootPrice) {
+        return of(content, storyboardPrice, shootPrice, null);
+    }
+
+    /** {@code rebuildPrice} is the price of {@link #toBuild}, or {@code null} when unknown. */
+    public static FilmSituation of(Film.Content content, Long storyboardPrice, Long shootPrice, Long rebuildPrice) {
         Film film = content.film();
         if (film.scriptState() == Film.ScriptState.WRITING) {
             return new FilmSituation(Status.DRAFTING, Move.WRITE, List.of(), List.of(), storyboardPrice, shootPrice);
@@ -413,8 +489,16 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
         // The board stays while only items that already have a result are made again.
         boolean drafting = !shot && items.stream().anyMatch(item -> result(content, item).isEmpty()
                 && (state(content, item) == ItemState.RUNNING || next.contains(item)));
-        Status working = shoot ? clipsMade ? Status.FINISHING : Status.SHOOTING
-                : drafting ? Status.DRAFTING : Status.STORYBOARD;
+        boolean finished = finished(content);
+        Status working;
+        if (finished) {
+            // It can be watched, so what is made again never takes it back to an earlier stage.
+            working = building(content) ? Status.FINISHING : Status.DONE;
+        } else if (shoot) {
+            working = clipsMade ? Status.FINISHING : Status.SHOOTING;
+        } else {
+            working = drafting ? Status.DRAFTING : Status.STORYBOARD;
+        }
         Status status;
         Move move = Move.REST;
         Offer offer = null;
@@ -424,6 +508,14 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
         } else if (content.takes().stream().anyMatch(FilmSituation::open)) {
             status = working;
             move = Move.WAIT;
+        } else if (finished) {
+            // A wished step whose source went out of date meanwhile can never start by itself: it holds the film no
+            // longer and is part of the next rebuild.
+            boolean held = building(content) && shoot && price != null
+                    && content.takes().stream().noneMatch(FilmSituation::unsettled);
+            boolean rests = shoot && !building(content) || held;
+            status = held ? Status.DONE : working;
+            offer = rests && !toBuild(content).isEmpty() ? new Offer(Action.REBUILD, rebuildPrice) : null;
         } else if (shot && !shoot) {
             // A change of a shot film that cannot start right now: nothing of the shoot is offered over it.
             status = working;
@@ -431,8 +523,9 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
             status = stopped;
             offer = new Offer(Action.RESUME, price);
         } else if (items.stream().allMatch(item -> state(content, item) == ItemState.DONE)) {
-            status = shoot ? Status.DONE : Status.STORYBOARD;
-            offer = shoot ? null : new Offer(Action.SHOOT, shootPrice);
+            // The storyboard: a shoot with everything made is a finished film.
+            status = Status.STORYBOARD;
+            offer = new Offer(Action.SHOOT, shootPrice);
         } else {
             status = stopped;
             offer = new Offer(shoot ? Action.RESUME : Action.STORYBOARD, price);

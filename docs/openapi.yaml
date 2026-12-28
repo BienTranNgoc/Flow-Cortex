@@ -6329,6 +6329,31 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Film"
+  /api/v1/films/{id}/rebuild:
+    post:
+      tags:
+      - film-controller
+      operationId: rebuildFilm
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilmRebuildPress"
+        required: true
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Film"
   /api/v1/films/{id}/looks:
     post:
       tags:
@@ -18892,6 +18917,8 @@ components:
             $ref: "#/components/schemas/FilmVoice"
         music:
           type: string
+        rebuild:
+          $ref: "#/components/schemas/FilmRebuild"
       required:
       - characters
       - frame
@@ -18998,6 +19025,7 @@ components:
           - STORYBOARD
           - SHOOT
           - RESUME
+          - REBUILD
         credits:
           type: integer
           format: int64
@@ -19023,6 +19051,19 @@ components:
       - clipsTotal
       - storyboardDone
       - storyboardTotal
+    FilmRebuild:
+      type: object
+      properties:
+        credits:
+          type: integer
+          format: int64
+        after:
+          type: integer
+          format: int32
+        failureCode:
+          type: string
+      required:
+      - after
     FilmScene:
       type: object
       properties:
@@ -23259,6 +23300,18 @@ components:
       required:
       - credits
       - sceneIds
+    FilmRebuildPress:
+      type: object
+      properties:
+        after:
+          type: integer
+          format: int32
+        credits:
+          type: integer
+          format: int64
+      required:
+      - after
+      - credits
     FilmLook:
       type: object
       properties:

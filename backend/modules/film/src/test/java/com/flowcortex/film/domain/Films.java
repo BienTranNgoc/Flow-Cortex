@@ -25,6 +25,8 @@ public final class Films {
     public Long ceiling = 1000L;
     public Long shootAgreed;
     public Instant turnSince;
+    /** When the tries added from now on start and end. */
+    public Instant now = NOW;
     /** A film of the first recipe, finished in two steps, until a test says otherwise. */
     public int recipeVersion = 1;
     public String musicTrack;
@@ -34,6 +36,7 @@ public final class Films {
     /** The member's pictures the character and the place are drawn from. */
     public UUID girlFrom;
     public UUID yardFrom;
+    public Film.Models models = new Film.Models("nano-banana-2-lite", "vertical_ad_clip_v2", "720p", "vi_voice_v1");
     public String style = "3d";
     public String frame = "16:9";
     private final List<Film.Scene> more = new ArrayList<>();
@@ -52,10 +55,9 @@ public final class Films {
 
     public Film.Content content() {
         Film film = new Film(id, owner, "Đèn", new Film.Input("s", "", null, null), style, frame,
-                new Film.Models("nano-banana-2-lite", "vertical_ad_clip_v2", "720p", "vi_voice_v1"), recipeVersion, ceiling,
-                scriptState, "v2", List.of(), scriptState == Film.ScriptState.FAILED ? "writer_busy" : null, null,
-                shootAgreed, shootAgreed == null ? null : NOW, NOW, NOW, turnSince, musicTrack, deletedAt,
-                ownMusic, ownMusicGone);
+                models, recipeVersion, ceiling, scriptState, "v2", List.of(),
+                scriptState == Film.ScriptState.FAILED ? "writer_busy" : null, null, shootAgreed, shootAgreed == null ? null : NOW,
+                NOW, NOW, turnSince, musicTrack, deletedAt, ownMusic, ownMusicGone);
         return new Film.Content(film,
                 List.of(new Film.Cast(girl.id(), 1, girl.key(), girl.name(), girl.look(), girl.voice(), girlFrom)),
                 List.of(new Film.Place(yard.id(), 1, yard.key(), yard.name(), yard.look(), yardFrom)),
@@ -76,8 +78,8 @@ public final class Films {
                 }, "application/octet-stream");
         FilmTake take = new FilmTake(UUID.randomUUID(), kind, item, number, status,
                 status == FilmTake.Status.STARTING ? null : run,
-                status == FilmTake.Status.FAILED ? "run_timeout" : null, null, output, durationMs, credits, NOW,
-                status == FilmTake.Status.STARTING || status == FilmTake.Status.RUNNING ? null : NOW, false, null,
+                status == FilmTake.Status.FAILED ? "run_timeout" : null, null, output, durationMs, credits, now,
+                status == FilmTake.Status.STARTING || status == FilmTake.Status.RUNNING ? null : now, false, null,
                 null);
         takes.add(take);
         return take;
@@ -86,7 +88,7 @@ public final class Films {
     /** A failed try with this code; {@code run} false for one that never got a run, {@code again} after a press. */
     public FilmTake failed(FilmTake.Kind kind, UUID item, int number, String code, boolean run, boolean again) {
         FilmTake take = new FilmTake(UUID.randomUUID(), kind, item, number, FilmTake.Status.FAILED,
-                run ? UUID.randomUUID() : null, code, null, null, null, 0L, NOW, NOW, again, null, null);
+                run ? UUID.randomUUID() : null, code, null, null, null, 0L, now, now, again, null, null);
         takes.add(take);
         return take;
     }
@@ -121,5 +123,44 @@ public final class Films {
         done(FilmTake.Kind.LINE, line.id());
         done(FilmTake.Kind.LINE, told.id());
         return this;
+    }
+
+    private int next(FilmTake.Kind kind, UUID item) {
+        return FilmSituation.newest(content(), new FilmSituation.Item(kind, item))
+                .map(take -> take.tryNumber() + 1).orElse(1);
+    }
+
+    /** The next try of a finishing step, made from what is in use, as the driver takes it. */
+    public FilmTake step(FilmTake.Kind kind) {
+        FilmTake.With with = FilmSituation.toMake(content(), new FilmSituation.Item(kind, id));
+        return with(take(kind, id, next(kind, id), FilmTake.Status.SUCCEEDED, 50L, null), with, false, null);
+    }
+
+    /** Every part of the film made, the finishing in the steps of its recipe. */
+    public Films finished() {
+        storyboard();
+        shootAgreed = 1000L;
+        done(FilmTake.Kind.CLIP, first.id());
+        done(FilmTake.Kind.CLIP, second.id());
+        step(FilmTake.Kind.TRACK);
+        if (recipeVersion > 1) {
+            step(FilmTake.Kind.JOIN);
+            step(FilmTake.Kind.MIX);
+        }
+        step(FilmTake.Kind.CUT);
+        return this;
+    }
+
+    /** The line read once more, a minute after everything made so far. */
+    public FilmTake readAgain(Film.Line spoken) {
+        now = now.plusSeconds(60);
+        return take(FilmTake.Kind.LINE, spoken.id(), next(FilmTake.Kind.LINE, spoken.id()),
+                FilmTake.Status.SUCCEEDED, 10L, 1500);
+    }
+
+    /** The newest try of the item, now followed by a press for another one. */
+    public FilmTake wished(FilmTake.Kind kind, UUID item) {
+        FilmTake newest = FilmSituation.newest(content(), new FilmSituation.Item(kind, item)).orElseThrow();
+        return with(newest, newest.madeWith(), true, null);
     }
 }

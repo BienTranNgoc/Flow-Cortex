@@ -400,6 +400,13 @@
   margin: 0;
 }
 
+.film-head__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}
+
 .film-icon-btn {
   display: inline-grid;
   place-items: center;
