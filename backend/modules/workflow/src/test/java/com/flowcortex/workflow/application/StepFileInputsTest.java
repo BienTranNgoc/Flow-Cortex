@@ -63,6 +63,13 @@ class StepFileInputsTest {
     }
 
     @Test
+    void clipFramesTakesOneVideoAndRecordsOnePicture() {
+        assertThat(slots("clip_frames")).containsExactly(
+                new FileSlot("video", false, 1, 1, true, List.of("video"), false));
+        assertThat(StepFileOutputs.declared("clip_frames")).contains(java.util.Set.of("frames.jpg"));
+    }
+
+    @Test
     void probeAndExtractAudioTakeTheRunUploadAsAnOptionalMedia() {
         for (String type : List.of("probe", "extract_audio")) {
             assertThat(slots(type)).as(type).containsExactly(

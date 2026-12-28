@@ -123,7 +123,8 @@ def test_the_module_level_resolve_does_not_serve_an_opt_in_capability() -> None:
 def test_the_video_analysis_capabilities_are_registered() -> None:
     handlers = registry.load_handlers(None)
 
-    assert {"inspect", "contact_sheet", "detect_shots", "scene_frames"} <= set(handlers)
+    wanted = {"inspect", "contact_sheet", "detect_shots", "scene_frames", "clip_frames"}
+    assert wanted <= set(handlers)
 
 
 def test_a_registered_capability_the_worker_does_not_accept_is_refused_without_a_handler() -> None:
