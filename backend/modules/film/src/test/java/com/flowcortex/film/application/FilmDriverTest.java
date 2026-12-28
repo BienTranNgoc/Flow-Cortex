@@ -16,6 +16,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.flowcortex.credit.api.InsufficientCreditsException;
+import com.flowcortex.film.domain.FilmSituation;
 import com.flowcortex.film.domain.FilmTake;
 import com.flowcortex.film.domain.Films;
 import com.flowcortex.film.infrastructure.FilmStore;
@@ -109,11 +110,34 @@ class FilmDriverTest {
 
         driver.advance(film.id);
 
-        // The sheet, the place and the two lines; then one more reading finds nothing left to start.
+        // The sheet, the place and the two lines, each read before and after it is taken; then one more reading
+        // finds nothing left to start.
         verify(runs, times(4)).start(eq(film.owner), any(), eq(7L), anyString());
-        verify(prices, times(5)).remaining(any(), anyBoolean(), anyBoolean());
+        verify(prices, times(5)).remaining(any(), anyBoolean(), eq(true));
+        verify(prices, times(4)).remaining(any(), anyBoolean(), eq(false));
         verify(store).takeTurn(film.id, FilmTake.Kind.CHARACTER, film.girl.id(), 1, 4, Films.NOW);
         verify(store).startTake(film.id, FilmTake.Kind.LINE, film.line.id(), 1, Films.NOW);
+    }
+
+    @Test
+    void anItemThatEndsWhileAnotherIsTakenIsNotCountedTwiceAgainstTheAgreedPrice() {
+        film.ceiling = 100L;
+        FilmTake running = film.take(FilmTake.Kind.CHARACTER, film.girl.id(), 1, FilmTake.Status.RUNNING, null, null);
+        when(prices.remaining(any(), eq(false), anyBoolean()))
+                .thenAnswer(call -> 100L - FilmSituation.spent(call.getArgument(0), false));
+        when(store.takeTurn(any(), eq(FilmTake.Kind.PLACE), any(), anyInt(), anyInt(), any())).thenAnswer(call -> {
+            // Another pass settles the sheet between this pass's two readings.
+            film.takes.remove(running);
+            film.take(FilmTake.Kind.CHARACTER, film.girl.id(), 1, FilmTake.Status.SUCCEEDED, 40L, null);
+            return taken(call);
+        });
+        RunView started = run(UUID.randomUUID());
+        when(runs.start(eq(film.owner), any(), anyLong(), anyString())).thenReturn(started);
+
+        driver.advance(film.id);
+
+        verify(runs).start(eq(film.owner), any(), eq(7L), eq("film:" + film.id + ":PLACE:" + film.yard.id() + ":1"));
+        verify(runs, never()).start(any(), any(), eq(-1L), anyString());
     }
 
     @Test

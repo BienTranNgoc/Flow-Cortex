@@ -134,7 +134,10 @@ public class FilmDriver {
                 continue;
             }
             Film.Content taken = store.content(film);
-            if (!start(taken, FilmSituation.newest(taken, item).orElseThrow(), price)) {
+            // What is left as of this reading: an item that ended since the last one counts as spent here, and the
+            // older price would count it a second time and stop the film for a risen price.
+            if (!start(taken, FilmSituation.newest(taken, item).orElseThrow(),
+                    prices.remaining(taken, shoot, false))) {
                 return;
             }
             film = store.find(filmId).orElseThrow();
