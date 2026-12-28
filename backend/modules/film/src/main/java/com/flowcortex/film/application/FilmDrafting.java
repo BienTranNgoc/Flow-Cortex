@@ -4,6 +4,7 @@ import com.flowcortex.film.domain.Film;
 import com.flowcortex.film.domain.Layout;
 import com.flowcortex.film.domain.Voices;
 import com.flowcortex.film.infrastructure.FilmStore;
+import com.flowcortex.media.api.MediaJobs;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -41,14 +42,19 @@ public class FilmDrafting {
     private final FilmStore store;
     private final ScriptWriter writer;
     private final FilmProperties properties;
+    private final FilmMusic music;
+    private final MediaJobs media;
     private final Clock clock;
     /** The claims this server is writing under, to give them back when it stops. */
     private final Map<UUID, UUID> held = new ConcurrentHashMap<>();
 
-    FilmDrafting(FilmStore store, ScriptWriter writer, FilmProperties properties, Clock clock) {
+    FilmDrafting(FilmStore store, ScriptWriter writer, FilmProperties properties, FilmMusic music, MediaJobs media,
+            Clock clock) {
         this.store = store;
         this.writer = writer;
         this.properties = properties;
+        this.music = music;
+        this.media = media;
         this.clock = clock;
     }
 
@@ -108,12 +114,28 @@ public class FilmDrafting {
         return switch (writer.write(film.input(), properties.voices())) {
             case ScriptWriter.Outcome.Written written -> {
                 Layout layout = Layout.of(written.script(), Voices.assign(written.script(), properties.voices()));
-                yield store.saveStoryboard(filmId, claim, layout, clock.instant()) ? Result.WRITTEN : Result.SKIPPED;
+                // A film of the first recipe has no mix to hold music.
+                String track = film.captioned() ? track(written.script().mood(), filmId) : null;
+                yield store.saveStoryboard(filmId, claim, layout, track, clock.instant())
+                        ? Result.WRITTEN : Result.SKIPPED;
             }
             case ScriptWriter.Outcome.Broken broken ->
                     fail(filmId, claim, FilmFailure.SCRIPT_REJECTED, String.join(" ", broken.rules()));
             case ScriptWriter.Outcome.Failed failed -> fail(filmId, claim, failed.failure(), "the model gave none");
         };
+    }
+
+    /** The film's track, {@code null} when its file is missing, so that the page promises no music it cannot give. */
+    private String track(String mood, UUID filmId) {
+        String id = music.choose(mood, filmId);
+        try {
+            return music.find(id).filter(track -> media.hasStockSound(track.key())).map(FilmMusic.Track::id)
+                    .orElse(null);
+        } catch (RuntimeException unknown) {
+            // The script is written and paid for; the file is looked for again before the mix.
+            LOG.warn("Music file not looked for: film={} track={}", filmId, id, unknown);
+            return id;
+        }
     }
 
     private Result fail(UUID filmId, UUID claim, FilmFailure failure, String reason) {

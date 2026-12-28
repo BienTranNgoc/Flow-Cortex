@@ -31,8 +31,8 @@ public record SystemRunRequest(String title, List<Step> steps, String input, Lis
     public record Step(String name, String type, String config) {
     }
 
-    /** A file of the owner's that the run starts from, under a name its steps use. */
-    public record Source(String name, UUID runId, int stepOrder, String outputName, UUID uploadId) {
+    /** A file of the owner's, or a sound of the product, that the run starts from, under a name its steps use. */
+    public record Source(String name, UUID runId, int stepOrder, String outputName, UUID uploadId, String stockKey) {
 
         private static final Pattern NAME = Pattern.compile("[a-z0-9_-]{1,32}");
 
@@ -44,12 +44,20 @@ public record SystemRunRequest(String title, List<Step> steps, String input, Lis
 
         /** The file {@code outputName} that step {@code stepOrder} of an earlier run stored. */
         public static Source output(String name, UUID runId, int stepOrder, String outputName) {
-            return new Source(name, runId, stepOrder, outputName, null);
+            return new Source(name, runId, stepOrder, outputName, null, null);
         }
 
         /** An image the owner uploaded as a run input. */
         public static Source upload(String name, UUID uploadId) {
-            return new Source(name, null, 0, null, uploadId);
+            return new Source(name, null, 0, null, uploadId, null);
+        }
+
+        /**
+         * A sound of the product's own set at {@code objectKey} of the media bucket. For server code only: no request
+         * of a member names one.
+         */
+        public static Source stock(String name, String objectKey) {
+            return new Source(name, null, 0, null, null, objectKey);
         }
     }
 

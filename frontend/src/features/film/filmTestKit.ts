@@ -80,6 +80,7 @@ export function film(over: Partial<Film> = {}): Film {
     offers: [{ action: 'SHOOT', credits: 540 }],
     waitingForTurn: false,
     voices: [],
+    music: NONE,
     ...over,
   };
 }

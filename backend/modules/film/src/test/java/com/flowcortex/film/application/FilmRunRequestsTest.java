@@ -22,7 +22,7 @@ class FilmRunRequestsTest {
 
     private SystemRunRequest request(FilmTake.Kind kind, UUID item) {
         return FilmRunRequests.of(film.content(), new Item(kind, item), UUID.randomUUID(),
-                List.of(new Voice("v1", "a girl", "female"), new Voice("v2", "a man", "male")));
+                List.of(new Voice("v1", "a girl", "female"), new Voice("v2", "a man", "male")), null);
     }
 
     @Test
@@ -40,7 +40,7 @@ class FilmRunRequestsTest {
                 new FilmTake.With("Vâng ạ.", "v2", null), false, null);
 
         JsonNode input = JSON.readTree(FilmRunRequests.of(film.content(),
-                new Item(FilmTake.Kind.LINE, film.line.id()), take.id(), List.of()).input());
+                new Item(FilmTake.Kind.LINE, film.line.id()), take.id(), List.of(), null).input());
 
         assertThat(input.path("script").asString()).isEqualTo("Vâng ạ.");
         assertThat(input.path("voice").asString()).isEqualTo("v2");
@@ -74,7 +74,7 @@ class FilmRunRequestsTest {
                 film.take(FilmTake.Kind.PICTURE, film.first.id(), 2, FilmTake.Status.STARTING, null, null),
                 with, false, null);
         return FilmRunRequests.of(film.content(), new Item(FilmTake.Kind.PICTURE, film.first.id()), take.id(),
-                List.of());
+                List.of(), null);
     }
 
     private static String prompt(SystemRunRequest request) {
@@ -128,6 +128,14 @@ class FilmRunRequestsTest {
         assertThat(config(mix).path("filmMix").asBoolean()).isTrue();
         assertThat(config(mix).path("durationPolicy").asString()).isEqualTo("match_video");
         assertThat(mix.keepResult()).isFalse();
+        assertThat(mix.sources()).extracting(SystemRunRequest.Source::name).containsExactly("picture", "voices");
+
+        SystemRunRequest scored = FilmRunRequests.of(film.content(), new Item(FilmTake.Kind.MIX, film.id),
+                UUID.randomUUID(), List.of(),
+                FilmMusicTest.set(FilmMusicTest.entry("calm-a", "calm")).find("calm-a").orElseThrow());
+        assertThat(scored.sources().getLast())
+                .isEqualTo(SystemRunRequest.Source.stock("music", "content/film-music/calm-a.mp3"));
+        assertThat(config(scored).path("runInput").get(2).path("as").asString()).isEqualTo("background");
 
         finished(FilmTake.Kind.MIX);
         SystemRunRequest cut = request(FilmTake.Kind.CUT, film.id);

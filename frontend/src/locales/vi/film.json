@@ -98,6 +98,8 @@
     "shootApartPrice": "Quay phim được tính giá riêng: {{price}} điểm.",
     "clips": "Quay {{count, number}} cảnh, tổng {{seconds, number}} giây",
     "finishing": "Hoàn thiện: ghép lời thoại, nối cảnh, cân âm lượng và phụ đề",
+    "music": "Nhạc nền: {{mood}}",
+    "noMusic": "Phim này sẽ không có nhạc nền.",
     "boardCheck": "Hãy xem giá trước khi làm tiếp bảng phân cảnh.",
     "boardUnknown": "Hiện chưa biết giá phần còn lại của bảng phân cảnh.",
     "total": "Tổng, tối đa",
@@ -146,6 +148,14 @@
     "waiting": "Chưa quay",
     "queued": "Đang chờ máy",
     "heard": "Tín hiệu lần cuối: {{time}}"
+  },
+  "mood": {
+    "cheerful": "vui tươi",
+    "warm": "ấm áp",
+    "calm": "êm dịu",
+    "suspense": "hồi hộp",
+    "sad": "buồn",
+    "adventure": "phiêu lưu"
   },
   "times": {
     "morning": "buổi sáng",

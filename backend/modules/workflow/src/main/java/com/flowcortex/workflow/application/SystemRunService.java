@@ -43,6 +43,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Prices, starts and reads system runs. The quote and the start price the same steps with {@link StepPricer}, the
@@ -64,13 +65,14 @@ class SystemRunService implements SystemRuns {
     private final StepPricer pricer;
     private final CreditAccounts creditAccounts;
     private final ClipProviderRunStartGuard clipGuard;
+    private final TransactionTemplate transactions;
     private final boolean workflowEnabled;
     private final Duration lease;
 
     SystemRunService(WorkflowRunRepository runs, RunStepRepository runSteps, StepExecutorRegistry registry,
             MediaJobs mediaJobs, RunViewFactsFactory viewFacts, RunStartGuards runStartGuards,
             RunCreation runCreation, StepPricer pricer, CreditAccounts creditAccounts,
-            ClipProviderRunStartGuard clipGuard,
+            ClipProviderRunStartGuard clipGuard, TransactionTemplate transactions,
             @Value("${flowcortex.workflow.enabled:true}") boolean workflowEnabled,
             @Value("${flowcortex.workflow.lease-seconds}") long leaseSeconds) {
         this.lease = Duration.ofSeconds(leaseSeconds);
@@ -84,6 +86,7 @@ class SystemRunService implements SystemRuns {
         this.pricer = pricer;
         this.creditAccounts = creditAccounts;
         this.clipGuard = clipGuard;
+        this.transactions = transactions;
         this.workflowEnabled = workflowEnabled;
     }
 
@@ -112,6 +115,11 @@ class SystemRunService implements SystemRuns {
             // The other of two racing starts may have started, and been charged, since the lookup above.
             return existing(ownerId, requestKey).orElseThrow(() -> e);
         }
+    }
+
+    @Override
+    public Optional<UUID> started(UUID ownerId, String requestKey) {
+        return existing(ownerId, requestKey).map(RunView::id);
     }
 
     @Override
@@ -194,13 +202,23 @@ class SystemRunService implements SystemRuns {
         runStartGuards.check(ownerId, FilmWorkflow.ID, steps, new StartContext(false));
         UUID runId = UUID.randomUUID();
         List<MediaAssetInput> sources = request.sources().stream()
+                .filter(source -> source.stockKey() == null)
                 .map(source -> resolve(ownerId, source))
                 .toList();
         List<MediaAssetInput> copies = sources.isEmpty() ? List.of() : mediaJobs.copyRunSources(runId, sources);
-        return runCreation.create(RunCreation.NewRun
-                .started(runId, FilmWorkflow.ID, ownerId, steps, request.input(), null, null, copies, requestKey)
-                .titled(request.title())
-                .keepingResult(request.keepResult()));
+        List<MediaJobs.StockSound> sounds = request.sources().stream()
+                .filter(source -> source.stockKey() != null)
+                .map(source -> mediaJobs.copyStockSound(runId, source.name(), source.stockKey()))
+                .toList();
+        // One transaction with the run, so that a start that fails or loses its race registers no sound.
+        return transactions.execute(status -> {
+            List<MediaAssetInput> bound = new ArrayList<>(copies);
+            sounds.forEach(sound -> bound.add(mediaJobs.registerStockSound(ownerId, sound)));
+            return runCreation.create(RunCreation.NewRun
+                    .started(runId, FilmWorkflow.ID, ownerId, steps, request.input(), null, null, bound, requestKey)
+                    .titled(request.title())
+                    .keepingResult(request.keepResult()));
+        });
     }
 
     /** The owner-verified asset behind a source, under the source's name. */

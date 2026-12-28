@@ -90,7 +90,7 @@ class FilmStoreIT extends AbstractPostgresBootTest {
     private void written(Film.New film) {
         UUID claim = UUID.randomUUID();
         store.claimWriting(film.id(), claim, NOW, NOW.minusSeconds(60));
-        store.saveStoryboard(film.id(), claim, layout(), NOW);
+        store.saveStoryboard(film.id(), claim, layout(), null, NOW);
     }
 
     private void failed(Film.New film) {
@@ -402,12 +402,17 @@ class FilmStoreIT extends AbstractPostgresBootTest {
         assertThat(store.claimWriting(film.id(), claim, NOW, NOW.minusSeconds(60))).hasValue(1);
         store.releaseWriting(film.id(), claim, false, NOW);
         assertThat(store.claimWriting(film.id(), claim, NOW, NOW.minusSeconds(60))).hasValue(2);
-        assertThat(store.saveStoryboard(film.id(), UUID.randomUUID(), layout, NOW)).isFalse();
-        assertThat(store.saveStoryboard(film.id(), claim, layout, NOW)).isTrue();
-        assertThat(store.saveStoryboard(film.id(), claim, layout, NOW)).isFalse();
+        assertThat(store.saveStoryboard(film.id(), UUID.randomUUID(), layout, "calm-a", NOW)).isFalse();
+        assertThat(store.saveStoryboard(film.id(), claim, layout, "calm-a", NOW)).isTrue();
+        assertThat(store.saveStoryboard(film.id(), claim, layout, "sad-a", NOW)).isFalse();
         assertThat(store.failScript(film.id(), claim, "late", NOW)).isFalse();
 
         Film.Content content = store.content(store.find(film.id()).orElseThrow());
+        assertThat(content.film().musicTrack()).isEqualTo("calm-a");
+        store.dropMusic(film.id(), "sad-a");
+        assertThat(store.find(film.id()).orElseThrow().musicTrack()).isEqualTo("calm-a");
+        store.dropMusic(film.id(), "calm-a");
+        assertThat(store.find(film.id()).orElseThrow().musicTrack()).isNull();
         assertThat(content.film().title()).isEqualTo("Title");
         assertThat(content.film().models()).isEqualTo(film.models());
         assertThat(content.film().leftOut()).containsExactly("a claim");
@@ -617,7 +622,7 @@ class FilmStoreIT extends AbstractPostgresBootTest {
         UUID claim = UUID.randomUUID();
         store.claimWriting(film.id(), claim, NOW, NOW.minusSeconds(60));
         store.saveStoryboard(film.id(), claim, new Layout("Title", null, List.of(), "{}", List.of(girl, boy),
-                List.of(yard, house), List.of(first, second), List.of()), NOW);
+                List.of(yard, house), List.of(first, second), List.of()), null, NOW);
         return new TwoScenes(film, girl.id(), first.id(), second.id());
     }
 

@@ -12,6 +12,7 @@ import static com.flowcortex.film.domain.ScriptRules.MAX_SCENE_SECONDS;
 import static com.flowcortex.film.domain.ScriptRules.MAX_SUMMARY;
 import static com.flowcortex.film.domain.ScriptRules.MIN_SCENES;
 import static com.flowcortex.film.domain.ScriptRules.MIN_SCENE_SECONDS;
+import static com.flowcortex.film.domain.ScriptRules.MOODS;
 import static com.flowcortex.film.domain.ScriptRules.NARRATOR;
 import static com.flowcortex.film.domain.ScriptRules.SYLLABLES;
 import static com.flowcortex.film.domain.ScriptRules.TIMES;
@@ -73,6 +74,9 @@ final class ScriptInstructions {
                 "- picture describes the single opening frame: who is where, doing what, seen from where.",
                 "- motion describes one continuous movement from that frame, without a cut.",
                 "- A picture or motion never asks for written words, numbers, signs or charts.",
+                "Music:",
+                "- mood is the one feeling of the quiet music under the whole film: one of "
+                        + String.join(", ", MOODS) + ".",
                 "Lines:",
                 "- 1 to " + MAX_LINES + " lines in the whole film, each at most " + MAX_LINE + " characters.",
                 "- A line holds only the words said aloud: no stage direction, no name of the speaker, no brackets. "

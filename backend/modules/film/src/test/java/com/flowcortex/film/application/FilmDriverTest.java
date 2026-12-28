@@ -25,6 +25,7 @@ import com.flowcortex.media.api.MediaObjectMissingException;
 import com.flowcortex.media.api.MediaStoreUnavailableException;
 import com.flowcortex.workflow.api.RunResultView;
 import com.flowcortex.workflow.api.RunView;
+import com.flowcortex.workflow.api.SystemRunRequest;
 import com.flowcortex.workflow.api.SystemRunState;
 import com.flowcortex.workflow.api.SystemRuns;
 import com.flowcortex.workflow.api.WorkflowEstimateView;
@@ -51,7 +52,8 @@ class FilmDriverTest {
     private final SystemRuns runs = mock(SystemRuns.class);
     private final FilmPrices prices = mock(FilmPrices.class);
     private final MediaJobs media = mock(MediaJobs.class);
-    private final FilmDriver driver = new FilmDriver(store, runs, prices, properties(), media,
+    private final FilmMusic music = FilmMusicTest.set(FilmMusicTest.entry("calm-a", "calm"));
+    private final FilmDriver driver = new FilmDriver(store, runs, prices, properties(), media, music,
             Clock.fixed(Films.NOW, ZoneOffset.UTC));
 
     @BeforeEach
@@ -235,8 +237,82 @@ class FilmDriverTest {
     }
 
     private FilmDriver later(Duration after) {
-        return new FilmDriver(store, runs, prices, properties(), media,
+        return new FilmDriver(store, runs, prices, properties(), media, music,
                 Clock.fixed(Films.NOW.plus(after), ZoneOffset.UTC));
+    }
+
+    /** A captioned film whose mix was taken and has no run yet. */
+    private void mixTaken() {
+        film.recipeVersion = 2;
+        film.storyboard();
+        film.shootAgreed = 1000L;
+        film.done(FilmTake.Kind.CLIP, film.first.id());
+        film.done(FilmTake.Kind.CLIP, film.second.id());
+        film.done(FilmTake.Kind.TRACK, film.id);
+        film.done(FilmTake.Kind.JOIN, film.id);
+        film.take(FilmTake.Kind.MIX, film.id, 1, FilmTake.Status.STARTING, null, null);
+        RunView run = mock(RunView.class);
+        when(run.id()).thenReturn(UUID.randomUUID());
+        when(runs.start(any(), any(), anyLong(), anyString())).thenReturn(run);
+    }
+
+    private SystemRunRequest started() {
+        ArgumentCaptor<SystemRunRequest> request = ArgumentCaptor.forClass(SystemRunRequest.class);
+        verify(runs).start(any(), request.capture(), anyLong(), anyString());
+        return request.getValue();
+    }
+
+    @Test
+    void aTrackWhoseFileIsGoneIsDroppedAndTheMixStartsWithoutIt() {
+        film.musicTrack = "calm-a";
+        mixTaken();
+        when(media.hasStockSound("content/film-music/calm-a.mp3")).thenReturn(false);
+
+        driver.advance(film.id);
+
+        verify(store).dropMusic(film.id, "calm-a");
+        assertThat(started().sources()).extracting(SystemRunRequest.Source::name)
+                .containsExactly("picture", "voices");
+    }
+
+    @Test
+    void aTrackThatLeftTheSetIsDroppedWithoutAskingTheStore() {
+        film.musicTrack = "left-the-set";
+        mixTaken();
+
+        driver.advance(film.id);
+
+        verify(store).dropMusic(film.id, "left-the-set");
+        verify(media, never()).hasStockSound(anyString());
+        assertThat(started().sources()).hasSize(2);
+    }
+
+    @Test
+    void aStoreThatCannotBeAskedKeepsTheTrackAndTheMixWaits() {
+        film.musicTrack = "calm-a";
+        mixTaken();
+        doThrow(new IllegalStateException("unreachable")).when(media).hasStockSound(anyString());
+
+        driver.advance(film.id);
+
+        verify(store, never()).dropMusic(any(), anyString());
+        verify(runs, never()).start(any(), any(), anyLong(), anyString());
+        verify(store, never()).failStart(any(), any(), any());
+    }
+
+    @Test
+    void aMixThatStartedBeforeACrashIsFoundWithoutAskingTheStore() {
+        film.musicTrack = "calm-a";
+        mixTaken();
+        UUID run = UUID.randomUUID();
+        when(runs.started(film.owner, "film:" + film.id + ":MIX:" + film.id + ":1")).thenReturn(Optional.of(run));
+        doThrow(new IllegalStateException("unreachable")).when(media).hasStockSound(anyString());
+
+        driver.advance(film.id);
+
+        verify(store).takeRunning(any(), eq(run), any());
+        verify(runs, never()).start(any(), any(), anyLong(), anyString());
+        verify(store, never()).dropMusic(any(), anyString());
     }
 
     private static FilmProperties properties() {

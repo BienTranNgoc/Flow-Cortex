@@ -33,15 +33,18 @@ public class FilmViews {
     private final FilmPrices prices;
     private final SystemRuns runs;
     private final FilmProperties properties;
+    private final FilmMusic music;
     private final Clock clock;
     /** Keyed by the day too: after midnight yesterday's link still lives, but every server must give today's. */
     private final Map<List<String>, AssetFileLink> links = new ConcurrentHashMap<>();
 
-    FilmViews(AssetFiles files, FilmPrices prices, SystemRuns runs, FilmProperties properties, Clock clock) {
+    FilmViews(AssetFiles files, FilmPrices prices, SystemRuns runs, FilmProperties properties, FilmMusic music,
+            Clock clock) {
         this.files = files;
         this.prices = prices;
         this.runs = runs;
         this.properties = properties;
+        this.music = music;
         this.clock = clock;
     }
 
@@ -94,7 +97,8 @@ public class FilmViews {
                 now.status() == FilmSituation.Status.DONE ? finished(content) : null,
                 now.working() && film.turnSince() != null
                         && content.takes().stream().noneMatch(FilmSituation::open),
-                properties.voices().stream().map(voice -> new FilmView.Voice(voice.id(), voice.gender())).toList());
+                properties.voices().stream().map(voice -> new FilmView.Voice(voice.id(), voice.gender())).toList(),
+                music.find(film.musicTrack()).map(FilmMusic.Track::mood).orElse(null));
     }
 
     /** When the engine last heard from the runs of the clips under way. */

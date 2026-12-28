@@ -37,6 +37,11 @@ public final class ScriptRules {
 
     public static final List<String> TIMES = List.of("morning", "noon", "afternoon", "sunset", "night");
 
+    /** The feelings the film's music can have. */
+    public static final List<String> MOODS = List.of("cheerful", "warm", "calm", "suspense", "sad", "adventure");
+    /** The mood of a script that names none of {@link #MOODS}. */
+    public static final String CALM = "calm";
+
     /** The speaker who is heard and never seen. */
     public static final String NARRATOR = "narrator";
 

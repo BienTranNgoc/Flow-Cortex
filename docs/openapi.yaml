@@ -18754,6 +18754,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/FilmVoice"
+        music:
+          type: string
       required:
       - characters
       - frame

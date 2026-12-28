@@ -86,8 +86,10 @@ public final class ScriptCheck {
                 leftOut.add(said);
             }
         }
+        // Never a broken rule: a good script is not thrown away for its music.
+        String mood = text(root, "mood");
         return new Script(title, characters, places, blankToNull(text(root, "narratorVoice")), List.copyOf(scenes),
-                List.copyOf(leftOut));
+                List.copyOf(leftOut), ScriptRules.MOODS.contains(mood) ? mood : ScriptRules.CALM);
     }
 
     private List<Script.Role> roles(JsonNode list, String what, int most) {

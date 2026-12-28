@@ -119,6 +119,13 @@ export function FilmCost({ film, waiting }: Readonly<{ film: Film; waiting: bool
           </>
         )}
       </dl>
+      {!boardRest && (
+        <p className="film-muted">
+          {film.music
+            ? t('film.cost.music', { mood: t(`film.mood.${film.music}`) })
+            : t('film.cost.noMusic')}
+        </p>
+      )}
       {wallet && total > wallet.balance && (
         <Link to="/billing/topup" className="action-link">
           {t('film.action.addCredits')}

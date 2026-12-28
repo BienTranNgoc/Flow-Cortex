@@ -36,8 +36,19 @@ class FilmViewsTest {
     private final SystemRuns runs = mock(SystemRuns.class);
     private final FilmProperties properties = new FilmProperties(true, "nano-banana-2-lite", "clip", "720p",
             "voice", List.of(new Voice("v1", "a girl", "female"), new Voice("v2", "a man", "male")), 3, 4, 2, 2, 20);
-    private final FilmViews views = new FilmViews(files, prices, runs, properties,
+    private final FilmMusic music = FilmMusicTest.set(FilmMusicTest.entry("sad-a", "sad"));
+    private final FilmViews views = new FilmViews(files, prices, runs, properties, music,
             Clock.fixed(Films.NOW, ZoneOffset.UTC));
+
+    @Test
+    void theViewNamesTheMoodOfTheFilmsTrackAndNoneForATrackThatLeftTheSet() {
+        signs();
+        assertThat(views.of(film.content()).music()).isNull();
+        film.musicTrack = "sad-a";
+        assertThat(views.of(film.content()).music()).isEqualTo("sad");
+        film.musicTrack = "left-the-set";
+        assertThat(views.of(film.content()).music()).isNull();
+    }
 
     @Test
     void aMadePictureWhoseLaterTryFailedStaysDoneSaysWhyAndCanBeDrawnAgain() {
@@ -216,8 +227,8 @@ class FilmViewsTest {
             return new AssetFileLink("signed-for-" + day,
                     day.atStartOfDay(AssetFiles.DAY_ZONE).toInstant().plus(Duration.ofHours(25)));
         });
-        FilmViews one = new FilmViews(files, prices, runs, properties, clock);
-        FilmViews other = new FilmViews(files, prices, runs, properties, clock);
+        FilmViews one = new FilmViews(files, prices, runs, properties, music, clock);
+        FilmViews other = new FilmViews(files, prices, runs, properties, music, clock);
 
         assertThat(pictureUrl(one)).isEqualTo("signed-for-2026-12-28").isEqualTo(pictureUrl(other));
 

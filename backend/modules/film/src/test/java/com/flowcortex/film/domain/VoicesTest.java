@@ -20,7 +20,7 @@ class VoicesTest {
     private static Script script(String narratorVoice, Script.Scene... scenes) {
         List<Script.Role> roles = List.of(new Script.Role("a", "A", "look", null),
                 new Script.Role("b", "B", "look", null), new Script.Role("c", "C", "look", null));
-        return new Script("t", roles, List.of(), narratorVoice, List.of(scenes), List.of());
+        return new Script("t", roles, List.of(), narratorVoice, List.of(scenes), List.of(), ScriptRules.CALM);
     }
 
     @Test

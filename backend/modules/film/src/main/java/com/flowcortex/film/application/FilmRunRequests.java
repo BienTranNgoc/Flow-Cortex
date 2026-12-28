@@ -41,9 +41,10 @@ final class FilmRunRequests {
 
     /**
      * The run that makes {@code item}; every item its sources come from must be made. {@code voices} is the
-     * configured list, for the gender of a line's voice.
+     * configured list, for the gender of a line's voice. {@code music} is the track under a mix, {@code null} for none.
      */
-    static SystemRunRequest of(Film.Content content, Item item, UUID takeId, List<Voice> voices) {
+    static SystemRunRequest of(Film.Content content, Item item, UUID takeId, List<Voice> voices,
+            FilmMusic.Track music) {
         Film film = content.film();
         BiFunction<String, Item, Source> made = (name, source) -> output(content, name, source);
         return switch (item.kind()) {
@@ -97,7 +98,7 @@ final class FilmRunRequests {
             }
             case TRACK -> track(content, madeWith(content, item, takeId));
             case JOIN -> silentJoin(content, madeWith(content, item, takeId));
-            case MIX -> mix(content, madeWith(content, item, takeId));
+            case MIX -> mix(content, madeWith(content, item, takeId), music);
             case CUT -> content.film().captioned() ? captions(content) : join(content);
         };
     }
@@ -238,14 +239,19 @@ final class FilmRunRequests {
         return run(film, new Step("join", "concat_video", config), null, sources);
     }
 
-    /** The voice track, brought to the film's loudness, under the joined picture. */
-    private static SystemRunRequest mix(Film.Content content, FilmTake.With with) {
+    /** The voice track, brought to the film's loudness, and the music if any, under the joined picture. */
+    private static SystemRunRequest mix(Film.Content content, FilmTake.With with, FilmMusic.Track music) {
         Film film = content.film();
-        List<Source> sources = List.of(
+        List<Source> sources = new ArrayList<>(List.of(
                 output("picture", used(content, new Item(FilmTake.Kind.JOIN, film.id()), with)),
-                output("voices", used(content, new Item(FilmTake.Kind.TRACK, film.id()), with)));
-        String config = json("runInput", List.of(Map.of("source", "picture", "as", "video"),
-                Map.of("source", "voices", "as", "voice")), "durationPolicy", "match_video", "filmMix", true);
+                output("voices", used(content, new Item(FilmTake.Kind.TRACK, film.id()), with))));
+        List<Map<String, Object>> inputs = new ArrayList<>(List.of(Map.of("source", "picture", "as", "video"),
+                Map.of("source", "voices", "as", "voice")));
+        if (music != null) {
+            sources.add(Source.stock("music", music.key()));
+            inputs.add(Map.of("source", "music", "as", "background"));
+        }
+        String config = json("runInput", inputs, "durationPolicy", "match_video", "filmMix", true);
         return run(film, new Step("mix", "compose_dub", config), null, sources);
     }
 

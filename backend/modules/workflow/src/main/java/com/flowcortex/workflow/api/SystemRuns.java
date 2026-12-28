@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -28,6 +29,9 @@ public interface SystemRuns {
      * @throws com.flowcortex.credit.api.InsufficientCreditsException when the balance is below the total
      */
     RunView start(UUID ownerId, SystemRunRequest request, long agreedCredits, String requestKey);
+
+    /** The run that an earlier {@link #start} of {@code ownerId} under {@code requestKey} created. */
+    Optional<UUID> started(UUID ownerId, String requestKey);
 
     /**
      * The clip region block for the request at hand, to ask at a press before anything is marked. Does nothing
