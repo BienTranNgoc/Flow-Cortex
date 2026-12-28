@@ -16,6 +16,7 @@ import com.flowcortex.film.domain.FilmSituation;
 import com.flowcortex.film.domain.FilmTake;
 import com.flowcortex.film.domain.Films;
 import com.flowcortex.film.domain.LineCheck;
+import com.flowcortex.film.domain.SceneCheck;
 import com.flowcortex.film.domain.SceneTakes;
 import com.flowcortex.film.domain.Voice;
 import com.flowcortex.media.api.AssetFileLink;
@@ -44,7 +45,7 @@ class FilmViewsTest {
     private final SystemRuns runs = mock(SystemRuns.class);
     private final FilmProperties properties = new FilmProperties(true, "nano-banana-2-lite", "clip", "720p",
             "voice", List.of(new Voice("v1", "a girl", "female"), new Voice("v2", "a man", "male")), 3, 4, 2, 2, 20,
-            true);
+            true, 100);
     private final FilmMusic music = FilmMusicTest.set(FilmMusicTest.entry("sad-a", "sad"));
     private final MediaJobs media = mock(MediaJobs.class);
     private final FilmViews views = new FilmViews(files, prices, runs, properties, music, media, "media",
@@ -368,6 +369,59 @@ class FilmViewsTest {
 
     private FilmView.Scene firstScene() {
         return views.of(film.content()).scenes().getFirst();
+    }
+
+    @Test
+    void aClipShowsItsOwnCheckAndTheFilmHowManyAPressWouldLookAt() {
+        signs();
+        when(prices.clip(any(), anyBoolean())).thenReturn(200L);
+        film.recipeVersion = 2;
+        assertThat(views.of(film.content()).checkable()).isZero();
+        film.finished();
+        FilmView before = views.of(film.content());
+        assertThat(before.checkable()).isEqualTo(2);
+        assertThat(before.scenes()).allSatisfy(scene -> assertThat(scene.takes().getFirst().check()).isNull());
+
+        FilmTake first = film.clip(film.first);
+        film.checking(first, Films.NOW);
+        film.checked(film.clip(film.second), List.of());
+        FilmView checked = views.of(film.content());
+        assertThat(checked.checkable()).isZero();
+        assertThat(checked.scenes()).extracting(scene -> scene.takes().getFirst().check()).containsExactly(
+                new FilmView.Check(SceneCheck.State.CHECKING, List.of(), null),
+                new FilmView.Check(SceneCheck.State.CLEAR, List.of(), null));
+        assertThat(checked.offers()).isEqualTo(before.offers());
+        assertThat(checked.spentCredits()).isEqualTo(before.spentCredits());
+        assertThat(checked.status()).isEqualTo(before.status());
+        assertThat(checked.scenes()).extracting(FilmView.Scene::clip)
+                .isEqualTo(before.scenes().stream().map(FilmView.Scene::clip).toList());
+
+        film.checked(first, null);
+        assertThat(firstScene().takes().getFirst().check())
+                .isEqualTo(new FilmView.Check(SceneCheck.State.UNKNOWN, List.of(), null));
+        assertThat(views.of(film.content()).checkable()).isEqualTo(1);
+    }
+
+    @Test
+    void aDirectionIsShownForTheClipInUseWhileItsSceneCanBeShotAgain() {
+        signs();
+        when(prices.clip(any(), anyBoolean())).thenReturn(200L);
+        film.recipeVersion = 2;
+        film.finished();
+        List<SceneCheck.Finding> people = List.of(SceneCheck.Finding.EXTRA_PEOPLE);
+        String direction = "Trong cảnh chỉ có Na, đúng như hình mở đầu, từ đầu đến cuối.";
+        film.checked(film.clip(film.first), people);
+        assertThat(firstScene().takes()).extracting(FilmView.Take::check)
+                .containsExactly(new FilmView.Check(SceneCheck.State.PROBLEM, people, direction));
+
+        when(prices.clip(any(), anyBoolean())).thenReturn(null);
+        assertThat(firstScene().takes().getFirst().check().direction()).as("no price, no press").isNull();
+        when(prices.clip(any(), anyBoolean())).thenReturn(200L);
+
+        film.shotAgain(film.first);
+        assertThat(firstScene().takes()).extracting(FilmView.Take::check)
+                .as("the clip replaced keeps its findings").containsExactly(
+                        new FilmView.Check(SceneCheck.State.PROBLEM, people, null), null);
     }
 
     private void assertPreview(FilmView.Scene scene, FilmSituation.ItemState state, UUID id, String failure) {

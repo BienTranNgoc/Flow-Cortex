@@ -751,6 +751,8 @@ flowcortex:
     # Scripts per member, written at once and per day: the starting values of film.script.* in the admin settings.
     scripts-at-once: 2
     scripts-per-day: 20
+    # Clips a member may have looked at on one day, free for the member: the starting value of film.check.per_day.
+    checks-per-day: 100
     # The voices a film gives its roles: preset names of the local speech engine and what the writer is told.
     voices:
       - id: ${FLOWCORTEX_FILM_VOICE_FEMALE:Trúc Ly}
@@ -970,6 +972,14 @@ flowcortex:
           attempts: 2
           retry-waits: 10s
           call-timeout: ${FLOWCORTEX_FILM_REVIEWER_CALL_TIMEOUT:180s}
+        # Looks at a finished clip of a film when its owner asks for it. The model must read images; one attempt of at
+        # most 90 s, whatever is set here, so that a server that stopped is told from one that still waits.
+        film-scene-check:
+          models: ${FLOWCORTEX_FILM_SCENE_CHECK_MODELS:gemini-3.5-flash-lite}
+          attempts: 1
+          retry-waits:
+          call-timeout: ${FLOWCORTEX_FILM_SCENE_CHECK_CALL_TIMEOUT:90s}
+          thinking: "off"
   # CV checker. Off answers both endpoints with 503 before any model, job feed or charge is touched; the
   # limits are per member, and each call is also charged in credits (evaluate_cv, recommend_jobs).
   cvcheck:

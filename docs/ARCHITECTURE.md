@@ -113,7 +113,7 @@ Giới hạn đệm là tương đối, không tuyệt đối. `MAX_PAD_RATIO = 
 
 ## Xem vài khung hình của một clip (`clip_frames`)
 
-`clip_frames` lấy từ 2 đến 6 khung hình của một clip và xếp chúng thành một hình, để một mô hình xem clip. Hiện chưa có tính năng nào gọi nó.
+`clip_frames` lấy từ 2 đến 6 khung hình của một clip và xếp chúng thành một hình, để một mô hình xem clip. Xưởng Phim dùng nó khi chủ phim bấm soát cảnh ([Soát cảnh](features/film-studio/README.md#soát-cảnh)).
 
 | Quy tắc | Nơi thể hiện |
 |---|---|

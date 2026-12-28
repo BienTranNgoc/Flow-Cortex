@@ -50,7 +50,7 @@ class FilmHearingTest {
 
     private FilmHearing hearing(boolean on, Duration later) {
         FilmProperties properties = new FilmProperties(true, "nano-banana-2-lite", "clip", "720p", "voice",
-                List.of(), 3, 4, 2, 2, 20, on);
+                List.of(), 3, 4, 2, 2, 20, on, 100);
         return new FilmHearing(store, hearings, runs, properties,
                 Clock.fixed(Films.NOW.plus(later), ZoneOffset.UTC));
     }

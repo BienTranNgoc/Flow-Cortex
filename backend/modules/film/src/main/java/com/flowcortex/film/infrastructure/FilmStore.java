@@ -6,6 +6,7 @@ import com.flowcortex.film.domain.FilmSituation;
 import com.flowcortex.film.domain.FilmTake;
 import com.flowcortex.film.domain.Layout;
 import com.flowcortex.film.domain.LineHearing;
+import com.flowcortex.film.domain.SceneCheck;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -143,6 +144,8 @@ public class FilmStore {
             rs.getObject("take_id", UUID.class), rs.getObject("run_id", UUID.class), instant(rs, "started_at"),
             instant(rs, "ended_at"), rs.getString("failure_code"), heard(rs.getString("heard")));
 
+    private static final RowMapper<SceneCheck> CHECKS = (rs, i) -> check(rs);
+
     private final NamedParameterJdbcTemplate jdbc;
 
     public FilmStore(NamedParameterJdbcTemplate jdbc) {
@@ -241,7 +244,8 @@ public class FilmStore {
                 jdbc.query("SELECT * FROM film_line WHERE film_id = :film ORDER BY position", of, LINES),
                 jdbc.query("SELECT * FROM film_take WHERE film_id = :film ORDER BY created_at, try_number", of,
                         TAKES),
-                jdbc.query("SELECT * FROM film_line_hearing WHERE film_id = :film", of, HEARINGS));
+                jdbc.query("SELECT * FROM film_line_hearing WHERE film_id = :film", of, HEARINGS),
+                jdbc.query("SELECT * FROM film_scene_check WHERE film_id = :film", of, CHECKS));
     }
 
     /** The owner's films outside the Trash, newest first, with all they hold, in one query for each table. */
@@ -310,8 +314,8 @@ public class FilmStore {
     /**
      * Moves the owner's film to the Trash and gives the title it had, "" for none; empty when there is no such film
      * outside the Trash. The agreed price goes with it, so that neither this film nor one restored from it starts
-     * anything until its owner agrees to a price again; wishes not started are dropped and a script being written is
-     * ended. The film row before the take rows, as in startTake.
+     * anything until its owner agrees to a price again; wishes not started and checks of clips without a result are
+     * dropped and a script being written is ended. The film row before the take rows, as in startTake.
      */
     @Transactional
     public Optional<String> trash(UUID ownerId, UUID filmId, Instant now) {
@@ -329,6 +333,7 @@ public class FilmStore {
                 RETURNING COALESCE(title, '')""", of, String.class).stream().findFirst();
         if (title.isPresent()) {
             jdbc.update("UPDATE film_take SET again = FALSE, asked = NULL WHERE film_id = :film AND again", of);
+            jdbc.update("DELETE FROM film_scene_check WHERE film_id = :film AND ended_at IS NULL", of);
         }
         return title;
     }
@@ -1047,6 +1052,31 @@ public class FilmStore {
     private static List<LineHearing.Word> heard(String json) {
         try {
             return json == null ? null : Arrays.asList(JSON.readValue(json, LineHearing.Word[].class));
+        } catch (JacksonException unreadable) {
+            return null;
+        }
+    }
+
+    /**
+     * Findings that cannot be read, such as one a newer server knows, are no result, and never a clear one. The clip
+     * has its result all the same, so it reads as one that cannot be asked for again.
+     */
+    private static SceneCheck check(ResultSet rs) throws SQLException {
+        String stored = rs.getString("findings");
+        List<SceneCheck.Finding> findings = findings(stored);
+        return new SceneCheck(rs.getObject("take_id", UUID.class), instant(rs, "asked_at"),
+                stored != null && findings == null ? SceneCheck.MOST_ASKS : rs.getInt("asks"),
+                rs.getObject("run_id", UUID.class), instant(rs, "claimed_at"), rs.getInt("claims"),
+                instant(rs, "ended_at"), findings);
+    }
+
+    private static List<SceneCheck.Finding> findings(String json) {
+        if (json == null) {
+            return null;
+        }
+        try {
+            List<SceneCheck.Finding> findings = Arrays.asList(JSON.readValue(json, SceneCheck.Finding[].class));
+            return findings.contains(null) ? null : findings;
         } catch (JacksonException unreadable) {
             return null;
         }

@@ -42,7 +42,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class FilmActions {
 
-    static final int MAX_NOTE = 300;
+    static final int MAX_NOTE = ScriptRules.MAX_NOTE;
     private static final int DECISIONS = 5;
 
     /** What can be made again on its own; a scene's id names its picture as well as its clip. */
@@ -758,7 +758,7 @@ public class FilmActions {
         }
     }
 
-    private static ConflictException notOffered() {
+    static ConflictException notOffered() {
         return new ConflictException(new LocalizedMessage("film.action.notOffered"), "FILM_ACTION_NOT_OFFERED");
     }
 

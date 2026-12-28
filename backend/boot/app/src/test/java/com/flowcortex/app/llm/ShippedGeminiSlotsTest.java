@@ -73,7 +73,16 @@ class ShippedGeminiSlotsTest {
 
         assertThat(bind().slots()).containsOnlyKeys("dub-translate", "dub-audience", "dub-speech",
                 "support-assistant", "image-inspection", "qa-questions", "run-insight", "chat-memory", "cv-check",
-                "cv-rank", "chat-script", "film-writer", "film-reviewer");
+                "cv-rank", "chat-script", "film-writer", "film-reviewer", "film-scene-check");
+    }
+
+    @Test
+    void theModelThatLooksAtAFilmClipIsAskedOnceForAtMostNinetySeconds() {
+        Slot check = bind().slots().get("film-scene-check");
+
+        assertThat(check.attempts()).isEqualTo(1);
+        assertThat(check.thinking()).isEqualTo("off");
+        assertThat(check.jsonWorstCase()).isEqualTo(Duration.ofSeconds(90));
     }
 
     @Test
@@ -126,11 +135,12 @@ class ShippedGeminiSlotsTest {
     void everyTextCallRunsOnTheLocalModelsWhenNothingIsSet() {
         Map<String, Slot> slots = bind().slots();
 
-        // A film script is longer than a local model's answer may be, so its slots name hosted models.
+        // A film script is longer than a local model's answer may be, and the local one sees no picture.
         Map<String, List<String>> hosted = Map.of(
                 "dub-speech", List.of("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"),
                 "film-writer", List.of("gemini-3.8-flash"),
-                "film-reviewer", List.of("gemini-3.5-flash-lite"));
+                "film-reviewer", List.of("gemini-3.5-flash-lite"),
+                "film-scene-check", List.of("gemini-3.5-flash-lite"));
         slots.forEach((name, slot) -> assertThat(slot.models()).as(name)
                 .isEqualTo(hosted.getOrDefault(name, List.of(LOCAL_MODEL))));
         assertThat(environment.getProperty("flowcortex.chat.model")).isEqualTo(LOCAL_MODEL);
@@ -181,17 +191,18 @@ class ShippedGeminiSlotsTest {
         env.put("FLOWCORTEX_CHAT_MEMORY_MODELS", "ollama/qwen2.5:3b");
         env.put("FLOWCORTEX_FILM_WRITER_MODELS", "ollama/qwen2.5:3b");
         env.put("FLOWCORTEX_FILM_REVIEWER_MODELS", "ollama/qwen2.5:3b");
+        env.put("FLOWCORTEX_FILM_SCENE_CHECK_MODELS", "ollama/qwen2.5:3b");
         env.put("FLOWCORTEX_CHAT_SCRIPT_MODELS", "ollama/qwen2.5:3b");
         // dub-audience has no models of its own here: it takes the translate slot's.
         for (String slot : List.of("DUB_TRANSLATE", "DUB_AUDIENCE", "SUPPORT_ASSISTANT", "CV_CHECK", "CV_RANK",
                 "QA_QUESTIONS", "RUN_INSIGHT", "CHAT_MEMORY", "CHAT_SCRIPT", "FILM_WRITER",
-                "FILM_REVIEWER")) {
+                "FILM_REVIEWER", "FILM_SCENE_CHECK")) {
             env.put("FLOWCORTEX_" + slot + "_CALL_TIMEOUT", "180s");
         }
 
         Map<String, Slot> slots = bindWith(env).slots();
 
-        assertThat(slots).hasSize(13);
+        assertThat(slots).hasSize(14);
         slots.forEach((name, slot) -> {
             if ("dub-speech".equals(name)) {
                 assertThat(slot.models()).containsExactly("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts");
@@ -268,7 +279,7 @@ class ShippedGeminiSlotsTest {
 
     @Test
     void everyShippedSlotHasReaskOff() {
-        assertThat(bind().slots()).hasSize(13).allSatisfy((name, slot) -> assertThat(slot.reask()).isFalse());
+        assertThat(bind().slots()).hasSize(14).allSatisfy((name, slot) -> assertThat(slot.reask()).isFalse());
     }
 
     @Test

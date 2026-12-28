@@ -557,6 +557,32 @@ export interface FilmEntry {
   lookCredits?: number;
 }
 
+export type FilmSceneCheckState = (typeof FilmSceneCheckState)[keyof typeof FilmSceneCheckState];
+
+export const FilmSceneCheckState = {
+  CHECKING: 'CHECKING',
+  CLEAR: 'CLEAR',
+  PROBLEM: 'PROBLEM',
+  UNKNOWN: 'UNKNOWN',
+} as const;
+
+export type FilmSceneCheckFindingsItem =
+  (typeof FilmSceneCheckFindingsItem)[keyof typeof FilmSceneCheckFindingsItem];
+
+export const FilmSceneCheckFindingsItem = {
+  EXTRA_PEOPLE: 'EXTRA_PEOPLE',
+  PANELS_OR_CUT: 'PANELS_OR_CUT',
+  PHOTOREAL_PERSON: 'PHOTOREAL_PERSON',
+  DRAWN_TEXT: 'DRAWN_TEXT',
+  NO_PICTURE: 'NO_PICTURE',
+} as const;
+
+export interface FilmSceneCheck {
+  state: FilmSceneCheckState;
+  findings: FilmSceneCheckFindingsItem[];
+  direction?: string;
+}
+
 export interface FilmTake {
   id: string;
   number: number;
@@ -565,6 +591,7 @@ export interface FilmTake {
   inUse: boolean;
   pictureUrl?: string;
   change?: string;
+  check?: FilmSceneCheck;
 }
 
 export interface FilmPreview {
@@ -685,6 +712,7 @@ export interface Film {
   musicUrl?: string;
   rebuild?: FilmRebuild;
   choosable: boolean;
+  checkable: number;
 }
 
 export interface FilmTakeChoice {
@@ -21451,6 +21479,30 @@ export const redoFilmItem = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(filmRedo),
+  });
+};
+
+export type checkFilmScenesResponse202 = {
+  data: Film;
+  status: 202;
+};
+
+export type checkFilmScenesResponseSuccess = checkFilmScenesResponse202 & {
+  headers: Headers;
+};
+export type checkFilmScenesResponse = checkFilmScenesResponseSuccess;
+
+export const getCheckFilmScenesUrl = (id: string) => {
+  return `/api/v1/films/${id}/checks`;
+};
+
+export const checkFilmScenes = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<checkFilmScenesResponse> => {
+  return customFetch<checkFilmScenesResponse>(getCheckFilmScenesUrl(id), {
+    ...options,
+    method: 'POST',
   });
 };
 

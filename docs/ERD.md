@@ -1474,6 +1474,8 @@ erDiagram
   film ||--o{ film_take : "lần làm"
   film ||--o{ film_line_hearing : "nghe lại lời"
   film_take ||--o| film_line_hearing : "tiếng được nghe"
+  film ||--o{ film_scene_check : "soát clip"
+  film_take ||--o| film_scene_check : "clip được soát"
   film ||--o{ film_reference : "ảnh tham khảo"
   film_reference |o--o{ film_character : "vẽ theo"
   film_reference |o--o{ film_place : "vẽ theo"
@@ -1545,6 +1547,21 @@ erDiagram
     varchar failure_code
     jsonb heard "các từ nghe được kèm thời điểm"
   }
+  film_scene_check {
+    uuid take_id PK "FK film_take: lần quay đã tạo ra clip này"
+    uuid film_id FK
+    timestamptz asked_at "lần bấm gần nhất"
+    smallint asks "đã hỏi mấy lần, tối đa 3"
+    uuid run_id "lượt chạy lấy khung hình, không có khóa ngoại"
+    uuid claim "máy chủ đang hỏi mô hình"
+    timestamptz claimed_at
+    smallint claims "đã hỏi mô hình mấy lần cho lần bấm này, tối đa 2"
+    timestamptz ended_at "NULL khi còn đang soát"
+    jsonb findings "[] là không thấy lỗi, NULL là chưa soát được"
+    varchar unknown_code
+    smallint rules "phiên bản câu hỏi đã dùng"
+    varchar model
+  }
 ```
 
 `V2026.12.28.100` thêm `turn_since`, `turn_asked_at` và `again`. `V2026.12.28.200` thêm `made_with` và `asked`, và điền `made_with` cho các lần đọc lời thoại đã có. Dòng của lời thoại, nhân vật và cảnh không bị sửa khi làm lại: chúng giữ mô tả đầu tiên, còn giá trị đang dùng nằm trên lần làm. `made_with` của một hình còn giữ thay đổi đã xin cho mọi cảnh (`all`) và id các lần làm của nhân vật, bối cảnh mà hình được vẽ từ đó (`sources`). `V2026.12.28.300` thêm `turn_lane`: phim đã quay một phần có thể chờ vẽ lại hình, nên hàng chờ được ghi cùng lúc bắt đầu chờ thay vì suy từ việc phim đã quay hay chưa.
@@ -1567,6 +1584,8 @@ Phần hoàn thiện theo `film.recipe_version`: 2 có bốn loại `item_kind` 
 
 `V2026.12.28.950` thêm `film_scene.card_text` (tối đa 60 ký tự, không trống): cảnh có giá trị là cảnh chữ, không có clip và được phim dùng bằng hình của nó. NULL là cảnh có người, như mọi cảnh đã lưu trước. Cột được ghi khi lưu kịch bản và khi thành viên sửa chữ trước lúc quay, luôn với chữ đã làm sạch; NULL không bao giờ đổi thành chữ hay ngược lại.
 
+`V2026.12.28.960` thêm `film_scene_check` và `film_check_usage`. Mỗi clip có nhiều nhất một dòng, vì clip không bao giờ đổi; dòng đã có `findings` không được ghi lại, dòng kết thúc với `unknown_code` được hỏi lại khi chủ phim bấm. `take_id` cùng `asked_at` là một lần hỏi: kết quả của lần hỏi trước không ghi được vào lần sau. Chuyển phim vào Thùng rác xóa các dòng chưa kết thúc. Bảng này không phải một loại `film_take`, để không quy tắc nào của phim chờ nó.
+
 `owner_id` và `run_id` không có khóa ngoại sang module khác; các bảng con xóa theo `film`. Người kể chuyện không phải nhân vật: dòng thoại của người kể có `speaker_id` rỗng. `film_take` là một lần làm một mục (nhân vật, bối cảnh, ảnh cảnh, lời thoại, clip, bản dựng); mỗi mục có nhiều nhất một lần đang mở và mỗi số thứ tự chỉ một lần.
 
 ### Số kịch bản mỗi ngày (`V2026.12.25.100`)
@@ -1581,6 +1600,22 @@ erDiagram
 ```
 
 `film_script_usage` đếm số kịch bản mỗi người đã yêu cầu trong ngày (bắt đầu phim, hoặc viết lại kịch bản hỏng), cho giới hạn `film.script.per_day`. Giới hạn số kịch bản viết cùng lúc đếm thẳng từ `film.script_state = 'writing'`.
+
+### Số clip được soát mỗi ngày (`V2026.12.28.960`)
+
+```mermaid
+erDiagram
+  film_check_usage {
+    uuid owner_id PK
+    date day PK "ngày theo giờ Việt Nam"
+    int checks "số clip đã hỏi, cho giới hạn film.check.per_day"
+    bigint input_tokens
+    bigint output_tokens
+    numeric credits "giá token lúc trả lời, công ty trả"
+  }
+```
+
+`film_check_usage` không có khóa ngoại, để số token đã trả còn lại khi phim bị xóa vĩnh viễn. Không dòng nào ở đây là điểm trừ của thành viên.
 
 ## Các bảng dự kiến
 

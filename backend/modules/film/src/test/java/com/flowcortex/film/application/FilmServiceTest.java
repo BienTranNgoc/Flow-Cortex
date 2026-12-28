@@ -49,7 +49,7 @@ class FilmServiceTest {
 
     private FilmService service(boolean enabled) {
         FilmProperties properties = new FilmProperties(enabled, "nano-banana-2-lite", "clip", "720p", "voice",
-                List.of(), 3, 4, 2, 2, 20, true);
+                List.of(), 3, 4, 2, 2, 20, true, 100);
         return new FilmService(store, writer, properties, prices, credits, runner,
                 new FilmScripts(store, Limits.of(2, 20), Clock.systemUTC()),
                 new FilmReferences(store, media, characters, mock(ApplicationEventPublisher.class)),
@@ -334,7 +334,8 @@ class FilmServiceTest {
     @Test
     void aPictureModelThatTakesTooFewReferencesStopsTheStartup() {
         assertThatThrownBy(
-                () -> new FilmProperties(true, "imagen-4", "clip", "720p", "voice", List.of(), 3, 4, 2, 2, 20, true))
+                () -> new FilmProperties(true, "imagen-4", "clip", "720p", "voice", List.of(), 3, 4, 2, 2, 20, true,
+                        100))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(FilmProperties.REFERENCE_PICTURES)
                 .as("a full cast, the place and the picture a change is tried on").isEqualTo(8);
