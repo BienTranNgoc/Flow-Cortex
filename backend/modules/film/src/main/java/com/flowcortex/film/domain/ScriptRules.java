@@ -5,7 +5,10 @@ import java.util.List;
 /** The numbers of a script. The writer's schema, both instructions and the answer check read them from here. */
 public final class ScriptRules {
 
-    public static final int RECIPE_VERSION = 1;
+    /** The recipe of a film started now. */
+    public static final int RECIPE_VERSION = 2;
+    /** From this recipe on a film is finished in four steps and has captions. */
+    static final int CAPTIONED_RECIPE_VERSION = 2;
 
     public static final int MAX_CHARACTERS = 6;
     public static final int MAX_PLACES = 8;

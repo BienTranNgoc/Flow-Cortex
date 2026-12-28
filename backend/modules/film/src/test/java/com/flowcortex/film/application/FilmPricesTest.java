@@ -42,4 +42,16 @@ class FilmPricesTest {
         assertThat(prices.remaining(film.content(), true, false)).isEqualTo(20);
         verify(runs, times(3)).quote(any(), any());
     }
+
+    @Test
+    void aFilmStartedNowIsPricedForFourFinishingRunsAndAnOlderOneForTwo() {
+        when(runs.quote(any(), any())).thenReturn(new WorkflowEstimateView(5, true, List.of()));
+        film.storyboard();
+        assertThat(prices.shoot(film.content(), false).finish()).isEqualTo(10);
+
+        film.recipeVersion = 2;
+
+        assertThat(prices.shoot(film.content(), false))
+                .isEqualTo(new FilmPrices.ShootPrice(10L, 20L));
+    }
 }

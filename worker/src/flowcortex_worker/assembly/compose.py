@@ -29,13 +29,15 @@ def audio_graph(
     effects: bool,
     gains: Mapping[str, float],
     target: float,
+    level_voice: bool = False,
 ) -> AudioGraph | None:
-    """None when only the voice plays (the caller maps the voice input as it is).
+    """None when only the voice plays (the caller maps the voice input as it is), unless
+    `level_voice` asks for its gain and the limiter also then.
 
     `gains` carries `voice`, `background` and `effects` in dB. A `video` background reads the
     picture's own audio, so it adds no input. Only the background goes through the sidechain.
     """
-    if background is None and not effects:
+    if background is None and not effects and not level_voice:
         return None
     roles: list[Role] = ["video"]
     if background == "file":

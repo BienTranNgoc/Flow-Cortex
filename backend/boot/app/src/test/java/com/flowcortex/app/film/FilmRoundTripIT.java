@@ -128,6 +128,8 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
 
     private final List<JsonNode> received = new ArrayList<>();
     private boolean failNextClip;
+    /** A media step that fails the next time it is asked for. */
+    private String failOnce;
     private boolean holdClips;
     private final List<JsonNode> held = new ArrayList<>();
     private Object properties;
@@ -222,7 +224,7 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         assertThat(post("/api/v1/films/" + id + "/resume", token, Map.of("credits", left), String.class)
                 .getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
         ReflectionTestUtils.setField(films, "properties", new FilmProperties(false, "nano-banana-2-lite",
-                "vertical_ad_clip_v2", "720p", "vi_voice_v1", List.of(), 3, 4, 2, 20));
+                "vertical_ad_clip_v2", "720p", "vi_voice_v1", List.of(), 3, 4, 2, 2, 20));
         assertThat(get("/api/v1/films/" + id, token, String.class).getStatusCode())
                 .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
         assertThat(post("/api/v1/films", token, Map.of("requestKey", "off", "story", "s"), String.class)
@@ -239,10 +241,20 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         assertThat(done.path("film").path("downloadUrl").asString()).contains("attachment");
         assertThat(runsLike(owner, "film:%:CLIP:%")).isEqualTo(5);
         assertThat(runsLike(owner, "film:%:TRACK:%")).isEqualTo(1);
+        assertThat(runsLike(owner, "film:%:JOIN:%")).isEqualTo(1);
+        assertThat(runsLike(owner, "film:%:MIX:%")).isEqualTo(1);
         assertThat(runsLike(owner, "film:%:CUT:%")).isEqualTo(1);
         assertThat(count("SELECT COALESCE(SUM(CASE WHEN kind = 'debit' THEN amount ELSE -amount END), 0) "
                 + "FROM credit_ledger WHERE user_id = ? AND run_id IS NOT NULL", owner.id()))
                 .isEqualTo(done.path("spentCredits").asLong());
+
+        // The finished film is the one thing the library gets.
+        UUID cut = jdbc.queryForObject("SELECT t.run_id FROM film_take t JOIN film f ON f.id = t.film_id "
+                + "WHERE f.owner_id = ? AND t.item_kind = 'cut'", UUID.class, owner.id());
+        workUntil(() -> jdbc.queryForObject("SELECT count(*) FROM space_asset_registration WHERE source_id = ? "
+                + "AND source_type = 'run_outputs' AND status = 'done'", Long.class, cut) == 1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM space_asset WHERE run_id = ?", Long.class, cut))
+                .isEqualTo(1);
 
         JsonNode clip = job("generate_video");
         assertThat(clip.path("inputs").size()).isEqualTo(1);
@@ -257,9 +269,43 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         assertThat(join.path("params").path("clipSeconds")).extracting(JsonNode::asInt)
                 .containsExactlyElementsOf(SECONDS);
         assertThat(join.path("params").path("fit").asString()).isEqualTo("cover");
-        assertThat(join.path("params").has("dropAudio")).isFalse();
+        assertThat(join.path("params").path("dropAudio").asBoolean()).isTrue();
         assertThat(join.path("inputs")).extracting(input -> input.path("key").asString())
-                .containsExactly("clip_1", "clip_2", "clip_3", "clip_4", "narration");
+                .containsExactly("clip_1", "clip_2", "clip_3", "clip_4");
+        JsonNode mix = job("compose_dub");
+        assertThat(mix.path("params").path("filmMix").asBoolean()).isTrue();
+        assertThat(mix.path("inputs")).extracting(input -> input.path("key").asString())
+                .containsExactlyInAnyOrder("video", "voice");
+        JsonNode captions = job("caption_burn");
+        assertThat(captions.path("params").path("words").get(0).path("word").asString()).isEqualTo("Tối");
+    }
+
+    @Test
+    void aFailedCaptionStepIsTheOnlyStepPaidAgain() throws Exception {
+        UserView owner = fundedMember("film-captions-failed", 100_000);
+        String token = loginAs(owner);
+        JsonNode board = storyboard(token);
+        String id = board.path("id").asString();
+        failOnce = "caption_burn";
+
+        assertThat(post("/api/v1/films/" + id + "/shoot", token,
+                Map.of("credits", board.path("shootCredits").asLong()), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode stopped = work(token, id, film -> offers(film, "RESUME"));
+        assertThat(stopped.path("status").asString()).isEqualTo("FAILED");
+        assertThat(stopped.path("shootCredits").asLong()).isEqualTo(50);
+        assertThat(ledger(owner)).isEqualTo(stopped.path("spentCredits").asLong());
+
+        assertThat(post("/api/v1/films/" + id + "/resume", token, Map.of("credits", 50), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode done = work(token, id, film -> "DONE".equals(film.path("status").asString()));
+
+        for (String step : List.of("TRACK", "JOIN", "MIX")) {
+            assertThat(runsLike(owner, "film:%:" + step + ":%")).as(step).isEqualTo(1);
+        }
+        assertThat(runsLike(owner, "film:%:CUT:%")).isEqualTo(2);
+        assertThat(done.path("spentCredits").asLong()).isEqualTo(stopped.path("spentCredits").asLong() + 50);
+        assertThat(ledger(owner)).isEqualTo(done.path("spentCredits").asLong());
     }
 
     @Test
@@ -755,6 +801,12 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         received.add(job);
         String capability = job.path("capability").asString();
         String source = job.path("params").path("payload").path("sourceRevisionId").asString("");
+        if (capability.equals(failOnce)) {
+            failOnce = null;
+            publish("media", job, "error",
+                    "\"error\":{\"code\":\"contract_violation\",\"message\":\"no\",\"retryable\":false}");
+            return;
+        }
         switch (capability) {
             case "generate_speech" -> publish("provider", job, "completed", "\"outputs\":["
                     + stored(job, "speech.wav", "audio/wav") + "],\"data\":{\"profile\":\"vi_voice_v1\","
@@ -783,6 +835,15 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
                     + stored(job, "timeline.mp3", "audio/mpeg") + "],\"data\":{\"durationMs\":23000}");
             case "concat_video" -> publish("media", job, "completed", "\"outputs\":["
                     + stored(job, "video.mp4", "video/mp4") + "],\"data\":{\"durationMs\":23000}");
+            case "compose_dub" -> publish("media", job, "completed", "\"outputs\":["
+                    + stored(job, "video.mp4", "video/mp4") + "],\"data\":{\"targetMs\":23000}");
+            case "caption_burn" -> {
+                // A preview is a second picture unless the job asks for none.
+                String preview = job.path("params").path("preview").asBoolean(true)
+                        ? "," + stored(job, "preview.png", "image/png") : "";
+                publish("media", job, "completed", "\"outputs\":[" + stored(job, "video.mp4", "video/mp4") + preview
+                        + "],\"data\":{\"durationMs\":23000}");
+            }
             default -> throw new AssertionError("Unexpected job " + capability);
         }
     }

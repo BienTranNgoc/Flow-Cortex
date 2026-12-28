@@ -35,7 +35,7 @@ class FilmViewsTest {
     private final FilmPrices prices = mock(FilmPrices.class);
     private final SystemRuns runs = mock(SystemRuns.class);
     private final FilmProperties properties = new FilmProperties(true, "nano-banana-2-lite", "clip", "720p",
-            "voice", List.of(new Voice("v1", "a girl", "female"), new Voice("v2", "a man", "male")), 3, 4, 2, 20);
+            "voice", List.of(new Voice("v1", "a girl", "female"), new Voice("v2", "a man", "male")), 3, 4, 2, 2, 20);
     private final FilmViews views = new FilmViews(files, prices, runs, properties,
             Clock.fixed(Films.NOW, ZoneOffset.UTC));
 

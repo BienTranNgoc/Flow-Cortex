@@ -553,6 +553,8 @@
     "durationPolicy": "Duration policy",
     "extractAudio": "Extract audio",
     "fileName": "File name",
+    "filmMix": "Level the voice also when it is the only sound",
+    "preview": "Also make a preview image",
     "forbidden": "Forbidden words",
     "key": "Template key",
     "maxLength": "Longest length (characters)",

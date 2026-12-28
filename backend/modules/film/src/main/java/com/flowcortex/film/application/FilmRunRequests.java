@@ -1,5 +1,6 @@
 package com.flowcortex.film.application;
 
+import com.flowcortex.film.domain.Captions;
 import com.flowcortex.film.domain.Film;
 import com.flowcortex.film.domain.FilmPrompts;
 import com.flowcortex.film.domain.FilmSituation;
@@ -15,6 +16,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.stream.IntStream;
@@ -29,6 +31,10 @@ final class FilmRunRequests {
     private static final String PICTURE_SOURCE = "picture";
     private static final String PLACE_SOURCE = "place";
     private static final String NARRATION = "narration";
+    /** White, bold, small, at the bottom with a large margin and a dark outline, no word highlight. */
+    private static final Map<String, Object> CAPTION_STYLE = Map.of("fontFamily", "Be Vietnam Pro",
+            "textColor", "#FFFFFF", "bold", true, "outlineColor", "#000000", "outlineWidth", "medium",
+            "position", "bottom", "highlightMode", "off", "maxSyllablesPerLine", 7);
 
     private FilmRunRequests() {
     }
@@ -89,8 +95,10 @@ final class FilmRunRequests {
                         json("prompt", FilmPrompts.clip(scene), "sourceRevisionId", takeId),
                         made.apply(PICTURE_SOURCE, new Item(FilmTake.Kind.PICTURE, scene.id())));
             }
-            case TRACK -> track(content);
-            case CUT -> join(content);
+            case TRACK -> track(content, madeWith(content, item, takeId));
+            case JOIN -> silentJoin(content, madeWith(content, item, takeId));
+            case MIX -> mix(content, madeWith(content, item, takeId));
+            case CUT -> content.film().captioned() ? captions(content) : join(content);
         };
     }
 
@@ -102,12 +110,18 @@ final class FilmRunRequests {
                 .findFirst().orElseGet(() -> FilmSituation.row(content, item));
     }
 
-    /** The try of a source that a picture's try recorded; the one in use for a try with no record. */
+    /** The try of a source that a try recorded; the one in use for a try with no record. */
     private static FilmTake used(Film.Content content, Item source, FilmTake.With with) {
-        List<UUID> recorded = with.sources() == null ? List.of() : with.sources();
+        return recorded(content, source, with)
+                .orElseThrow(() -> new IllegalStateException("A source is not made: " + source));
+    }
+
+    /** As {@link #used}, empty for a source that was neither recorded nor made. */
+    private static Optional<FilmTake> recorded(Film.Content content, Item source, FilmTake.With with) {
+        List<UUID> recorded = with == null || with.sources() == null ? List.of() : with.sources();
         return FilmSituation.tries(content, source).stream()
                 .filter(take -> recorded.contains(take.id()))
-                .findFirst().orElseGet(() -> resultOf(content, source));
+                .findFirst().or(() -> FilmSituation.result(content, source));
     }
 
     /** A request that prices like the run of {@code kind}: its sources are only names, a quote reads none. */
@@ -119,11 +133,15 @@ final class FilmRunRequests {
                     .toList());
             case LINE -> speech(film, "{}");
             case CLIP -> clip(film, 6, "{}", standIn(PICTURE_SOURCE));
-            case TRACK -> new SystemRunRequest("price", List.of(new Step("voices", "timeline_audio", "{}")), null,
-                    List.of());
-            case CUT -> new SystemRunRequest("price", List.of(new Step("film", "concat_video", "{}")), null,
-                    List.of());
+            case TRACK -> priced("voices", "timeline_audio");
+            case JOIN -> priced("join", "concat_video");
+            case MIX -> priced("mix", "compose_dub");
+            case CUT -> priced("film", film.captioned() ? "caption_burn" : "concat_video");
         };
+    }
+
+    private static SystemRunRequest priced(String name, String type) {
+        return new SystemRunRequest("price", List.of(new Step(name, type, "{}")), null, List.of());
     }
 
     private static Source standIn(String name) {
@@ -158,23 +176,39 @@ final class FilmRunRequests {
         return run(film, new Step("clip", "generate_video", config), input, List.of(picture));
     }
 
+    /** The sound of each line that has one, as the try {@code with} recorded it. */
+    private static Map<UUID, FilmTake> sounds(Film.Content content, FilmTake.With with) {
+        Map<UUID, FilmTake> sounds = new LinkedHashMap<>();
+        for (Film.Line line : content.lines()) {
+            recorded(content, new Item(FilmTake.Kind.LINE, line.id()), with)
+                    .filter(take -> take.durationMs() != null)
+                    .ifPresent(take -> sounds.put(line.id(), take));
+        }
+        return sounds;
+    }
+
+    private static Map<UUID, Integer> lengths(Map<UUID, FilmTake> sounds) {
+        Map<UUID, Integer> lengths = new LinkedHashMap<>();
+        sounds.forEach((line, take) -> lengths.put(line, take.durationMs()));
+        return lengths;
+    }
+
+    private static int seconds(Film.Content content) {
+        return content.scenes().stream().mapToInt(Film.Scene::seconds).sum();
+    }
+
     /** The lines placed on one track as long as the film; its own run, so a failed join does not pay it again. */
-    private static SystemRunRequest track(Film.Content content) {
+    private static SystemRunRequest track(Film.Content content, FilmTake.With with) {
         Film film = content.film();
         List<Source> sources = new ArrayList<>();
-        Map<UUID, Integer> sounds = new LinkedHashMap<>();
-        for (Film.Line line : content.lines()) {
-            FilmSituation.result(content, new Item(FilmTake.Kind.LINE, line.id()))
-                    .filter(take -> take.durationMs() != null)
-                    .ifPresent(take -> sounds.put(line.id(), take.durationMs()));
-        }
-        int seconds = content.scenes().stream().mapToInt(Film.Scene::seconds).sum();
+        Map<UUID, FilmTake> sounds = sounds(content, with);
+        int seconds = seconds(content);
         List<Map<String, Object>> voices = new ArrayList<>();
         List<Map<String, Object>> placements = new ArrayList<>();
-        for (LineTrack.Placed placed : LineTrack.place(content.scenes(), content.lines(), sounds)) {
+        for (LineTrack.Placed placed : LineTrack.place(content.scenes(), content.lines(), lengths(sounds))) {
             String name = "voice_" + (voices.size() + 1);
             String input = "clip_" + (voices.size() + 1);
-            sources.add(output(content, name, new Item(FilmTake.Kind.LINE, placed.lineId())));
+            sources.add(output(name, sounds.get(placed.lineId())));
             voices.add(Map.of("source", name, "as", input));
             // A line pushed past the end by the ones before it is cut off there; a start beyond it is refused.
             placements.add(Map.of("input", input, "start", Math.min(placed.start(), seconds - 0.1),
@@ -184,19 +218,67 @@ final class FilmRunRequests {
         return run(film, new Step("voices", "timeline_audio", config), null, sources);
     }
 
+    /** The clips in scene order as sources, each under the name it takes in the join. */
+    private static List<Map<String, Object>> clips(Film.Content content, FilmTake.With with, List<Source> sources) {
+        List<Map<String, Object>> inputs = new ArrayList<>();
+        for (Film.Scene scene : content.scenes()) {
+            String name = "clip_" + (inputs.size() + 1);
+            sources.add(output(name, used(content, new Item(FilmTake.Kind.CLIP, scene.id()), with)));
+            inputs.add(Map.of("source", name, "as", name));
+        }
+        return inputs;
+    }
+
+    /** The clips cut to their scenes and joined without their sound. */
+    private static SystemRunRequest silentJoin(Film.Content content, FilmTake.With with) {
+        Film film = content.film();
+        List<Source> sources = new ArrayList<>();
+        String config = json("runInput", clips(content, with, sources), "fit", "cover", "aspectRatio", film.frame(),
+                "clipSeconds", content.scenes().stream().map(Film.Scene::seconds).toList(), "dropAudio", true);
+        return run(film, new Step("join", "concat_video", config), null, sources);
+    }
+
+    /** The voice track, brought to the film's loudness, under the joined picture. */
+    private static SystemRunRequest mix(Film.Content content, FilmTake.With with) {
+        Film film = content.film();
+        List<Source> sources = List.of(
+                output("picture", used(content, new Item(FilmTake.Kind.JOIN, film.id()), with)),
+                output("voices", used(content, new Item(FilmTake.Kind.TRACK, film.id()), with)));
+        String config = json("runInput", List.of(Map.of("source", "picture", "as", "video"),
+                Map.of("source", "voices", "as", "voice")), "durationPolicy", "match_video", "filmMix", true);
+        return run(film, new Step("mix", "compose_dub", config), null, sources);
+    }
+
     /**
-     * The finished film: the clips cut to their scenes, under the voice track. The join takes only the narration's
-     * sound, so the clips' own sound is dropped; a muted join ({@code dropAudio}) would drop the narration too.
+     * The finished film: the mix with its captions burned in. They show the words of the sounds that the voice track
+     * under this mix was made from, at the places it gave them.
+     */
+    private static SystemRunRequest captions(Film.Content content) {
+        Film film = content.film();
+        FilmTake mix = resultOf(content, new Item(FilmTake.Kind.MIX, film.id()));
+        FilmTake track = used(content, new Item(FilmTake.Kind.TRACK, film.id()), mix.madeWith());
+        Map<UUID, FilmTake> sounds = sounds(content, track.madeWith());
+        Map<UUID, String> words = new LinkedHashMap<>();
+        sounds.forEach((line, take) -> words.put(line, take.madeWith() != null ? take.madeWith().words()
+                : FilmSituation.row(content, new Item(FilmTake.Kind.LINE, line)).words()));
+        Map<UUID, Integer> lengths = lengths(sounds);
+        String config = json("runInput", List.of(Map.of("source", "mix", "as", "video")),
+                "words", Captions.of(LineTrack.place(content.scenes(), content.lines(), lengths), words, lengths,
+                        seconds(content)),
+                "style", CAPTION_STYLE, "preview", false);
+        return new SystemRunRequest(film.title(), List.of(new Step("film", "caption_burn", config)), film.title(),
+                List.of(output("mix", mix)), true);
+    }
+
+    /**
+     * The finished film of the first recipe: the clips cut to their scenes, under the voice track. The join takes only
+     * the narration's sound, so the clips' own sound is dropped; a muted join ({@code dropAudio}) would drop the
+     * narration too.
      */
     private static SystemRunRequest join(Film.Content content) {
         Film film = content.film();
         List<Source> sources = new ArrayList<>();
-        List<Map<String, Object>> inputs = new ArrayList<>();
-        for (Film.Scene scene : content.scenes()) {
-            String name = "clip_" + (inputs.size() + 1);
-            sources.add(output(content, name, new Item(FilmTake.Kind.CLIP, scene.id())));
-            inputs.add(Map.of("source", name, "as", name));
-        }
+        List<Map<String, Object>> inputs = clips(content, null, sources);
         sources.add(output(content, NARRATION, new Item(FilmTake.Kind.TRACK, film.id())));
         inputs.add(Map.of("source", NARRATION, "as", NARRATION));
         String config = json("runInput", inputs, "fit", "cover", "aspectRatio", film.frame(), "durationPolicy",

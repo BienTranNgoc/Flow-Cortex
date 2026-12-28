@@ -240,7 +240,7 @@ class FilmDriverTest {
     }
 
     private static FilmProperties properties() {
-        return new FilmProperties(true, "nano-banana-2-lite", "clip", "720p", "voice", List.of(), 3, 4, 2, 20);
+        return new FilmProperties(true, "nano-banana-2-lite", "clip", "720p", "voice", List.of(), 3, 4, 2, 2, 20);
     }
 
     private FilmTake madeButUnreadable(RuntimeException why) {

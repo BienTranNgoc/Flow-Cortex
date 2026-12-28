@@ -236,6 +236,41 @@ class FilmStoreIT extends AbstractPostgresBootTest {
     }
 
     @Test
+    void rendersOfTheFinishingOfAllFilmsShareOneLimit() {
+        List<Film.New> films = List.of(film(UUID.randomUUID(), "k"), film(UUID.randomUUID(), "k"));
+        films.forEach(store::insert);
+        jdbc.update("UPDATE film SET turn_since = NULL");
+        int limit = jdbc.queryForObject("SELECT count(*) FROM film_take WHERE item_kind IN ('join', 'mix', 'cut') "
+                + "AND status IN ('starting', 'running')", Integer.class) + 1;
+
+        UUID join = store.takeTurn(films.get(0).id(), FilmTake.Kind.JOIN, films.get(0).id(), 1, null, limit, NOW)
+                .orElseThrow();
+        assertThat(store.takeTurn(films.get(1).id(), FilmTake.Kind.MIX, films.get(1).id(), 1, null, limit, NOW))
+                .isEmpty();
+        assertThat(store.find(films.get(1).id()).orElseThrow().turnSince()).isEqualTo(NOW);
+
+        store.failStart(join, "start_lost", NOW);
+        UUID mix = store.takeTurn(films.get(1).id(), FilmTake.Kind.MIX, films.get(1).id(), 1, null, limit, NOW)
+                .orElseThrow();
+        store.failStart(mix, "start_lost", NOW);
+    }
+
+    @Test
+    void noVoiceTrackIsTakenWhileALineIsBeingReadAndNoMixWhileTheTrackIsMade() {
+        Film.New film = film(UUID.randomUUID(), "k");
+        store.insert(film);
+        UUID line = store.startTake(film.id(), FilmTake.Kind.LINE, UUID.randomUUID(), 1, null, NOW).orElseThrow();
+
+        assertThat(store.startTake(film.id(), FilmTake.Kind.TRACK, film.id(), 1, null, NOW)).isEmpty();
+        assertThat(store.startTake(film.id(), FilmTake.Kind.MIX, film.id(), 1, null, NOW)).isEmpty();
+
+        store.failStart(line, "start_lost", NOW);
+        UUID track = store.startTake(film.id(), FilmTake.Kind.TRACK, film.id(), 1, null, NOW).orElseThrow();
+        assertThat(store.startTake(film.id(), FilmTake.Kind.MIX, film.id(), 1, null, NOW)).isEmpty();
+        store.failStart(track, "start_lost", NOW);
+    }
+
+    @Test
     void twoPressesAtOnceAskForOneNewTry() throws Exception {
         Film.New film = film(UUID.randomUUID(), "k");
         store.insert(film);

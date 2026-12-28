@@ -99,4 +99,49 @@ class FilmRunRequestsTest {
                 .containsExactly("clip_1", "clip_2", "narration");
         assertThat(join.sources().getLast().outputName()).isEqualTo("timeline.mp3");
     }
+
+    /** A step of the finishing taken as the driver takes it, then recorded as made. */
+    private FilmTake finished(FilmTake.Kind kind) {
+        FilmTake.With with = FilmSituation.toMake(film.content(), new Item(kind, film.id));
+        return film.with(film.take(kind, film.id, 1, FilmTake.Status.SUCCEEDED, 50L, null), with, false, null);
+    }
+
+    @Test
+    void aFilmStartedNowIsJoinedMixedAndCaptionedWithTheWordsThatWereRead() {
+        film.recipeVersion = 2;
+        film.storyboard();
+        film.with(film.take(FilmTake.Kind.LINE, film.line.id(), 2, FilmTake.Status.SUCCEEDED, 10L, 1500),
+                new FilmTake.With("Vâng ạ.", "v1", null), false, null);
+        film.done(FilmTake.Kind.CLIP, film.first.id());
+        film.done(FilmTake.Kind.CLIP, film.second.id());
+        finished(FilmTake.Kind.TRACK);
+
+        SystemRunRequest join = request(FilmTake.Kind.JOIN, film.id);
+        assertThat(join.steps()).extracting(SystemRunRequest.Step::type).containsExactly("concat_video");
+        assertThat(config(join).path("dropAudio").asBoolean()).isTrue();
+        assertThat(join.sources()).extracting(SystemRunRequest.Source::name).containsExactly("clip_1", "clip_2");
+        assertThat(join.keepResult()).isFalse();
+
+        finished(FilmTake.Kind.JOIN);
+        SystemRunRequest mix = request(FilmTake.Kind.MIX, film.id);
+        assertThat(mix.steps()).extracting(SystemRunRequest.Step::type).containsExactly("compose_dub");
+        assertThat(config(mix).path("filmMix").asBoolean()).isTrue();
+        assertThat(config(mix).path("durationPolicy").asString()).isEqualTo("match_video");
+        assertThat(mix.keepResult()).isFalse();
+
+        finished(FilmTake.Kind.MIX);
+        SystemRunRequest cut = request(FilmTake.Kind.CUT, film.id);
+        assertThat(cut.steps()).extracting(SystemRunRequest.Step::type).containsExactly("caption_burn");
+        assertThat(cut.keepResult()).isTrue();
+        assertThat(config(cut).path("preview").asBoolean()).isFalse();
+        assertThat(config(cut).path("style").path("maxSyllablesPerLine").asInt()).isEqualTo(7);
+        assertThat(config(cut).path("words")).extracting(word -> word.path("word").asString())
+                .containsExactly("Vâng", "ạ.", "Trời", "tối.");
+        assertThat(config(cut).path("words").get(0).path("start").asDouble()).isEqualTo(0.25);
+        assertThat(config(cut).path("words").get(1).path("lineBreak").asBoolean()).isTrue();
+    }
+
+    private static JsonNode config(SystemRunRequest request) {
+        return JSON.readTree(request.steps().getFirst().config());
+    }
 }

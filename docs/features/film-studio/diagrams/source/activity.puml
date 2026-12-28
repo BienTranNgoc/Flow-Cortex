@@ -25,7 +25,7 @@ endwhile (Không)
 |Hệ thống|
 if (Giá còn đúng và đủ điểm?) then (Có)
   :Quay các cảnh song song, cảnh lỗi chờ quay lại;
-  :Ghép clip và lời thoại;
+  :Ghép lời thoại, nối clip, cân âm lượng rồi thêm phụ đề;
 else (Không)
   :Báo giá mới hoặc thiếu điểm;
   stop
