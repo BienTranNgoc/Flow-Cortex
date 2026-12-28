@@ -20,6 +20,7 @@ public final class Films {
     public final Film.Line line = new Film.Line(UUID.randomUUID(), first.id(), 1, girl.id(), "Dạ.", "");
     public final Film.Line told = new Film.Line(UUID.randomUUID(), second.id(), 2, null, "Trời tối.", "");
     public final List<FilmTake> takes = new ArrayList<>();
+    public final List<LineHearing> hearings = new ArrayList<>();
 
     public Film.ScriptState scriptState = Film.ScriptState.WRITTEN;
     public Long ceiling = 1000L;
@@ -62,7 +63,32 @@ public final class Films {
                 List.of(new Film.Cast(girl.id(), 1, girl.key(), girl.name(), girl.look(), girl.voice(), girlFrom)),
                 List.of(new Film.Place(yard.id(), 1, yard.key(), yard.name(), yard.look(), yardFrom)),
                 Stream.concat(Stream.of(first, second), more.stream()).toList(), List.of(line, told),
-                List.copyOf(takes));
+                List.copyOf(takes), List.copyOf(hearings));
+    }
+
+    /** The sound in use of the line. */
+    public FilmTake sound(Film.Line spoken) {
+        return FilmSituation.result(content(), new FilmSituation.Item(FilmTake.Kind.LINE, spoken.id()))
+                .orElseThrow();
+    }
+
+    /** An open hearing of the line's sound in use. */
+    public LineHearing hearing(Film.Line spoken, Instant startedAt) {
+        return heard(new LineHearing(sound(spoken).id(), UUID.randomUUID(), startedAt, null, null, null));
+    }
+
+    /** The line's sound in use heard as these words. */
+    public LineHearing heardAs(Film.Line spoken, String words) {
+        List<LineHearing.Word> heard = Stream.of(words.split(" ")).filter(word -> !word.isEmpty())
+                .map(word -> new LineHearing.Word(word, 0, 100)).toList();
+        return heard(new LineHearing(sound(spoken).id(), UUID.randomUUID(), now, now, null, heard));
+    }
+
+    /** Stores the hearing in place of an earlier one of the same sound. */
+    public LineHearing heard(LineHearing hearing) {
+        hearings.removeIf(other -> other.takeId().equals(hearing.takeId()));
+        hearings.add(hearing);
+        return hearing;
     }
 
     public FilmTake take(FilmTake.Kind kind, UUID item, int number, FilmTake.Status status, Long credits,

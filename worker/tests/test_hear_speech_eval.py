@@ -39,6 +39,7 @@ evaluation = load()
         ("vi", "Cái này 5.000 đồng thôi", "cái này năm nghìn đồng thôi"),
         ("vi", "Nặng 2,5 cân đấy nhé", "nặng hai phẩy năm cân đấy nhé"),
         ("vi", "Tôi có hai triệu rưỡi thôi", "tôi có 2.500.000 thôi"),
+        ("vi", "Ba mươi hai bạn đi học", "32 bạn đi học"),
         ("vi", "Guga đi đâu thế cậu", "gu ga đi đâu thế cậu"),
         ("en", "I'm twenty-three years old today", "I am 23 years old today"),
         ("en", "She came in 1st this morning", "she came in first this morning"),
@@ -61,6 +62,9 @@ def test_the_same_words_in_another_spelling_are_good(
         ("Hôm nay trời đẹp quá", "", "UNKNOWN", 0, 5),
         ("Hôm nay trời đẹp quá", "xin cảm ơn mọi người", "UNKNOWN", 0, 0),
         ("Không!", "không", "GOOD", 0, 0),
+        # Number words are everyday words too: "no", "dad".
+        ("Không, ba không đi.", "Ba đi", "BAD", 0, 2),
+        ("Không, ba không đi lúc 3 giờ.", "Ba đi lúc ba giờ", "BAD", 0, 2),
         ("Đi thôi", "đi", "UNKNOWN", 0, 1),
         ("...", "xin chào", "UNKNOWN", 2, 0),
     ],

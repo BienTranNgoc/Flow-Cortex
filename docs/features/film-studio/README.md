@@ -39,7 +39,7 @@ Thành viên viết một câu chuyện, xem bảng phân cảnh, đồng ý gi�
 - **Chờ lượt** — Giới hạn chung của mọi phim hết chỗ thì phim chờ và tự chạy tiếp; phim chờ lâu nhất được trước, mỗi lượt một hình hoặc một clip.
 - **Máy chủ khởi động lại** — Trong 120 giây đầu sau khi một máy chủ khởi động, hệ thống không đóng bước nào vì im lặng, để kết quả đang chờ được đọc trước.
 - **Ảnh chờ của video** — Trước khi phát, phim hoàn chỉnh hiện hình cảnh đầu, clip hiện hình của cảnh đó.
-- **Cập nhật** — Trang đọc lại phim mỗi 4 giây trong khi phim chưa xong hoặc còn phần đang làm, không đọc khi tab bị ẩn, và ngừng khi phim đã xong hoặc đã lỗi. Đọc lại không làm video hay tiếng đang phát bắt đầu lại.
+- **Cập nhật** — Trang đọc lại phim mỗi 4 giây trong khi phim chưa xong, còn phần đang làm hoặc còn câu đang được nghe thử, không đọc khi tab bị ẩn, và ngừng khi phim đã xong hoặc đã lỗi. Đọc lại không làm video hay tiếng đang phát bắt đầu lại.
 
 ### Sửa bảng phân cảnh
 
@@ -52,6 +52,21 @@ Trước khi bấm quay, chủ phim làm lại được từng hình cảnh ho�
 - **Kết quả cũ** — Kết quả mới thay kết quả cũ. Làm lại bị lỗi thì kết quả cũ vẫn dùng, lý do nằm ở phần đó (`failureCode` trên phần `DONE`) và phim vẫn quay được. Thiếu điểm, giá tăng hoặc không khởi động được thì các phần đã có kết quả đang chờ làm lại cũng được bỏ, không tốn điểm.
 - **Trong lúc làm lại** — Phim giữ trạng thái `STORYBOARD`, chưa mời quay. Lệnh quay và lệnh sửa chỉ được lưu khi phim còn đúng như lúc đọc, nên không có clip nào mở trên hình đang bị thay.
 - **Sau khi bấm quay** — Khi việc quay đang nghỉ, vẫn vẽ lại được hình của cảnh chưa có clip và làm lại, sửa lời, đổi giọng được câu thoại khi phim chưa có rãnh tiếng. Nhân vật, bối cảnh và diện mạo thì không. Phần sửa được làm trước, tính vào giá bảng phân cảnh; trong lúc đó không clip nào bắt đầu và phim ở trạng thái `STORYBOARD`. Xong thì phim mời đúng những gì đã mời trước đó, tổng giá quay giữ nguyên. Đang quay hoặc đang ghép thì mọi lệnh sửa bị từ chối. Phim đã xong thì theo mục dưới.
+
+### Nghe thử lời đọc
+
+Mỗi câu vừa đọc xong được máy nghe lại một lần, miễn phí, để tìm câu thừa hoặc thiếu chữ. Kết quả nằm ở `check` của câu. Không hình, clip, bước hoàn thiện, giá hay lệnh bấm nào chờ việc này.
+
+- **Khi nào** — Ngay khi có tiếng, song song với mọi việc khác, mỗi phim tối đa 3 câu cùng lúc. Chỉ nghe tiếng đang dùng của câu. Kết quả ở lại với tiếng đó; câu được đọc lại thì tiếng mới được nghe.
+- **So sánh** — Không kể hoa thường, dấu câu và cách đặt dấu; một bên viết số bằng chữ số thì số đó là một từ ở cả hai bên. Hai bên cùng viết chữ thì so từng chữ, vì «không», «ba», «năm» cũng là từ thường. Thừa cộng thiếu từ 2 chữ là `BAD`. Không nghe thấy gì, nghe được dưới nửa số chữ, hoặc câu một, hai chữ mà có khác thì `UNKNOWN`. Một chữ hoặc một thanh bị đọc sai không được phát hiện.
+- **Câu nghe chưa ổn** — Chỉ được đánh dấu, tại câu và trong dải cảnh. Máy chủ không tự đọc lại, không bớt chữ, giá quay không đổi. Chủ phim nghe thử rồi dùng «Đọc lại» hoặc «Sửa lời» có sẵn. Trong lúc đọc lại, dấu cũ không hiện; đọc lại bị lỗi thì tiếng cũ trở lại cùng kết quả của nó.
+- **Không nghe được** — Quá 10 phút, bị lỗi, hoặc không có máy nghe thì `UNKNOWN`, không bao giờ là `GOOD`. Khi một câu của phim đã quá giờ, các câu còn chờ quá 10 phút cũng là `UNKNOWN` và không được thử nữa.
+- **Giới hạn** — Máy chủ dừng đúng lúc phim vừa nghỉ mà câu cuối chưa kịp xếp hàng thì câu đó không nói gì cho tới lần phim chạy tiếp.
+- **Phim đã xong** — Dấu không làm phim thành bản cũ và không mời dựng lại. Phim xong trước khi có tính năng này chỉ nghe câu được đọc sau đó; các câu khác không nói gì. Phim xong trong lúc các câu đang được nghe thì nghe nốt.
+- **Thùng rác** — Không bắt đầu nghe câu nào; câu đang nghe thì kết thúc và không chặn xóa vĩnh viễn.
+- **Tắt đi** — `FLOWCORTEX_FILM_HEAR_LINES=false` cho máy nhỏ: mô hình nghe chiếm khoảng 700 MB trong lúc chạy ở `audio-worker`. Khi tắt, câu mới không được nghe và không nói gì; phim vẫn được làm như thường.
+- **Triển khai** — `audio-worker` cần năng lực `hear_speech` trước máy chủ; worker cũ từ chối thì câu là `UNKNOWN`.
+- **Riêng tư** — Các từ nghe được chỉ nằm trong cơ sở dữ liệu, không ra trang, nhật ký hay phim mẫu.
 
 ### Quay thêm và chọn lần quay
 

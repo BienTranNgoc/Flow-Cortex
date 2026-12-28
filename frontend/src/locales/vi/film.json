@@ -244,7 +244,14 @@
     "tried": "Có hình vẽ thử",
     "tryFailed": "Chưa vẽ thử được",
     "queued": "Đang chờ máy",
+    "listenAgain": "Nên nghe lại lời",
     "heard": "Tín hiệu lần cuối: {{time}}"
+  },
+  "check": {
+    "HEARING": "Máy đang nghe thử câu này.",
+    "GOOD": "Giọng đọc đủ lời.",
+    "BAD": "Giọng đọc có thể thừa hoặc thiếu chữ. Bạn nghe thử, cần thì đọc lại hoặc sửa lời.",
+    "UNKNOWN": "Chưa kiểm tra được câu này. Bạn nghe thử nhé."
   },
   "mood": {
     "cheerful": "vui tươi",

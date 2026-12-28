@@ -573,6 +573,15 @@ export interface FilmPreview {
   failedChange?: string;
 }
 
+export type FilmLineCheck = (typeof FilmLineCheck)[keyof typeof FilmLineCheck];
+
+export const FilmLineCheck = {
+  HEARING: 'HEARING',
+  GOOD: 'GOOD',
+  BAD: 'BAD',
+  UNKNOWN: 'UNKNOWN',
+} as const;
+
 export interface FilmLine {
   id: string;
   speakerId?: string;
@@ -580,6 +589,7 @@ export interface FilmLine {
   words: string;
   sound: FilmItem;
   durationMs?: number;
+  check?: FilmLineCheck;
 }
 
 export type FilmSceneLineFit = (typeof FilmSceneLineFit)[keyof typeof FilmSceneLineFit];

@@ -4,6 +4,7 @@ import com.flowcortex.film.domain.Film;
 import com.flowcortex.film.domain.FilmSituation;
 import com.flowcortex.film.domain.FilmSituation.Item;
 import com.flowcortex.film.domain.FilmTake;
+import com.flowcortex.film.domain.LineHearing;
 import com.flowcortex.film.domain.LineTrack;
 import com.flowcortex.film.domain.SceneTakes;
 import com.flowcortex.media.api.AssetFiles;
@@ -207,7 +208,8 @@ public class FilmViews {
                     return new FilmView.Line(line.id(), line.speakerId(), with.voice(), with.words(),
                             redoable(content, item(content, sound.kind(), line.id(), "line-" + line.position()),
                                     sound, now),
-                            FilmSituation.result(content, sound).map(FilmTake::durationMs).orElse(null));
+                            FilmSituation.result(content, sound).map(FilmTake::durationMs).orElse(null),
+                            LineHearing.check(content, line, properties.hearLines(), clock.instant()));
                 })
                 .toList();
         String name = "scene-" + scene.position();

@@ -1,6 +1,7 @@
 package com.flowcortex.film.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -55,7 +56,8 @@ class FilmDriverTest {
     private final FilmPrices prices = mock(FilmPrices.class);
     private final MediaJobs media = mock(MediaJobs.class);
     private final FilmMusic music = FilmMusicTest.set(FilmMusicTest.entry("calm-a", "calm"));
-    private final FilmDriver driver = new FilmDriver(store, runs, prices, properties(), media, music,
+    private final FilmHearing hearing = mock(FilmHearing.class);
+    private final FilmDriver driver = new FilmDriver(store, runs, prices, properties(), media, music, hearing,
             Clock.fixed(Films.NOW, ZoneOffset.UTC));
 
     @BeforeEach
@@ -263,7 +265,7 @@ class FilmDriverTest {
     }
 
     private FilmDriver later(Duration after) {
-        return new FilmDriver(store, runs, prices, properties(), media, music,
+        return new FilmDriver(store, runs, prices, properties(), media, music, hearing,
                 Clock.fixed(Films.NOW.plus(after), ZoneOffset.UTC));
     }
 
@@ -425,7 +427,8 @@ class FilmDriverTest {
     }
 
     private static FilmProperties properties() {
-        return new FilmProperties(true, "nano-banana-2-lite", "clip", "720p", "voice", List.of(), 3, 4, 2, 2, 20);
+        return new FilmProperties(true, "nano-banana-2-lite", "clip", "720p", "voice", List.of(), 3, 4, 2, 2, 20,
+                true);
     }
 
     private FilmTake madeButUnreadable(RuntimeException why) {
@@ -616,6 +619,33 @@ class FilmDriverTest {
 
         verify(store).rest(film.id, Films.NOW);
         verify(runs, never()).start(any(), any(), anyLong(), anyString());
+    }
+
+    @Test
+    void linesAreHeardAfterEverythingElseWasStartedAndAlsoWhenThatFailed() {
+        storeTakes();
+        RunView started = run(UUID.randomUUID());
+        when(runs.start(eq(film.owner), any(), eq(7L), anyString())).thenReturn(started);
+
+        driver.advance(film.id);
+
+        InOrder order = inOrder(runs, hearing);
+        order.verify(runs, times(4)).start(eq(film.owner), any(), eq(7L), anyString());
+        order.verify(hearing).advance(film.id);
+
+        when(prices.remaining(any(), anyBoolean(), anyBoolean())).thenThrow(new IllegalStateException("no prices"));
+        assertThatThrownBy(() -> driver.advance(film.id)).isInstanceOf(IllegalStateException.class);
+        verify(hearing, times(2)).advance(film.id);
+    }
+
+    @Test
+    void aFilmRestsWhileALineOfItIsHeard() {
+        film.storyboard();
+        film.hearing(film.line, Films.NOW);
+
+        driver.advance(film.id);
+
+        verify(store).rest(film.id, Films.NOW);
     }
 
     @Test

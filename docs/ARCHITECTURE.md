@@ -101,7 +101,7 @@ Giới hạn đệm là tương đối, không tuyệt đối. `MAX_PAD_RATIO = 
 
 ## Nghe lại một câu thoại (`hear_speech`)
 
-`hear_speech` nghe một file tiếng ngắn bằng tiếng Việt hoặc tiếng Anh và trả về các từ nghe được kèm thời điểm, để máy chủ so với lời đã viết. Hiện chưa có tính năng nào gọi nó.
+`hear_speech` nghe một file tiếng ngắn bằng tiếng Việt hoặc tiếng Anh và trả về các từ nghe được kèm thời điểm, để máy chủ so với lời đã viết. [Xưởng Phim](features/film-studio/README.md#nghe-thử-lời-đọc) gọi nó cho mỗi câu vừa đọc xong.
 
 | Quy tắc | Nơi thể hiện |
 |---|---|

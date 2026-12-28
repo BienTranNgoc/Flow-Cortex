@@ -38,7 +38,7 @@ class FilmDraftingTest {
     private final MediaJobs media = mock(MediaJobs.class);
     private final FilmReferences references = mock(FilmReferences.class);
     private final FilmDrafting drafting = new FilmDrafting(store, writer, new FilmProperties(true,
-            "nano-banana-2-lite", "clip", "720p", "voice", ScriptAnswers.voices(), 3, 4, 2, 2, 20),
+            "nano-banana-2-lite", "clip", "720p", "voice", ScriptAnswers.voices(), 3, 4, 2, 2, 20, true),
             FilmMusicTest.set(FilmMusicTest.entry("calm-a", "calm")), media, references,
             Clock.systemUTC());
     private final Film film = mock(Film.class);
