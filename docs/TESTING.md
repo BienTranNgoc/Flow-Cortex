@@ -8,6 +8,34 @@
 - **Hợp đồng và smoke test** chạy qua [CI contracts](../.github/workflows/contracts-ci.yml) và [Compose smoke](../.github/workflows/compose-smoke.yml). Xem [thiết lập cục bộ](../LOCAL_SETUP.md) khi cần dịch vụ thật.
 - **Bộ E2E / API / tải cục bộ (local-only, không chạy trong CI):** nằm tại [local-e2e](../local-e2e/README.md) (Playwright UI/E2E, Postman/Newman, Grafana k6); yêu cầu cấu hình thông tin đăng nhập qua biến môi trường.
 
+## Chọn tầng kiểm thử backend
+
+Chọn tầng nhẹ nhất có thể quan sát hành vi cần kiểm chứng. Ví dụ, kiểm tra JSON lỗi và kiểm tra quyền truy cập trên cùng một endpoint có thể cần hai tầng khác nhau.
+
+| Hành vi | Cách kiểm tra |
+|---|---|
+| Quy tắc nghiệp vụ, validator, mapper | JUnit thuần, ưu tiên khởi tạo trực tiếp |
+| Routing, validation, JSON, mã HTTP | [MockMvc standaloneSetup](../backend/modules/billing/src/test/java/com/flowcortex/billing/catalog/CatalogueControllerWebTest.java), gắn advice khi kiểm tra ánh xạ lỗi |
+| Phân quyền, filter, interceptor | `@WebMvcTest` với cấu hình liên quan hoặc `@SpringBootTest` khi cần cả chuỗi xử lý |
+| Truy vấn, migration, khóa dữ liệu | `@DataJpaTest` với PostgreSQL và các migration liên quan (ví dụ [AbstractWorkflowDataJpaIT](../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/AbstractWorkflowDataJpaIT.java) dùng chung một container static mỗi JVM) |
+| Luồng xuyên mô-đun, giao dịch, hàng đợi | `@SpringBootTest` với [AbstractPostgresBootTest](../backend/boot/app/src/test/java/com/flowcortex/AbstractPostgresBootTest.java) hoặc lớp nền của tính năng |
+
+Tái sử dụng Spring context và container trong cùng JVM khi cấu hình tương đương. Dùng dữ liệu riêng cho từng ca, dọn trạng thái dùng chung và kiểm tra cả tác vụ nền nằm ngoài phạm vi rollback. Dùng `@DirtiesContext` khi cần context mới hoặc không thể cô lập bằng cách dọn có chọn lọc. Khi thay đổi cách cô lập, chạy riêng, chạy cùng bộ test và đổi thứ tự chạy.
+
+## Báo cáo JaCoCo tổng hợp và xác minh dữ liệu
+
+- Gộp nhanh từ dữ liệu `.exec` và manifest hiện có (chỉ biên dịch classes, không chạy lại test):
+  `.\backend\gradlew.bat -p backend :jacocoAggregatedReport` (hoặc `./backend/gradlew -p backend :jacocoAggregatedReport` trên Linux/macOS).
+- Chạy đầy đủ mọi suite backend (gồm `:boot:app:multiInstanceTest`, cần Docker) rồi tổng hợp:
+  `.\backend\gradlew.bat -p backend :jacocoAggregatedTestReport`.
+- Đầu ra đặt tại `backend/build/reports/jacoco/aggregated/` gồm `html/index.html`, `jacocoAggregatedReport.xml` và `summary.md`. Bảng tóm tắt hiển thị coverage riêng của từng project (`standalone`), nguồn dữ liệu xét ngưỡng (`standalone`, `standalone (app merged/local)`, hoặc `combined (own + :boot:app)` cho `:modules:content` và `:modules:trash`), ngưỡng áp dụng và trạng thái từng project.
+- Trước khi tạo báo cáo, `:jacocoVerifyManifests` kiểm tra SHA Git, mã nhận diện classes, tính toàn vẹn file `.exec`, đủ suite/shard và trạng thái chạy lọc:
+  - `FULL`: đủ dữ liệu khớp phiên bản cho toàn bộ project Java có mã production.
+  - `PARTIAL`: còn thiếu suite/project, có file `.exec` thiếu manifest bị bỏ qua hoặc có lượt chạy lọc; cục bộ vẫn sinh bảng kèm danh sách thiếu, không dùng để kết luận đạt ngưỡng toàn bộ.
+  - `INVALID`: không có dữ liệu dùng được, file hỏng hoặc lệch SHA/classes; dừng build với lý do cụ thể.
+- Trên [CI backend](../.github/workflows/backend-ci.yml), `modules-check` tải lên artifact `backend-module-coverage`, `app-it` và `app-multi-instance-and-openapi` tải lên `backend-jacoco-exec-*`; job `jacoco-verify` tải module vào `backend/build/jacoco-merged-all` và app vào `backend/boot/app/build/jacoco-merged`, rồi chạy `-PjacocoMerged=true -PjacocoRequireFull=true :jacocoAggregatedReport` (chỉ chấp nhận `FULL`, không chạy lại test), đồng thời xuất `backend-jacoco-aggregated` và bảng vào Step Summary.
+- Gradle yêu cầu từng project đạt ít nhất 90% LINE. Coverage tổng không bù cho project dưới ngưỡng. Xem [quy tắc kiểm thử backend](../agent-kit/rules/backend-testing.md).
+
 ## Quản lý ca kiểm thử
 
 Unit test kiểm tra quy tắc riêng lẻ. Component test kiểm tra biểu mẫu và phản hồi giao diện. Integration test kiểm tra các thành phần phối hợp như API, DB và RabbitMQ. End-to-end kiểm tra hành trình hoàn chỉnh trong môi trường phù hợp. Test thực thi nằm cùng thành phần triển khai. Dùng fixture trong suite tương ứng và dữ liệu giả lập cho thông tin cá nhân.

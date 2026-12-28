@@ -1,3 +1,9 @@
+import {
+  hasAllPasswordGroups,
+  PASSWORD_MAX_UTF8_BYTES,
+  PASSWORD_MIN_LENGTH,
+  utf8ByteLength,
+} from '@flow-cortex/ui-kit';
 import { z } from 'zod';
 import { ROLE_CODE_MAX_LENGTH } from './enumLabels';
 
@@ -12,8 +18,12 @@ export const createUserSchema = z.object({
   email: z.string().min(1, 'users.validation.emailRequired').email('users.validation.emailInvalid'),
   password: z
     .string()
-    .min(8, 'users.validation.passwordMin')
-    .max(72, 'users.validation.passwordMax'),
+    .min(PASSWORD_MIN_LENGTH, 'users.validation.passwordMin')
+    .refine(
+      (value) => utf8ByteLength(value) <= PASSWORD_MAX_UTF8_BYTES,
+      'users.validation.passwordMax',
+    )
+    .refine(hasAllPasswordGroups, 'users.validation.passwordWeak'),
   name: z.string().min(1, 'users.validation.nameRequired'),
   role: roleCodeSchema,
 });

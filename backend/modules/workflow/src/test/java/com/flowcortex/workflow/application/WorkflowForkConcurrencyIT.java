@@ -26,42 +26,25 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
-import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * Forks go through the production service on a real Postgres: concurrent forks of one workflow never lose a count,
  * and a fork whose step insert fails leaves neither a workflow row nor a count. {@code NOT_SUPPORTED} so the seeded
  * rows are committed before the threads race.
  */
-@DataJpaTest
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@TestPropertySource(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Import({WorkflowForkService.class, ServedDefinitions.class, WorkflowDataStore.class, WorkflowWriteAccess.class,
         WorkflowForkConcurrencyIT.Beans.class})
-@Testcontainers
-class WorkflowForkConcurrencyIT {
+class WorkflowForkConcurrencyIT extends AbstractWorkflowDataJpaIT {
 
     private static final int FORKS = 8;
-
-    @ServiceConnection
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine");
-
-    static {
-        POSTGRES.start();
-    }
 
     @TestConfiguration
     static class Beans {

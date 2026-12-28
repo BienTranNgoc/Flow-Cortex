@@ -253,7 +253,20 @@
     "emailRequired": "Email is required",
     "emailInvalid": "Enter a valid email",
     "passwordMin": "Password must be at least 8 characters",
-    "passwordMax": "Password must be at most 72 characters",
+    "passwordMax": "Password must be at most 72 bytes",
+    "passwordWeak": "Password must include uppercase, lowercase, a number, and a special character",
     "nameRequired": "Name is required"
+  },
+  "passwordChecklist": {
+    "heading": "Password requirements",
+    "minLength": "8+ chars",
+    "maxBytesExceeded": "≤ 72 UTF-8 bytes",
+    "uppercase": "Uppercase (A–Z)",
+    "lowercase": "Lowercase (a–z)",
+    "digit": "Number (0–9)",
+    "special": "Special char",
+    "statusIdle": "Not yet met",
+    "statusMet": "Met",
+    "statusInvalid": "Missing requirement"
   }
 }

@@ -8,6 +8,7 @@ import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.shared.web.LocalizedStatusException;
 import com.flowcortex.workflow.application.WorkflowTransferService.ImportResult;
 import com.flowcortex.workflow.application.WorkflowTransferService.ReviewView;
+import com.flowcortex.workflow.domain.Workflow;
 import com.flowcortex.workflow.domain.WorkflowImportReview;
 import com.flowcortex.workflow.infrastructure.WorkflowImportReviewRepository;
 import com.flowcortex.workflow.infrastructure.WorkflowRepository;
@@ -30,41 +31,24 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
-import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * Review and import go through the production service on a real Postgres: a token imports once however many
  * requests race for it, the per-admin lock keeps the open reviews at the cap, and the purge keeps the ledger.
  * {@code NOT_SUPPORTED} so each seeded row is committed before the threads race.
  */
-@DataJpaTest
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@TestPropertySource(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Import({WorkflowTransferService.class, WorkflowWriteAccess.class, WorkflowReadinessGuard.class,
         WorkflowDataStore.class, ImportReviewPurgeJob.class, WorkflowImportConcurrencyIT.Beans.class})
-@Testcontainers
-class WorkflowImportConcurrencyIT {
+class WorkflowImportConcurrencyIT extends AbstractWorkflowDataJpaIT {
 
     private static final int THREADS = 8;
-
-    @ServiceConnection
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine");
-
-    static {
-        POSTGRES.start();
-    }
 
     @TestConfiguration
     static class Beans {
@@ -151,7 +135,9 @@ class WorkflowImportConcurrencyIT {
 
             assertThat(List.of(a.created(), b.created())).containsExactlyInAnyOrder(true, false);
             assertThat(a.view().id()).isEqualTo(b.view().id());
-            assertThat(workflowRepository.findAllVisibleTo(admin)).hasSize(1);
+            assertThat(workflowRepository.findAllVisibleTo(admin))
+                    .filteredOn(w -> admin.equals(w.getOwnerId()))
+                    .hasSize(1);
             WorkflowImportReview ledger = reviewRepository.findById(review.token()).orElseThrow();
             assertThat(ledger.getWorkflowId()).isEqualTo(a.view().id());
             assertThat(ledger.getArtifact()).isNull();
@@ -204,7 +190,9 @@ class WorkflowImportConcurrencyIT {
                 file.length, now.minus(Duration.ofMinutes(1)), now.plus(Duration.ofMinutes(14)));
         WorkflowImportReview importedLongAgo = new WorkflowImportReview(UUID.randomUUID(), admin, text, "{}", false,
                 file.length, now.minus(Duration.ofDays(30)), now.minus(Duration.ofDays(30)).plus(Duration.ofMinutes(15)));
-        importedLongAgo.markImported(UUID.randomUUID(), now.minus(Duration.ofDays(30)));
+        Workflow importedWorkflow = workflowRepository.saveAndFlush(
+                Workflow.draft(UUID.randomUUID(), admin, "Imported"));
+        importedLongAgo.markImported(importedWorkflow.getId(), now.minus(Duration.ofDays(30)));
         reviewRepository.saveAllAndFlush(List.of(expired, open, importedLongAgo));
 
         purgeJob.purge();

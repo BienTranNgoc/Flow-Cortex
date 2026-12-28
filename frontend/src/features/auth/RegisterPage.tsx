@@ -1,16 +1,22 @@
+import { PasswordPolicyChecklist, shouldShowPasswordChecklist } from '@flow-cortex/ui-kit';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useForm, type FieldErrors, type UseFormRegister } from 'react-hook-form';
 import { Trans, useTranslation } from 'react-i18next';
 import { Navigate } from 'react-router-dom';
 import { oauthEnabled } from '../../app/featureFlags';
 import { OAuthButton } from '../../app/OAuthButton';
+import { AuthFormField } from './AuthFormField';
 import { AuthLink } from './AuthLink';
+import {
+  notifyAuthValidationError,
+  notifyServerFieldOrFallback,
+  passwordChecklistLabels,
+} from './authToast';
 import { useAuthPose } from './authPose';
 import { ResendConfirmation } from './ConfirmEmailPage';
 import { nodiPeekState, type NodiPeekInput } from './nodiPeekState';
 import { googleAuthorizeUrl } from './oauth';
-import { PasswordRevealButton } from './PasswordRevealButton';
 import { registerSchema, type RegisterFormValues } from './registerSchema';
 import {
   failureMessage,
@@ -39,9 +45,12 @@ interface FieldProps {
   /** Which way the card mascot turns while this field has focus. */
   focusAs?: Focused;
   onFocused: (focused: Focused) => void;
+  onFocusWithinChange?: ((focused: boolean) => void) | undefined;
   onEdited: () => void;
   register: UseFormRegister<RegisterFormValues>;
   errors: FieldErrors<RegisterFormValues>;
+  describedById?: string | undefined;
+  children?: ReactNode;
 }
 
 function Field({
@@ -50,53 +59,33 @@ function Field({
   autoComplete,
   focusAs = null,
   onFocused,
+  onFocusWithinChange,
   onEdited,
   register,
   errors,
+  describedById,
+  children,
 }: Readonly<FieldProps>) {
   const { t } = useTranslation();
-  const [shown, setShown] = useState(false);
-  const id = `register-${name}`;
   const error = errors[name];
   // Schema messages are locale keys; a server refusal arrives already worded and is shown as is.
   const message = error?.message && (error.type === 'server' ? error.message : t(error.message));
-  const field = register(name, { onChange: onEdited });
-  const isPassword = type === 'password';
   return (
-    <div className="auth-field">
-      <label htmlFor={id} className="auth-label">
-        {t(`auth.register.${name}Label`)}
-      </label>
-      <div className="auth-control">
-        <input
-          id={id}
-          type={isPassword && shown ? 'text' : type}
-          className="auth-input"
-          autoComplete={autoComplete}
-          placeholder={t(`auth.register.${name}Placeholder`)}
-          aria-invalid={message ? 'true' : 'false'}
-          aria-describedby={message ? `${id}-error` : undefined}
-          {...field}
-          onFocus={() => onFocused(focusAs)}
-          onBlur={(event) => {
-            onFocused(null);
-            return field.onBlur(event);
-          }}
-        />
-        {isPassword && (
-          <PasswordRevealButton
-            shown={shown}
-            controlsId={id}
-            onToggle={() => setShown((prev) => !prev)}
-          />
-        )}
-      </div>
-      {message && (
-        <p id={`${id}-error`} role="alert" className="auth-error">
-          {message}
-        </p>
-      )}
-    </div>
+    <AuthFormField
+      id={`register-${name}`}
+      label={t(`auth.register.${name}Label`)}
+      type={type}
+      autoComplete={autoComplete}
+      placeholder={t(`auth.register.${name}Placeholder`)}
+      errorMessage={message}
+      describedById={describedById}
+      field={register(name, { onChange: onEdited })}
+      onInputFocus={() => onFocused(focusAs)}
+      onInputBlur={() => onFocused(null)}
+      onFocusWithinChange={onFocusWithinChange}
+    >
+      {children}
+    </AuthFormField>
   );
 }
 
@@ -106,10 +95,12 @@ export function RegisterPage() {
   const registerMutation = useRegisterMutation();
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [focused, setFocused] = useState<Focused>(null);
+  const [passwordFocused, setPasswordFocused] = useState(false);
   const [editedSinceSubmit, setEditedSinceSubmit] = useState(false);
   const {
     register,
     handleSubmit,
+    watch,
     setError,
     formState: { errors },
   } = useForm<RegisterFormValues>({
@@ -137,27 +128,36 @@ export function RegisterPage() {
     return <Navigate to="/" replace />;
   }
 
-  const onSubmit = handleSubmit(({ confirmPassword: _confirmPassword, username, ...values }) => {
-    setEditedSinceSubmit(false);
-    registerMutation.mutate(username ? { ...values, username } : values, {
-      onSuccess: (outcome) => {
-        if (outcome === 'confirmation_sent') {
-          setSentTo(values.email);
-        }
-      },
-      onError: (error) => {
-        const fieldErrors = fieldErrorsFrom(error);
-        let shown = 0;
-        for (const field of SERVER_FIELDS) {
-          const message = fieldErrors[field];
-          if (message) {
-            setError(field, { type: 'server', message }, { shouldFocus: shown === 0 });
-            shown += 1;
+  const onSubmit = handleSubmit(
+    ({ confirmPassword: _confirmPassword, username, ...values }) => {
+      setEditedSinceSubmit(false);
+      registerMutation.mutate(username ? { ...values, username } : values, {
+        onSuccess: (outcome) => {
+          if (outcome === 'confirmation_sent') {
+            setSentTo(values.email);
           }
-        }
-      },
-    });
-  });
+        },
+        onError: (error) => {
+          const fieldErrors = fieldErrorsFrom(error);
+          let shown = 0;
+          for (const field of SERVER_FIELDS) {
+            const message = fieldErrors[field];
+            if (message) {
+              setError(field, { type: 'server', message }, { shouldFocus: shown === 0 });
+              shown += 1;
+            }
+          }
+          notifyServerFieldOrFallback(
+            fieldErrors,
+            SERVER_FIELDS,
+            failureMessage({ error }, t, 'auth.register.retryLater'),
+            t,
+          );
+        },
+      });
+    },
+    (fieldErrors) => notifyAuthValidationError(fieldErrors, t),
+  );
 
   if (sentTo !== null) {
     return (
@@ -194,6 +194,13 @@ export function RegisterPage() {
     onEdited: () => setEditedSinceSubmit(true),
   };
 
+  const passwordValue = watch('password');
+  const showPasswordChecklist = shouldShowPasswordChecklist({
+    focused: passwordFocused,
+    password: passwordValue,
+    showErrors: Boolean(errors.password),
+  });
+
   const buttonLabel = (() => {
     if (registerMutation.isSuccess) return t('auth.register.succeeded');
     if (isPending) return t('auth.register.submitting');
@@ -226,8 +233,18 @@ export function RegisterPage() {
           type="password"
           autoComplete="new-password"
           focusAs="password"
+          describedById={showPasswordChecklist ? 'register-password-checklist' : undefined}
+          onFocusWithinChange={setPasswordFocused}
           {...fieldProps}
-        />
+        >
+          <PasswordPolicyChecklist
+            id="register-password-checklist"
+            password={passwordValue}
+            showErrors={Boolean(errors.password)}
+            visible={showPasswordChecklist}
+            labels={passwordChecklistLabels(t)}
+          />
+        </Field>
         <Field
           name="confirmPassword"
           type="password"

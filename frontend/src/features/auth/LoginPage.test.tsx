@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation, type Location } from 'react-router-dom';
 import { setToken } from '@flow-cortex/api-client';
+import { toast } from '@flow-cortex/ui-kit';
 import i18n from '../../lib/i18n';
 import viAuth from '../../locales/vi/auth.json';
 import { renderRoute, settled, stubApi, type FakeReply } from '../../test/fakeApi';
@@ -63,6 +64,7 @@ describe('LoginPage', () => {
   afterEach(() => {
     setToken(null);
     window.localStorage.clear();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });
@@ -202,6 +204,30 @@ describe('LoginPage', () => {
       expect(alert).toHaveTextContent(/^Too many attempts\. Try again at 14:35\.$/);
       expect(within(alert).queryByRole('link')).not.toBeInTheDocument();
     });
+  });
+
+  it('fires error toasts on client validation and server refusal without blocking legacy weak passwords', async () => {
+    const errToast = vi.spyOn(toast, 'err');
+    stubApi({
+      'POST /api/v1/auth/login': {
+        status: 401,
+        body: { status: 401, detail: 'Invalid email or password' },
+      },
+    });
+    const user = userEvent.setup();
+    renderLogin(null);
+
+    await user.click(screen.getByRole('button', { name: /Sign in to Studio/ }));
+    expect(await screen.findByText('Email is required')).toBeInTheDocument();
+    expect(errToast).toHaveBeenCalledWith('Please check the highlighted fields and try again.');
+
+    errToast.mockClear();
+    await user.type(screen.getByLabelText('Email'), 'legacy@example.com');
+    await user.type(screen.getByLabelText('Password'), '12345678');
+    await user.click(screen.getByRole('button', { name: /Sign in to Studio/ }));
+
+    expect(await screen.findByText('Invalid email or password')).toBeInTheDocument();
+    expect(errToast).toHaveBeenCalledWith('Invalid email or password');
   });
 
   it('offers an account without a password a set-password link by email', () => {

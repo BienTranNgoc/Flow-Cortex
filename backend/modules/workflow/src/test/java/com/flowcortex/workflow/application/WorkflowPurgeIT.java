@@ -11,33 +11,12 @@ import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
-import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.TestPropertySource;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 /** What stays on the row of a workflow deleted for good, against a real Postgres. */
-@DataJpaTest
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@TestPropertySource(properties = {
-        "spring.flyway.locations=filesystem:${flowcortex.migrations.dir}",
-        "spring.flyway.postgresql.transactional-lock=false",
-        "spring.jpa.hibernate.ddl-auto=validate"
-})
 @Import(WorkflowTrashStore.class)
-@Testcontainers
-class WorkflowPurgeIT {
-
-    @ServiceConnection
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine");
-
-    static {
-        POSTGRES.start();
-    }
+class WorkflowPurgeIT extends AbstractWorkflowDataJpaIT {
 
     @Autowired
     private WorkflowTrashStore trash;

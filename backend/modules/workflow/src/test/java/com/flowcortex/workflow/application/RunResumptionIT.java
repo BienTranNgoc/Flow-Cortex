@@ -62,48 +62,27 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
-import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * Retry, reset and execute of a failed run's step against a real Postgres on the Flyway-migrated
  * schema. Not wrapped in a test transaction: each operation commits for real, and the rows are
  * seeded through the same transitions a run goes through.
  */
-@DataJpaTest
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@TestPropertySource(properties = {
-        "spring.flyway.locations=filesystem:${flowcortex.migrations.dir}",
-        "spring.flyway.postgresql.transactional-lock=false",
-        "spring.jpa.hibernate.ddl-auto=validate"
-})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Import({RunResumption.class, RunViewFactsFactory.class, RunStepTransactions.class, RunResumptionIT.Recorder.class,
         DeliveryRepeats.class, RunResumptionIT.Clocks.class})
-@Testcontainers
-class RunResumptionIT {
-
-    @ServiceConnection
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine");
-
-    static {
-        POSTGRES.start();
-    }
+class RunResumptionIT extends AbstractWorkflowDataJpaIT {
 
     private static final Instant NOW = Instant.now().truncatedTo(ChronoUnit.MICROS);
     private static final ObjectMapper JSON = new ObjectMapper();

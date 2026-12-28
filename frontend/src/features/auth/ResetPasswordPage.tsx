@@ -1,12 +1,14 @@
+import { PasswordPolicyChecklist, shouldShowPasswordChecklist, toast } from '@flow-cortex/ui-kit';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { AuthFormField } from './AuthFormField';
 import { AuthLink } from './AuthLink';
+import { notifyAuthValidationError, passwordChecklistLabels } from './authToast';
 import { useAuthPose } from './authPose';
 import { nodiPeekState } from './nodiPeekState';
-import { PasswordRevealButton } from './PasswordRevealButton';
 import { PasswordResetGate, RequestResetForm } from './RequestResetForm';
 import { resetPasswordSchema, type ResetPasswordFormValues } from './registerSchema';
 import {
@@ -114,13 +116,14 @@ function ResetPasswordForm({ token, onLinkInvalid }: Readonly<ResetPasswordFormP
   const { t } = useTranslation();
   const navigate = useNavigate();
   const reset = useResetPasswordMutation();
-  const [shownFields, setShownFields] = useState<Record<string, boolean>>({});
   const [focused, setFocused] = useState<'password' | null>(null);
+  const [passwordFocused, setPasswordFocused] = useState(false);
   const [editedSinceSubmit, setEditedSinceSubmit] = useState(false);
   const passwordEditVersion = useRef(0);
   const {
     register,
     handleSubmit,
+    watch,
     setError,
     formState: { errors },
   } = useForm<ResetPasswordFormValues>({
@@ -137,33 +140,53 @@ function ResetPasswordForm({ token, onLinkInvalid }: Readonly<ResetPasswordFormP
     }),
   );
 
-  const onSubmit = handleSubmit(({ password }) => {
-    setEditedSinceSubmit(false);
-    const submittedVersion = passwordEditVersion.current;
-    reset.mutate(
-      { token, password },
-      {
-        onSuccess: (email) =>
-          navigate('/login', {
-            replace: true,
-            state: { notice: t('auth.reset.password.changedNotice'), email },
-          }),
-        onError: (error) => {
-          const refused = fieldErrorsFrom(error);
-          if (problemCodeFrom(error) === RESET_LINK_INVALID || refused.token) {
-            onLinkInvalid();
-            return;
-          }
-          if (refused.password && passwordEditVersion.current === submittedVersion) {
-            setError(
-              'password',
-              { type: 'server', message: refused.password },
-              { shouldFocus: true },
-            );
-          }
+  const onSubmit = handleSubmit(
+    ({ password }) => {
+      setEditedSinceSubmit(false);
+      const submittedVersion = passwordEditVersion.current;
+      reset.mutate(
+        { token, password },
+        {
+          onSuccess: (email) =>
+            navigate('/login', {
+              replace: true,
+              state: { notice: t('auth.reset.password.changedNotice'), email },
+            }),
+          onError: (error) => {
+            const refused = fieldErrorsFrom(error);
+            if (problemCodeFrom(error) === RESET_LINK_INVALID || refused.token) {
+              toast.err(t('auth.reset.password.linkInvalid'));
+              onLinkInvalid();
+              return;
+            }
+            if (refused.password) {
+              if (passwordEditVersion.current === submittedVersion) {
+                setError(
+                  'password',
+                  { type: 'server', message: refused.password },
+                  { shouldFocus: true },
+                );
+                toast.err(refused.password);
+              }
+              return;
+            }
+            const message =
+              resetWaitMessage(error, t) ??
+              failureMessage({ error }, t, 'auth.reset.password.failed') ??
+              t('auth.reset.password.failed');
+            toast.err(message);
+          },
         },
-      },
-    );
+      );
+    },
+    (fieldErrors) => notifyAuthValidationError(fieldErrors, t),
+  );
+
+  const passwordValue = watch('password');
+  const showPasswordChecklist = shouldShowPasswordChecklist({
+    focused: passwordFocused,
+    password: passwordValue,
+    showErrors: Boolean(errors.password),
   });
 
   const serverError =
@@ -177,9 +200,7 @@ function ResetPasswordForm({ token, onLinkInvalid }: Readonly<ResetPasswordFormP
 
       <form onSubmit={onSubmit} noValidate aria-label={t('auth.reset.password.formLabel')}>
         {FIELDS.map(({ name, labelKey, placeholderKey }) => {
-          const id = `reset-password-${name}`;
           const error = errors[name];
-          const shown = Boolean(shownFields[name]);
           const field = register(name, {
             onChange: () => {
               if (name === 'password') passwordEditVersion.current += 1;
@@ -189,39 +210,34 @@ function ResetPasswordForm({ token, onLinkInvalid }: Readonly<ResetPasswordFormP
           // Schema messages are locale keys; a server refusal arrives already worded and is shown as is.
           const message =
             error?.message && (error.type === 'server' ? error.message : t(error.message));
+          const isPrimaryPassword = name === 'password';
           return (
-            <div className="auth-field" key={name}>
-              <label htmlFor={id} className="auth-label">
-                {t(labelKey)}
-              </label>
-              <div className="auth-control">
-                <input
-                  id={id}
-                  type={shown ? 'text' : 'password'}
-                  className="auth-input"
-                  autoComplete="new-password"
-                  placeholder={t(placeholderKey)}
-                  aria-invalid={message ? 'true' : 'false'}
-                  aria-describedby={message ? `${id}-error` : undefined}
-                  {...field}
-                  onFocus={() => setFocused('password')}
-                  onBlur={(event) => {
-                    setFocused(null);
-                    return field.onBlur(event);
-                  }}
+            <AuthFormField
+              key={name}
+              id={`reset-password-${name}`}
+              label={t(labelKey)}
+              type="password"
+              autoComplete="new-password"
+              placeholder={t(placeholderKey)}
+              errorMessage={message}
+              describedById={
+                isPrimaryPassword && showPasswordChecklist ? 'reset-password-checklist' : undefined
+              }
+              field={field}
+              onInputFocus={() => setFocused('password')}
+              onInputBlur={() => setFocused(null)}
+              onFocusWithinChange={isPrimaryPassword ? setPasswordFocused : undefined}
+            >
+              {isPrimaryPassword && (
+                <PasswordPolicyChecklist
+                  id="reset-password-checklist"
+                  password={passwordValue}
+                  showErrors={Boolean(errors.password)}
+                  visible={showPasswordChecklist}
+                  labels={passwordChecklistLabels(t)}
                 />
-                <PasswordRevealButton
-                  shown={shown}
-                  controlsId={id}
-                  onToggle={() => setShownFields((prev) => ({ ...prev, [name]: !prev[name] }))}
-                />
-              </div>
-              {message && (
-                <p id={`${id}-error`} role="alert" className="auth-error">
-                  {message}
-                </p>
               )}
-            </div>
+            </AuthFormField>
           );
         })}
         {serverError && (

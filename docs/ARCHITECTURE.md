@@ -27,6 +27,16 @@ flowchart LR
 
 Backend tổ chức theo mô-đun nghiệp vụ. Các mô-đun trao đổi qua cổng công khai `api`. Frontend và admin dùng hợp đồng [OpenAPI](openapi.yaml). Các thông điệp giữa backend và worker có [schema trong contracts](../contracts/README.md). Cách chạy dịch vụ và cấu hình phát triển nằm trong [LOCAL_SETUP.md](../LOCAL_SETUP.md), còn cấu hình ghép dịch vụ nằm trong [Docker Compose](../docker-compose.yml). Các quyết định về Spring Modulith, RabbitMQ và SSE được ghi trong [ADR](ADR.md).
 
+## Ranh giới mô-đun và tính năng
+
+Mỗi mô-đun backend sở hữu dữ liệu và chính sách nghiệp vụ của mình. Mô-đun khác dùng hợp đồng công khai qua `api`, `@NamedInterface` hoặc SPI. Khi đổi quan hệ phụ thuộc, đối chiếu Gradle với `allowedDependencies` và chạy [ModularityTests](../backend/boot/app/src/test/java/com/flowcortex/ModularityTests.java).
+
+`workflow` điều phối lượt chạy, trạng thái, hủy, tính phí theo bước và sự kiện. Mô-đun sản phẩm phụ trách đầu vào, quy trình nghiệp vụ và cách thực hiện từng bước đặc thù. Tích hợp mới đi từ sản phẩm đến `workflow`. [Ngoại lệ hiện hữu](../backend/modules/workflow/src/main/java/com/flowcortex/workflow/package-info.java) cho phép `workflow → cvcheck :: api` trong phạm vi cũ. Khi đảo chiều, gỡ ngoại lệ khỏi cả Gradle và `allowedDependencies`.
+
+Trong Member và Admin, mã điều phối ứng dụng và các tính năng khác có thể dùng `index.ts` hoặc đường dẫn con mà tính năng sở hữu chủ đích công khai. Chẳng hạn, luồng đổi tài khoản có thể gọi hàm dọn dữ liệu công khai của từng tính năng. Trạng thái và kho dữ liệu nội bộ vẫn do tính năng đó quản lý. Các package dùng chung chỉ cung cấp những đường dẫn khai báo trong `exports`.
+
+Xem [ADR-0047](ADR.md#adr-0047--ranh-giới-phụ-thuộc), [quy tắc phụ thuộc](../agent-kit/rules/architecture-boundaries.md) và [cách tổ chức mã](../agent-kit/rules/code-structure.md).
+
 ## Cơ chế thực thi workflow
 
 ```mermaid

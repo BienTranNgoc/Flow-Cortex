@@ -1,4 +1,4 @@
-import { ErrorBoundary } from '@flow-cortex/ui-kit';
+import { ErrorBoundary, Toaster } from '@flow-cortex/ui-kit';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { lazy, Suspense } from 'react';
@@ -187,6 +187,7 @@ const memberProfilePage = (
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
+      <Toaster position="top-right" />
       <AccountCacheReset />
       <BrowserRouter>
         <Routes>

@@ -1,3 +1,5 @@
+import flowcortex.jacoco.FlowCortexJacoco
+
 // Convention plugin for the executable Spring Boot app (:boot:app): Boot plugin + bootJar +
 // Modulith test starter + the same Checkstyle/JaCoCo gates as spring-module-conventions. Kept
 // separate (not composing that one) since the app applies plain `java`, not `java-library`.
@@ -57,14 +59,9 @@ tasks.named("check") {
     dependsOn(tasks.withType<Checkstyle>())
 }
 
-// Same JaCoCo exclusions as the module convention — generated/boilerplate, not unit-tested.
-val jacocoExclusions = listOf(
-    "**/*Application*",
-    "**/config/**",
-    "**/*Config*",
-    "**/package-info*",
-)
-val jacocoLineMinimum = "0.50".toBigDecimal()
+val jacocoLineMinimum = FlowCortexJacoco.DEFAULT_LINE_MINIMUM
+
+FlowCortexJacoco.registerJacocoManifestTask(project, tasks.test)
 
 tasks.jacocoTestReport {
     dependsOn(tasks.test)
@@ -72,11 +69,7 @@ tasks.jacocoTestReport {
         xml.required.set(true)
         html.required.set(true)
     }
-    classDirectories.setFrom(
-        files(classDirectories.files.map { dir ->
-            fileTree(dir) { exclude(jacocoExclusions) }
-        }),
-    )
+    classDirectories.setFrom(FlowCortexJacoco.filteredMainClassTrees(project))
 }
 
 tasks.test {
@@ -84,11 +77,7 @@ tasks.test {
 }
 
 tasks.jacocoTestCoverageVerification {
-    classDirectories.setFrom(
-        files(classDirectories.files.map { dir ->
-            fileTree(dir) { exclude(jacocoExclusions) }
-        }),
-    )
+    classDirectories.setFrom(FlowCortexJacoco.filteredMainClassTrees(project))
     violationRules {
         rule {
             limit {
@@ -107,11 +96,7 @@ tasks.named("check") {
 val mergedJacocoExecFiles = fileTree(layout.buildDirectory.dir("jacoco-merged")) {
     include("**/*.exec")
 }
-val mergedJacocoClassDirectories = files(
-    sourceSets.main.get().output.classesDirs.files.map { dir ->
-        fileTree(dir) { exclude(jacocoExclusions) }
-    },
-)
+val mergedJacocoClassDirectories = FlowCortexJacoco.filteredMainClassTrees(project)
 
 val verifyMergedJacocoInputs = tasks.register("verifyMergedJacocoInputs") {
     description = "Fails the build if build/jacoco-merged contains no .exec files before JaCoCo's onlyIf skips."
@@ -128,10 +113,11 @@ val jacocoMergedReport = tasks.register<JacocoReport>("jacocoMergedReport") {
     group = "verification"
     dependsOn(tasks.named("classes"), verifyMergedJacocoInputs)
     executionData.setFrom(mergedJacocoExecFiles)
-    sourceDirectories.setFrom(sourceSets.main.get().allSource.srcDirs)
+    sourceDirectories.setFrom(FlowCortexJacoco.mainSourceDirs(project))
     classDirectories.setFrom(mergedJacocoClassDirectories)
     reports {
         xml.required.set(true)
+        xml.outputLocation.set(layout.buildDirectory.file("reports/jacoco/test/jacocoTestReport.xml"))
         html.required.set(true)
         html.outputLocation.set(layout.buildDirectory.dir("reports/jacoco/test/html"))
     }

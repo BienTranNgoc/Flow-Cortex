@@ -64,7 +64,7 @@ class RegistrationConfirmationIT extends AbstractGoogleOAuthIT {
 
     static final String OWNER_EMAIL = "confirmation-owner@example.com";
     private static final String OWNER_PASSWORD = "owner-password-1";
-    private static final String PASSWORD = "register-password-1";
+    private static final String PASSWORD = "RegisterPass1!";
     private static final String USERNAME_RULE = "Use 3–20 lowercase letters, digits or _";
     private static final Pattern LINK = Pattern.compile(
             "http://localhost:5173/confirm-email\\?token=([A-Za-z0-9_-]+)");
@@ -284,16 +284,20 @@ class RegistrationConfirmationIT extends AbstractGoogleOAuthIT {
                 new PasswordRequest(setupToken, "short", "Binh", "Le", null), ProblemView.class);
         assertThat(tooShort.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(tooShort.getBody().errors()).containsKey("password");
+        ResponseEntity<ProblemView> weak = put("/api/v1/me/password", accessToken,
+                new PasswordRequest(setupToken, "password123", "Binh", "Le", null), ProblemView.class);
+        assertThat(weak.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(weak.getBody().errors()).containsKey("password");
         ResponseEntity<ProblemView> bearerOnly = put("/api/v1/me/password", accessToken,
-                new PasswordRequest("guessed-token", "new-password-1", "Binh", "Le", null), ProblemView.class);
+                new PasswordRequest("guessed-token", "NewPassword1!", "Binh", "Le", null), ProblemView.class);
         assertThat(bearerOnly.getStatusCode()).as("an access token alone sets no password")
                 .isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
         assertThat(bearerOnly.getBody().code()).isEqualTo("PASSWORD_SETUP_TOKEN_INVALID");
-        assertThat(login(email, "new-password-1")).isNull();
+        assertThat(login(email, "NewPassword1!")).isNull();
 
         String username = "sp_" + UUID.randomUUID().toString().substring(0, 8);
         ResponseEntity<SessionView> set = put("/api/v1/me/password", accessToken,
-                new PasswordRequest(setupToken, "new-password-1", "Binh", "Le", username), SessionView.class);
+                new PasswordRequest(setupToken, "NewPassword1!", "Binh", "Le", username), SessionView.class);
         assertThat(set.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(set.getBody().accessToken()).isNotBlank();
         assertThat(set.getHeaders().get(HttpHeaders.SET_COOKIE))
@@ -304,14 +308,14 @@ class RegistrationConfirmationIT extends AbstractGoogleOAuthIT {
                 Integer.class, userId)).as("only the session the response started").isEqualTo(1);
         assertThat(mail.sentTo(email)).anyMatch(message -> message.subject()
                 .equals("Your Flow-Cortex password was set"));
-        assertThat(login(email, "new-password-1")).isNotBlank();
+        assertThat(login(email, "NewPassword1!")).isNotBlank();
 
         ResponseEntity<ProblemView> again = put("/api/v1/me/password", set.getBody().accessToken(),
-                new PasswordRequest(setupToken, "new-password-2", "A", "B", null), ProblemView.class);
+                new PasswordRequest(setupToken, "NewPassword2!", "A", "B", null), ProblemView.class);
         assertThat(again.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(login(email, "new-password-1")).isNotBlank();
+        assertThat(login(email, "NewPassword1!")).isNotBlank();
         assertThat(put("/api/v1/me/password", null,
-                new PasswordRequest(setupToken, "new-password-3", "A", "B", null), String.class)
+                new PasswordRequest(setupToken, "NewPassword3!", "A", "B", null), String.class)
                 .getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 
@@ -359,9 +363,9 @@ class RegistrationConfirmationIT extends AbstractGoogleOAuthIT {
         assertThat(opened.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(opened.getBody().passwordSetupRequired()).isTrue();
         assertThat(put("/api/v1/me/password", opened.getBody().accessToken(),
-                new PasswordRequest(opened.getBody().passwordSetupToken(), "new-password-1", "An", "Tran", null),
+                new PasswordRequest(opened.getBody().passwordSetupToken(), "NewPassword1!", "An", "Tran", null),
                 String.class).getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(login(email, "new-password-1")).isNotBlank();
+        assertThat(login(email, "NewPassword1!")).isNotBlank();
 
         assertPasswordLinkInvalid(postFrom("/api/v1/auth/password-link", new ConfirmRequest(link),
                 ProblemView.class));
@@ -385,7 +389,7 @@ class RegistrationConfirmationIT extends AbstractGoogleOAuthIT {
         String username = "rr_" + UUID.randomUUID().toString().substring(0, 8);
 
         ResponseEntity<String> again = register(
-                new RegisterRequest("Binh", "Le", username, email.toUpperCase(Locale.ROOT), "second-password-1"),
+                new RegisterRequest("Binh", "Le", username, email.toUpperCase(Locale.ROOT), "SecondPass1!"),
                 String.class);
 
         assertThat(again.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);

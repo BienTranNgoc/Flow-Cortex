@@ -1,15 +1,22 @@
+import {
+  hasAllPasswordGroups,
+  PASSWORD_MAX_UTF8_BYTES,
+  PASSWORD_MIN_LENGTH,
+  utf8ByteLength,
+} from '@flow-cortex/ui-kit';
 import { z } from 'zod';
 
 const USERNAME = /^[a-z0-9_]{3,20}$/;
 
-// BCrypt reads at most 72 bytes; the server rejects longer UTF-8 passwords.
+// Mirrors @Size(min = 8, max = 72), @MaxUtf8Bytes(72) and @StrongPassword on the server.
 const password = z
   .string()
-  .min(8, 'auth.validation.passwordTooShort')
+  .min(PASSWORD_MIN_LENGTH, 'auth.validation.passwordTooShort')
   .refine(
-    (value) => new TextEncoder().encode(value).length <= 72,
+    (value) => utf8ByteLength(value) <= PASSWORD_MAX_UTF8_BYTES,
     'auth.validation.passwordTooLong',
-  );
+  )
+  .refine(hasAllPasswordGroups, 'auth.validation.passwordWeak');
 
 const confirmPassword = z.string().min(1, 'auth.validation.confirmPasswordRequired');
 

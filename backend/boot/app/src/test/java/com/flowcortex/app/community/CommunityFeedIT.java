@@ -9,7 +9,9 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
+import java.sql.Timestamp;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -279,17 +281,19 @@ class CommunityFeedIT extends AbstractCommunityIT {
                     + " VALUES (?, ?, ?, now() - make_interval(hours => ?))", id, ann.id(), "p" + i, 1 + i / 2);
             seeded.add(id);
         }
-        like(seeded.get(4), 2);
-        like(seeded.get(2), 1);
+        Timestamp earlier = Timestamp.from(Instant.now().minusSeconds(60));
+        like(seeded.get(4), 2, earlier);
+        like(seeded.get(2), 1, earlier);
 
         for (String sort : List.of("newest", "following", "popular")) {
             String path = POSTS + "?size=2&sort=" + sort;
             List<String> read = new ArrayList<>();
             ResponseEntity<Map> page = call(HttpMethod.GET, path, reader.token(), null);
             read.addAll(bodies(page));
-            jdbc.update("INSERT INTO community_post (id, author_id, body, created_at) VALUES (?, ?, 'late', now())",
-                    UUID.randomUUID(), ann.id());
-            like(seeded.get(0), 9);
+            Timestamp later = Timestamp.from(Instant.now().plusSeconds(60));
+            jdbc.update("INSERT INTO community_post (id, author_id, body, created_at) VALUES (?, ?, 'late', ?)",
+                    UUID.randomUUID(), ann.id(), later);
+            like(seeded.get(0), 9, later);
             while (page.getBody().get("nextCursor") != null) {
                 page = call(HttpMethod.GET, path + "&cursor=" + page.getBody().get("nextCursor"), reader.token(),
                         null);
@@ -466,10 +470,10 @@ class CommunityFeedIT extends AbstractCommunityIT {
     }
 
     /** Likes by members made only for this. */
-    private void like(UUID post, int times) {
+    private void like(UUID post, int times, Timestamp createdAt) {
         for (int i = 0; i < times; i++) {
-            jdbc.update("INSERT INTO community_post_like (post_id, user_id, created_at) VALUES (?, ?, now())", post,
-                    newUser("liker").id());
+            jdbc.update("INSERT INTO community_post_like (post_id, user_id, created_at) VALUES (?, ?, ?)", post,
+                    newUser("liker").id(), createdAt);
         }
     }
 

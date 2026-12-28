@@ -22,4 +22,12 @@ dependencies {
     compileOnly("org.springdoc:springdoc-openapi-starter-common:${providers.gradleProperty("springdocVersion").get()}")
 
     testImplementation(testFixtures(project(":shared:ratelimit")))
+    testImplementation(platform("org.testcontainers:testcontainers-bom:${providers.gradleProperty("testcontainersVersion").get()}"))
+    testImplementation("org.testcontainers:postgresql")
+}
+
+tasks.withType<Test> {
+    val migrations = rootProject.projectDir.resolve("boot/app/src/main/resources/db/migration")
+    systemProperty("flowcortex.migrations.dir", migrations.absolutePath)
+    inputs.dir(migrations).withPropertyName("migrations").withPathSensitivity(PathSensitivity.RELATIVE)
 }

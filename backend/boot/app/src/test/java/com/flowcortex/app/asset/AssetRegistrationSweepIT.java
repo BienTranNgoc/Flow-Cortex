@@ -146,7 +146,8 @@ class AssetRegistrationSweepIT extends AbstractPostgresBootTest {
         assertThat(rows.get(1).get("last_error_code")).isNull();
 
         doReturn(OptionalLong.empty()).when(media).keepRunInput(any(), any());
-        jdbc.update("UPDATE space_asset_registration SET next_attempt_at = now()");
+        jdbc.update("UPDATE space_asset_registration SET next_attempt_at = ?",
+                Timestamp.from(Instant.now().minusSeconds(60)));
 
         sweep.run();
 

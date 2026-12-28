@@ -1,5 +1,5 @@
 import { ApiError } from '@flow-cortex/api-client';
-import { PasswordRevealButton } from '@flow-cortex/ui-kit';
+import { PasswordRevealButton, toast } from '@flow-cortex/ui-kit';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   ArrowRight,
@@ -8,8 +8,9 @@ import {
   ClockCountdown,
   WarningCircle,
 } from '@phosphor-icons/react';
+import type { TFunction } from 'i18next';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, type FieldErrors } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation } from 'react-router-dom';
 import { usePageTitle } from '../../app/usePageTitle';
@@ -22,6 +23,24 @@ import { accountLockedMessage, isTotpChallenge, useAuthToken, useLoginMutation }
 interface LoginLocationState {
   readonly from?: string;
   readonly reason?: 'logged_out' | 'session_expired';
+}
+
+function loginFailureText(error: unknown, t: TFunction): string {
+  const locked = accountLockedMessage(error, t, activeLocale());
+  if (locked) return locked;
+  const detail = error instanceof ApiError ? error.problem?.detail : undefined;
+  return detail || t('common.errors.requestFailed');
+}
+
+function notifyLoginValidationError(errors: FieldErrors<LoginFormValues>, t: TFunction): void {
+  const messages = [errors.email?.message, errors.password?.message]
+    .filter((key): key is string => Boolean(key))
+    .map((key) => t(key));
+  if (messages.length === 1) {
+    toast.err(messages[0]);
+  } else if (messages.length > 1) {
+    toast.err(t('auth.validation.checkFormErrors'));
+  }
 }
 
 /** Email+password → token; once a token is stored, returns to the page that sent the visitor here. */
@@ -45,14 +64,17 @@ export function LoginPage() {
     return <Navigate to={from} replace />;
   }
 
-  const onSubmit = handleSubmit((values) => loginMutation.mutate(values));
+  const onSubmit = handleSubmit(
+    (values) =>
+      loginMutation.mutate(values, {
+        onError: (error) => {
+          toast.err(loginFailureText(error, t));
+        },
+      }),
+    (fieldErrors) => notifyLoginValidationError(fieldErrors, t),
+  );
 
-  const serverDetail =
-    loginMutation.error instanceof ApiError ? loginMutation.error.problem?.detail : undefined;
-  const serverError = loginMutation.error
-    ? (accountLockedMessage(loginMutation.error, t, activeLocale()) ??
-      (serverDetail || t('common.errors.requestFailed')))
-    : undefined;
+  const serverError = loginMutation.error ? loginFailureText(loginMutation.error, t) : undefined;
 
   return (
     <AuthShell>

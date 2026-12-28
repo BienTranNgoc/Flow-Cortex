@@ -292,6 +292,221 @@ describe('UsersPage', () => {
     });
   });
 
+  describe('create user password policy', () => {
+    it('shows live password checklist with aria-describedby, blocks weak passwords client-side, and submits strong passwords', async () => {
+      const calls = stubApi({
+        [ME_PATH]: { status: 200, body: ADMIN_ME },
+        [STATS_PATH]: STATS,
+        [LIST_PATH]: pageOf([ALICE]),
+        'POST /api/v1/users': { status: 201, body: ALICE },
+      });
+      const user = userEvent.setup();
+      renderRoute('/users', '/users', <UsersPage />);
+      await screen.findByText(ALICE.email);
+
+      await user.click(screen.getByRole('button', { name: 'Add user' }));
+      const form = screen.getByRole('form', { name: 'Add user' });
+      const passwordInput = within(form).getByLabelText('Password');
+      expect(
+        within(form).queryByRole('list', { name: 'Password requirements' }),
+      ).not.toBeInTheDocument();
+      expect(passwordInput).not.toHaveAttribute('aria-describedby');
+
+      await user.click(passwordInput);
+      const checklist = within(form).getByRole('list', { name: 'Password requirements' });
+      expect(passwordInput).toHaveAttribute('aria-describedby', 'new-user-password-checklist');
+      expect(checklist).toHaveTextContent('8+ chars');
+      expect(checklist.querySelector('[data-criterion="special"]')).toHaveAttribute(
+        'data-state',
+        'idle',
+      );
+      expect(checklist.querySelector('[data-criterion="special"]')).toHaveTextContent(
+        'Not yet met',
+      );
+
+      await user.type(within(form).getByLabelText('Email'), 'new@flowcortex.dev');
+      await user.type(passwordInput, 'Abcdef1ế');
+      await user.type(within(form).getByLabelText('Name'), 'New User');
+      await user.click(within(form).getByRole('button', { name: 'Create user' }));
+
+      expect(
+        await within(form).findByText(
+          'Password must include uppercase, lowercase, a number, and a special character',
+        ),
+      ).toBeInTheDocument();
+      expect(passwordInput).toHaveAttribute(
+        'aria-describedby',
+        'new-user-password-error new-user-password-checklist',
+      );
+      const invalidSpecial = within(form)
+        .getByRole('list', { name: 'Password requirements' })
+        .querySelector('[data-criterion="special"]');
+      expect(invalidSpecial).toHaveAttribute('data-state', 'invalid');
+      expect(invalidSpecial).toHaveTextContent('Missing requirement');
+      expect(calls.some((call) => call.method === 'POST')).toBe(false);
+
+      await user.clear(passwordInput);
+      await user.type(passwordInput, 'MemberPass1!');
+      const metSpecial = within(form)
+        .getByRole('list', { name: 'Password requirements' })
+        .querySelector('[data-criterion="special"]');
+      expect(metSpecial).toHaveAttribute('data-state', 'met');
+      expect(metSpecial).toHaveTextContent('Met');
+      await user.click(within(form).getByRole('button', { name: 'Create user' }));
+
+      await waitFor(() => expect(calls.some((call) => call.method === 'POST')).toBe(true));
+      expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
+        email: 'new@flowcortex.dev',
+        password: 'MemberPass1!',
+        name: 'New User',
+        role: 'MEMBER',
+      });
+    });
+
+    it('shows server password error when unchanged, clears it after edit, and keeps email error and client validation', async () => {
+      let releaseReply!: (reply: { status: number; body: unknown }) => void;
+      stubApi({
+        [ME_PATH]: { status: 200, body: ADMIN_ME },
+        [STATS_PATH]: STATS,
+        [LIST_PATH]: pageOf([ALICE]),
+        'POST /api/v1/users': () =>
+          new Promise((resolve) => {
+            releaseReply = resolve;
+          }),
+      });
+      const user = userEvent.setup();
+      renderRoute('/users', '/users', <UsersPage />);
+      await screen.findByText(ALICE.email);
+
+      await user.click(screen.getByRole('button', { name: 'Add user' }));
+      const form = screen.getByRole('form', { name: 'Add user' });
+      const passwordInput = within(form).getByLabelText('Password');
+      const submitButton = within(form).getByRole('button', { name: 'Create user' });
+
+      await user.type(within(form).getByLabelText('Email'), 'new@flowcortex.dev');
+      await user.type(passwordInput, 'MemberPass1!');
+      await user.type(within(form).getByLabelText('Name'), 'New User');
+      await user.click(submitButton);
+      await waitFor(() => expect(submitButton).toBeDisabled());
+
+      releaseReply({
+        status: 400,
+        body: {
+          status: 400,
+          detail: 'Validation failed',
+          errors: {
+            email: 'Email is already registered',
+            password: 'Password rejected by server',
+          },
+        },
+      });
+      await waitFor(() => expect(submitButton).toBeEnabled());
+
+      expect(await within(form).findByText('Password rejected by server')).toHaveAttribute(
+        'role',
+        'alert',
+      );
+      expect(within(form).getByText('Email is already registered')).toHaveAttribute(
+        'role',
+        'alert',
+      );
+      expect(passwordInput).toHaveAttribute('aria-invalid', 'true');
+      expect(passwordInput).toHaveAttribute(
+        'aria-describedby',
+        'new-user-password-server-error new-user-password-checklist',
+      );
+
+      await user.clear(passwordInput);
+      await user.type(passwordInput, 'EditedPass9!');
+
+      await waitFor(() => {
+        expect(passwordInput).toHaveAttribute('aria-invalid', 'false');
+        expect(passwordInput).toHaveAttribute('aria-describedby', 'new-user-password-checklist');
+      });
+      expect(within(form).queryByText('Password rejected by server')).not.toBeInTheDocument();
+      expect(within(form).getByText('Email is already registered')).toBeInTheDocument();
+
+      await user.clear(passwordInput);
+      await user.type(passwordInput, 'WeakPass1');
+
+      expect(
+        await within(form).findByText(
+          'Password must include uppercase, lowercase, a number, and a special character',
+        ),
+      ).toHaveAttribute('role', 'alert');
+      expect(within(form).queryByText('Password rejected by server')).not.toBeInTheDocument();
+      expect(within(form).getByText('Email is already registered')).toBeInTheDocument();
+      expect(passwordInput).toHaveAttribute('aria-invalid', 'true');
+      expect(passwordInput).toHaveAttribute(
+        'aria-describedby',
+        'new-user-password-error new-user-password-checklist',
+      );
+      expect(
+        within(form)
+          .getByRole('list', { name: 'Password requirements' })
+          .querySelector('[data-criterion="special"]'),
+      ).toHaveAttribute('data-state', 'invalid');
+    });
+
+    it('ignores stale server password error when password is edited before response while keeping email error', async () => {
+      let releaseReply!: (reply: { status: number; body: unknown }) => void;
+      stubApi({
+        [ME_PATH]: { status: 200, body: ADMIN_ME },
+        [STATS_PATH]: STATS,
+        [LIST_PATH]: pageOf([ALICE]),
+        'POST /api/v1/users': () =>
+          new Promise((resolve) => {
+            releaseReply = resolve;
+          }),
+      });
+      const user = userEvent.setup();
+      renderRoute('/users', '/users', <UsersPage />);
+      await screen.findByText(ALICE.email);
+
+      await user.click(screen.getByRole('button', { name: 'Add user' }));
+      const form = screen.getByRole('form', { name: 'Add user' });
+      const passwordInput = within(form).getByLabelText('Password');
+      const submitButton = within(form).getByRole('button', { name: 'Create user' });
+
+      await user.type(within(form).getByLabelText('Email'), 'new@flowcortex.dev');
+      await user.type(passwordInput, 'MemberPass1!');
+      await user.type(within(form).getByLabelText('Name'), 'New User');
+      await user.click(submitButton);
+      await waitFor(() => expect(submitButton).toBeDisabled());
+
+      await user.clear(passwordInput);
+      await user.type(passwordInput, 'EditedPass9!');
+      expect(submitButton).toBeDisabled();
+
+      releaseReply({
+        status: 400,
+        body: {
+          status: 400,
+          detail: 'Validation failed',
+          errors: {
+            email: 'Email is already registered',
+            password: 'Password rejected by server',
+          },
+        },
+      });
+      await waitFor(() => expect(submitButton).toBeEnabled());
+
+      expect(passwordInput).toHaveValue('EditedPass9!');
+      expect(within(form).queryByText('Password rejected by server')).not.toBeInTheDocument();
+      expect(within(form).getByText('Email is already registered')).toHaveAttribute(
+        'role',
+        'alert',
+      );
+      expect(passwordInput).toHaveAttribute('aria-invalid', 'false');
+      expect(passwordInput).toHaveAttribute('aria-describedby', 'new-user-password-checklist');
+      expect(
+        within(form)
+          .getByRole('list', { name: 'Password requirements' })
+          .querySelector('[data-criterion="special"]'),
+      ).toHaveAttribute('data-state', 'met');
+    });
+  });
+
   describe('account control', () => {
     it('hides edit for a staff row without the admin-account key and says why', async () => {
       const support = {

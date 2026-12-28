@@ -24,19 +24,13 @@ import javax.sql.DataSource;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
-import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * The step transitions against a real Postgres on the Flyway-migrated schema (so its CHECK
@@ -44,24 +38,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * and every later transition is a row-count CAS on {@code status = 'running'} and the attempt.
  * Not wrapped in a test transaction, so each REQUIRES_NEW really commits.
  */
-@DataJpaTest
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@TestPropertySource(properties = {
-        "spring.flyway.locations=filesystem:${flowcortex.migrations.dir}",
-        "spring.flyway.postgresql.transactional-lock=false",
-        "spring.jpa.hibernate.ddl-auto=validate"
-})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Import(RunStepTransactions.class)
-@Testcontainers
-class RunStepTransactionsIT {
-
-    @ServiceConnection
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine");
-
-    static {
-        POSTGRES.start();
-    }
+class RunStepTransactionsIT extends AbstractWorkflowDataJpaIT {
 
     private static final Instant NOW = Instant.now().truncatedTo(ChronoUnit.MICROS);
 

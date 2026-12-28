@@ -237,7 +237,7 @@ class UserAuthEndpointsIT extends AbstractUserModuleIT {
         String email = uniqueEmail("self-registered");
 
         ResponseEntity<TokenResponse> response = register(newClientIp(),
-                new RegisterRequest(email, "register-password-1", "Self Registered"), TokenResponse.class);
+                new RegisterRequest(email, "RegisterPass1!", "Self Registered"), TokenResponse.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         String token = response.getBody().accessToken();
@@ -246,7 +246,7 @@ class UserAuthEndpointsIT extends AbstractUserModuleIT {
         assertThat(me.email()).isEqualTo(email);
         assertThat(me.role()).isEqualTo("MEMBER");
 
-        assertThat(login(email, "register-password-1")).isNotBlank();
+        assertThat(login(email, "RegisterPass1!")).isNotBlank();
     }
 
     @Test
@@ -254,14 +254,14 @@ class UserAuthEndpointsIT extends AbstractUserModuleIT {
         String lower = uniqueEmail("case-sensitive");
 
         ResponseEntity<String> first = register(newClientIp(),
-                new RegisterRequest(lower.toUpperCase(Locale.ROOT), "register-password-1", "Case"), String.class);
+                new RegisterRequest(lower.toUpperCase(Locale.ROOT), "RegisterPass1!", "Case"), String.class);
         ResponseEntity<String> second = register(newClientIp(),
-                new RegisterRequest(lower, "register-password-1", "Case Twin"), String.class);
+                new RegisterRequest(lower, "RegisterPass1!", "Case Twin"), String.class);
 
         assertThat(first.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(second.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(login(lower, "register-password-1")).isNotBlank();
-        assertThat(login(lower.toUpperCase(Locale.ROOT), "register-password-1")).isNotBlank();
+        assertThat(login(lower, "RegisterPass1!")).isNotBlank();
+        assertThat(login(lower.toUpperCase(Locale.ROOT), "RegisterPass1!")).isNotBlank();
         assertThat(jdbc.queryForObject("SELECT email FROM app_user WHERE lower(email) = ?", String.class, lower))
                 .isEqualTo(lower);
     }
@@ -271,7 +271,7 @@ class UserAuthEndpointsIT extends AbstractUserModuleIT {
         String overlong = "a".repeat(250) + "@x.io";
 
         assertThat(loginRaw(overlong, "whatever-password").getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(register(newClientIp(), new RegisterRequest(overlong, "register-password-1", "Long"),
+        assertThat(register(newClientIp(), new RegisterRequest(overlong, "RegisterPass1!", "Long"),
                 String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
@@ -281,7 +281,7 @@ class UserAuthEndpointsIT extends AbstractUserModuleIT {
         String clientIp = newClientIp();
 
         ResponseEntity<String> response = register(clientIp,
-                new RegisterRequest(email, "register-password-1", "Shape"), String.class);
+                new RegisterRequest(email, "RegisterPass1!", "Shape"), String.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(response.getBody()).contains("\"accessToken\"").contains("\"expiresIn\"")
@@ -297,11 +297,11 @@ class UserAuthEndpointsIT extends AbstractUserModuleIT {
     void aRateLimitedRegistrationIsAudited() {
         String clientIp = newClientIp();
         for (int attempt = 1; attempt <= PER_IP_CAPACITY; attempt++) {
-            register(clientIp, new RegisterRequest(uniqueEmail("register-audit"), "register-password-1", "A"),
+            register(clientIp, new RegisterRequest(uniqueEmail("register-audit"), "RegisterPass1!", "A"),
                     String.class);
         }
 
-        register(clientIp, new RegisterRequest(uniqueEmail("register-audit"), "register-password-1", "Over"),
+        register(clientIp, new RegisterRequest(uniqueEmail("register-audit"), "RegisterPass1!", "Over"),
                 String.class);
 
         assertThat(jdbc.queryForObject("SELECT count(*) FROM auth_event WHERE type = ? AND ip = ?", Integer.class,
@@ -316,7 +316,7 @@ class UserAuthEndpointsIT extends AbstractUserModuleIT {
     @Test
     void aRegisteredAccountIsListedByTheConfiguredOwnerWhoCanSuspendIt() {
         String email = uniqueEmail("register-owned");
-        register(newClientIp(), new RegisterRequest(email, "register-password-1", "Owned"), TokenResponse.class);
+        register(newClientIp(), new RegisterRequest(email, "RegisterPass1!", "Owned"), TokenResponse.class);
         String ownerToken = ownerToken();
 
         ResponseEntity<UserPageView> list = get("/api/v1/users?size=100&q=" + email, ownerToken, UserPageView.class);
@@ -333,7 +333,7 @@ class UserAuthEndpointsIT extends AbstractUserModuleIT {
                 new UpdateUserRequestView(null, null, null, "SUSPENDED"), String.class);
 
         assertThat(suspend.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(loginRaw(email, "register-password-1").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(loginRaw(email, "RegisterPass1!").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
     }
 
     @Test
@@ -341,13 +341,13 @@ class UserAuthEndpointsIT extends AbstractUserModuleIT {
         String clientIp = newClientIp();
         for (int attempt = 1; attempt <= PER_IP_CAPACITY; attempt++) {
             ResponseEntity<String> accepted = register(clientIp,
-                    new RegisterRequest(uniqueEmail("register-ip"), "register-password-1", "Ip " + attempt),
+                    new RegisterRequest(uniqueEmail("register-ip"), "RegisterPass1!", "Ip " + attempt),
                     String.class);
             assertThat(accepted.getStatusCode()).as("attempt %d", attempt).isEqualTo(HttpStatus.CREATED);
         }
 
         ResponseEntity<ProblemView> limited = register(clientIp,
-                new RegisterRequest(uniqueEmail("register-ip"), "register-password-1", "Ip over"), ProblemView.class);
+                new RegisterRequest(uniqueEmail("register-ip"), "RegisterPass1!", "Ip over"), ProblemView.class);
 
         assertThat(limited.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
         assertThat(limited.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_PROBLEM_JSON);
@@ -355,7 +355,7 @@ class UserAuthEndpointsIT extends AbstractUserModuleIT {
         assertThat(Long.parseLong(limited.getHeaders().getFirst(HttpHeaders.RETRY_AFTER))).isBetween(1L, 3600L);
 
         ResponseEntity<String> otherClient = register(newClientIp(),
-                new RegisterRequest(uniqueEmail("register-ip-other"), "register-password-1", "Other"),
+                new RegisterRequest(uniqueEmail("register-ip-other"), "RegisterPass1!", "Other"),
                 String.class);
         assertThat(otherClient.getStatusCode()).isEqualTo(HttpStatus.CREATED);
     }
@@ -365,13 +365,13 @@ class UserAuthEndpointsIT extends AbstractUserModuleIT {
         String email = uniqueEmail("register-email-limit");
         for (int attempt = 1; attempt <= PER_EMAIL_CAPACITY; attempt++) {
             ResponseEntity<String> passed = register(newClientIp(),
-                    new RegisterRequest(email, "register-password-1", "Email " + attempt), String.class);
+                    new RegisterRequest(email, "RegisterPass1!", "Email " + attempt), String.class);
             assertThat(passed.getStatusCode()).as("attempt %d", attempt)
                     .isEqualTo(attempt == 1 ? HttpStatus.CREATED : HttpStatus.CONFLICT);
         }
 
         ResponseEntity<String> limited = register(newClientIp(),
-                new RegisterRequest(email.toUpperCase(Locale.ROOT), "register-password-1", "Email over"),
+                new RegisterRequest(email.toUpperCase(Locale.ROOT), "RegisterPass1!", "Email over"),
                 String.class);
 
         assertThat(limited.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
@@ -381,7 +381,7 @@ class UserAuthEndpointsIT extends AbstractUserModuleIT {
     @Test
     void registeringWithConfirmationOffAndAdminCreatingAnAccountEachPublishOneActivationInTheirTransaction() {
         ResponseEntity<TokenResponse> response = register(newClientIp(),
-                new RegisterRequest(uniqueEmail("register-event"), "register-password-1", "Event"),
+                new RegisterRequest(uniqueEmail("register-event"), "RegisterPass1!", "Event"),
                 TokenResponse.class);
         UUID registered = get("/api/v1/auth/me", response.getBody().accessToken(), MeView.class).getBody().id();
         UUID adminCreated = userService.createInitialAdmin(uniqueEmail("admin-event"), "admin-password-1",
@@ -395,10 +395,10 @@ class UserAuthEndpointsIT extends AbstractUserModuleIT {
     void registerDuplicateEmailReturns409() {
         String email = uniqueEmail("register-duplicate");
         String clientIp = newClientIp();
-        register(clientIp, new RegisterRequest(email, "register-password-1", "First"), String.class);
+        register(clientIp, new RegisterRequest(email, "RegisterPass1!", "First"), String.class);
 
         ResponseEntity<String> second = register(clientIp,
-                new RegisterRequest(email, "register-password-2", "Second"), String.class);
+                new RegisterRequest(email, "RegisterPass2!", "Second"), String.class);
 
         assertThat(second.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(second.getHeaders().getContentType()).isEqualTo(MediaType.valueOf("application/problem+json"));
@@ -406,8 +406,8 @@ class UserAuthEndpointsIT extends AbstractUserModuleIT {
 
     @Test
     void registerPasswordOver72Utf8BytesReturns400NamingTheField() {
-        // 25 characters but 73 UTF-8 bytes: within a character limit of 72, past BCrypt's byte limit.
-        String password = "ế".repeat(24) + "a";
+        // 27 characters and 73 UTF-8 bytes: meets complexity, within 72 chars, past BCrypt's byte limit.
+        String password = "Ab1!" + "ế".repeat(23);
 
         ResponseEntity<String> response = register(newClientIp(),
                 new RegisterRequest(uniqueEmail("register-long-password"), password, "Long Password"),
@@ -416,6 +416,29 @@ class UserAuthEndpointsIT extends AbstractUserModuleIT {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.valueOf("application/problem+json"));
         assertThat(response.getBody()).contains("\"password\"");
+    }
+
+    @Test
+    void registerWeakPasswordReturns400AndLegacyWeakPasswordAccountCanStillLogin() {
+        ResponseEntity<String> weakEn = register(newClientIp(),
+                new RegisterRequest(uniqueEmail("register-weak-en"), "password123", "Weak"), String.class);
+        assertThat(weakEn.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(weakEn.getHeaders().getContentType()).isEqualTo(MediaType.valueOf("application/problem+json"));
+        assertThat(weakEn.getBody()).contains("\"password\"").contains("special character");
+
+        HttpHeaders viHeaders = new HttpHeaders();
+        viHeaders.setContentType(MediaType.APPLICATION_JSON);
+        viHeaders.set("X-Forwarded-For", newClientIp());
+        viHeaders.set("Accept-Language", "vi");
+        ResponseEntity<String> weakVi = restTemplate.exchange("/api/v1/auth/register", HttpMethod.POST,
+                new HttpEntity<>(new RegisterRequest(uniqueEmail("register-weak-vi"), "12345678", "Weak"), viHeaders),
+                String.class);
+        assertThat(weakVi.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(weakVi.getBody()).contains("\"password\"").contains("ký tự đặc biệt");
+
+        String legacyEmail = uniqueEmail("legacy-weak-login");
+        userService.createInitialAdmin(legacyEmail, "12345678", "Legacy User");
+        assertThat(login(legacyEmail, "12345678")).isNotBlank();
     }
 
     record ProfileUpdateRequest(String name, String firstName, String lastName) {

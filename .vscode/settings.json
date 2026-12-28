@@ -34,10 +34,16 @@
   // 4-space indent per .editorconfig; let the Java extension handle formatting.
   "[java]": { "editor.tabSize": 4 },
 
-  // Keep build/dependency noise out of search and the file tree.
+  // Keep build/dependency noise out of search and the file tree while keeping
+  // backend/build/reports/jacoco visible in Explorer.
   "files.exclude": {
     "**/.gradle": true,
-    "backend/build": true,
+    "backend/build/tmp": true,
+    "backend/build/reports/problems": true,
+    "backend/build/classes": true,
+    "backend/build/kotlin": true,
+    "backend/build/libs": true,
+    "backend/build/generated": true,
     "frontend/dist": true,
     "frontend/coverage": true
   },

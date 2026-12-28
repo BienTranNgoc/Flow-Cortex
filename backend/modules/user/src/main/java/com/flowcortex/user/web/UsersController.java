@@ -152,7 +152,8 @@ class UsersController {
             @NotBlank @Email String email,
             // max = 72 characters only publishes a length bound in the OpenAPI schema; BCrypt's
             // real limit is bytes, enforced by @MaxUtf8Bytes.
-            @NotBlank @Size(min = 8, max = 72) @MaxUtf8Bytes(72) String password,
+            @Schema(description = StrongPassword.OPENAPI_DESCRIPTION)
+            @NotBlank @Size(min = 8, max = 72) @MaxUtf8Bytes(72) @StrongPassword String password,
             @NotBlank String name,
             @NotBlank @Size(min = 1, max = ROLE_CODE_MAX) String role) {
     }

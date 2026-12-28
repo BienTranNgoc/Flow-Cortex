@@ -1,9 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { ApiError } from '@flow-cortex/api-client';
+import { PasswordPolicyChecklist, shouldShowPasswordChecklist } from '@flow-cortex/ui-kit';
 import { ArrowsClockwise, DownloadSimple, Plus } from '@phosphor-icons/react';
 import { useMeQuery } from '../auth/useAuth';
 import { ROLE_CODES } from './enumLabels';
@@ -44,6 +45,243 @@ function isFiltered(params: UsersParams): boolean {
   return params.q !== '' || params.role !== '' || params.state !== '';
 }
 
+function passwordProblemFrom(error: unknown): string | null {
+  return error instanceof ApiError ? (error.problem?.errors?.password ?? null) : null;
+}
+
+interface CreateUserFormProps {
+  readonly createMutation: ReturnType<typeof useCreateUserMutation>;
+  readonly assignable: readonly string[];
+  readonly names: Readonly<Record<string, string>>;
+  readonly onCreated: () => void;
+}
+
+function CreateUserForm({
+  createMutation,
+  assignable,
+  names,
+  onCreated,
+}: CreateUserFormProps) {
+  const { t } = useTranslation();
+  const [passwordFocused, setPasswordFocused] = useState(false);
+  const [serverPasswordError, setServerPasswordError] = useState<string | null>(null);
+  const passwordEditVersion = useRef(0);
+  const {
+    register,
+    handleSubmit,
+    watch,
+    reset,
+    formState: { errors },
+  } = useForm<CreateUserFormValues>({
+    resolver: zodResolver(createUserSchema),
+    defaultValues: { email: '', password: '', name: '', role: 'MEMBER' },
+  });
+
+  const onCreate = handleSubmit((values) => {
+    setServerPasswordError(null);
+    const submittedVersion = passwordEditVersion.current;
+    createMutation.mutate(values, {
+      onSuccess: () => {
+        passwordEditVersion.current += 1;
+        setServerPasswordError(null);
+        reset({ email: '', password: '', name: '', role: 'MEMBER' });
+        onCreated();
+      },
+      onError: (error) => {
+        if (passwordEditVersion.current === submittedVersion) {
+          setServerPasswordError(passwordProblemFrom(error));
+        }
+      },
+    });
+  });
+
+  const createError =
+    createMutation.error instanceof ApiError ? createMutation.error.problem : undefined;
+  const passwordValue = watch('password');
+  const hasPasswordError = Boolean(errors.password || serverPasswordError);
+  const showPasswordChecklist = shouldShowPasswordChecklist({
+    focused: passwordFocused,
+    password: passwordValue,
+    showErrors: hasPasswordError,
+  });
+  const passwordField = register('password', {
+    onChange: () => {
+      passwordEditVersion.current += 1;
+      setServerPasswordError(null);
+    },
+  });
+  const passwordDescribedBy =
+    [
+      errors.password?.message ? 'new-user-password-error' : undefined,
+      serverPasswordError ? 'new-user-password-server-error' : undefined,
+      showPasswordChecklist ? 'new-user-password-checklist' : undefined,
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined;
+
+  return (
+    <form
+      className="cortex-admin-panel cortex-admin-users__create-form"
+      onSubmit={onCreate}
+      noValidate
+      aria-label={t('users.create.form')}
+    >
+      <header className="cortex-admin-section-heading">
+        <div>
+          <h2>{t('users.create.title')}</h2>
+          <p>{t('users.create.hint')}</p>
+        </div>
+      </header>
+      <div className="cortex-admin-users__create-grid">
+        <div className="cortex-admin-field">
+          <label htmlFor="new-user-email">{t('users.create.email')}</label>
+          <input id="new-user-email" type="email" autoComplete="off" {...register('email')} />
+          {errors.email?.message && (
+            <p className="cortex-admin-form-error" role="alert">
+              {t(errors.email.message)}
+            </p>
+          )}
+          {createError?.errors?.email && (
+            <p className="cortex-admin-form-error" role="alert">
+              {createError.errors.email}
+            </p>
+          )}
+        </div>
+        <div className="cortex-admin-field">
+          <label htmlFor="new-user-password">{t('users.create.password')}</label>
+          <input
+            id="new-user-password"
+            type="password"
+            autoComplete="new-password"
+            aria-invalid={hasPasswordError ? 'true' : 'false'}
+            aria-describedby={passwordDescribedBy}
+            {...passwordField}
+            onFocus={() => setPasswordFocused(true)}
+            onBlur={(event) => {
+              setPasswordFocused(false);
+              return passwordField.onBlur(event);
+            }}
+          />
+          <PasswordPolicyChecklist
+            id="new-user-password-checklist"
+            password={passwordValue}
+            showErrors={hasPasswordError}
+            visible={showPasswordChecklist}
+            labels={{
+              heading: t('users.passwordChecklist.heading'),
+              minLength: t('users.passwordChecklist.minLength'),
+              maxBytesExceeded: t('users.passwordChecklist.maxBytesExceeded'),
+              uppercase: t('users.passwordChecklist.uppercase'),
+              lowercase: t('users.passwordChecklist.lowercase'),
+              digit: t('users.passwordChecklist.digit'),
+              special: t('users.passwordChecklist.special'),
+              statusIdle: t('users.passwordChecklist.statusIdle'),
+              statusMet: t('users.passwordChecklist.statusMet'),
+              statusInvalid: t('users.passwordChecklist.statusInvalid'),
+            }}
+          />
+          {errors.password?.message && (
+            <p id="new-user-password-error" className="cortex-admin-form-error" role="alert">
+              {t(errors.password.message)}
+            </p>
+          )}
+          {serverPasswordError && (
+            <p id="new-user-password-server-error" className="cortex-admin-form-error" role="alert">
+              {serverPasswordError}
+            </p>
+          )}
+        </div>
+        <div className="cortex-admin-field">
+          <label htmlFor="new-user-name">{t('users.create.name')}</label>
+          <input id="new-user-name" {...register('name')} />
+          {errors.name?.message && (
+            <p className="cortex-admin-form-error" role="alert">
+              {t(errors.name.message)}
+            </p>
+          )}
+        </div>
+        <div className="cortex-admin-field">
+          <label htmlFor="new-user-role">{t('users.create.role')}</label>
+          <select id="new-user-role" {...register('role')}>
+            <RoleOptions
+              roles={assignable.length > 0 ? assignable : DEFAULT_CREATE_ROLES}
+              names={names}
+            />
+          </select>
+        </div>
+      </div>
+      {createError && !createError.errors && (
+        <p className="cortex-admin-form-error" role="alert">
+          {createError.detail}
+        </p>
+      )}
+      <div className="cortex-admin-users__form-actions">
+        <button
+          type="submit"
+          className="cortex-admin-btn cortex-admin-btn--primary"
+          disabled={createMutation.isPending}
+        >
+          {createMutation.isPending ? t('users.create.submitting') : t('users.create.submit')}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+interface UsersEmptyStateProps {
+  readonly pageNumber: number;
+  readonly filtered: boolean;
+  readonly onBackToFirstPage: () => void;
+  readonly onClearFilters: () => void;
+}
+
+function UsersEmptyState({
+  pageNumber,
+  filtered,
+  onBackToFirstPage,
+  onClearFilters,
+}: UsersEmptyStateProps) {
+  const { t } = useTranslation();
+  if (pageNumber > 0) {
+    return (
+      <EmptyState
+        title={t('users.directory.emptyPage')}
+        action={
+          <button
+            type="button"
+            className="cortex-admin-btn cortex-admin-btn--ghost"
+            onClick={onBackToFirstPage}
+          >
+            {t('users.directory.backToFirstPage')}
+          </button>
+        }
+      />
+    );
+  }
+  if (filtered) {
+    return (
+      <EmptyState
+        title={t('users.directory.noMatch')}
+        action={
+          <button
+            type="button"
+            className="cortex-admin-btn cortex-admin-btn--ghost"
+            onClick={onClearFilters}
+          >
+            {t('users.directory.clearFilters')}
+          </button>
+        }
+      />
+    );
+  }
+  return (
+    <EmptyState
+      title={t('users.directory.empty')}
+      description={t('users.directory.emptyHint')}
+    />
+  );
+}
+
 export function UsersPage() {
   const { t } = useTranslation();
   const locale = activeLocale();
@@ -58,15 +296,6 @@ export function UsersPage() {
   const exportMutation = useExportUsers();
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [searchInput, setSearchInput] = useState(params.q);
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors },
-  } = useForm<CreateUserFormValues>({
-    resolver: zodResolver(createUserSchema),
-    defaultValues: { email: '', password: '', name: '', role: 'MEMBER' },
-  });
 
   const showView = (next: UsersParams) => setSearchParams(toSearchParams(next));
   const change = (patch: Partial<UsersParams>) => showView({ ...params, page: 0, ...patch });
@@ -92,17 +321,6 @@ export function UsersPage() {
     );
   }, [params.q]);
 
-  const onCreate = handleSubmit((values) => {
-    createMutation.mutate(values, {
-      onSuccess: () => {
-        reset({ email: '', password: '', name: '', role: 'MEMBER' });
-        setShowCreateForm(false);
-      },
-    });
-  });
-
-  const createError =
-    createMutation.error instanceof ApiError ? createMutation.error.problem : undefined;
   const exportError = exportMutation.error;
   const exportRefused = exportError instanceof ApiError && exportError.status === 422;
   const page = usersQuery.data;
@@ -114,48 +332,6 @@ export function UsersPage() {
     void usersQuery.refetch();
     void statsQuery.refetch();
   };
-
-  let emptyState = null;
-  if (page?.items.length === 0) {
-    if (page.page > 0) {
-      emptyState = (
-        <EmptyState
-          title={t('users.directory.emptyPage')}
-          action={
-            <button
-              type="button"
-              className="cortex-admin-btn cortex-admin-btn--ghost"
-              onClick={() => change({ page: 0 })}
-            >
-              {t('users.directory.backToFirstPage')}
-            </button>
-          }
-        />
-      );
-    } else if (filtered) {
-      emptyState = (
-        <EmptyState
-          title={t('users.directory.noMatch')}
-          action={
-            <button
-              type="button"
-              className="cortex-admin-btn cortex-admin-btn--ghost"
-              onClick={clearFilters}
-            >
-              {t('users.directory.clearFilters')}
-            </button>
-          }
-        />
-      );
-    } else {
-      emptyState = (
-        <EmptyState
-          title={t('users.directory.empty')}
-          description={t('users.directory.emptyHint')}
-        />
-      );
-    }
-  }
   const filterRoles = [...ROLE_CODES, ...Object.keys(names)];
 
   return (
@@ -194,7 +370,13 @@ export function UsersPage() {
             <button
               type="button"
               className="cortex-admin-btn cortex-admin-btn--primary"
-              onClick={() => setShowCreateForm((open) => !open)}
+              disabled={createMutation.isPending}
+              onClick={() => {
+                if (showCreateForm) {
+                  createMutation.reset();
+                }
+                setShowCreateForm((open) => !open);
+              }}
             >
               <Plus size={16} aria-hidden="true" />
               <span>{showCreateForm ? t('users.cancel') : t('users.addUser')}</span>
@@ -258,81 +440,12 @@ export function UsersPage() {
       )}
 
       {showCreateForm && (
-        <form
-          className="cortex-admin-panel cortex-admin-users__create-form"
-          onSubmit={onCreate}
-          noValidate
-          aria-label={t('users.create.form')}
-        >
-          <header className="cortex-admin-section-heading">
-            <div>
-              <h2>{t('users.create.title')}</h2>
-              <p>{t('users.create.hint')}</p>
-            </div>
-          </header>
-          <div className="cortex-admin-users__create-grid">
-            <div className="cortex-admin-field">
-              <label htmlFor="new-user-email">{t('users.create.email')}</label>
-              <input id="new-user-email" type="email" autoComplete="off" {...register('email')} />
-              {errors.email?.message && (
-                <p className="cortex-admin-form-error" role="alert">
-                  {t(errors.email.message)}
-                </p>
-              )}
-              {createError?.errors?.email && (
-                <p className="cortex-admin-form-error" role="alert">
-                  {createError.errors.email}
-                </p>
-              )}
-            </div>
-            <div className="cortex-admin-field">
-              <label htmlFor="new-user-password">{t('users.create.password')}</label>
-              <input
-                id="new-user-password"
-                type="password"
-                autoComplete="new-password"
-                {...register('password')}
-              />
-              {errors.password?.message && (
-                <p className="cortex-admin-form-error" role="alert">
-                  {t(errors.password.message)}
-                </p>
-              )}
-            </div>
-            <div className="cortex-admin-field">
-              <label htmlFor="new-user-name">{t('users.create.name')}</label>
-              <input id="new-user-name" {...register('name')} />
-              {errors.name?.message && (
-                <p className="cortex-admin-form-error" role="alert">
-                  {t(errors.name.message)}
-                </p>
-              )}
-            </div>
-            <div className="cortex-admin-field">
-              <label htmlFor="new-user-role">{t('users.create.role')}</label>
-              <select id="new-user-role" {...register('role')}>
-                <RoleOptions
-                  roles={assignable.length > 0 ? assignable : DEFAULT_CREATE_ROLES}
-                  names={names}
-                />
-              </select>
-            </div>
-          </div>
-          {createError && !createError.errors && (
-            <p className="cortex-admin-form-error" role="alert">
-              {createError.detail}
-            </p>
-          )}
-          <div className="cortex-admin-users__form-actions">
-            <button
-              type="submit"
-              className="cortex-admin-btn cortex-admin-btn--primary"
-              disabled={createMutation.isPending}
-            >
-              {createMutation.isPending ? t('users.create.submitting') : t('users.create.submit')}
-            </button>
-          </div>
-        </form>
+        <CreateUserForm
+          createMutation={createMutation}
+          assignable={assignable}
+          names={names}
+          onCreated={() => setShowCreateForm(false)}
+        />
       )}
 
       <section className="cortex-admin-panel" aria-label={t('users.directory.label')}>
@@ -422,7 +535,14 @@ export function UsersPage() {
             )}
           </div>
         )}
-        {emptyState}
+        {page?.items.length === 0 && (
+          <UsersEmptyState
+            pageNumber={page.page}
+            filtered={filtered}
+            onBackToFirstPage={() => change({ page: 0 })}
+            onClearFilters={clearFilters}
+          />
+        )}
         {page && page.items.length > 0 && (
           <TableRegion label={t('users.directory.tableLabel')} busy={usersQuery.isPlaceholderData}>
             <table className="cortex-admin-table">

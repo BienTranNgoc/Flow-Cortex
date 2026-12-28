@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { getToken, setToken } from '@flow-cortex/api-client';
+import { toast } from '@flow-cortex/ui-kit';
 import i18n from '../../lib/i18n';
 import { renderRoute, stubApi } from '../../test/fakeApi';
 import { AuthLayout } from './AuthLayout';
@@ -42,7 +43,7 @@ async function fill(
   user: ReturnType<typeof userEvent.setup>,
   options: { password?: string; confirm?: string; username?: string } = {},
 ) {
-  const password = options.password ?? 'new-password-1';
+  const password = options.password ?? 'NewPassword1!';
   const confirm = options.confirm ?? password;
   const username = options.username ?? '';
   await user.type(screen.getByLabelText('First name'), 'Binh');
@@ -58,6 +59,7 @@ async function fill(
 describe('SetPasswordPage', () => {
   afterEach(() => {
     setToken(null);
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
@@ -80,7 +82,7 @@ describe('SetPasswordPage', () => {
         path: '/api/v1/me/password',
         body: {
           passwordSetupToken: 'setup-1',
-          password: 'new-password-1',
+          password: 'NewPassword1!',
           firstName: 'Binh',
           lastName: 'Le',
           username: 'binh_le',
@@ -100,6 +102,47 @@ describe('SetPasswordPage', () => {
     expect(await screen.findByText('Password must be at least 8 characters')).toBeInTheDocument();
     expect(screen.getByText('Passwords do not match')).toBeInTheDocument();
     expect(screen.getByLabelText('New password')).toHaveAttribute('aria-invalid', 'true');
+    expect(calls.filter((call) => call.method === 'PUT')).toEqual([]);
+  });
+
+  it('refuses a weak password with live checklist, aria-describedby link, and error toast', async () => {
+    setToken('jwt-confirmed', false);
+    const errToast = vi.spyOn(toast, 'err');
+    const calls = stubApi({ 'PUT /api/v1/me/password': { status: 200, body: {} } });
+    const user = userEvent.setup();
+    renderSetPassword(withSetupToken);
+
+    const passwordInput = screen.getByLabelText('New password');
+    const confirmInput = screen.getByLabelText('Confirm password');
+    expect(screen.queryByRole('list', { name: 'Password requirements' })).not.toBeInTheDocument();
+    expect(passwordInput).not.toHaveAttribute('aria-describedby');
+    expect(confirmInput).not.toHaveAttribute('aria-describedby', 'set-password-checklist');
+
+    await user.click(passwordInput);
+    expect(passwordInput).toHaveAttribute('aria-describedby', 'set-password-checklist');
+
+    await fill(user, { password: 'password123' });
+
+    expect(
+      await screen.findByText(
+        'Password must include uppercase, lowercase, a number, and a special character',
+      ),
+    ).toBeInTheDocument();
+    expect(passwordInput).toHaveAttribute(
+      'aria-describedby',
+      'set-password-password-error set-password-checklist',
+    );
+    const checklist = screen.getByRole('list', { name: 'Password requirements' });
+    expect(checklist.querySelector('[data-criterion="special"]')).toHaveAttribute(
+      'data-state',
+      'invalid',
+    );
+    expect(checklist.querySelector('[data-criterion="special"]')).toHaveTextContent(
+      'Missing requirement',
+    );
+    expect(errToast).toHaveBeenCalledWith(
+      'Password must include uppercase, lowercase, a number, and a special character',
+    );
     expect(calls.filter((call) => call.method === 'PUT')).toEqual([]);
   });
 
@@ -247,7 +290,7 @@ describe('SetPasswordPage', () => {
         '/api/v1/me/password',
         {
           passwordSetupToken: 'setup-2',
-          password: 'new-password-1',
+          password: 'NewPassword1!',
           firstName: 'Binh',
           lastName: 'Le',
         },

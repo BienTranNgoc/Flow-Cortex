@@ -33,42 +33,25 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
-import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * Concurrent version writes to one workflow go through the production beans on a real Postgres: the row lock taken
  * by the write arbiter serializes "read the newest, compare, insert the next number", and the pin upsert never
  * surfaces a key clash. {@code NOT_SUPPORTED} so the seeded rows are committed before the threads race.
  */
-@DataJpaTest
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@TestPropertySource(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Import({WorkflowVersionServiceImpl.class, WorkflowWriteAccess.class, VersionWriter.class,
         WorkflowVersionWriteConcurrencyIT.Beans.class})
-@Testcontainers
-class WorkflowVersionWriteConcurrencyIT {
+class WorkflowVersionWriteConcurrencyIT extends AbstractWorkflowDataJpaIT {
 
     private static final int THREADS = 8;
-
-    @ServiceConnection
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine");
-
-    static {
-        POSTGRES.start();
-    }
 
     @TestConfiguration
     static class Beans {

@@ -1,4 +1,5 @@
 import { getToken, isTokenPersistent, setToken } from '@flow-cortex/api-client';
+import { toast } from '@flow-cortex/ui-kit';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -30,6 +31,7 @@ function renderLoginFrom(from?: string) {
 describe('LoginPage', () => {
   afterEach(() => {
     setToken(null);
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
@@ -39,7 +41,8 @@ describe('LoginPage', () => {
     expect(screen.getByRole('group', { name: 'Language' })).toBeInTheDocument();
   });
 
-  it('still shows the server detail when one arrives', async () => {
+  it('still shows the server detail when one arrives and fires an error toast', async () => {
+    const errToast = vi.spyOn(toast, 'err');
     stubApi({
       'POST /api/v1/auth/login': {
         status: 401,
@@ -54,6 +57,22 @@ describe('LoginPage', () => {
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid email or password');
+    expect(errToast).toHaveBeenCalledWith('Invalid email or password');
+  });
+
+  it('fires one summary toast on empty submit and field error toast when only one field is missing', async () => {
+    const errToast = vi.spyOn(toast, 'err');
+    const user = userEvent.setup();
+    renderLogin();
+
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByText('Email is required')).toBeInTheDocument();
+    expect(errToast).toHaveBeenCalledWith('Please check the highlighted fields and try again.');
+
+    errToast.mockClear();
+    await user.type(screen.getByLabelText('Email'), 'admin@flowcortex.dev');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(errToast).toHaveBeenCalledWith('Password is required');
   });
 
   it('leaves the sign-in page for the default landing page once a token is stored', () => {

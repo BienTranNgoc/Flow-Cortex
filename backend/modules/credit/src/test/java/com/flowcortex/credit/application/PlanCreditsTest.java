@@ -1,6 +1,7 @@
 package com.flowcortex.credit.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.inOrder;
@@ -12,6 +13,7 @@ import static org.mockito.Mockito.when;
 import com.flowcortex.billing.api.StartedPlans;
 import com.flowcortex.billing.api.StartedPlans.StartedPlan;
 import com.flowcortex.credit.infrastructure.PlanCreditRepository;
+import com.flowcortex.credit.infrastructure.PlanCreditRepository.Expiry;
 import com.flowcortex.credit.infrastructure.PlanCreditRepository.Grant;
 import com.flowcortex.credit.infrastructure.PlanCreditRepository.Wallet;
 import java.time.Clock;
@@ -79,5 +81,91 @@ class PlanCreditsTest {
 
         verify(periods).uncreditedOf(member, ahead);
         verify(periods).uncreditedOf(member, NOW);
+    }
+
+    @Test
+    void duplicatePaymentMarksCreditedWithoutRegranting() {
+        UUID paymentId = UUID.randomUUID();
+        when(plans.lockWallet(member)).thenReturn(new Wallet(500L, 500L));
+        when(plans.findGrant(member, paymentId)).thenReturn(Optional.of(new Grant(500L, 0L, 0L)));
+
+        credits.grant(paymentId, member, 500L, null);
+
+        verify(plans, never()).grant(any(), any(), anyLong(), anyLong(), anyLong(), any());
+        verify(periods).markCredited(paymentId, NOW);
+    }
+
+    @Test
+    void upgradeWaitsWhenPreviousPaymentCreditsHaveNotArrivedYet() {
+        UUID paymentId = UUID.randomUUID();
+        UUID previousPaymentId = UUID.randomUUID();
+        when(plans.lockWallet(member)).thenReturn(new Wallet(100L, 100L));
+        when(plans.findGrant(member, paymentId)).thenReturn(Optional.empty());
+        when(plans.findGrant(member, previousPaymentId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> credits.grant(paymentId, member, 500L, previousPaymentId))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining(previousPaymentId.toString());
+
+        verify(plans, never()).grant(any(), any(), anyLong(), anyLong(), anyLong(), any());
+        verify(periods, never()).markCredited(any(), any());
+    }
+
+    @Test
+    void freshPlanGrantExpiresPriorPlanBalanceWithoutCarryover() {
+        UUID paymentId = UUID.randomUUID();
+        when(plans.lockWallet(member)).thenReturn(new Wallet(300L, 120L));
+        when(plans.findGrant(member, paymentId)).thenReturn(Optional.empty());
+
+        credits.grant(paymentId, member, 500L, null);
+
+        verify(plans).grant(paymentId, member, 500L, 0L, 120L, NOW);
+        verify(periods).markCredited(paymentId, NOW);
+    }
+
+    @Test
+    void upgradeCarriesOverUpToNewPlanCreditsAndExpiresRemainder() {
+        UUID paymentId = UUID.randomUUID();
+        UUID previousPaymentId = UUID.randomUUID();
+        when(plans.lockWallet(member)).thenReturn(new Wallet(900L, 700L));
+        when(plans.findGrant(member, paymentId)).thenReturn(Optional.empty());
+        when(plans.findGrant(member, previousPaymentId)).thenReturn(Optional.of(new Grant(800L, 0L, 0L)));
+
+        credits.grant(paymentId, member, 500L, previousPaymentId);
+
+        verify(plans).grant(paymentId, member, 500L, 500L, 200L, NOW);
+        verify(periods).markCredited(paymentId, NOW);
+    }
+
+    @Test
+    void lastExpiryFollowsTheNewestEndedPeriod() {
+        UUID period = UUID.randomUUID();
+        Expiry expiry = new Expiry(period, 8000);
+        when(periods.newestEndedPeriod(member, NOW)).thenReturn(Optional.empty(), Optional.of(period));
+        when(plans.expiryOf(member, period)).thenReturn(Optional.of(expiry));
+
+        assertThat(credits.lastExpiry(member)).isEmpty();
+        verify(plans, never()).expiryOf(any(), any());
+        assertThat(credits.lastExpiry(member)).contains(expiry);
+    }
+
+    @Test
+    void walletsWithPlanCreditRespectCursorAndLimit() {
+        UUID after = UUID.randomUUID();
+        when(plans.withPlanCredit(after, 1)).thenReturn(List.of(member));
+
+        assertThat(credits.withPlanCredit(after, 1)).containsExactly(member);
+    }
+
+    @Test
+    void walletAndGrantOfDelegateToRepository() {
+        UUID paymentId = UUID.randomUUID();
+        Wallet expectedWallet = new Wallet(450L, 200L);
+        Grant expectedGrant = new Grant(200L, 50L, 0L);
+        when(plans.wallet(member)).thenReturn(expectedWallet);
+        when(plans.findGrant(member, paymentId)).thenReturn(Optional.of(expectedGrant));
+
+        assertThat(credits.wallet(member)).isEqualTo(expectedWallet);
+        assertThat(credits.grantOf(member, paymentId)).contains(expectedGrant);
     }
 }

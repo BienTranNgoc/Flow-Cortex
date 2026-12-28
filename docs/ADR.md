@@ -1443,3 +1443,11 @@ runs). This replaces the later step of ADR-0045 that moved Drive items into the 
 **Consequences.** A space has one upload storage limit. The former `/drive` addresses redirect into the library. Saving a
 text of its own or a middle-step result with one click is no longer offered; a file can be downloaded from the run and
 uploaded. Dropping `drive_item` is a later change.
+
+## ADR-0047 — Ranh giới phụ thuộc
+
+**Bối cảnh.** Khi engine gọi trực tiếp mã sản phẩm, mỗi tích hợp mới có thể buộc engine thay đổi. Trên giao diện, đường dẫn import sâu có thể trỏ tới cả API công khai lẫn chi tiết triển khai. Chỉ đếm số cấp thư mục sẽ phân loại sai hai trường hợp này.
+
+**Quyết định.** Mỗi mô-đun sở hữu dữ liệu và chính sách của mình. Sản phẩm tích hợp qua hợp đồng công khai của engine. Giữ nguyên phạm vi phụ thuộc hiện có từ `workflow` đến `cvcheck :: api` cho đến khi đảo chiều. Trong Member và Admin, chủ tính năng quyết định công khai hợp đồng qua `index.ts` hoặc đường dẫn con. Một khai báo `export` riêng lẻ chưa đủ để xác định hợp đồng dùng chung.
+
+**Hệ quả.** Kiểm tra phụ thuộc backend bằng Gradle và Spring Modulith. Khi review frontend, xác minh hợp đồng công khai và ngăn truy cập trực tiếp vào trạng thái nội bộ. Không bắt buộc tạo `index.ts` cho mọi tính năng. Thu hẹp ngoại lệ khi sửa phần liên quan, tránh di chuyển hàng loạt. Xem [kiến trúc](ARCHITECTURE.md#ranh-giới-mô-đun-và-tính-năng) và [quy tắc phụ thuộc](../agent-kit/rules/architecture-boundaries.md).

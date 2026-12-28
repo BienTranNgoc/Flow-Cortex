@@ -27,40 +27,23 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
-import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * Concurrent appends to one workflow go through the production service on a real Postgres: the row lock taken
  * before {@code MAX(step_order)} must hand every caller a distinct order. {@code NOT_SUPPORTED} so the seeded
  * workflow is committed before the threads race.
  */
-@DataJpaTest
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@TestPropertySource(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Import({WorkflowServiceImpl.class, WorkflowWriteAccess.class, VersionWriter.class, ServedDefinitions.class,
         WorkflowStepAppendConcurrencyIT.Beans.class})
-@Testcontainers
-class WorkflowStepAppendConcurrencyIT {
+class WorkflowStepAppendConcurrencyIT extends AbstractWorkflowDataJpaIT {
 
     private static final int APPENDS = 8;
-
-    @ServiceConnection
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine");
-
-    static {
-        POSTGRES.start();
-    }
 
     @TestConfiguration
     static class Beans {

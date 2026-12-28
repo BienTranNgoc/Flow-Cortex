@@ -1,5 +1,6 @@
+import { toast } from '@flow-cortex/ui-kit';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import i18n from '../../lib/i18n';
@@ -65,11 +66,14 @@ function resetCalls(calls: { path: string }[]) {
 async function choose(user: ReturnType<typeof userEvent.setup>, password: string, confirm: string) {
   await user.type(await screen.findByLabelText('New password'), password);
   await user.type(screen.getByLabelText('Confirm password'), confirm);
-  await user.click(screen.getByRole('button', { name: 'Set new password' }));
+  const submitButton = screen.getByRole('button', { name: 'Set new password' });
+  await user.click(submitButton);
+  return submitButton;
 }
 
 describe('ResetPasswordPage', () => {
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
@@ -105,10 +109,111 @@ describe('ResetPasswordPage', () => {
     expect(resetCalls(calls)).toEqual([]);
   });
 
+  it('refuses a weak password, updates the checklist with aria-describedby, and notifies via toast', async () => {
+    const errToast = vi.spyOn(toast, 'err');
+    const { calls, user } = renderPage({});
+
+    const passwordInput = await screen.findByLabelText('New password');
+    const confirmInput = screen.getByLabelText('Confirm password');
+    expect(screen.queryByRole('list', { name: 'Password requirements' })).not.toBeInTheDocument();
+    expect(passwordInput).not.toHaveAttribute('aria-describedby');
+    expect(confirmInput).not.toHaveAttribute('aria-describedby', 'reset-password-checklist');
+
+    await user.click(passwordInput);
+    expect(passwordInput).toHaveAttribute('aria-describedby', 'reset-password-checklist');
+
+    await choose(user, 'password123', 'password123');
+
+    expect(
+      await screen.findByText(
+        'Password must include uppercase, lowercase, a number, and a special character',
+      ),
+    ).toHaveAttribute('role', 'alert');
+    expect(passwordInput).toHaveAttribute(
+      'aria-describedby',
+      'reset-password-password-error reset-password-checklist',
+    );
+    const checklist = screen.getByRole('list', { name: 'Password requirements' });
+    expect(checklist.querySelector('[data-criterion="uppercase"]')).toHaveAttribute(
+      'data-state',
+      'invalid',
+    );
+    expect(checklist.querySelector('[data-criterion="uppercase"]')).toHaveTextContent(
+      'Missing requirement',
+    );
+    expect(errToast).toHaveBeenCalledWith(
+      'Password must include uppercase, lowercase, a number, and a special character',
+    );
+    expect(resetCalls(calls)).toEqual([]);
+  });
+
+  it('ignores stale server password refusal and toast after the member edits the password', async () => {
+    const errToast = vi.spyOn(toast, 'err');
+    let releaseReply!: (reply: { status: number; body: unknown }) => void;
+    const { user } = renderPage({
+      [RESET]: () =>
+        new Promise((resolve) => {
+          releaseReply = resolve;
+        }),
+    });
+
+    const submitButton = await choose(user, 'OldSecret8!', 'OldSecret8!');
+    await waitFor(() => expect(submitButton).toHaveAttribute('aria-busy', 'true'));
+    const passwordInput = screen.getByLabelText('New password');
+    const confirmInput = screen.getByLabelText('Confirm password');
+    await user.clear(passwordInput);
+    await user.type(passwordInput, 'EditedPass9!');
+    confirmInput.focus();
+
+    expect(submitButton).toHaveAttribute('aria-busy', 'true');
+    releaseReply({
+      status: 400,
+      body: {
+        status: 400,
+        detail: 'Validation failed',
+        errors: { password: 'Password rejected by server' },
+      },
+    });
+    await waitFor(() => expect(submitButton).toHaveAttribute('aria-busy', 'false'));
+
+    expect(passwordInput).toHaveValue('EditedPass9!');
+    expect(screen.queryByText('Password rejected by server')).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(confirmInput);
+    expect(errToast).not.toHaveBeenCalled();
+  });
+
+  it('still transitions to invalid-link state and notifies on expired token even after editing', async () => {
+    const errToast = vi.spyOn(toast, 'err');
+    let releaseReply!: (reply: { status: number; body: unknown }) => void;
+    const { user } = renderPage({
+      [RESET]: () =>
+        new Promise((resolve) => {
+          releaseReply = resolve;
+        }),
+    });
+
+    const submitButton = await choose(user, 'OldSecret8!', 'OldSecret8!');
+    await waitFor(() => expect(submitButton).toHaveAttribute('aria-busy', 'true'));
+    await user.type(screen.getByLabelText('New password'), 'x');
+
+    expect(submitButton).toHaveAttribute('aria-busy', 'true');
+    releaseReply({
+      status: 422,
+      body: {
+        status: 422,
+        detail: 'This reset link is no longer valid',
+        code: 'RESET_LINK_INVALID',
+      },
+    });
+
+    expect(await screen.findByText('This reset link is no longer valid')).toBeInTheDocument();
+    expect(errToast).toHaveBeenCalledWith('This reset link is no longer valid');
+  });
+
   it('refuses a confirmation that does not match without sending anything', async () => {
     const { calls, user } = renderPage({});
 
-    await choose(user, 'NewSecret8', 'NewSecret9');
+    await choose(user, 'NewSecret8!', 'NewSecret9!');
 
     expect(await screen.findByText('Passwords do not match')).toHaveAttribute('role', 'alert');
     expect(resetCalls(calls)).toEqual([]);
@@ -126,7 +231,7 @@ describe('ResetPasswordPage', () => {
       },
     });
 
-    await choose(user, 'NewSecret8', 'NewSecret8');
+    await choose(user, 'NewSecret8!', 'NewSecret8!');
 
     expect(await screen.findByText('This reset link is no longer valid')).toHaveAttribute(
       'role',
@@ -164,10 +269,10 @@ describe('ResetPasswordPage', () => {
     );
     const user = userEvent.setup();
 
-    await choose(user, 'NewSecret8', 'NewSecret8');
+    await choose(user, 'NewSecret8!', 'NewSecret8!');
     await screen.findByText('This reset link is no longer valid');
     await user.click(screen.getByRole('button', { name: 'open link' }));
-    await choose(user, 'NewSecret8', 'NewSecret8');
+    await choose(user, 'NewSecret8!', 'NewSecret8!');
 
     expect(await screen.findByTestId('login-state')).toBeInTheDocument();
     expect(
@@ -189,7 +294,7 @@ describe('ResetPasswordPage', () => {
       },
     });
 
-    await choose(user, 'NewSecret8', 'NewSecret8');
+    await choose(user, 'NewSecret8!', 'NewSecret8!');
 
     const message = await screen.findByText('This reset link is no longer valid');
     expect(document.activeElement).toBe(message);
@@ -210,14 +315,14 @@ describe('ResetPasswordPage', () => {
 
     expect(await screen.findByTestId('url')).toHaveTextContent(/^\/reset-password$/);
 
-    await choose(user, 'NewSecret8', 'NewSecret8');
+    await choose(user, 'NewSecret8!', 'NewSecret8!');
 
     await screen.findByTestId('login-state');
     expect(resetCalls(calls)).toEqual([
       {
         method: 'POST',
         path: '/api/v1/auth/reset-password',
-        body: { token: 'abc', password: 'NewSecret8' },
+        body: { token: 'abc', password: 'NewSecret8!' },
       },
     ]);
   });
@@ -239,7 +344,7 @@ describe('ResetPasswordPage', () => {
       [RESET]: { status: 200, body: { status: 'password_reset', email: 'an@example.com' } },
     });
 
-    await choose(user, 'NewSecret8', 'NewSecret8');
+    await choose(user, 'NewSecret8!', 'NewSecret8!');
 
     expect(JSON.parse((await screen.findByTestId('login-state')).textContent ?? '')).toEqual({
       notice: NOTICE,
@@ -247,7 +352,8 @@ describe('ResetPasswordPage', () => {
     });
   });
 
-  it('shows the server password rule at its field', async () => {
+  it('shows the server password rule at its field and fires one error toast', async () => {
+    const errToast = vi.spyOn(toast, 'err');
     const { user } = renderPage({
       [RESET]: {
         status: 400,
@@ -259,10 +365,12 @@ describe('ResetPasswordPage', () => {
       },
     });
 
-    await choose(user, 'NewSecret8', 'NewSecret8');
+    await choose(user, 'NewSecret8!', 'NewSecret8!');
 
     expect(await screen.findByText('Password is too long')).toHaveAttribute('role', 'alert');
     expect(screen.getByLabelText('New password')).toHaveFocus();
+    expect(errToast).toHaveBeenCalledTimes(1);
+    expect(errToast).toHaveBeenCalledWith('Password is too long');
   });
 
   it.each([
@@ -276,7 +384,7 @@ describe('ResetPasswordPage', () => {
       },
     });
 
-    await choose(user, 'NewSecret8', 'NewSecret8');
+    await choose(user, 'NewSecret8!', 'NewSecret8!');
 
     expect(await screen.findByText(text)).toHaveAttribute('role', 'alert');
     expect(screen.getByLabelText('New password')).toBeInTheDocument();
@@ -313,10 +421,10 @@ describe('ResetPasswordPage', () => {
       expect(await screen.findByText(viAuth.validation.passwordTooShort)).toBeInTheDocument();
 
       await user.clear(password);
-      await user.type(password, 'a-long-password');
+      await user.type(password, 'A-long-password1!');
       await user.type(
         screen.getByLabelText(viAuth.reset.password.confirmPasswordLabel),
-        'a-long-password',
+        'A-long-password1!',
       );
       await user.click(screen.getByRole('button', { name: viAuth.reset.password.submit }));
 

@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Toaster, toast } from '../Toast';
 
@@ -71,6 +71,25 @@ describe('Toast', () => {
 
     await waitFor(() => {
       expect(screen.queryByText('Three')).toBeNull();
+    });
+  });
+
+  it('renders a hover-revealed close button by default and dismisses on click', async () => {
+    render(<Toaster />);
+
+    act(() => {
+      toast.err('Closable notice');
+    });
+
+    expect(await screen.findByText('Closable notice')).toBeInTheDocument();
+    const closeBtn = document.querySelector<HTMLButtonElement>('[data-close-button="true"]');
+    expect(closeBtn).not.toBeNull();
+    expect(closeBtn).toHaveClass('opacity-0', 'group-hover:opacity-100', 'order-last');
+
+    fireEvent.click(closeBtn!);
+
+    await waitFor(() => {
+      expect(screen.queryByText('Closable notice')).toBeNull();
     });
   });
 });

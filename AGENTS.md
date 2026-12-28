@@ -108,6 +108,9 @@ Share cross-repo code via a vendored mirror (with a "source of truth is X — up
 
 ## 11. Path-scoped rules (load automatically)
 
+- Module dependencies and feature imports (backend Java and Gradle builds, Member, Admin and shared package TS/TSX) → `agent-kit/rules/architecture-boundaries.md`
+- Code organization (backend Java, Member, Admin and shared package TS/TSX, Python) → `agent-kit/rules/code-structure.md`
+- Backend Java tests and test fixtures (`backend/**/src/test/java/**`, `backend/**/src/testFixtures/java/**`) → `agent-kit/rules/backend-testing.md`
 - Frontend files (`.tsx`/`.vue`/`.svelte`/`.css`, Vite/Next/Nuxt/Tailwind config, `DESIGN.md`) → `agent-kit/rules/frontend-design-docs.md`
 - Backend config/module/settings/env files → `agent-kit/rules/runtime-config.md`
 - Service/repository/resolver/cache files → `agent-kit/rules/read-caching.md`

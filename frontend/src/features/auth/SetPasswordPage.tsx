@@ -1,11 +1,17 @@
+import { PasswordPolicyChecklist, shouldShowPasswordChecklist, toast } from '@flow-cortex/ui-kit';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { AuthFormField } from './AuthFormField';
 import { AuthLink } from './AuthLink';
+import {
+  notifyAuthValidationError,
+  notifyServerFieldOrFallback,
+  passwordChecklistLabels,
+} from './authToast';
 import { ResendConfirmation } from './ConfirmEmailPage';
-import { PasswordRevealButton } from './PasswordRevealButton';
 import { setPasswordSchema, type SetPasswordFormValues } from './registerSchema';
 import type { TotpSignInState } from './TotpSignInPage';
 import {
@@ -152,14 +158,15 @@ interface SetPasswordFormProps {
   onExpired: () => void;
 }
 
-function SetPasswordForm({ setupToken, onExpired }: SetPasswordFormProps) {
+function SetPasswordForm({ setupToken, onExpired }: Readonly<SetPasswordFormProps>) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const setPassword = useSetPasswordMutation();
-  const [shownFields, setShownFields] = useState<Record<string, boolean>>({});
+  const [passwordFocused, setPasswordFocused] = useState(false);
   const {
     register,
     handleSubmit,
+    watch,
     setError,
     formState: { errors },
   } = useForm<SetPasswordFormValues>({
@@ -167,34 +174,51 @@ function SetPasswordForm({ setupToken, onExpired }: SetPasswordFormProps) {
     defaultValues: { firstName: '', lastName: '', username: '', password: '', confirmPassword: '' },
   });
 
-  const onSubmit = handleSubmit(({ firstName, lastName, username, password }) => {
-    setPassword.mutate(
-      {
-        passwordSetupToken: setupToken,
-        password,
-        firstName,
-        lastName,
-        ...(username === '' ? {} : { username }),
-      },
-      {
-        onSuccess: () => navigate('/', { replace: true }),
-        onError: (error) => {
-          if (problemCodeFrom(error) === PASSWORD_SETUP_TOKEN_INVALID) {
-            onExpired();
-            return;
-          }
-          const refused = fieldErrorsFrom(error);
-          let shown = 0;
-          for (const field of SERVER_FIELDS) {
-            const message = refused[field];
-            if (message) {
-              setError(field, { type: 'server', message }, { shouldFocus: shown === 0 });
-              shown += 1;
-            }
-          }
+  const onSubmit = handleSubmit(
+    ({ firstName, lastName, username, password }) => {
+      setPassword.mutate(
+        {
+          passwordSetupToken: setupToken,
+          password,
+          firstName,
+          lastName,
+          ...(username === '' ? {} : { username }),
         },
-      },
-    );
+        {
+          onSuccess: () => navigate('/', { replace: true }),
+          onError: (error) => {
+            if (problemCodeFrom(error) === PASSWORD_SETUP_TOKEN_INVALID) {
+              toast.err(t('auth.setPassword.expired'));
+              onExpired();
+              return;
+            }
+            const refused = fieldErrorsFrom(error);
+            let shown = 0;
+            for (const field of SERVER_FIELDS) {
+              const message = refused[field];
+              if (message) {
+                setError(field, { type: 'server', message }, { shouldFocus: shown === 0 });
+                shown += 1;
+              }
+            }
+            notifyServerFieldOrFallback(
+              refused,
+              SERVER_FIELDS,
+              failureMessage({ error }, t, 'auth.setPassword.saveFailed'),
+              t,
+            );
+          },
+        },
+      );
+    },
+    (fieldErrors) => notifyAuthValidationError(fieldErrors, t),
+  );
+
+  const passwordValue = watch('password');
+  const showPasswordChecklist = shouldShowPasswordChecklist({
+    focused: passwordFocused,
+    password: passwordValue,
+    showErrors: Boolean(errors.password),
   });
 
   const refusedFields = fieldErrorsFrom(setPassword.error);
@@ -209,42 +233,35 @@ function SetPasswordForm({ setupToken, onExpired }: SetPasswordFormProps) {
 
       <form onSubmit={onSubmit} noValidate aria-label={t('auth.setPassword.formLabel')}>
         {FIELDS.map(({ name, labelKey, type, autoComplete }) => {
-          const id = `set-password-${name}`;
           const error = errors[name];
-          const isPassword = type === 'password';
-          const shown = Boolean(shownFields[name]);
+          const isPrimaryPassword = name === 'password';
           // Schema messages are locale keys; a server refusal arrives already worded and is shown as is.
           const message =
             error?.message && (error.type === 'server' ? error.message : t(error.message));
           return (
-            <div className="auth-field" key={name}>
-              <label htmlFor={id} className="auth-label">
-                {t(labelKey)}
-              </label>
-              <div className="auth-control">
-                <input
-                  id={id}
-                  type={isPassword && shown ? 'text' : type}
-                  className="auth-input"
-                  autoComplete={autoComplete}
-                  aria-invalid={message ? 'true' : 'false'}
-                  aria-describedby={message ? `${id}-error` : undefined}
-                  {...register(name)}
+            <AuthFormField
+              key={name}
+              id={`set-password-${name}`}
+              label={t(labelKey)}
+              type={type}
+              autoComplete={autoComplete}
+              errorMessage={message}
+              describedById={
+                isPrimaryPassword && showPasswordChecklist ? 'set-password-checklist' : undefined
+              }
+              field={register(name)}
+              onFocusWithinChange={isPrimaryPassword ? setPasswordFocused : undefined}
+            >
+              {isPrimaryPassword && (
+                <PasswordPolicyChecklist
+                  id="set-password-checklist"
+                  password={passwordValue}
+                  showErrors={Boolean(errors.password)}
+                  visible={showPasswordChecklist}
+                  labels={passwordChecklistLabels(t)}
                 />
-                {isPassword && (
-                  <PasswordRevealButton
-                    shown={shown}
-                    controlsId={id}
-                    onToggle={() => setShownFields((prev) => ({ ...prev, [name]: !prev[name] }))}
-                  />
-                )}
-              </div>
-              {message && (
-                <p id={`${id}-error`} role="alert" className="auth-error">
-                  {message}
-                </p>
               )}
-            </div>
+            </AuthFormField>
           );
         })}
         {serverError && (
