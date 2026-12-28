@@ -104,6 +104,7 @@ final class StepFileOutputs {
         types.put("align_audio", Set.of("aligned-speech.wav", "alignment-manifest.json"));
         types.put("caption_burn", Set.of("preview.png", "video.mp4"));
         types.put("clean_overlay", Set.of("clean.png"));
+        types.put("clip_frames", Set.of("frames.jpg"));
         types.put("compose_dub", Set.of("video.mp4"));
         types.put("compose_sales_dub", Set.of("dubbed.mp4"));
         types.put("concat_video", Set.of("video.mp4"));

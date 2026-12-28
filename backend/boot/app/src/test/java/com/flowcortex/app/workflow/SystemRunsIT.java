@@ -66,6 +66,7 @@ class SystemRunsIT extends AbstractWorkflowHttpIT {
     private static final String MODEL = "nano-banana-2-lite";
     private static final String VIDEO_JOBS = "provider.video.jobs";
     private static final String AUDIO_JOBS = "media.audio.jobs";
+    private static final String MEDIA_JOBS = "media.jobs";
 
     @MockitoBean
     private ImageGeneration images;
@@ -319,6 +320,52 @@ class SystemRunsIT extends AbstractWorkflowHttpIT {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM credit_ledger WHERE run_id = ?", Long.class, runId))
                 .isZero();
         assertThat(balance(owner)).isZero();
+    }
+
+    @Test
+    void framesOfAClipCostNothingAlsoWithoutCreditsAndNoFrameIsAnAnswer() throws Exception {
+        UserView owner = fundedMember("system-frames", 0);
+        String clip = "content/film-music/" + UUID.randomUUID() + ".mp4";
+        try (S3Client store = objectStore()) {
+            store.putObject(request -> request.bucket(MEDIA_BUCKET).key(clip).contentType("video/mp4"),
+                    RequestBody.fromBytes("clip".getBytes(StandardCharsets.UTF_8)));
+        }
+        SystemRunRequest looking = new SystemRunRequest("Xem", List.of(new Step("look", "clip_frames",
+                "{\"atMs\":[500,1750,3000,4250],\"runInput\":[{\"source\":\"clip\",\"as\":\"video\"}]}")), null,
+                List.of(Source.stock("clip", clip)));
+        WorkflowEstimateView quote = systemRuns.quote(owner.id(), looking);
+        assertThat(quote.complete()).isTrue();
+        assertThat(quote.totalCredits()).isZero();
+
+        for (int frames : new int[] {4, 0}) {
+            UUID runId = systemRuns.start(owner.id(), looking, 0, "frames-key-" + frames).id();
+            JsonNode job = receiveJob(runId, MEDIA_JOBS);
+            assertThat(job.path("capability").asString()).isEqualTo("clip_frames");
+            assertThat(job.path("maxRuntimeSeconds").asInt()).isEqualTo(120);
+            assertThat(job.path("params")).isEqualTo(JSON.readTree("{\"atMs\":[500,1750,3000,4250]}"));
+            assertThat(job.path("inputs").size()).isEqualTo(1);
+            assertThat(job.path("inputs").get(0).path("key").asString()).isEqualTo("video");
+            String outputs = frames == 0 ? "" : storedPicture(job.path("outputPrefix").asString() + "frames.jpg");
+            answer("media", runId, job, "\"status\":\"completed\",\"outputs\":[" + outputs
+                    + "],\"data\":{\"frames\":" + frames + "}");
+
+            SystemRunState state = awaitState(owner.id(), runId, "completed");
+            assertThat(JSON.readTree(state.steps().getFirst().output()).path("frames").asInt(-1)).isEqualTo(frames);
+            assertThat(state.creditsCharged()).isZero();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM credit_ledger WHERE run_id = ?", Long.class, runId))
+                    .isZero();
+        }
+        assertThat(balance(owner)).isZero();
+    }
+
+    private static String storedPicture(String key) {
+        byte[] body = "picture".getBytes(StandardCharsets.UTF_8);
+        try (S3Client store = objectStore()) {
+            store.putObject(request -> request.bucket(MEDIA_BUCKET).key(key).contentType("image/jpeg"),
+                    RequestBody.fromBytes(body));
+        }
+        return "{\"name\":\"frames.jpg\",\"bucket\":\"" + MEDIA_BUCKET + "\",\"objectKey\":\"" + key
+                + "\",\"mime\":\"image/jpeg\",\"bytes\":" + body.length + "}";
     }
 
     private static SystemRunRequest stock(String key) {

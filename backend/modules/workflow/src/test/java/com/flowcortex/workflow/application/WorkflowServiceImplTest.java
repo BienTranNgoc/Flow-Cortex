@@ -968,6 +968,26 @@ class WorkflowServiceImplTest {
     }
 
     @Test
+    void aMemberCannotSaveTheFreeFramesOfAClipOnlyTheServerTakes() {
+        List<NewWorkflowStep> steps = List.of(
+                new NewWorkflowStep("clip", "ingest_video", null),
+                new NewWorkflowStep("look", "clip_frames", null, "{\"atMs\":[500,1500],\"outputInputs\":["
+                        + "{\"stepOrder\":1,\"outputName\":\"video\",\"inputKey\":\"video\"}]}"));
+
+        assertThatThrownBy(() -> service.createWorkflow(UUID.randomUUID(), "Free", false, steps))
+                .isInstanceOfSatisfying(ConstraintViolationException.class, e -> assertThat(e.getConstraintViolations())
+                        .singleElement().satisfies(violation -> {
+                            assertThat(violation.getPropertyPath()).hasToString("steps[1].type");
+                            assertThat(violation.getMessage()).startsWith("unknown capability 'clip_frames'; allowed: ");
+                        }));
+        assertThatThrownBy(() -> service.createDraft(UUID.randomUUID(), "Free", steps))
+                .isInstanceOf(ConstraintViolationException.class);
+
+        verify(workflowRepository, never()).save(any());
+        verify(workflowStepRepository, never()).saveAll(any());
+    }
+
+    @Test
     void createWorkflowAcceptsConsecutiveMediaStepsWhenTheFirstStepIsRemote() {
         when(workflowRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(workflowStepRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));

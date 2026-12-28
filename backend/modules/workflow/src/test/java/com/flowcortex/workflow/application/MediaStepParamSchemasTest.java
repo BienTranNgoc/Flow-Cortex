@@ -255,6 +255,13 @@ class MediaStepParamSchemasTest {
     }
 
     @Test
+    void clipFramesNeedsItsTimesAndTakesAtMostSix() {
+        accepts("clip_frames", "{\"atMs\":[500,1500,2500,3500]}");
+        refuses("clip_frames", "{}", "atMs: REQUIRED");
+        assertThat(field("clip_frames", "atMs").maxItems()).isEqualTo(6);
+    }
+
+    @Test
     void captionBurnRequiresWordsAndDeclaresTheStyleKeys() {
         ParamField words = field("caption_burn", "words");
         assertThat(words.kind()).isEqualTo(Kind.LIST);

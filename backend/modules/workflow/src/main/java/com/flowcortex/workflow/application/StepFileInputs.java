@@ -16,7 +16,7 @@ import java.util.TreeMap;
  * <p>Handler lines this table was confirmed against (worker/src/flowcortex_worker/handlers):
  * <ul>
  * <li>inspect.py:29, contact_sheet.py:46, detect_shots.py:21, flip.py:42, reframe.py:101, derive.py:382,
- * caption_burn.py:32: {@code set(inputs) != {"video"}}, exactly one video.</li>
+ * caption_burn.py:32, clip_frames.py: {@code set(inputs) != {"video"}}, exactly one video.</li>
  * <li>still.py:55, clean_overlay.py:34: {@code set(inputs) != {"image"}}, exactly one image.</li>
  * <li>grade_match.py:25,112: {@code shot_1} required, {@code shot_2} optional, nothing else; clips are probed as video
  * (probe_clip, :121).</li>
@@ -66,7 +66,7 @@ final class StepFileInputs {
     private static Map<String, List<FileSlot>> declarations() {
         Map<String, List<FileSlot>> types = new TreeMap<>();
         for (String type : List.of("inspect", "contact_sheet", "detect_shots", "flip", "reframe", "derive",
-                "caption_burn")) {
+                "caption_burn", "clip_frames")) {
             types.put(type, List.of(plain("video", true, false, "video")));
         }
         for (String type : List.of("still", "clean_overlay")) {

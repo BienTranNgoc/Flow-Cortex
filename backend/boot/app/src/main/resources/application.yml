@@ -1115,6 +1115,7 @@ flowcortex:
       compose_sales_dub: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_COMPOSE_SALES_DUB:10m}
       timeline_audio: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_TIMELINE_AUDIO:5m}
       hear_speech: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_HEAR_SPEECH:2m}
+      clip_frames: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CLIP_FRAMES:2m}
     # The broker's per-delivery ack deadline; must outlast every max run time.
     consumer-timeout: ${FLOWCORTEX_MEDIA_CONSUMER_TIMEOUT:20m}
     # The provider runtime runs on the same ack deadline, so its ceilings are checked against

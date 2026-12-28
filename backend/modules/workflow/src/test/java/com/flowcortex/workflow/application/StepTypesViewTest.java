@@ -160,7 +160,7 @@ class StepTypesViewTest {
     @Test
     void aTypeOnlyTheServerUsesIsNotListed() {
         assertThat(shippedEntries()).extracting(StepTypesView.Entry::type).contains("transcribe")
-                .doesNotContain("timeline_audio", "hear_speech");
+                .doesNotContain("timeline_audio", "hear_speech", "clip_frames");
     }
 
     @Test
