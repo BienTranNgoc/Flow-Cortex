@@ -19,8 +19,9 @@ export function scene(position: number, over: Partial<FilmScene> = {}): FilmScen
       state: 'DONE',
       url: `https://files.test/scene-${position}.png?sig=1`,
       failureCode: NONE,
+      tries: 1,
     },
-    clip: { state: 'PENDING', url: NONE, failureCode: NONE },
+    clip: { state: 'PENDING', url: NONE, failureCode: NONE, tries: 0 },
     lineFit: NONE,
     lines: [
       {
@@ -29,7 +30,7 @@ export function scene(position: number, over: Partial<FilmScene> = {}): FilmScen
         voice: 'Trúc Ly',
         words: `Đèn ơi ${position}`,
         durationMs: NONE,
-        sound: { state: 'DONE', url: `https://files.test/line-${position}.mp3?sig=1` },
+        sound: { state: 'DONE', url: `https://files.test/line-${position}.mp3?sig=1`, tries: 1 },
       },
     ],
     ...over,
@@ -47,10 +48,18 @@ export function film(over: Partial<Film> = {}): Film {
     leftOut: [],
     seconds: 12,
     characters: [
-      { id: 'c1', name: 'Mây', picture: { state: 'DONE', url: 'https://files.test/c.png' } },
+      {
+        id: 'c1',
+        name: 'Mây',
+        picture: { state: 'DONE', url: 'https://files.test/c.png', tries: 1 },
+      },
     ],
     places: [
-      { id: 'p1', name: 'Bến Sậy', picture: { state: 'DONE', url: 'https://files.test/p.png' } },
+      {
+        id: 'p1',
+        name: 'Bến Sậy',
+        picture: { state: 'DONE', url: 'https://files.test/p.png', tries: 1 },
+      },
     ],
     scenes: [scene(1), scene(2)],
     progress: { storyboardDone: 6, storyboardTotal: 6, clipsDone: 0, clipsTotal: 2 },
@@ -64,6 +73,29 @@ export function film(over: Partial<Film> = {}): Film {
     spentCredits: 130,
     offers: [{ action: 'SHOOT', credits: 540 }],
     waitingForTurn: false,
+    voices: [],
+    ...over,
+  };
+}
+
+/** A storyboard whose pictures and lines can each be made again, at 12 and 3 credits. */
+export function redoableFilm(over: Partial<Film> = {}): Film {
+  return film({
+    voices: [
+      { id: 'Trúc Ly', gender: 'female' },
+      { id: 'Xuân Vĩnh', gender: 'male' },
+    ],
+    scenes: [redoableScene(1), redoableScene(2)],
+    ...over,
+  });
+}
+
+export function redoableScene(position: number, over: Partial<FilmScene> = {}): FilmScene {
+  const made = scene(position);
+  return {
+    ...made,
+    picture: { ...made.picture, retryCredits: 12 },
+    lines: made.lines.map((line) => ({ ...line, sound: { ...line.sound, retryCredits: 3 } })),
     ...over,
   };
 }
@@ -74,6 +106,7 @@ export const failedAlone = {
   url: NONE,
   failureCode: 'provider_timeout',
   retryCredits: 270,
+  tries: 1,
 } as const;
 
 /** A film being shot: scene 1 failed and can be re-shot, scene 2 is still in the making. */
@@ -81,7 +114,7 @@ export function shootingWithAFailure(over: Partial<Film> = {}): Film {
   return film({
     status: 'SHOOTING',
     offers: [],
-    scenes: [scene(1, { clip: failedAlone }), scene(2, { clip: { state: 'RUNNING' } })],
+    scenes: [scene(1, { clip: failedAlone }), scene(2, { clip: { state: 'RUNNING', tries: 1 } })],
     ...over,
   });
 }

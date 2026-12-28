@@ -19,6 +19,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.IntFunction;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
@@ -27,6 +28,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /** The film tables: one film per request key, one winner for every step, and a read that gives back what was saved. */
@@ -41,6 +44,9 @@ class FilmStoreIT extends AbstractPostgresBootTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private PlatformTransactionManager transactions;
 
     // A cached context of another class may run a live job runner over the shared database.
     @BeforeEach
@@ -151,7 +157,7 @@ class FilmStoreIT extends AbstractPostgresBootTest {
     }
 
     private Optional<UUID> takeClip(Film.New film, UUID item, int atOnce, Instant now) {
-        return store.takeTurn(film.id(), FilmTake.Kind.CLIP, item, 1, atOnce, now);
+        return store.takeTurn(film.id(), FilmTake.Kind.CLIP, item, 1, null, atOnce, now);
     }
 
     /** Two films that have clips to make; films of other tests of this class wait no more. */
@@ -161,7 +167,7 @@ class FilmStoreIT extends AbstractPostgresBootTest {
             Film.New film = film(UUID.randomUUID(), "k");
             store.insert(film);
             written(film);
-            store.markShootStarted(film.ownerId(), film.id(), 1000, NOW);
+            store.markShootStarted(film.ownerId(), film.id(), 1000, seen(film), NOW);
             return film;
         }).toList();
     }
@@ -210,7 +216,7 @@ class FilmStoreIT extends AbstractPostgresBootTest {
     void aStartingTryOfThreeMinutesNoLongerHoldsAPlace() {
         List<Film.New> films = shooting(2);
         int full = openClips();
-        store.startTake(films.get(0).id(), FilmTake.Kind.CLIP, UUID.randomUUID(), 1,
+        store.startTake(films.get(0).id(), FilmTake.Kind.CLIP, UUID.randomUUID(), 1, null,
                 NOW.minus(3, ChronoUnit.MINUTES)).orElseThrow();
 
         assertThat(takeClip(films.get(1), UUID.randomUUID(), full + 1, NOW)).isPresent();
@@ -224,7 +230,7 @@ class FilmStoreIT extends AbstractPostgresBootTest {
         List<FilmTake.Kind> kinds = List.of(FilmTake.Kind.CHARACTER, FilmTake.Kind.PLACE, FilmTake.Kind.PICTURE);
 
         List<Optional<UUID>> taken = atOnce(16,
-                i -> store.takeTurn(film.id(), kinds.get(i % 3), UUID.randomUUID(), 1, 4, NOW));
+                i -> store.takeTurn(film.id(), kinds.get(i % 3), UUID.randomUUID(), 1, null, 4, NOW));
 
         assertThat(taken).filteredOn(Optional::isPresent).hasSize(4);
     }
@@ -233,14 +239,36 @@ class FilmStoreIT extends AbstractPostgresBootTest {
     void twoPressesAtOnceAskForOneNewTry() throws Exception {
         Film.New film = film(UUID.randomUUID(), "k");
         store.insert(film);
-        UUID take = store.startTake(film.id(), FilmTake.Kind.CLIP, UUID.randomUUID(), 1, NOW).orElseThrow();
+        UUID take = store.startTake(film.id(), FilmTake.Kind.CLIP, UUID.randomUUID(), 1, null, NOW).orElseThrow();
         store.failStart(take, "start_lost", NOW);
 
-        List<Integer> marked = atOnce(2, i -> store.askAgain(film.id(), true, null, List.of(take), NOW));
+        List<Integer> marked = atOnce(2,
+                i -> store.askAgain(film.id(), true, null, List.of(after(take, FilmTake.Status.FAILED, null)), NOW));
 
         assertThat(marked).containsExactlyInAnyOrder(0, 1);
         assertThat(store.content(store.find(film.id()).orElseThrow()).takes()).singleElement()
                 .satisfies(found -> assertThat(found.again()).isTrue());
+    }
+
+    @Test
+    void aClipFoundToHaveSucceededAfterThePressReadItIsNotShotAgain() {
+        Film.New film = film(UUID.randomUUID(), "k");
+        store.insert(film);
+        UUID take = store.startTake(film.id(), FilmTake.Kind.CLIP, UUID.randomUUID(), 1, null, NOW).orElseThrow();
+        store.failStart(take, "start_lost", NOW);
+        // The start that was given up had a run after all.
+        store.takeRunning(take, UUID.randomUUID(), NOW);
+        store.settleTake(take, FilmTake.Settled.succeeded(new FilmTake.Output("media", "k/clip.mp4", "video/mp4"),
+                4000, 5L), NOW);
+
+        assertThat(store.askAgain(film.id(), true, null, List.of(after(take, FilmTake.Status.FAILED, null)), NOW))
+                .isZero();
+
+        assertThat(takes(film)).singleElement().satisfies(found -> assertThat(found.again()).isFalse());
+    }
+
+    private static FilmStore.Wish after(UUID take, FilmTake.Status saw, FilmTake.With asked) {
+        return new FilmStore.Wish(take, saw, asked);
     }
 
     private int openClips() {
@@ -254,7 +282,7 @@ class FilmStoreIT extends AbstractPostgresBootTest {
         Film.New next = film(UUID.randomUUID(), "k");
         store.insert(stuck);
         store.insert(next);
-        store.startTake(stuck.id(), FilmTake.Kind.CLIP, UUID.randomUUID(), 1, NOW.minus(2, ChronoUnit.HOURS))
+        store.startTake(stuck.id(), FilmTake.Kind.CLIP, UUID.randomUUID(), 1, null, NOW.minus(2, ChronoUnit.HOURS))
                 .orElseThrow();
 
         assertThat(takeClip(next, UUID.randomUUID(), openClips() + 1, NOW)).isPresent();
@@ -267,7 +295,8 @@ class FilmStoreIT extends AbstractPostgresBootTest {
         written(film);
         Instant seen = store.find(film.id()).orElseThrow().updatedAt();
         UUID item = UUID.randomUUID();
-        UUID take = store.startTake(film.id(), FilmTake.Kind.CHARACTER, item, 1, NOW.plusSeconds(1)).orElseThrow();
+        UUID take = store.startTake(film.id(), FilmTake.Kind.CHARACTER, item, 1, null, NOW.plusSeconds(1))
+                .orElseThrow();
         // Ended again before the rest arrives: only the touched film row can tell.
         store.failStart(take, "start_lost", NOW.plusSeconds(1));
 
@@ -276,11 +305,11 @@ class FilmStoreIT extends AbstractPostgresBootTest {
 
         // A take that inserts nothing leaves the film as it was.
         Instant touched = store.find(film.id()).orElseThrow().updatedAt();
-        assertThat(store.startTake(film.id(), FilmTake.Kind.CHARACTER, item, 1, NOW.plusSeconds(2))).isEmpty();
+        assertThat(store.startTake(film.id(), FilmTake.Kind.CHARACTER, item, 1, null, NOW.plusSeconds(2))).isEmpty();
         assertThat(store.find(film.id()).orElseThrow().updatedAt()).isEqualTo(touched);
 
         store.rest(film.id(), touched);
-        store.startTake(film.id(), FilmTake.Kind.CHARACTER, item, 2, NOW.plusSeconds(3)).orElseThrow();
+        store.startTake(film.id(), FilmTake.Kind.CHARACTER, item, 2, null, NOW.plusSeconds(3)).orElseThrow();
         assertThat(store.findMoving(10_000, NOW)).contains(film.id());
     }
 
@@ -289,7 +318,7 @@ class FilmStoreIT extends AbstractPostgresBootTest {
         Film.New film = film(UUID.randomUUID(), "k");
         store.insert(film);
         written(film);
-        UUID take = store.startTake(film.id(), FilmTake.Kind.CHARACTER, UUID.randomUUID(), 1, NOW).orElseThrow();
+        UUID take = store.startTake(film.id(), FilmTake.Kind.CHARACTER, UUID.randomUUID(), 1, null, NOW).orElseThrow();
 
         store.rest(film.id(), store.find(film.id()).orElseThrow().updatedAt());
         assertThat(store.findMoving(10_000, NOW)).contains(film.id());
@@ -351,9 +380,9 @@ class FilmStoreIT extends AbstractPostgresBootTest {
         assertThat(content.places()).isEqualTo(layout.places());
         assertThat(content.scenes()).isEqualTo(layout.scenes());
         assertThat(content.lines()).isEqualTo(layout.lines());
-        assertThat(store.markShootStarted(UUID.randomUUID(), film.id(), 9, NOW)).isFalse();
-        assertThat(store.markShootStarted(film.ownerId(), film.id(), 9, NOW)).isTrue();
-        assertThat(store.markShootStarted(film.ownerId(), film.id(), 9, NOW)).isFalse();
+        assertThat(store.markShootStarted(UUID.randomUUID(), film.id(), 9, seen(film), NOW)).isFalse();
+        assertThat(store.markShootStarted(film.ownerId(), film.id(), 9, seen(film), NOW)).isTrue();
+        assertThat(store.markShootStarted(film.ownerId(), film.id(), 9, seen(film), NOW)).isFalse();
     }
 
     @Test
@@ -363,17 +392,17 @@ class FilmStoreIT extends AbstractPostgresBootTest {
         UUID item = UUID.randomUUID();
         FilmTake.Kind clip = FilmTake.Kind.CLIP;
 
-        UUID take = store.startTake(film.id(), clip, item, 1, NOW).orElseThrow();
-        assertThat(store.startTake(film.id(), clip, item, 1, NOW)).isEmpty();
-        assertThat(store.startTake(film.id(), clip, item, 2, NOW)).isEmpty();
+        UUID take = store.startTake(film.id(), clip, item, 1, null, NOW).orElseThrow();
+        assertThat(store.startTake(film.id(), clip, item, 1, null, NOW)).isEmpty();
+        assertThat(store.startTake(film.id(), clip, item, 2, null, NOW)).isEmpty();
         assertThat(store.takeRunning(take, UUID.randomUUID(), NOW)).isTrue();
         assertThat(store.takeRunning(take, UUID.randomUUID(), NOW)).isFalse();
         assertThat(store.failStart(take, "late", NOW)).as("a try with a run is settled from it").isFalse();
         FilmTake.Settled failed = FilmTake.Settled.failed("provider_error", "message", 0L);
         assertThat(store.settleTake(take, failed, NOW)).isTrue();
         assertThat(store.settleTake(take, failed, NOW)).isFalse();
-        assertThat(store.startTake(film.id(), clip, item, 1, NOW)).isEmpty();
-        assertThat(store.startTake(film.id(), clip, item, 2, NOW)).isPresent();
+        assertThat(store.startTake(film.id(), clip, item, 1, null, NOW)).isEmpty();
+        assertThat(store.startTake(film.id(), clip, item, 2, null, NOW)).isPresent();
         assertThat(store.content(store.find(film.id()).orElseThrow()).takes()).hasSize(2);
     }
 
@@ -383,7 +412,7 @@ class FilmStoreIT extends AbstractPostgresBootTest {
         store.insert(film);
         UUID item = UUID.randomUUID();
         UUID run = UUID.randomUUID();
-        UUID take = store.startTake(film.id(), FilmTake.Kind.LINE, item, 1, NOW).orElseThrow();
+        UUID take = store.startTake(film.id(), FilmTake.Kind.LINE, item, 1, null, NOW).orElseThrow();
         assertThat(store.failStart(take, "insufficient_credits", NOW)).isTrue();
 
         assertThat(store.takeRunning(take, run, NOW)).isTrue();
@@ -391,12 +420,148 @@ class FilmStoreIT extends AbstractPostgresBootTest {
                 .satisfies(found -> assertThat(found.status()).isEqualTo(FilmTake.Status.RUNNING));
 
         // With a newer try open the old one cannot be reopened, but its run is still settled.
-        UUID second = store.startTake(film.id(), FilmTake.Kind.PICTURE, item, 1, NOW).orElseThrow();
+        UUID second = store.startTake(film.id(), FilmTake.Kind.PICTURE, item, 1, null, NOW).orElseThrow();
         store.failStart(second, "start_lost", NOW);
-        store.startTake(film.id(), FilmTake.Kind.PICTURE, item, 2, NOW).orElseThrow();
+        store.startTake(film.id(), FilmTake.Kind.PICTURE, item, 2, null, NOW).orElseThrow();
         assertThat(store.takeRunning(second, run, NOW)).isTrue();
         assertThat(store.settleTake(second, FilmTake.Settled.failed("run_failed", null, 5L), NOW)).isTrue();
         assertThat(store.settleTake(second, FilmTake.Settled.failed("run_failed", null, 5L), NOW)).isFalse();
+    }
+
+    private Instant seen(Film.New film) {
+        return store.find(film.id()).orElseThrow().updatedAt();
+    }
+
+    private Film.New writtenFilm() {
+        Film.New film = film(UUID.randomUUID(), "k");
+        store.insert(film);
+        written(film);
+        return film;
+    }
+
+    /** A made line: its first try, succeeded. */
+    private UUID made(Film.New film, UUID item) {
+        UUID take = store.startTake(film.id(), FilmTake.Kind.LINE, item, 1,
+                new FilmTake.With("Dạ.", "v1", null), NOW).orElseThrow();
+        store.takeRunning(take, UUID.randomUUID(), NOW);
+        store.settleTake(take, FilmTake.Settled.succeeded(new FilmTake.Output("media", "k/speech.wav", "audio/wav"),
+                1500, 1L), NOW);
+        return take;
+    }
+
+    private List<FilmTake> takes(Film.New film) {
+        return store.read(film.id()).orElseThrow().takes();
+    }
+
+    @Test
+    void aChangeStoredAfterTheShootPressReadTheFilmLeavesNoMarkAndKeepsItsValues() {
+        Film.New film = writtenFilm();
+        UUID take = made(film, UUID.randomUUID());
+        Instant read = seen(film);
+        FilmTake.With asked = new FilmTake.With("Vâng ạ.", "v2", null);
+
+        assertThat(store.change(film.id(), 60L, read, List.of(after(take, FilmTake.Status.SUCCEEDED, asked)),
+                NOW.plusSeconds(5))).isTrue();
+
+        assertThat(store.markShootStarted(film.ownerId(), film.id(), 9, read, NOW.plusSeconds(6))).isFalse();
+        assertThat(store.find(film.id()).orElseThrow().shootStartedAt()).isNull();
+        assertThat(store.find(film.id()).orElseThrow().ceilingCredits()).isEqualTo(60L);
+        assertThat(takes(film)).singleElement().satisfies(found -> {
+            assertThat(found.again()).isTrue();
+            assertThat(found.madeWith()).isEqualTo(new FilmTake.With("Dạ.", "v1", null));
+            assertThat(found.asked()).isEqualTo(asked);
+        });
+    }
+
+    @Test
+    void ofAShootAndAChangeDecidedOnTheSameReadingOneWins() throws Exception {
+        Film.New film = writtenFilm();
+        UUID take = made(film, UUID.randomUUID());
+        Instant read = seen(film);
+
+        List<Boolean> won = atOnce(2, i -> i == 0
+                ? store.markShootStarted(film.ownerId(), film.id(), 9, read, NOW.plusSeconds(5))
+                : store.change(film.id(), 60L, read, List.of(after(take, FilmTake.Status.SUCCEEDED, null)), NOW.plusSeconds(6)));
+
+        assertThat(won).containsExactlyInAnyOrder(true, false);
+        assertThat(takes(film).getFirst().again())
+                .isEqualTo(store.find(film.id()).orElseThrow().shootStartedAt() == null);
+    }
+
+    @Test
+    void aChangeOfAnItemAlreadyWishedStoresNothing() {
+        Film.New film = writtenFilm();
+        UUID take = made(film, UUID.randomUUID());
+        store.change(film.id(), 60L, seen(film), List.of(after(take, FilmTake.Status.SUCCEEDED, null)), NOW.plusSeconds(1));
+
+        assertThat(store.change(film.id(), 70L, seen(film), List.of(after(take, FilmTake.Status.SUCCEEDED, null)),
+                NOW.plusSeconds(2))).isFalse();
+
+        assertThat(store.find(film.id()).orElseThrow().ceilingCredits()).isEqualTo(60L);
+        assertThat(seen(film)).isEqualTo(NOW.plusSeconds(1));
+    }
+
+    @Test
+    void aChangeLeavesAWaitingFilmItsPlaceInTheQueue() {
+        Film.New film = writtenFilm();
+        UUID take = made(film, UUID.randomUUID());
+        jdbc.update("UPDATE film SET turn_since = ? WHERE id = ?", java.sql.Timestamp.from(NOW), film.id());
+
+        assertThat(store.change(film.id(), 60L, seen(film), List.of(after(take, FilmTake.Status.SUCCEEDED, null)),
+                NOW.plusSeconds(1))).isTrue();
+
+        assertThat(store.find(film.id()).orElseThrow().turnSince()).isEqualTo(NOW);
+    }
+
+    @Test
+    void aFilmIsReadWithItsTotalAndItsWishesOfOneMoment() throws Exception {
+        Film.New film = writtenFilm();
+        UUID take = made(film, UUID.randomUUID());
+        TransactionTemplate press = new TransactionTemplate(transactions);
+        AtomicBoolean reading = new AtomicBoolean(true);
+
+        // The writer goes on for as long as the film is read, so that many readings have a press in their middle.
+        List<Integer> torn = atOnce(2, i -> {
+            if (i == 0) {
+                for (long total = 1; reading.get(); total++) {
+                    long now = total;
+                    press.executeWithoutResult(status -> {
+                        jdbc.update("UPDATE film SET ceiling_credits = ? WHERE id = ?", now, film.id());
+                        jdbc.update("UPDATE film_take SET asked = jsonb_build_object('words', ?::text) WHERE id = ?",
+                                String.valueOf(now), take);
+                    });
+                }
+                return 0;
+            }
+            try {
+                return (int) IntStream.range(0, 500).mapToObj(round -> store.read(film.id()).orElseThrow())
+                        .filter(read -> read.takes().getFirst().asked() != null)
+                        .filter(read -> !read.takes().getFirst().asked().words()
+                                .equals(String.valueOf(read.film().ceilingCredits())))
+                        .count();
+            } finally {
+                reading.set(false);
+            }
+        });
+
+        assertThat(torn).containsOnly(0);
+    }
+
+    @Test
+    void aStopForCreditsGivesUpTheOtherWishesOnMadeItems() {
+        Film.New film = writtenFilm();
+        UUID firstItem = UUID.randomUUID();
+        UUID first = made(film, firstItem);
+        UUID second = made(film, UUID.randomUUID());
+        store.change(film.id(), 60L, seen(film), List.of(after(first, FilmTake.Status.SUCCEEDED, null),
+                after(second, FilmTake.Status.SUCCEEDED, new FilmTake.With("Vâng ạ.", "v1", null))), NOW.plusSeconds(1));
+        UUID again = store.startTake(film.id(), FilmTake.Kind.LINE, firstItem, 2, null, NOW.plusSeconds(2))
+                .orElseThrow();
+
+        assertThat(store.failStart(again, "insufficient_credits", NOW.plusSeconds(3))).isTrue();
+
+        assertThat(takes(film)).noneMatch(FilmTake::again).allMatch(found -> found.asked() == null);
+        assertThat(seen(film)).isEqualTo(NOW.plusSeconds(3));
     }
 
     @Test

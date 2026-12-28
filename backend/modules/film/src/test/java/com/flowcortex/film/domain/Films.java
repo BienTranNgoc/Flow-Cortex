@@ -53,7 +53,8 @@ public final class Films {
         FilmTake take = new FilmTake(UUID.randomUUID(), kind, item, number, status,
                 status == FilmTake.Status.STARTING ? null : run,
                 status == FilmTake.Status.FAILED ? "run_timeout" : null, null, output, durationMs, credits, NOW,
-                status == FilmTake.Status.STARTING || status == FilmTake.Status.RUNNING ? null : NOW, false);
+                status == FilmTake.Status.STARTING || status == FilmTake.Status.RUNNING ? null : NOW, false, null,
+                null);
         takes.add(take);
         return take;
     }
@@ -61,7 +62,7 @@ public final class Films {
     /** A failed try with this code; {@code run} false for one that never got a run, {@code again} after a press. */
     public FilmTake failed(FilmTake.Kind kind, UUID item, int number, String code, boolean run, boolean again) {
         FilmTake take = new FilmTake(UUID.randomUUID(), kind, item, number, FilmTake.Status.FAILED,
-                run ? UUID.randomUUID() : null, code, null, null, null, 0L, NOW, NOW, again);
+                run ? UUID.randomUUID() : null, code, null, null, null, 0L, NOW, NOW, again, null, null);
         takes.add(take);
         return take;
     }
@@ -69,9 +70,18 @@ public final class Films {
     /** A try failed by one server while another was starting its run. */
     public FilmTake givenUpWithARun(FilmTake.Kind kind, UUID item) {
         FilmTake take = new FilmTake(UUID.randomUUID(), kind, item, 1, FilmTake.Status.FAILED, UUID.randomUUID(),
-                "insufficient_credits", null, null, null, null, NOW, null, false);
+                "insufficient_credits", null, null, null, null, NOW, null, false, null, null);
         takes.add(take);
         return take;
+    }
+
+    /** The same try, made with {@code madeWith}, followed by a press for {@code asked} when {@code again}. */
+    public FilmTake with(FilmTake take, FilmTake.With madeWith, boolean again, FilmTake.With asked) {
+        FilmTake changed = new FilmTake(take.id(), take.kind(), take.itemId(), take.tryNumber(), take.status(),
+                take.runId(), take.failureCode(), take.failureMessage(), take.output(), take.durationMs(),
+                take.credits(), take.createdAt(), take.finishedAt(), again, madeWith, asked);
+        takes.set(takes.indexOf(take), changed);
+        return changed;
     }
 
     public void done(FilmTake.Kind kind, UUID item) {

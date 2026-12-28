@@ -4,10 +4,13 @@ import { useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { activeLocale } from '../../lib/i18n';
 import { formatCredits } from '../credits/formatCredits';
-import { clipFailed, failureText, filmItems, filmLang } from './filmModel';
+import { clipFailed, failureText, filmItems, filmLang, linesOf, shootBegan } from './filmModel';
 import { FilmLineRow } from './FilmLineRow';
 import { FilmPicture } from './FilmPicture';
+import { FilmPictureRedo } from './FilmPictureRedo';
+import { FilmVoiceChange } from './FilmVoiceChange';
 import type { useFilmPress } from './useFilm';
+import { useFilmDrafts, type Drafts } from './useFilmDrafts';
 
 const TABS = ['scene', 'script', 'cast'] as const;
 type Tab = (typeof TABS)[number];
@@ -15,6 +18,11 @@ type Tab = (typeof TABS)[number];
 interface PanelProps {
   readonly film: Film;
   readonly onExpired: () => void;
+}
+
+interface RedoProps extends PanelProps {
+  readonly pressing: ReturnType<typeof useFilmPress>;
+  readonly drafts: Drafts;
 }
 
 function SceneFacts({ film, scene }: Readonly<{ film: Film; scene: FilmScene }>) {
@@ -36,9 +44,9 @@ function SceneFacts({ film, scene }: Readonly<{ film: Film; scene: FilmScene }>)
   );
 }
 
-function SceneLines({ film, scene, onExpired }: PanelProps & { readonly scene: FilmScene }) {
+function SceneLines({ scene, ...props }: RedoProps & { readonly scene: FilmScene }) {
   return scene.lines.map((line) => (
-    <FilmLineRow key={line.id} film={film} scene={scene} line={line} onExpired={onExpired} />
+    <FilmLineRow key={line.id} scene={scene} line={line} {...props} />
   ));
 }
 
@@ -55,14 +63,15 @@ function Reshoot({
   onReshoot,
 }: ReshootProps & { readonly film: Film; readonly scene: FilmScene }) {
   const { t } = useTranslation();
-  const price = pressing.reshootPrice(scene);
+  const key = `clip:${scene.id}`;
+  const price = pressing.itemPrice(key, scene.clip.retryCredits);
   const making =
     price === undefined &&
-    pressing.reshot.has(scene.id) &&
+    pressing.started.has(key) &&
     film.status === 'SHOOTING' &&
     (scene.clip.state === 'PENDING' || scene.clip.state === 'RUNNING');
   if (price === undefined && !making) return null;
-  const sending = pressing.sendingScene === scene.id;
+  const sending = pressing.sendingKey === key;
   return (
     <div className="film-reshoot">
       <button
@@ -97,9 +106,10 @@ function SceneTab({
   film,
   scene,
   pressing,
+  drafts,
   onReshoot,
   onExpired,
-}: PanelProps & ReshootProps & { readonly scene: FilmScene }) {
+}: RedoProps & ReshootProps & { readonly scene: FilmScene }) {
   const { t } = useTranslation();
   // A film that rests on one failure tells its reason above the player, so not here as well.
   const told =
@@ -115,6 +125,17 @@ function SceneTab({
     <>
       <h2>{t('film.strip.scene', { n: scene.position })}</h2>
       <SceneFacts film={film} scene={scene} />
+      {/* Words can be cut only before the shoot. */}
+      {!shootBegan(film) && scene.lineFit === 'FASTER' && (
+        <div className="film-note film-note--warn">
+          <p>{t('film.panel.faster')}</p>
+        </div>
+      )}
+      {!shootBegan(film) && scene.lineFit === 'CUT_WORDS' && (
+        <div className="film-note film-note--warn">
+          <p>{t('film.panel.cutWords')}</p>
+        </div>
+      )}
       {failed && (
         <div className="film-note film-note--bad">
           <p>{failureText(failed.failureCode, t)}</p>
@@ -132,18 +153,26 @@ function SceneTab({
         </p>
       )}
       <Reshoot film={film} scene={scene} pressing={pressing} onReshoot={onReshoot} />
+      <FilmPictureRedo film={film} scene={scene} pressing={pressing} drafts={drafts} />
       <h3>{t('film.panel.lines')}</h3>
       {scene.lines.length === 0 ? (
         <p className="film-muted">{t('film.panel.noLines')}</p>
       ) : (
-        <SceneLines film={film} scene={scene} onExpired={onExpired} />
+        <SceneLines
+          film={film}
+          scene={scene}
+          pressing={pressing}
+          drafts={drafts}
+          onExpired={onExpired}
+        />
       )}
     </>
   );
 }
 
-function ScriptTab({ film, onExpired, onOpen }: PanelProps & { onOpen: (index: number) => void }) {
+function ScriptTab({ onOpen, ...props }: RedoProps & { onOpen: (index: number) => void }) {
   const { t } = useTranslation();
+  const { film } = props;
   return film.scenes.map((scene, index) => (
     <section key={scene.id}>
       <h3>{t('film.strip.scene', { n: scene.position })}</h3>
@@ -156,7 +185,7 @@ function ScriptTab({ film, onExpired, onOpen }: PanelProps & { onOpen: (index: n
         {t('film.panel.open')}
       </button>
       <SceneFacts film={film} scene={scene} />
-      <SceneLines film={film} scene={scene} onExpired={onExpired} />
+      <SceneLines scene={scene} {...props} />
     </section>
   ));
 }
@@ -165,8 +194,10 @@ function CastList({
   film,
   entries,
   face = false,
+  pressing,
+  drafts,
   onExpired,
-}: PanelProps & { readonly entries: readonly FilmEntry[]; readonly face?: boolean }) {
+}: RedoProps & { readonly entries: readonly FilmEntry[]; readonly face?: boolean }) {
   const { t } = useTranslation();
   const lang = filmLang(film);
   return (
@@ -182,6 +213,13 @@ function CastList({
             <div>
               <h4 lang={lang}>{entry.name}</h4>
               <p className="film-muted">{t('film.panel.inScenes', { list: scenes.join(', ') })}</p>
+              <FilmVoiceChange
+                film={film}
+                who={entry.id}
+                name={entry.name}
+                pressing={pressing}
+                drafts={drafts}
+              />
             </div>
           </li>
         );
@@ -207,6 +245,7 @@ export function FilmPanel({
 }: FilmPanelProps) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<Tab>('scene');
+  const drafts = useFilmDrafts();
   const scene = film.scenes[selected];
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -253,6 +292,7 @@ export function FilmPanel({
             film={film}
             scene={scene}
             pressing={pressing}
+            drafts={drafts}
             onReshoot={(credits) => onReshoot(selected, scene.id, credits)}
             onExpired={onExpired}
           />
@@ -260,6 +300,8 @@ export function FilmPanel({
         {tab === 'script' && (
           <ScriptTab
             film={film}
+            pressing={pressing}
+            drafts={drafts}
             onExpired={onExpired}
             onOpen={(index) => {
               onOpen(index);
@@ -270,9 +312,31 @@ export function FilmPanel({
         {tab === 'cast' && (
           <>
             <h3>{t('film.panel.characters')}</h3>
-            <CastList film={film} entries={film.characters} face onExpired={onExpired} />
+            <CastList
+              film={film}
+              entries={film.characters}
+              face
+              pressing={pressing}
+              drafts={drafts}
+              onExpired={onExpired}
+            />
+            {linesOf(film, 'narrator').length > 0 && (
+              <FilmVoiceChange
+                film={film}
+                who="narrator"
+                name={t('film.panel.narrator')}
+                pressing={pressing}
+                drafts={drafts}
+              />
+            )}
             <h3>{t('film.panel.places')}</h3>
-            <CastList film={film} entries={film.places} onExpired={onExpired} />
+            <CastList
+              film={film}
+              entries={film.places}
+              pressing={pressing}
+              drafts={drafts}
+              onExpired={onExpired}
+            />
           </>
         )}
       </div>

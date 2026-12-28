@@ -177,7 +177,52 @@
     "reshoot": "Quay lại cảnh {{n}}",
     "reshooting": "Đang quay lại cảnh {{n}}",
     "joins": "Đủ cảnh thì phim tự ghép, trong mức bạn đã đồng ý.",
-    "silentSince": "Mất tín hiệu, đã dừng lúc {{time}}."
+    "silentSince": "Mất tín hiệu, đã dừng lúc {{time}}.",
+    "faster": "Lời hơi dài, sẽ được đọc nhanh hơn một chút.",
+    "cutWords": "Lời dài hơn cảnh, hãy bớt chữ."
+  },
+  "redo": {
+    "picture": "Sửa hình",
+    "noteLabel": "Muốn hình cảnh {{n}} khác đi thế nào",
+    "notePlaceholder": "Muốn hình khác đi thế nào? Ví dụ: trời sáng hơn",
+    "used": "{{used, number}}/{{max, number}} ký tự",
+    "noteEmpty": "Để trống thì vẽ theo mô tả ban đầu.",
+    "replaces": "Hình mới sẽ thay hình đang có.",
+    "redraw": "Vẽ lại hình",
+    "redrawing": "Đang vẽ lại hình",
+    "drawing": "Đang vẽ lại hình này.",
+    "drawingNew": "Đang vẽ hình này.",
+    "ofScene": "cảnh {{n}}",
+    "edit": "Sửa lời",
+    "again": "Đọc lại",
+    "readingAgain": "Đang đọc lại",
+    "reading": "Đang đọc lại câu này.",
+    "readingNew": "Đang đọc câu này.",
+    "ofLine": "câu của {{who}}, cảnh {{n}}",
+    "words": "Lời mới của {{who}}",
+    "save": "Lưu và đọc lại",
+    "cancel": "Huỷ",
+    "voice": "Giọng đọc của {{who}}",
+    "female": "{{name}}, giọng nữ",
+    "male": "{{name}}, giọng nam",
+    "changeVoice": "Đổi giọng {{count, number}} câu",
+    "changingVoice": "Đang đổi giọng",
+    "chooseVoice": "Hãy chọn một giọng khác.",
+    "ofWho": "của {{who}}",
+    "kept": "Lần làm lại chưa được, bản cũ vẫn dùng.",
+    "priceChanged": "Giá đã tăng hơn mức bạn đồng ý nên chưa làm lại.",
+    "pictureUnfit": "Hình mới không dùng để quay được.",
+    "wait": "Đợi làm xong mọi phần đang làm rồi mới quay được.",
+    "done": {
+      "picture": "Đã vẽ lại hình cảnh {{n}}.",
+      "line": "Đã đọc lại câu của {{who}}, cảnh {{n}}.",
+      "voice": "Đã đổi giọng của {{who}}."
+    },
+    "notDone": {
+      "picture": "Chưa vẽ lại được hình cảnh {{n}}.",
+      "line": "Chưa đọc lại được câu của {{who}}, cảnh {{n}}.",
+      "voice": "Chưa đổi được giọng của {{who}}."
+    }
   },
   "failure": {
     "script_rejected": "Chưa viết được kịch bản đạt yêu cầu. Hãy thử lại hoặc viết câu chuyện khác.",
@@ -185,6 +230,7 @@
     "writer_busy": "Người viết kịch bản đang bận. Hãy thử lại sau.",
     "writer_unavailable": "Hiện chưa dùng được người viết kịch bản.",
     "insufficient_credits": "Không đủ điểm để làm tiếp.",
+    "image_refused": "Dịch vụ AI từ chối nội dung này.",
     "picture_unfit": "Có hình cảnh không dùng để quay được. Làm tiếp để vẽ lại hình đó.",
     "price_changed": "Giá đã tăng hơn mức bạn đồng ý nên phim đã dừng. Hãy xem giá mới rồi làm tiếp.",
     "code": "{{sentence}} Mã lỗi: {{code}}."

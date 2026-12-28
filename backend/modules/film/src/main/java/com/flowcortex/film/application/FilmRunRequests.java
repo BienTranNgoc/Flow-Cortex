@@ -57,14 +57,14 @@ final class FilmRunRequests {
                                 new Item(FilmTake.Kind.CHARACTER, cast.get(i))))
                         .toList());
                 sources.add(made.apply(PLACE_SOURCE, new Item(FilmTake.Kind.PLACE, scene.placeId())));
-                yield picture(film, "picture", FilmPrompts.scene(style(film), scene, content.characters()), sources);
+                yield picture(film, "picture", FilmPrompts.scene(style(film), scene, content.characters(),
+                        madeWith(content, item, takeId).note()), sources);
             }
             case LINE -> {
-                Film.Line line = find(content.lines(), Film.Line::id, item.id());
-                String voice = line.speakerId() == null ? film.narratorVoice()
-                        : find(content.characters(), Film.Cast::id, line.speakerId()).voice();
+                FilmTake.With with = madeWith(content, item, takeId);
+                String voice = with.voice();
                 Map<String, Object> input = new LinkedHashMap<>();
-                input.put("script", line.words());
+                input.put("script", with.words());
                 input.put("voice", voice);
                 // For a speech engine that does not know the name; left out for a voice no longer configured.
                 voices.stream().filter(configured -> configured.id().equals(voice)).findFirst()
@@ -81,6 +81,14 @@ final class FilmRunRequests {
             case TRACK -> track(content);
             case CUT -> join(content);
         };
+    }
+
+    /** What the try was taken to be made with. */
+    private static FilmTake.With madeWith(Film.Content content, Item item, UUID takeId) {
+        return content.takes().stream()
+                .filter(take -> take.id().equals(takeId) && take.madeWith() != null)
+                .map(FilmTake::madeWith)
+                .findFirst().orElseGet(() -> FilmSituation.row(content, item));
     }
 
     /** A request that prices like the run of {@code kind}: its sources are only names, a quote reads none. */

@@ -101,6 +101,11 @@ public class FilmPrices {
         return total;
     }
 
+    /** What the one run of this item costs. */
+    Long one(Film.Content content, Item item, boolean fresh) {
+        return price(content.film(), item.kind(), references(content, item), fresh);
+    }
+
     /** What one clip of the film costs. */
     Long clip(Film film, boolean fresh) {
         return price(film, FilmTake.Kind.CLIP, 0, fresh);

@@ -143,8 +143,8 @@ public final class ScriptCheck {
 
     private Script.Line line(JsonNode line, String label, Set<String> characters) {
         String speaker = text(line, "speaker");
-        String words = clean(STAGE_DIRECTION.matcher(text(line, "text")).replaceAll(" "));
-        String manner = clean(STAGE_DIRECTION.matcher(text(line, "manner")).replaceAll(" "));
+        String words = spoken(text(line, "text"));
+        String manner = spoken(text(line, "manner"));
         require(NARRATOR.equals(speaker) || characters.contains(speaker),
                 label + "a line is spoken by a character's id or by " + NARRATOR + ".");
         require(!words.isEmpty() && length(words) <= MAX_LINE,
@@ -169,6 +169,18 @@ public final class ScriptCheck {
     private static String text(JsonNode node, String field) {
         JsonNode value = node.path(field);
         return value.isString() ? clean(value.asString()) : "";
+    }
+
+    /**
+     * What a member wrote, as a line of the script is kept: square brackets with their content out, then as
+     * {@link #clean}, cut at {@code most} characters.
+     */
+    public static String typed(String text, int most) {
+        return cut(spoken(text), most);
+    }
+
+    private static String spoken(String text) {
+        return clean(STAGE_DIRECTION.matcher(text).replaceAll(" "));
     }
 
     /** Composed accents, one line, single spaces, and nothing a database text cannot hold. */

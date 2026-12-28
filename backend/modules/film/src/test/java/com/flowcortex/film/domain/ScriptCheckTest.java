@@ -15,6 +15,13 @@ import tools.jackson.databind.node.ObjectNode;
 
 class ScriptCheckTest {
 
+    @Test
+    void whatAMemberTypesIsKeptAsALineOfTheScriptIs() {
+        assertThat(ScriptCheck.typed("  [khẽ] Dạ,\n\tcon [cười] đây. ", 240)).isEqualTo("Dạ, con đây.");
+        assertThat(ScriptCheck.typed("[thở dài] ", 240)).isEmpty();
+        assertThat(ScriptCheck.typed("a".repeat(241), 240)).hasSize(240);
+    }
+
     private static ScriptCheck.Result check(Consumer<ObjectNode> change) {
         ObjectNode script = ScriptAnswers.accepted();
         change.accept(script);

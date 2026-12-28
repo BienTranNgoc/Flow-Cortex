@@ -63,11 +63,11 @@ public class FilmDriver {
     }
 
     void advance(UUID filmId) {
-        Film film = store.find(filmId).orElse(null);
-        if (film == null || film.scriptState() != Film.ScriptState.WRITTEN) {
+        Film.Content content = store.read(filmId).orElse(null);
+        if (content == null || content.film().scriptState() != Film.ScriptState.WRITTEN) {
             return;
         }
-        Film.Content content = store.content(film);
+        Film film = content.film();
         // Also a try given up by one server while another was starting its run: that run is paid for, so it is read.
         List<FilmTake> unsettled = content.takes().stream().filter(FilmSituation::unsettled).toList();
         if (!unsettled.isEmpty()) {
@@ -84,10 +84,9 @@ public class FilmDriver {
                             take.kind(), e);
                 }
             }
-            film = store.find(filmId).orElseThrow();
-            content = store.content(film);
+            content = store.read(filmId).orElseThrow();
         }
-        startNext(film, content);
+        startNext(content);
     }
 
     /**
@@ -95,7 +94,8 @@ public class FilmDriver {
      * limit. It ends when nothing may start, no place is free or a start gave no run; a film whose last start gave no
      * run starts nothing new.
      */
-    private void startNext(Film film, Film.Content content) {
+    private void startNext(Film.Content content) {
+        Film film = content.film();
         UUID filmId = film.id();
         boolean startLost = content.takes().stream()
                 .anyMatch(take -> take.status() == FilmTake.Status.STARTING && take.runId() == null);
@@ -124,24 +124,26 @@ public class FilmDriver {
             }
             int number = FilmSituation.newest(content, item).map(take -> take.tryNumber() + 1).orElse(1);
             Integer atOnce = placesFor(item.kind());
+            FilmTake.With with = FilmSituation.with(content, item);
             // An item above the limit of all films is not taken: the film stays moving and a later pass asks again.
             Optional<UUID> taking = atOnce != null
-                    ? store.takeTurn(filmId, item.kind(), item.id(), number, atOnce, clock.instant())
-                    : store.startTake(filmId, item.kind(), item.id(), number, clock.instant());
+                    ? store.takeTurn(filmId, item.kind(), item.id(), number, with, atOnce, clock.instant())
+                    : store.startTake(filmId, item.kind(), item.id(), number, with, clock.instant());
             if (taking.isEmpty()) {
                 passed.add(item);
                 full |= atOnce != null;
                 continue;
             }
-            Film.Content taken = store.content(film);
+            // The film row too: a press since the last reading may have agreed to another total.
+            Film.Content taken = store.read(filmId).orElseThrow();
             // What is left as of this reading: an item that ended since the last one counts as spent here, and the
             // older price would count it a second time and stop the film for a risen price.
             if (!start(taken, FilmSituation.newest(taken, item).orElseThrow(),
                     prices.remaining(taken, shoot, false))) {
                 return;
             }
-            film = store.find(filmId).orElseThrow();
-            content = store.content(film);
+            content = store.read(filmId).orElseThrow();
+            film = content.film();
         }
     }
 

@@ -92,12 +92,12 @@ class FilmServiceTest {
     void aFilmOfSomebodyElseIsNotFoundLikeOneThatDoesNotExist() {
         Film film = mock(Film.class);
         UUID id = UUID.randomUUID();
-        when(store.find(id)).thenReturn(Optional.of(film));
+        when(store.read(id)).thenReturn(Optional.of(
+                new Film.Content(film, List.of(), List.of(), List.of(), List.of(), List.of())));
         when(film.ownerId()).thenReturn(UUID.randomUUID());
 
         assertThatThrownBy(() -> service(true).get(OWNER, id)).isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() -> service(true).get(OWNER, UUID.randomUUID())).isInstanceOf(NotFoundException.class);
-        verify(store, never()).content(any());
     }
 
     @Test

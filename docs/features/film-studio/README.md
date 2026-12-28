@@ -30,6 +30,18 @@ Thành viên viết một câu chuyện, xem bảng phân cảnh, đồng ý gi�
 - **Ảnh chờ của video** — Trước khi phát, phim hoàn chỉnh hiện hình cảnh đầu, clip hiện hình của cảnh đó.
 - **Cập nhật** — Trang đọc lại phim mỗi 4 giây trong khi phim chưa xong hoặc còn phần đang làm, không đọc khi tab bị ẩn, và ngừng khi phim đã xong hoặc đã lỗi. Đọc lại không làm video hay tiếng đang phát bắt đầu lại.
 
+### Sửa bảng phân cảnh
+
+Trước khi bấm quay, chủ phim làm lại được từng hình cảnh hoặc từng lời thoại, sửa lời một câu và đổi giọng một người nói.
+
+- **Làm lại** — Hình cảnh nhận thêm ghi chú tối đa 300 ký tự; không gửi ghi chú thì giữ ghi chú đang dùng, gửi ghi chú trống thì về mô tả đầu tiên. Lời thoại không nhận ghi chú (422). «Đọc lại» với lời không đổi luôn được mời.
+- **Sửa lời** — Lời được làm sạch như lời của kịch bản (bỏ ngoặc vuông, một dòng, tối đa 240 ký tự). Lời trống hoặc chỉ khác hoa thường và khoảng trắng thừa bị từ chối (422).
+- **Đổi giọng** — Mọi câu của người nói đang có giọng khác được đọc lại trong một lần bấm, một giá.
+- **Giá và chống bấm lặp** — Giá của phần được làm lại nằm ở `retryCredits` của hình hoặc tiếng. Mỗi lệnh làm lại và sửa lời gửi số lần làm trang đang thấy (`tries`); số khác thì 409, nên bấm lại sau khi mất phản hồi không tốn thêm điểm. Phần đang làm: `FILM_ITEM_RUNNING`; không được mời: `FILM_ACTION_NOT_OFFERED`; giá đổi: `FILM_PRICE_CHANGED` kèm giá; sau 5 lần ghi trượt vì phim vừa đổi: `FILM_BUSY`.
+- **Kết quả cũ** — Kết quả mới thay kết quả cũ. Làm lại bị lỗi thì kết quả cũ vẫn dùng, lý do nằm ở phần đó (`failureCode` trên phần `DONE`) và phim vẫn quay được. Thiếu điểm, giá tăng hoặc không khởi động được thì các phần đã có kết quả đang chờ làm lại cũng được bỏ, không tốn điểm.
+- **Trong lúc làm lại** — Phim giữ trạng thái `STORYBOARD`, chưa mời quay. Lệnh quay và lệnh sửa chỉ được lưu khi phim còn đúng như lúc đọc, nên không có clip nào mở trên hình đang bị thay.
+- **Sau khi bấm quay** — Mọi lệnh sửa bị từ chối.
+
 ### Trang phim
 
 | Trạng thái | Màn hình |
@@ -44,10 +56,14 @@ Thành viên viết một câu chuyện, xem bảng phân cảnh, đồng ý gi�
 - **Cảnh lỗi trong thẻ Cảnh** — Lý do đứng tại cảnh, kể cả khi hai cảnh lỗi giống nhau; chỉ ẩn khi phim nghỉ vì đúng một phần lỗi đã được nêu phía trên trình phát. Cảnh được mời quay lại có nút riêng ghi giá của clip, kèm câu nói rằng đủ cảnh thì phim tự ghép trong mức đã đồng ý. Sau khi bấm, cảnh vẫn được chọn và nút giữ tiêu điểm trong lúc clip được làm.
 - **Dấu hiệu sống** — Clip đang quay hiện thời điểm có tín hiệu lần cuối trong dải cảnh; chưa có tín hiệu thì hiện đang chờ máy. Cảnh bị đóng vì im lặng nói im từ lúc nào.
 - **Đang chờ lượt** — Khi phim chờ tới lượt, phần giá và thẻ đang làm bảng phân cảnh nói phim tự chạy tiếp và có thể đóng trang.
+- **Sửa hình và lời thoại** — Thẻ Cảnh có ô ghi chú (300 ký tự, có đếm) và nút vẽ lại hình kèm giá, nói trước rằng hình mới thay hình đang có. Mỗi câu thoại (thẻ Cảnh và Kịch bản) có «Sửa lời» (ô 240 ký tự, lưu và đọc lại, huỷ) và «Đọc lại» kèm giá. Nút và ô đọc được tên cảnh hoặc câu. Ô giữ nguyên chữ cho tới khi máy chủ nhận, kể cả khi bị từ chối. Mở ô thì tiêu điểm vào ô; lưu hoặc huỷ thì về nút đã mở; nút làm lại giữ tiêu điểm trong lúc làm.
+- **Đổi giọng** — Thẻ Vai và bối cảnh cho chọn giọng của từng nhân vật và người dẫn chuyện (tên và giới tính), chỉ khi danh sách còn giọng khác. Giá là tổng giá các câu đang có giọng khác giọng được chọn.
+- **Trong lúc làm lại** — Bảng phân cảnh không đóng. Nút quay ở lại, không bấm được và nói lý do; giá phim vẫn hiện. Làm lại xong được thông báo một lần. Làm lại bị lỗi thì phần đó nói bản cũ vẫn dùng và lý do.
+- **Lời dài hơn cảnh** — Trước khi quay, thẻ Cảnh nói lời sẽ được đọc nhanh hơn, hoặc cần bớt chữ.
 
 ### Máy chủ
 
-- `POST /api/v1/films`, `GET /api/v1/films/estimate`, `GET /api/v1/films/{id}`, `POST /api/v1/films/{id}/storyboard`, `/shoot`, `/resume`, `/scenes/reshoot`. Hợp đồng: [OpenAPI](../../openapi.yaml). Dữ liệu: [ERD](../../ERD.md).
+- `POST /api/v1/films`, `GET /api/v1/films/estimate`, `GET /api/v1/films/{id}`, `POST /api/v1/films/{id}/storyboard`, `/shoot`, `/resume`, `/scenes/reshoot`, `/items/{itemId}/redo`; `PUT /api/v1/films/{id}/lines/{lineId}`, `/speakers/{who}/voice`. Hợp đồng: [OpenAPI](../../openapi.yaml). Dữ liệu: [ERD](../../ERD.md).
 - Phim của người khác được trả lời như phim không tồn tại.
 - Địa chỉ file của phim (hình, tiếng, clip, phim hoàn chỉnh) là liên kết ký sẵn giữ nguyên trong một ngày theo giờ Việt Nam, trên mọi máy chủ, và sống 25 giờ tính từ đầu ngày: đọc lại phim trong ngày không làm trình phát tải lại. Đổi lại, ai có được liên kết thì mở được đúng file đó tối đa 25 giờ. Kho file không dùng khóa cố định (quyền theo vai trò) thì trả liên kết ngắn hạn như thường, 15 phút. Các file khác của hệ thống vẫn dùng liên kết 15 phút.
 - Giới hạn viết kịch bản cho mỗi thành viên: 2 kịch bản cùng lúc và 20 kịch bản mỗi ngày. Quản trị viên đổi trong cài đặt `film.script.at_once` và `film.script.per_day`.
@@ -56,6 +72,6 @@ Thành viên viết một câu chuyện, xem bảng phân cảnh, đồng ý gi�
 
 ## Chưa có
 
-Khung dọc, phong cách khác, ảnh tham khảo, nhạc, hiệu ứng, phụ đề, sửa bảng phân cảnh, làm lại phần đã xong, danh sách phim, đổi tên, xóa, phim mẫu và trợ lý. Đây là các phần dự kiến.
+Khung dọc, phong cách khác, ảnh tham khảo, nhạc, hiệu ứng, phụ đề, làm lại nhân vật, bối cảnh và diện mạo, sửa phim đã quay một phần, danh sách phim, đổi tên, xóa, phim mẫu và trợ lý. Đây là các phần dự kiến.
 
 [Ca kiểm thử](testing.md)

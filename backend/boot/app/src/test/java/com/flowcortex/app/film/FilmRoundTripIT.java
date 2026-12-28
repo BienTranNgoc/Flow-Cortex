@@ -9,6 +9,9 @@ import com.flowcortex.app.media.ImageFixtures;
 import com.flowcortex.app.workflow.AbstractWorkflowHttpIT;
 import com.flowcortex.film.application.FilmProperties;
 import com.flowcortex.film.application.FilmService;
+import com.flowcortex.film.domain.Film;
+import com.flowcortex.film.domain.FilmSituation;
+import com.flowcortex.film.domain.FilmTake;
 import com.flowcortex.film.infrastructure.FilmStore;
 import com.flowcortex.jobs.api.ClusterJob;
 import com.flowcortex.llm.api.LlmJsonResult;
@@ -36,6 +39,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
+import java.util.stream.StreamSupport;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,6 +53,9 @@ import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRe
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
@@ -321,7 +328,8 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
 
         // The server stops right after the start is stored: only the sweep is left to carry it out.
         holdClips = true;
-        assertThat(store.markShootStarted(owner.id(), filmId, shoot, Instant.now())).isTrue();
+        assertThat(store.markShootStarted(owner.id(), filmId, shoot,
+                store.find(filmId).orElseThrow().updatedAt(), Instant.now())).isTrue();
         workUntil(() -> held.size() == 6 && count(clips + "'running'", owner.id()) == 6);
         holdClips = false;
         answer(held.removeFirst());
@@ -389,7 +397,8 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         // The shoot is accepted and, before its clips start, all but two clips' worth is spent elsewhere. Stored as
         // the press stores it, so that no start runs ahead of the change of the wallet.
         jdbc.update("UPDATE credit_wallet SET balance = ? WHERE user_id = ?", 2 * clip, owner.id());
-        assertThat(store.markShootStarted(owner.id(), UUID.fromString(id), shoot, Instant.now())).isTrue();
+        assertThat(store.markShootStarted(owner.id(), UUID.fromString(id), shoot,
+                store.find(UUID.fromString(id)).orElseThrow().updatedAt(), Instant.now())).isTrue();
         JsonNode stopped = work(token, id, film -> offers(film, "RESUME"));
 
         assertThat(stopped.path("status").asString()).isEqualTo("STORYBOARD");
@@ -436,6 +445,160 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         assertThat(count("SELECT count(*) FROM credit_ledger l JOIN film_take t ON t.run_id = l.run_id "
                 + "JOIN film f ON f.id = t.film_id WHERE f.owner_id = ? AND t.failure_code = 'picture_unfit' "
                 + "AND l.kind <> 'debit'", owner.id())).isEqualTo(2L * SECONDS.size());
+    }
+
+    /** A film whose storyboard is made and waits for its shoot. */
+    private JsonNode storyboard(String token) throws Exception {
+        String id = create(token, Map.of("requestKey", "k", "story", "Bà làm đèn cho Na.",
+                "ceilingCredits", 100_000));
+        return work(token, id, film -> offers(film, "SHOOT"));
+    }
+
+    private HttpStatusCode redo(String token, JsonNode film, JsonNode scene, String note) {
+        return post("/api/v1/films/" + film.path("id").asString() + "/items/" + scene.path("id").asString() + "/redo",
+                token, Map.of("kind", "PICTURE", "note", note, "after", scene.path("picture").path("tries").asInt(),
+                        "credits", scene.path("picture").path("retryCredits").asLong()), String.class)
+                .getStatusCode();
+    }
+
+    /** Whether the shoot is offered again and the picture of each scene has had {@code tries} tries. */
+    private static boolean redrawn(JsonNode film, int... tries) {
+        return offers(film, "SHOOT") && IntStream.range(0, tries.length)
+                .allMatch(i -> film.path("scenes").get(i).path("picture").path("tries").asInt() == tries[i]);
+    }
+
+    @Test
+    void aPictureDrawnAgainWithANoteIsOneRunAndOneChargeAndTheShootOpensAfterIt() throws Exception {
+        UserView owner = fundedMember("film-redraw", 100_000);
+        String token = loginAs(owner);
+        JsonNode board = storyboard(token);
+        String id = board.path("id").asString();
+        JsonNode scene = board.path("scenes").get(0);
+
+        assertThat(redo(token, board, scene, "add a moon")).isEqualTo(HttpStatus.ACCEPTED);
+        // The same press again, as after a lost answer.
+        assertThat(redo(token, board, scene, "add a moon")).isEqualTo(HttpStatus.CONFLICT);
+        JsonNode drawn = work(token, id, film -> redrawn(film, 2));
+
+        assertThat(runsLike(owner, "film:%:PICTURE:%")).isEqualTo(SECONDS.size() + 1);
+        assertThat(drawn.path("scenes").get(0).path("picture").path("url").asString())
+                .isNotEqualTo(scene.path("picture").path("url").asString());
+        assertThat(drawn.path("scenes").get(0).path("picture").path("note").asString()).isEqualTo("add a moon");
+        assertThat(ledger(owner)).isEqualTo(drawn.path("spentCredits").asLong());
+
+        assertThat(post("/api/v1/films/" + id + "/shoot", token,
+                Map.of("credits", drawn.path("shootCredits").asLong()), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.ACCEPTED);
+        work(token, id, film -> "DONE".equals(film.path("status").asString()));
+    }
+
+    @Test
+    void aRedrawThatFailsKeepsTheEarlierPictureAndIsGivenBack() throws Exception {
+        UserView owner = fundedMember("film-redraw-failed", 100_000);
+        String token = loginAs(owner);
+        JsonNode board = storyboard(token);
+        String id = board.path("id").asString();
+        JsonNode scene = board.path("scenes").get(0);
+        when(images.generate(anyString(), any())).thenReturn(new ImageOutcome.Generated(
+                List.of(new GeneratedImage(ImageFixtures.png(36, 64), "image/png"))));
+
+        assertThat(redo(token, board, scene, "")).isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode drawn = work(token, id, film -> redrawn(film, 2));
+
+        JsonNode picture = drawn.path("scenes").get(0).path("picture");
+        assertThat(picture.path("state").asString()).isEqualTo("DONE");
+        assertThat(picture.path("failureCode").asString()).isEqualTo("picture_unfit");
+        assertThat(ledger(owner)).isEqualTo(drawn.path("spentCredits").asLong())
+                .isEqualTo(board.path("spentCredits").asLong());
+    }
+
+    @Test
+    void twoPicturesAskedForAtTheSameMomentAreBothDrawnAndChargedOnce() throws Exception {
+        UserView owner = fundedMember("film-two-redraws", 100_000);
+        String token = loginAs(owner);
+        JsonNode board = storyboard(token);
+
+        CountDownLatch together = new CountDownLatch(2);
+        List<CompletableFuture<HttpStatusCode>> presses = IntStream.range(0, 2)
+                .mapToObj(i -> CompletableFuture.supplyAsync(() -> {
+                    together.countDown();
+                    try {
+                        together.await();
+                    } catch (InterruptedException e) {
+                        throw new IllegalStateException(e);
+                    }
+                    return redo(token, board, board.path("scenes").get(i), "");
+                }))
+                .toList();
+        assertThat(presses).extracting(CompletableFuture::join)
+                .containsExactly(HttpStatus.ACCEPTED, HttpStatus.ACCEPTED);
+        JsonNode drawn = work(token, board.path("id").asString(), film -> redrawn(film, 2, 2));
+
+        assertThat(runsLike(owner, "film:%:PICTURE:%")).isEqualTo(SECONDS.size() + 2);
+        assertThat(ledger(owner)).isEqualTo(drawn.path("spentCredits").asLong());
+    }
+
+    @Test
+    void aRewrittenLineIsReadAloneWithItsNewWords() throws Exception {
+        UserView owner = fundedMember("film-rewrite", 100_000);
+        String token = loginAs(owner);
+        JsonNode board = storyboard(token);
+        String id = board.path("id").asString();
+        JsonNode line = board.path("scenes").get(0).path("lines").get(0);
+        received.clear();
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+
+        assertThat(restTemplate.exchange("/api/v1/films/" + id + "/lines/" + line.path("id").asString(),
+                HttpMethod.PUT, new HttpEntity<>(Map.of("words", "Bé Na đợi bà.", "after",
+                        line.path("sound").path("tries").asInt(), "credits",
+                        line.path("sound").path("retryCredits").asLong()), headers), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode read = work(token, id, film -> offers(film, "SHOOT")
+                && film.path("scenes").get(0).path("lines").get(0).path("sound").path("tries").asInt() == 2);
+
+        assertThat(received).extracting(job -> job.path("params").path("payload").path("script").asString())
+                .containsExactly("Bé Na đợi bà.");
+        assertThat(read.path("scenes").get(0).path("lines").get(0).path("words").asString())
+                .isEqualTo("Bé Na đợi bà.");
+        assertThat(ledger(owner)).isEqualTo(read.path("spentCredits").asLong());
+    }
+
+    @Test
+    void creditsForOneOfTwoLinesMakeOneNewSoundAndLeaveTheShootOffered() throws Exception {
+        UserView owner = fundedMember("film-half-voice", 100_000);
+        String token = loginAs(owner);
+        JsonNode board = storyboard(token);
+        String id = board.path("id").asString();
+        UUID filmId = UUID.fromString(id);
+        Film.Content content = store.read(filmId).orElseThrow();
+        JsonNode told = board.path("scenes").get(0).path("lines").get(0);
+        long price = told.path("sound").path("retryCredits").asLong();
+        assertThat(price).isPositive();
+        String voice = StreamSupport.stream(board.path("voices").spliterator(), false)
+                .map(it -> it.path("id").asString())
+                .filter(it -> !it.equals(told.path("voice").asString()))
+                .findFirst().orElseThrow();
+
+        // Stored as the press stores it, and before it the wallet, so that no start runs ahead of the change.
+        jdbc.update("UPDATE credit_wallet SET balance = ? WHERE user_id = ?", price, owner.id());
+        List<FilmStore.Wish> wishes = content.lines().stream()
+                .filter(line -> line.speakerId() == null)
+                .map(line -> new FilmStore.Wish(
+                        FilmSituation.newest(content, new FilmSituation.Item(FilmTake.Kind.LINE, line.id()))
+                                .orElseThrow().id(),
+                        FilmTake.Status.SUCCEEDED, new FilmTake.With(line.words(), voice, null)))
+                .toList();
+        assertThat(wishes).hasSize(2);
+        assertThat(store.change(filmId, null, content.film().updatedAt(), wishes, Instant.now())).isTrue();
+        JsonNode after = work(token, id, film -> offers(film, "SHOOT"));
+
+        assertThat(count("SELECT count(*) FROM film_take t JOIN film f ON f.id = t.film_id WHERE f.owner_id = ? "
+                + "AND t.item_kind = 'line' AND t.try_number = 2 AND t.status = 'succeeded'", owner.id()))
+                .isEqualTo(1);
+        assertThat(count("SELECT count(*) FROM film_take t JOIN film f ON f.id = t.film_id WHERE f.owner_id = ? "
+                + "AND t.again", owner.id())).isZero();
+        assertThat(ledger(owner)).isEqualTo(after.path("spentCredits").asLong());
     }
 
     private long ledger(UserView owner) {

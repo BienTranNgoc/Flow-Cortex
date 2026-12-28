@@ -44,8 +44,8 @@ describe('the price card before the shoot', () => {
       film({
         offers: [{ action: 'RESUME', credits: 300 }],
         scenes: [
-          scene(1, { clip: { state: 'DONE', url: NONE, failureCode: NONE } }),
-          scene(2, { clip: { state: 'FAILED', url: NONE, failureCode: NONE } }),
+          scene(1, { clip: { state: 'DONE', url: NONE, failureCode: NONE, tries: 1 } }),
+          scene(2, { clip: { state: 'FAILED', url: NONE, failureCode: NONE, tries: 1 } }),
         ],
         shootClipCredits: 240,
         shootFinishCredits: 60,

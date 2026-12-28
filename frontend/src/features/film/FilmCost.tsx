@@ -36,11 +36,12 @@ function ShootProgress({ film }: Readonly<{ film: Film }>) {
 }
 
 /** Under the strip: the price of what is left, or how far the work is. */
-export function FilmCost({ film }: Readonly<{ film: Film }>) {
+export function FilmCost({ film, waiting }: Readonly<{ film: Film; waiting: boolean }>) {
   const { t } = useTranslation();
   const wallet = useBalance();
   if (film.status === 'SHOOTING') return <ShootProgress film={film} />;
-  if (film.waitingForTurn) {
+  // The price of the film stays in sight while something is made again.
+  if (film.waitingForTurn && !waiting) {
     return (
       <section className="film-card film-cost">
         <p>{t('film.progress.waiting')}</p>
@@ -61,13 +62,13 @@ export function FilmCost({ film }: Readonly<{ film: Film }>) {
   const { clipsDone, clipsTotal } = film.progress;
   const price = (amount: number) =>
     t('film.cost.points', { price: formatCredits(amount, activeLocale()) });
-  const total = offer?.credits;
-  if (offer === undefined || total == null || total <= 0) return null;
+  const total = waiting ? film.shootCredits : offer?.credits;
+  if (total == null || total <= 0) return null;
   const began = shootBegan(film);
   // A resume before any clip is of the storyboard while a part of it is still to be made.
   const boardRest =
-    offer.action === 'STORYBOARD' ||
-    (offer.action === 'RESUME' &&
+    offer?.action === 'STORYBOARD' ||
+    (offer?.action === 'RESUME' &&
       !began &&
       film.progress.storyboardDone < film.progress.storyboardTotal);
   let heading = 'film.cost.toFilm';
@@ -78,6 +79,7 @@ export function FilmCost({ film }: Readonly<{ film: Film }>) {
   return (
     <section className="film-card film-cost">
       <h2>{t(heading)}</h2>
+      {film.waitingForTurn && <p>{t('film.progress.waiting')}</p>}
       {clipsDone > 0 && <p>{t('film.cost.shot', { done: clipsDone, total: clipsTotal })}</p>}
       {boardRest && (
         <p>

@@ -11,7 +11,12 @@ function open(current: Film) {
   return { calls, user: userEvent.setup() };
 }
 
-const failedClip = { state: 'FAILED', url: NONE, failureCode: 'provider_timeout' } as const;
+const failedClip = {
+  state: 'FAILED',
+  url: NONE,
+  failureCode: 'provider_timeout',
+  tries: 1,
+} as const;
 
 /** The second scene failed, so the film rests at its storyboard. */
 const resting = (over: Partial<Film> = {}) =>
@@ -19,7 +24,12 @@ const resting = (over: Partial<Film> = {}) =>
     failureCode: 'provider_timeout',
     scenes: [
       scene(1, {
-        clip: { state: 'DONE', url: 'https://files.test/scene-1.mp4?sig=1', failureCode: NONE },
+        clip: {
+          state: 'DONE',
+          url: 'https://files.test/scene-1.mp4?sig=1',
+          failureCode: NONE,
+          tries: 1,
+        },
       }),
       scene(2, { clip: failedClip }),
     ],
@@ -166,7 +176,12 @@ describe('the poster of a video', () => {
       offers: [],
       scenes: [1, 2].map((n) =>
         scene(n, {
-          clip: { state: 'DONE', url: `https://files.test/scene-${n}.mp4`, failureCode: NONE },
+          clip: {
+            state: 'DONE',
+            url: `https://files.test/scene-${n}.mp4`,
+            failureCode: NONE,
+            tries: 1,
+          },
         }),
       ),
       film: { playUrl: 'https://files.test/film.mp4', downloadUrl: NONE, durationMs: NONE },

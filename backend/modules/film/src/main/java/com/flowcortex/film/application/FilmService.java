@@ -121,10 +121,9 @@ public class FilmService {
      */
     public Film.Content get(UUID ownerId, UUID filmId) {
         requireEnabled();
-        Film film = store.find(filmId)
-                .filter(found -> found.ownerId().equals(ownerId))
+        return store.read(filmId)
+                .filter(found -> found.film().ownerId().equals(ownerId))
                 .orElseThrow(() -> new NotFoundException(new LocalizedMessage("film.notFound"), "FILM_NOT_FOUND"));
-        return store.content(film);
     }
 
     private static FilmStyle validate(FilmStart start, String given) {

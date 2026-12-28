@@ -11,6 +11,7 @@ const FILM_CODES: ReadonlySet<string> = new Set([
   'writer_busy',
   'writer_unavailable',
   'insufficient_credits',
+  'image_refused',
   'picture_unfit',
   'price_changed',
 ]);
@@ -34,6 +35,45 @@ export function pollInterval(film: Film): number | false {
 
 export function shootBegan(film: Film): boolean {
   return film.scenes.some((scene) => scene.clip.state !== 'PENDING');
+}
+
+export function isMaking({ state }: FilmItem): boolean {
+  return state === 'PENDING' || state === 'RUNNING';
+}
+
+/** An item tried before is on its way again; after a stop it only waits for the member. */
+export function isMadeAgain(film: Film, item: FilmItem): boolean {
+  return item.tries > 0 && isMaking(item) && (item.state === 'RUNNING' || film.offers.length === 0);
+}
+
+/** The lines of a character's id, or of the `narrator`. */
+export function linesOf(film: Film, who: string) {
+  return film.scenes
+    .flatMap((scene) => scene.lines)
+    .filter((line) => (line.speakerId ?? 'narrator') === who);
+}
+
+/** The items of a key: `picture:` or `clip:` with a scene's id, `line:` or `voice:`. */
+export function keyItems(film: Film, key: string): FilmItem[] {
+  const [kind, id = ''] = key.split(':');
+  if (kind === 'voice') return linesOf(film, id).map((line) => line.sound);
+  if (kind === 'line') {
+    const lines = film.scenes.flatMap((scene) => scene.lines);
+    return lines.filter((line) => line.id === id).map((line) => line.sound);
+  }
+  return film.scenes
+    .filter((scene) => scene.id === id)
+    .map((scene) => (kind === 'clip' ? scene.clip : scene.picture));
+}
+
+/** Something of a storyboard is made again, so the shoot is not offered until it is finished. */
+export function redoing(film: Film): boolean {
+  if (film.status !== 'STORYBOARD' && film.status !== 'DRAFTING') return false;
+  if (film.offers.length > 0 || film.scenes.length === 0 || shootBegan(film)) return false;
+  return [
+    ...[...film.characters, ...film.places].map((entry) => entry.picture),
+    ...film.scenes.flatMap((scene) => [scene.picture, ...scene.lines.map((line) => line.sound)]),
+  ].some(isMaking);
 }
 
 export function statusText(film: Film, t: TFunction): string {

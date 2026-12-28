@@ -87,17 +87,47 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
         return tries(content, item).stream().max(Comparator.comparingInt(FilmTake::tryNumber));
     }
 
-    /** A failed try that the item's own repeat, or a press, is going to follow reads as not made yet. */
+    /**
+     * A try that a press wishes to be followed, also a succeeded one, reads as not made yet, and so does a failed one
+     * that the item's own repeat is going to follow.
+     */
     public static ItemState state(Film.Content content, Item item) {
         Optional<FilmTake> newest = newest(content, item);
         if (newest.filter(FilmSituation::open).isPresent()) {
             return ItemState.RUNNING;
         }
+        if (newest.filter(FilmTake::again).isPresent()) {
+            return ItemState.PENDING;
+        }
         if (result(content, item).isPresent()) {
             return ItemState.DONE;
         }
-        return newest.filter(take -> !take.again() && !repeatsByItself(take)).isPresent()
-                ? ItemState.FAILED : ItemState.PENDING;
+        return newest.filter(take -> !repeatsByItself(take)).isPresent() ? ItemState.FAILED : ItemState.PENDING;
+    }
+
+    /** What the item's own rows say: how it is made before any change. */
+    public static FilmTake.With row(Film.Content content, Item item) {
+        if (item.kind() != FilmTake.Kind.LINE) {
+            return new FilmTake.With(null, null, null);
+        }
+        return content.lines().stream()
+                .filter(line -> line.id().equals(item.id()))
+                .map(line -> new FilmTake.With(line.words(), content.characters().stream()
+                        .filter(character -> character.id().equals(line.speakerId()))
+                        .map(Film.Cast::voice)
+                        .findFirst().orElse(content.film().narratorVoice()), null))
+                .findFirst().orElseThrow();
+    }
+
+    /**
+     * What the item is made with now. Made and at rest: what the result was made with, so that a failed change shows
+     * nothing of itself. Otherwise what the newest try was asked to be followed by, else what it was made with.
+     */
+    public static FilmTake.With with(Film.Content content, Item item) {
+        Optional<FilmTake.With> stored = state(content, item) == ItemState.DONE
+                ? result(content, item).map(FilmTake::madeWith)
+                : newest(content, item).map(take -> take.asked() != null ? take.asked() : take.madeWith());
+        return stored.orElseGet(() -> row(content, item));
     }
 
     /**
@@ -109,7 +139,7 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
                 && take.runId() != null && take.finishedAt() != null && !stopCode(take.failureCode());
     }
 
-    private static boolean stopCode(String code) {
+    public static boolean stopCode(String code) {
         return code != null && STOP_CODES.contains(code);
     }
 
@@ -202,6 +232,18 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
                 && covered(content, true, shootPrice);
     }
 
+    /**
+     * Whether a storyboard item can be made again, or its failed try made again, on its own: before the shoot, at
+     * rest, with nothing stopped and with what is left of the storyboard within the agreed total.
+     */
+    public static boolean redoable(Film.Content content, Item item, Long storyboardPrice) {
+        ItemState state = state(content, item);
+        return content.film().shootStartedAt() == null
+                && (state == ItemState.DONE || state == ItemState.FAILED)
+                && !stopped(content, storyboardItems(content))
+                && covered(content, false, storyboardPrice);
+    }
+
     public static FilmSituation of(Film.Content content, Long storyboardPrice, Long shootPrice) {
         Film film = content.film();
         if (film.scriptState() == Film.ScriptState.WRITING) {
@@ -216,13 +258,21 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
         Long price = shoot ? shootPrice : storyboardPrice;
         boolean clipsMade = shoot && items.stream().filter(item -> item.kind() == FilmTake.Kind.CLIP)
                 .allMatch(item -> state(content, item) == ItemState.DONE);
-        Status working = !shoot ? Status.DRAFTING : clipsMade ? Status.FINISHING : Status.SHOOTING;
         Status stopped = clipsMade ? Status.FAILED : Status.STORYBOARD;
-        List<Item> next = startable(content, items);
+        List<Item> startable = startable(content, items);
+        // A made item asked for again starts also above the agreed total: its start then ends it without a charge
+        // and leaves the earlier result, so that it holds the film for nothing.
+        List<Item> next = covered(content, shoot, price) ? startable : price == null ? List.of()
+                : startable.stream().filter(item -> result(content, item).isPresent()).toList();
+        // The board stays while only items that already have a result are made again.
+        boolean drafting = !shoot && items.stream().anyMatch(item -> result(content, item).isEmpty()
+                && (state(content, item) == ItemState.RUNNING || next.contains(item)));
+        Status working = shoot ? clipsMade ? Status.FINISHING : Status.SHOOTING
+                : drafting ? Status.DRAFTING : Status.STORYBOARD;
         Status status;
         Move move = Move.REST;
         Offer offer = null;
-        if (!next.isEmpty() && covered(content, shoot, price)) {
+        if (!next.isEmpty()) {
             status = working;
             move = Move.START;
         } else if (content.takes().stream().anyMatch(FilmSituation::open)) {

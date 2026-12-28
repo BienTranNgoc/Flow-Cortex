@@ -10,11 +10,20 @@ import java.util.UUID;
  *                   and its finished cut
  * @param output     the stored file, only for a succeeded try
  * @param durationMs the file's length, for a sound or a video whose length is known
- * @param again      a press asked for the next try of this failed one
+ * @param again      a press asked for the next try after this one
+ * @param madeWith   what this try was made with, or {@code null} when nothing of it can be changed
+ * @param asked      what the next try shall be made with, when a press changed it
  */
 public record FilmTake(UUID id, Kind kind, UUID itemId, int tryNumber, Status status, UUID runId, String failureCode,
         String failureMessage, Output output, Integer durationMs, Long credits, Instant createdAt, Instant finishedAt,
-        boolean again) {
+        boolean again, With madeWith, With asked) {
+
+    /**
+     * What a member can change about an item: the words and voice of a line, the note of a scene picture. A part that
+     * does not belong to the item is {@code null}.
+     */
+    public record With(String words, String voice, String note) {
+    }
 
     /** {@code TRACK} is the voice track and {@code CUT} the finished film joined under it. */
     public enum Kind {

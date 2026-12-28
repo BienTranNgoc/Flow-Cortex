@@ -14,6 +14,8 @@ interface FilmHeaderProps {
   readonly film: Film;
   readonly titleRef: Ref<HTMLHeadingElement>;
   readonly pressing: ReturnType<typeof useFilmPress>;
+  /** Something is made again: the shoot button stays and waits. */
+  readonly waiting: boolean;
   /** Reads the film again, for a link that is still good. */
   readonly onRead: () => Promise<Film | undefined>;
 }
@@ -40,12 +42,13 @@ function Download({ film, onRead }: Pick<FilmHeaderProps, 'film' | 'onRead'>) {
   );
 }
 
-export function FilmHeader({ film, titleRef, pressing, onRead }: FilmHeaderProps) {
+export function FilmHeader({ film, titleRef, pressing, waiting, onRead }: FilmHeaderProps) {
   const { t } = useTranslation();
   const wallet = useBalance();
   const price = (amount: number) => formatCredits(amount, activeLocale());
   const offer = film.offers[0];
   const unknown = offer !== undefined && offer.credits == null;
+  const credits = offer ? offer.credits : film.shootCredits;
   return (
     <header className="film-head">
       <Link to="/films" className="film-icon-btn" aria-label={t('film.page.back')}>
@@ -72,19 +75,21 @@ export function FilmHeader({ film, titleRef, pressing, onRead }: FilmHeaderProps
         </p>
       </div>
       <div className="film-head__action">
-        {offer && (
+        {(offer || waiting) && (
           <button
             type="button"
             className="cortex-btn cortex-btn--primary film-btn"
-            aria-disabled={unknown || pressing.sending}
-            aria-busy={pressing.sending && !pressing.sendingScene}
+            aria-disabled={!offer || unknown || pressing.sending}
+            aria-busy={pressing.sending && !pressing.sendingKey}
             aria-describedby="film-why"
-            onClick={() => void pressing.press(offer)}
+            onClick={() => {
+              if (offer) void pressing.press(offer);
+            }}
           >
-            {offerLabel(film, offer, t)}
-            {!!offer.credits && (
+            {offer ? offerLabel(film, offer, t) : t('film.action.shoot', { seconds: film.seconds })}
+            {!!credits && (
               <span className="film-btn__price">
-                {t('film.action.points', { price: price(offer.credits) })}
+                {t('film.action.points', { price: price(credits) })}
               </span>
             )}
           </button>
@@ -94,7 +99,8 @@ export function FilmHeader({ film, titleRef, pressing, onRead }: FilmHeaderProps
         )}
         <p id="film-why" className="film-muted" role="status">
           {unknown && t('film.action.noPrice')}
-          {pressing.sending && !pressing.sendingScene && t('film.action.sending')}
+          {waiting && t('film.redo.wait')}
+          {pressing.sending && !pressing.sendingKey && t('film.action.sending')}
         </p>
       </div>
     </header>

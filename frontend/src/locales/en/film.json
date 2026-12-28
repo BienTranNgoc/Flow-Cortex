@@ -177,7 +177,52 @@
     "reshoot": "Shoot scene {{n}} again",
     "reshooting": "Shooting scene {{n}} again",
     "joins": "Once no clip is missing the film is put together by itself, within the total you agreed to.",
-    "silentSince": "The signal was lost, stopped at {{time}}."
+    "silentSince": "The signal was lost, stopped at {{time}}.",
+    "faster": "The lines are a little long and will be read a little faster.",
+    "cutWords": "The lines are longer than the scene: take out some words."
+  },
+  "redo": {
+    "picture": "Change the picture",
+    "noteLabel": "How should the picture of scene {{n}} be different",
+    "notePlaceholder": "How should the picture be different? For example: a brighter sky",
+    "used": "{{used, number}}/{{max, number}} characters",
+    "noteEmpty": "Leave it empty to draw from the first description.",
+    "replaces": "The new picture replaces the present one.",
+    "redraw": "Draw the picture again",
+    "redrawing": "Drawing the picture again",
+    "drawing": "This picture is being drawn again.",
+    "drawingNew": "This picture is being drawn.",
+    "ofScene": "scene {{n}}",
+    "edit": "Edit the words",
+    "again": "Read again",
+    "readingAgain": "Reading again",
+    "reading": "This line is being read again.",
+    "readingNew": "This line is being read.",
+    "ofLine": "line of {{who}}, scene {{n}}",
+    "words": "New words for {{who}}",
+    "save": "Save and read again",
+    "cancel": "Cancel",
+    "voice": "Voice of {{who}}",
+    "female": "{{name}}, female voice",
+    "male": "{{name}}, male voice",
+    "changeVoice": "Change the voice of lines: {{count, number}}",
+    "changingVoice": "Changing the voice",
+    "chooseVoice": "Choose another voice.",
+    "ofWho": "of {{who}}",
+    "kept": "The redo failed, the earlier one is still used.",
+    "priceChanged": "The price rose above what you agreed to, so it was not made again.",
+    "pictureUnfit": "The new picture cannot be used for the shoot.",
+    "wait": "Wait until everything being made is finished before shooting.",
+    "done": {
+      "picture": "The picture of scene {{n}} was drawn again.",
+      "line": "The line of {{who}}, scene {{n}}, was read again.",
+      "voice": "The voice of {{who}} was changed."
+    },
+    "notDone": {
+      "picture": "The picture of scene {{n}} could not be drawn again.",
+      "line": "The line of {{who}}, scene {{n}}, could not be read again.",
+      "voice": "The voice of {{who}} could not be changed."
+    }
   },
   "failure": {
     "script_rejected": "No script good enough could be written. Try again or tell another story.",
@@ -185,6 +230,7 @@
     "writer_busy": "The script writer is busy. Try again later.",
     "writer_unavailable": "The script writer cannot be used right now.",
     "insufficient_credits": "There are not enough credits to go on.",
+    "image_refused": "The AI service refused this content.",
     "picture_unfit": "A scene picture cannot be used for the shoot. Continue to draw it again.",
     "price_changed": "The price rose above what you agreed to, so the film stopped. Check the new price and continue.",
     "code": "{{sentence}} Error code: {{code}}."

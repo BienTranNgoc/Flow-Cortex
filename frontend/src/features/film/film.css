@@ -473,6 +473,34 @@
   min-height: var(--hit-min);
 }
 
+.film-redo {
+  display: grid;
+  justify-items: start;
+  gap: var(--sp-2);
+  width: 100%;
+}
+
+.film-redo--row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.film-field {
+  width: 100%;
+  min-height: var(--hit-min);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-md);
+  background: var(--paper-2);
+  color: var(--ink);
+  font-size: var(--fs-base);
+}
+
+textarea.film-field {
+  resize: vertical;
+}
+
 .film-cast {
   display: grid;
   gap: var(--sp-3);

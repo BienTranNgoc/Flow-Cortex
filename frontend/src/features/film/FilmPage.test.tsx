@@ -16,8 +16,8 @@ function open(read: Handler) {
 }
 
 const clips = (first: 'DONE' | 'RUNNING', second: 'DONE' | 'RUNNING') => [
-  scene(1, { clip: { state: first, url: 'https://files.test/scene-1.mp4?sig=1' } }),
-  scene(2, { clip: { state: second } }),
+  scene(1, { clip: { state: first, url: 'https://files.test/scene-1.mp4?sig=1', tries: 1 } }),
+  scene(2, { clip: { state: second, tries: 1 } }),
 ];
 
 describe('FilmPage', () => {
@@ -159,8 +159,8 @@ describe('FilmPage', () => {
           status: 'SHOOTING',
           offers: [],
           scenes: [
-            scene(1, { clip: { state: 'RUNNING', heardAt } }),
-            scene(2, { clip: { state: 'RUNNING' } }),
+            scene(1, { clip: { state: 'RUNNING', heardAt, tries: 1 } }),
+            scene(2, { clip: { state: 'RUNNING', tries: 1 } }),
           ],
         }),
       ),
@@ -181,7 +181,9 @@ describe('FilmPage', () => {
         film({
           failureCode: 'lease_expired',
           scenes: [
-            scene(1, { clip: { state: 'FAILED', failureCode: 'lease_expired', heardAt } }),
+            scene(1, {
+              clip: { state: 'FAILED', failureCode: 'lease_expired', heardAt, tries: 1 },
+            }),
             scene(2),
           ],
         }),
@@ -201,5 +203,62 @@ describe('FilmPage', () => {
     open(ok(film({ status, scenes: [...scenes], offers: [], waitingForTurn: true })));
 
     expect(await screen.findByText(/waiting for its turn/)).toBeInTheDocument();
+  });
+});
+
+describe('FilmPage while something of the storyboard is made again', () => {
+  const redrawing = film({
+    offers: [],
+    scenes: [
+      scene(1, { picture: { state: 'RUNNING', url: 'https://files.test/s1.png', tries: 2 } }),
+      scene(2),
+    ],
+  });
+
+  it('keeps the board, and the shoot button waits, says why and sends nothing', async () => {
+    const { calls, user } = open(ok(redrawing));
+
+    const shoot = await screen.findByRole('button', { name: /Shoot 12 seconds/ });
+    expect(shoot).toHaveAttribute('aria-disabled', 'true');
+    expect(shoot).toHaveAccessibleDescription(/Wait until everything being made is finished/);
+    expect(screen.getByRole('tablist')).toBeInTheDocument();
+    expect(screen.getByText('Total, at most')).toBeInTheDocument();
+    await user.click(shoot);
+
+    expect(calls.filter((call) => call.method === 'POST')).toEqual([]);
+  });
+
+  it.each([
+    ['FASTER', /will be read a little faster/],
+    ['CUT_WORDS', /take out some words/],
+  ] as const)('says that the lines of a %s scene overrun it', async (lineFit, sentence) => {
+    open(ok(film({ scenes: [scene(1, { lineFit })] })));
+
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
+  });
+
+  it('does not say that an item is made while the film waits for the member', async () => {
+    const waiting = { state: 'PENDING', tries: 1 } as const;
+    const stopped = film({
+      offers: [{ action: 'RESUME', credits: 40 }],
+      scenes: [scene(1, { picture: waiting })],
+    });
+    open(ok(stopped));
+
+    expect(await screen.findByRole('heading', { name: 'Scene 1' })).toBeInTheDocument();
+    expect(screen.queryByText(/This picture is being drawn/)).toBeNull();
+  });
+
+  it.each([
+    ['provider_timeout', /Error code: provider_timeout/],
+    ['price_changed', /The price rose above what you agreed to, so it was not made again/],
+    ['picture_unfit', /The new picture cannot be used for the shoot\./],
+    ['image_refused', /The AI service refused this content\./],
+  ])('says at the item that a redo failed with %s', async (failureCode, reason) => {
+    const picture = { state: 'DONE', url: 'https://files.test/s1.png', tries: 2 } as const;
+    open(ok(film({ scenes: [scene(1, { picture: { ...picture, failureCode } })] })));
+
+    const note = await screen.findByText(/the earlier one is still used/);
+    expect(note).toHaveTextContent(reason);
   });
 });

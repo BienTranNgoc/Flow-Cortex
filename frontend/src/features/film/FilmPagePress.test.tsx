@@ -3,7 +3,15 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderRoute, stubApi, type Handler } from '../../test/fakeApi';
 import { FilmPage } from './FilmPage';
-import { failedAlone, film, FILM_PATH, scene, shootingWithAFailure } from './filmTestKit';
+import {
+  failedAlone,
+  film,
+  FILM_PATH,
+  redoableFilm,
+  redoableScene,
+  scene,
+  shootingWithAFailure,
+} from './filmTestKit';
 
 const SHOOT = `POST ${FILM_PATH}/shoot`;
 const SHOOTING = film({ status: 'SHOOTING', offers: [] });
@@ -313,7 +321,10 @@ describe('FilmPage presses', () => {
 describe('FilmPage re-shoot of one scene', () => {
   const RESHOOT = `POST ${FILM_PATH}/scenes/reshoot`;
   const reshooting = shootingWithAFailure({
-    scenes: [scene(1, { clip: { state: 'PENDING' } }), scene(2, { clip: { state: 'RUNNING' } })],
+    scenes: [
+      scene(1, { clip: { state: 'PENDING', tries: 1 } }),
+      scene(2, { clip: { state: 'RUNNING', tries: 1 } }),
+    ],
   });
   const again = () => screen.findByRole('button', { name: /Shoot scene 1 again/ });
   const sceneButton = () =>
@@ -426,5 +437,113 @@ describe('FilmPage re-shoot of one scene', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/did not go through/);
     await waitFor(async () => expect(await again()).not.toHaveAttribute('aria-disabled', 'true'));
+  });
+});
+
+describe('FilmPage redo of one item', () => {
+  const REDO = `POST ${FILM_PATH}/items/s1/redo`;
+  const redrawing = redoableFilm({
+    offers: [],
+    scenes: [
+      redoableScene(1, {
+        picture: { state: 'RUNNING', url: 'https://files.test/s1.png', tries: 2 },
+      }),
+      redoableScene(2),
+    ],
+  });
+  const redrawn = redoableFilm({
+    scenes: [
+      redoableScene(1, {
+        picture: { state: 'DONE', url: 'https://files.test/s1b.png', tries: 2, retryCredits: 12 },
+      }),
+      redoableScene(2),
+    ],
+  });
+  const redraw = () => screen.findByRole('button', { name: /Draw the picture again scene 1/ });
+
+  function openRedo(read: () => Film, redo: Handler) {
+    const calls = stubApi({
+      [`GET ${FILM_PATH}`]: () => ({ status: 200, body: read() }),
+      [REDO]: redo,
+    });
+    renderRoute('/films/:id', '/films/f1', <FilmPage />);
+    return { calls, user: userEvent.setup() };
+  }
+
+  it('sends the note, the try seen and the price once and keeps the focus', async () => {
+    let answer: (reply: { status: number; body: Film }) => void = () => {};
+    const { calls, user } = openRedo(
+      () => redoableFilm(),
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+
+    await user.type(await screen.findByRole('textbox', { name: /picture of scene 1/ }), 'Sáng hơn');
+    const button = await redraw();
+    expect(button).toHaveTextContent('12');
+    await user.click(button);
+    await user.click(button);
+    answer({ status: 202, body: redrawing });
+
+    await waitFor(() => expect(button).toHaveTextContent('Drawing the picture again'));
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(posts(calls)).toEqual([{ kind: 'PICTURE', note: 'Sáng hơn', after: 1, credits: 12 }]);
+  });
+
+  it('announces a redo that was done although its answer was lost', async () => {
+    let current = redoableFilm();
+    const { calls, user } = openRedo(
+      () => current,
+      () => {
+        current = redrawn;
+        return { status: 502 };
+      },
+    );
+
+    await user.click(await redraw());
+
+    expect(await screen.findByText('The picture of scene 1 was drawn again.')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(posts(calls)).toHaveLength(1);
+  });
+
+  it('says that a lost redo did not go through when the item stayed as it was', async () => {
+    const { user } = openRedo(() => redoableFilm(), { status: 502 });
+
+    await user.click(await redraw());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/did not go through/);
+  });
+
+  it('shows the refused price on the button of that item', async () => {
+    const { user } = openRedo(() => redoableFilm(), refusal(15));
+
+    await user.click(await redraw());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/price changed/i);
+    expect(await redraw()).toHaveTextContent('15');
+    expect(screen.getByRole('button', { name: /Shoot 12 seconds/ })).toHaveTextContent('540');
+  });
+
+  it('changes the voice of a speaker for the price of the lines with another one', async () => {
+    const VOICE = `PUT ${FILM_PATH}/speakers/c1/voice`;
+    const calls = stubApi({
+      [`GET ${FILM_PATH}`]: { status: 200, body: redoableFilm() },
+      [VOICE]: { status: 202, body: redoableFilm() },
+    });
+    renderRoute('/films/:id', '/films/f1', <FilmPage />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('tab', { name: 'Cast and places' }));
+
+    await user.selectOptions(screen.getByRole('combobox', { name: /Voice of Mây/ }), 'Xuân Vĩnh');
+    const button = screen.getByRole('button', { name: /Change the voice of lines: 2/ });
+    expect(button).toHaveTextContent('6');
+    await user.click(button);
+
+    await waitFor(() =>
+      expect(calls.filter((call) => call.method === 'PUT').map((call) => call.body)).toEqual([
+        { voice: 'Xuân Vĩnh', credits: 6 },
+      ]),
+    );
   });
 });

@@ -15,6 +15,12 @@ endif
 note right: Các phần làm song song; phần lỗi được tự làm lại một lần, phần khác vẫn làm tiếp
 |Thành viên|
 :Xem bảng phân cảnh, giá và số dư;
+while (Muốn sửa một hình, một câu hay một giọng?) is (Có)
+  :Đồng ý giá của phần được làm lại;
+  |Hệ thống|
+  :Làm lại đúng phần đó; lỗi thì giữ kết quả cũ;
+  |Thành viên|
+endwhile (Không)
 :Bấm quay với đúng giá đang hiện;
 |Hệ thống|
 if (Giá còn đúng và đủ điểm?) then (Có)
