@@ -863,10 +863,11 @@ def test_a_signal_while_a_films_music_is_read_is_transient(tmp_path: Path, build
 
 
 def mean_volume(path: Path, start: float, seconds: float) -> float:
+    # Cut in the graph, not by a seek: a seek close to the end of the file can give no sample.
     completed = subprocess.run(
         [
-            "ffmpeg", "-hide_banner", "-nostats", "-ss", str(start), "-t", str(seconds),
-            "-i", str(path), "-vn", "-af", "volumedetect", "-f", "null", "-",
+            "ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-vn",
+            "-af", f"atrim={start}:{start + seconds},volumedetect", "-f", "null", "-",
         ],
         check=True,
         capture_output=True,
@@ -885,12 +886,14 @@ def test_short_music_fills_a_film_and_is_silent_at_its_end(tmp_path: Path) -> No
     output, runner = composed(inputs, durationPolicy="match_video", filmMix=True)
     try:
         length = float(ffprobe(output, "-show_entries", "format=duration"))
+        sound = float(ffprobe(output, "-select_streams", "a:0", "-show_entries", "stream=duration"))
         heard = mean_volume(output, 7.0, 0.5)
-        ending = mean_volume(output, 9.9, 0.1)
+        ending = mean_volume(output, 9.7, 0.2)
     finally:
         runner.close()
 
     assert length == pytest.approx(10.0, abs=0.1)
+    assert sound == pytest.approx(10.0, abs=0.1)
     assert heard > -40
     assert ending < heard - 15
 
