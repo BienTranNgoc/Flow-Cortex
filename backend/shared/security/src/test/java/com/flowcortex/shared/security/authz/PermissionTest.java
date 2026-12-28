@@ -47,7 +47,7 @@ class PermissionTest {
     void newKeysComeLastInDeclarationOrder() {
         Permission[] all = Permission.values();
 
-        assertThat(Arrays.copyOfRange(all, all.length - 10, all.length))
+        assertThat(Arrays.copyOfRange(all, all.length - 11, all.length))
                 .containsExactly(Permission.SYSTEM_AUDIT_LOG_VIEW, Permission.SYSTEM_AUDIT_LOG_EXPORT,
                         Permission.USER_ACCOUNT_VIEW_PII, Permission.MODERATION_REPORT_VIEW,
                         Permission.MODERATION_REPORT_RESOLVE, Permission.MODERATION_CONTENT_HIDE,
