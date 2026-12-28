@@ -54,15 +54,15 @@ jobs:
       - name: Read the lines
         id: read
         timeout-minutes: 30
-        # Through the worker's own adapter, as a line of a film. The folder is written by user 10001.
+        # Through the worker's own adapter, as a line of a film. The sounds are written by the image's user.
         run: |
-          mkdir -p "$OUT"
-          chmod 0777 "$OUT"
+          mkdir -p "$OUT/sounds"
+          sudo chown 10001 "$OUT/sounds"
           docker run --rm --network hear-speech \
             -e VIENEU_TTS_BASE_URL=http://tts:8000 \
-            -v "$PWD/worker/eval:/eval:ro" -v "$OUT:/out" \
+            -v "$PWD/worker/eval:/eval:ro" -v "$OUT/sounds:/out" \
             --entrypoint python flowcortex-audio-worker:ci \
-            /eval/read_test_lines.py /eval/hear_speech_lines.json /out 2>&1 | tee "$OUT/read.log"
+            /eval/read_test_lines.py /out 2>&1 | tee "$OUT/read.log"
 
       - name: Stop the speech service
         if: ${{ !cancelled() && steps.service.outcome != 'skipped' }}
@@ -78,7 +78,7 @@ jobs:
         run: |
           for language in vi en; do
             docker run --rm --network none \
-              -v "$PWD/worker/eval:/eval:ro" -v "$OUT:/sounds:ro" \
+              -v "$PWD/worker/eval:/eval:ro" -v "$OUT/sounds:/sounds:ro" \
               --entrypoint python flowcortex-audio-worker:ci \
               /eval/hear_speech_eval.py /sounds --lines "/sounds/lines-$language.json" \
               2>&1 | tee "$OUT/measure-$language.log"

@@ -3,10 +3,11 @@
 Run inside a worker image, with VIENEU_TTS_BASE_URL naming a running speech service (`infra/tts`).
 Each line goes through the worker's own adapter, so request, length rules and format are a film's.
 
-  LINES   JSON list: {"text": "the line", "language": "vi", "voice": "Trúc Ly", "times": 3};
-          `times` is how often the line is read (default 1).
-  FOLDER  gets one WAV for each reading, and for each language lines-<language>.json, the list
-          hear_speech_eval.py takes.
+The lines are those of hear_speech_lines.json beside this script, a JSON list of
+{"text": "the line", "language": "vi", "voice": "Trúc Ly", "times": 3}; `times` is how often the
+line is read (default 1).
+FOLDER gets one WAV for each reading, and for each language lines-<language>.json, the list
+hear_speech_eval.py takes.
 
 The adapter answers an unknown voice with its default one; here that is an error, before anything
 is read. A line without a sound, or with a silent one, is named and ends the run with status 1.
@@ -35,6 +36,7 @@ from flowcortex_worker.runtime import ProcessRunner
 # ScriptRules.MAX_LINE in the backend.
 MAX_LINE = 240
 MAX_TIMES = 5
+LINES = Path(__file__).with_name("hear_speech_lines.json")
 # A sound whose loudest sample stays under 1 % of full scale holds no voice.
 SILENT_PEAK = 327
 
@@ -123,11 +125,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("lines", type=Path)
     parser.add_argument("folder", type=Path)
     args = parser.parse_args(argv)
     try:
-        wanted = readings(json.loads(args.lines.read_text(encoding="utf-8")))
+        wanted = readings(json.loads(LINES.read_text(encoding="utf-8")))
     except (AttributeError, KeyError, OSError, TypeError, ValueError) as refused:
         parser.error(f"the list of lines cannot be used: {refused}")
     failed = read(VieneuSpeechAdapter(config_from_env()), wanted, args.folder)

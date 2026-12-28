@@ -24,7 +24,8 @@ EVAL = Path(__file__).resolve().parents[1] / "eval"
 
 def load() -> ModuleType:
     spec = importlib.util.spec_from_file_location("read_test_lines", EVAL / "read_test_lines.py")
-    assert spec is not None and spec.loader is not None
+    assert spec is not None
+    assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     # A dataclass looks its own module up while the class is made.
     sys.modules[spec.name] = module
@@ -66,7 +67,7 @@ class FakeAdapter:
 
 
 def test_the_test_lines_are_lines_of_a_film() -> None:
-    entries = json.loads((EVAL / "hear_speech_lines.json").read_text(encoding="utf-8"))
+    entries = json.loads(reader.LINES.read_text(encoding="utf-8"))
 
     wanted = reader.readings(entries)
 
@@ -153,5 +154,6 @@ def test_a_line_without_a_sound_is_named_and_leaves_no_list(
 
     failed = reader.read(adapter, reader.readings([LINE, LINE | {"text": "Vâng."}]), tmp_path)
 
-    assert len(failed) == 1 and failed[0].startswith("001-1.wav: ")
+    [failure] = failed
+    assert failure.startswith("001-1.wav: ")
     assert [path.name for path in tmp_path.iterdir()] == ["002-1.wav"]
