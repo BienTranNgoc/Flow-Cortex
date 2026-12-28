@@ -95,7 +95,6 @@ export function MemberCreditsPage() {
           <ArrowLeft size={16} aria-hidden="true" /> {t('credits.member.back')}
         </Link>
         <PageHeading
-          eyebrow={t('credits.eyebrow')}
           title={user ? memberName : t('credits.member.title')}
           description={user?.email}
         />

@@ -80,11 +80,7 @@ export function AuthLookPage() {
 
   return (
     <div>
-      <PageHeading
-        eyebrow={t('authLook.eyebrow')}
-        title={t('authLook.title')}
-        description={t('authLook.description')}
-      />
+      <PageHeading title={t('authLook.title')} description={t('authLook.description')} />
       {!canUpdate && <p className="auth-look-muted">{t('authLook.readOnly')}</p>}
       {saved && <output className="cortex-admin-form-success auth-look-saved">{saved}</output>}
       {unsaved && (

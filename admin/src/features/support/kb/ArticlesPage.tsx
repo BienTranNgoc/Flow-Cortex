@@ -29,7 +29,6 @@ export function ArticlesPage() {
     <main>
       <div className="cortex-admin-page-heading">
         <div>
-          <p className="cortex-admin-eyebrow">{t('support.articles.eyebrow')}</p>
           <h1>{t('support.articles.title')}</h1>
           <p className="cortex-admin-page-description">{t('support.articles.description')}</p>
         </div>

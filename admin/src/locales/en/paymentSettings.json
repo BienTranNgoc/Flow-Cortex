@@ -1,5 +1,4 @@
 {
-  "eyebrow": "Credits & Billing",
   "title": "Payment settings",
   "description": "How payments behave at runtime. A change takes effect from the next request, without a restart.",
   "tabs": {

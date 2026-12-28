@@ -36,7 +36,6 @@ export function WorkflowReportsPage() {
   return (
     <div className="cortex-admin-ops">
       <PageHeading
-        eyebrow={t('workflowReports.eyebrow')}
         title={t('workflowReports.title')}
         description={t('workflowReports.description')}
       />

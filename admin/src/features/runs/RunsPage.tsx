@@ -104,7 +104,6 @@ export function RunsPage() {
   return (
     <div className="cortex-admin-ops">
       <PageHeading
-        eyebrow={t('runs.eyebrow')}
         title={t('runs.title')}
         description={t('runs.description')}
         actions={

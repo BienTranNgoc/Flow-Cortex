@@ -1,5 +1,4 @@
 {
-  "eyebrow": "Administration",
   "title": "Settings",
   "description": "Switches and limits that take effect from the next request, without a restart.",
   "readOnly": "You can view these settings but not change them.",
@@ -13,7 +12,7 @@
   "saveFailed": "Could not save. Please try again.",
   "reset": "Reset to configured value",
   "integerRange": "Enter a whole number from {{min}} to {{max}}.",
-  "bounds": "From {{min}} to {{max}}",
+  "bounds": "From {{min}} to {{max}}.",
   "changedBy": "Changed by {{email}} at {{at}}",
   "changedAt": "Changed at {{at}}",
   "vetoedNote": "Turned off by the server configuration; the stored value applies once it is lifted.",
@@ -51,8 +50,6 @@
   },
   "source": {
     "STORED": "Set by an admin",
-    "CONFIGURED": "From server configuration",
-    "DEFAULT": "Default",
     "VETOED": "Turned off by the server configuration",
     "DEGRADED": "Settings store unavailable"
   },
@@ -77,39 +74,39 @@
       "editor": {
         "project_max_versions": {
           "label": "Versions kept per project",
-          "help": "Older versions beyond this number are removed when a project is saved. 1 to 200."
+          "help": "Older versions beyond this number are removed when a project is saved."
         },
         "project_max_bytes": {
           "label": "Largest project document (bytes)",
-          "help": "The editor refuses to save a project document larger than this. 100000 to 10000000 bytes."
+          "help": "The editor refuses to save a project document larger than this."
         },
         "batch_max_items": {
           "label": "Scenes per batch",
-          "help": "The editor refuses an AI batch or scene split with more scenes than this. 1 to 12."
+          "help": "The editor refuses an AI batch or scene split with more scenes than this."
         },
         "take_check_daily_max": {
           "label": "Take checks per member per day",
-          "help": "A member who has used this many take checks today is refused until the next Vietnam day. 1 to 200."
+          "help": "A member who has used this many take checks today is refused until the next Vietnam day."
         },
         "stems_max_duration_sec": {
           "label": "Longest clip for voice and music separation (seconds)",
-          "help": "The editor refuses to separate voice and music from a clip longer than this. 60 to 3600 seconds."
+          "help": "The editor refuses to separate voice and music from a clip longer than this."
         },
         "speakers_max_duration_sec": {
           "label": "Longest clip for speaker separation (seconds)",
-          "help": "The editor refuses to separate speakers in a clip longer than this. 60 to 1800 seconds."
+          "help": "The editor refuses to separate speakers in a clip longer than this."
         },
         "derive_max_duration_sec": {
           "label": "Longest clip for deriving a version (seconds)",
-          "help": "The editor refuses to derive a new clip from a source longer than this. 10 to 3600 seconds."
+          "help": "The editor refuses to derive a new clip from a source longer than this."
         },
         "beats_max_duration_sec": {
           "label": "Longest clip for beat analysis (seconds)",
-          "help": "The editor refuses to analyse the beats of a clip longer than this. 30 to 1200 seconds."
+          "help": "The editor refuses to analyse the beats of a clip longer than this."
         },
         "audio_tools_max_duration_sec": {
           "label": "Longest track for audio tools (seconds)",
-          "help": "The editor refuses to extract the audio of a track longer than this. 60 to 14400 seconds."
+          "help": "The editor refuses to extract the audio of a track longer than this."
         }
       }
     },
@@ -121,7 +118,7 @@
         },
         "grace_period_days": {
           "label": "Days to change one's mind",
-          "help": "A member can cancel until this many days after requesting. Each request keeps the period that applied when it was made. 1 to 365 days."
+          "help": "A member can cancel until this many days after requesting. Each request keeps the period that applied when it was made."
         }
       },
       "pw_reset": {
@@ -175,7 +172,7 @@
         },
         "resolved_days": {
           "label": "Days before a resolved request closes",
-          "help": "Counted from when the member first opened the resolved request. 1 to 90 days."
+          "help": "Counted from when the member first opened the resolved request."
         }
       },
       "reply_mail": {
@@ -185,7 +182,7 @@
         },
         "window_minutes": {
           "label": "Minutes to group replies into one email",
-          "help": "Replies sent within this window reach the member as one email. 0 sends right away; at most 1440 minutes."
+          "help": "Replies sent within this window reach the member as one email. 0 sends right away."
         }
       },
       "retention": {
@@ -195,7 +192,7 @@
         },
         "closed_request_months": {
           "label": "Months to keep a closed request",
-          "help": "Counted from the request's last activity. 6 to 120 months."
+          "help": "Counted from the request's last activity."
         }
       },
       "sla": {
@@ -207,19 +204,19 @@
         },
         "new_hours": {
           "label": "Hours before a new request is overdue",
-          "help": "Counted from the request's last activity. 1 to 720 hours. A warning at or above this limit means no \"due soon\" level."
+          "help": "Counted from the request's last activity. A warning at or above this limit means no \"due soon\" level."
         },
         "new_warn_hours": {
           "label": "Hours before a new request is due soon",
-          "help": "Counted from the request's last activity. 1 to 720 hours. At or above the limit, \"due soon\" never shows."
+          "help": "Counted from the request's last activity. At or above the limit, \"due soon\" never shows."
         },
         "in_progress_days": {
           "label": "Days before an in-progress request is overdue",
-          "help": "Counted from the request's last activity. 1 to 90 days. A warning at or above this limit means no \"due soon\" level."
+          "help": "Counted from the request's last activity. A warning at or above this limit means no \"due soon\" level."
         },
         "in_progress_warn_days": {
           "label": "Days before an in-progress request is due soon",
-          "help": "Counted from the request's last activity. 1 to 90 days. At or above the limit, \"due soon\" never shows."
+          "help": "Counted from the request's last activity. At or above the limit, \"due soon\" never shows."
         }
       }
     }

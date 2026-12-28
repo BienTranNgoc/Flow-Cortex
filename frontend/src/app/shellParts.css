@@ -76,10 +76,11 @@
 
 .page-heading__lede {
   margin: var(--sp-1) 0 0;
-  max-width: 60ch;
+  max-width: 80ch;
   color: var(--ink-3);
   font-size: var(--text-body);
   line-height: 1.5;
+  text-wrap: pretty;
 }
 
 .page-heading__actions {

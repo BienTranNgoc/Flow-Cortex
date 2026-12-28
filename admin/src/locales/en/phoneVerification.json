@@ -1,6 +1,5 @@
 {
   "title": "Phone verification",
-  "eyebrow": "Administration",
   "description": "How the phone verification flow is switched and wired in the running backend.",
   "loading": "Loading phone verification status…",
   "loadError": "Could not load the phone verification status.",
