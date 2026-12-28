@@ -6170,31 +6170,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Film"
-  /api/v1/films/{id}/resume:
-    post:
-      tags:
-      - film-controller
-      operationId: resumeFilm
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/FilmAgreement"
-        required: true
-      responses:
-        "202":
-          description: Accepted
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Film"
   /api/v1/films/{id}/scenes/reshoot:
     post:
       tags:
@@ -6212,6 +6187,31 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/FilmReshoot"
+        required: true
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Film"
+  /api/v1/films/{id}/resume:
+    post:
+      tags:
+      - film-controller
+      operationId: resumeFilm
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilmAgreement"
         required: true
       responses:
         "202":

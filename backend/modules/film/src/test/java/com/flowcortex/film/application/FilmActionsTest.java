@@ -201,6 +201,7 @@ class FilmActionsTest {
         film.storyboard();
         film.shootAgreed = 1000L;
         film.take(FilmTake.Kind.CLIP, film.first.id(), 1, FilmTake.Status.FAILED, 0L, null);
+        film.done(FilmTake.Kind.CLIP, film.second.id());
         read();
         doThrow(new ClipRegionBlockedException()).when(runs).requireClipRegion();
 

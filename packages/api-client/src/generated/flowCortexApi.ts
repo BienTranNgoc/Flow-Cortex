@@ -20686,52 +20686,6 @@ export const shootFilm = async (
   });
 };
 
-export type resumeFilmResponse202 = {
-  data: Film;
-  status: 202;
-};
-
-export type resumeFilmResponseSuccess = resumeFilmResponse202 & {
-  headers: Headers;
-};
-export type resumeFilmResponse = resumeFilmResponseSuccess;
-
-export const getResumeFilmUrl = (id: string) => {
-  return `/api/v1/films/${id}/resume`;
-};
-
-export const resumeFilm = async (
-  id: string,
-  filmAgreement: FilmAgreement,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<resumeFilmResponse> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-  return customFetch<resumeFilmResponse>(getResumeFilmUrl(id), {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(filmAgreement),
-  });
-};
-
 export type reshootFilmScenesResponse202 = {
   data: Film;
   status: 202;
@@ -20775,6 +20729,52 @@ export const reshootFilmScenes = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(filmReshoot),
+  });
+};
+
+export type resumeFilmResponse202 = {
+  data: Film;
+  status: 202;
+};
+
+export type resumeFilmResponseSuccess = resumeFilmResponse202 & {
+  headers: Headers;
+};
+export type resumeFilmResponse = resumeFilmResponseSuccess;
+
+export const getResumeFilmUrl = (id: string) => {
+  return `/api/v1/films/${id}/resume`;
+};
+
+export const resumeFilm = async (
+  id: string,
+  filmAgreement: FilmAgreement,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<resumeFilmResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<resumeFilmResponse>(getResumeFilmUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(filmAgreement),
   });
 };
 
