@@ -53,6 +53,11 @@ function SceneFacts({ film, scene }: Readonly<{ film: Film; scene: FilmScene }>)
         {names.length > 0 && <span lang={lang}>{names.join(', ')}</span>}
       </p>
       <p lang={lang}>{scene.summary}</p>
+      {scene.cardText && (
+        <p>
+          {t('film.panel.cardText')} <span lang={lang}>{`“${scene.cardText}”`}</span>
+        </p>
+      )}
     </>
   );
 }
@@ -143,8 +148,9 @@ function SceneTab({
     !shootBegan(film) || scene.lines.some((line) => line.sound.retryCredits != null);
   return (
     <>
-      <h2>{t('film.strip.scene', { n: scene.position })}</h2>
+      <h2>{t(scene.cardText ? 'film.panel.card' : 'film.strip.scene', { n: scene.position })}</h2>
       <SceneFacts film={film} scene={scene} />
+      {scene.cardText && <p className="film-muted">{t('film.panel.cardHelp')}</p>}
       {wordsOpen && scene.lineFit === 'FASTER' && (
         <div className="film-note film-note--warn">
           <p>{t('film.panel.faster')}</p>
@@ -314,7 +320,7 @@ export function FilmPanel({
   const drafts = useFilmDrafts();
   const scene = film.scenes[selected];
 
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
     if (!step) return;
     event.preventDefault();
@@ -325,12 +331,7 @@ export function FilmPanel({
 
   return (
     <section className="film-card film-panel">
-      <div
-        className="film-tabs"
-        role="tablist"
-        aria-label={t('film.tabs.label')}
-        onKeyDown={onKeyDown}
-      >
+      <div className="film-tabs" role="tablist" aria-label={t('film.tabs.label')}>
         {TABS.map((key) => (
           <button
             key={key}
@@ -341,6 +342,7 @@ export function FilmPanel({
             aria-controls="film-tabpanel"
             tabIndex={tab === key ? 0 : -1}
             onClick={() => setTab(key)}
+            onKeyDown={onKeyDown}
           >
             {t(`film.tabs.${key}`)}
           </button>

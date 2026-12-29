@@ -833,6 +833,18 @@
         "closed" : null,
         "fields" : [ ]
       }, {
+        "key" : "cards",
+        "kind" : "json",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : null,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      }, {
         "key" : "outputInputs",
         "kind" : "list",
         "required" : false,

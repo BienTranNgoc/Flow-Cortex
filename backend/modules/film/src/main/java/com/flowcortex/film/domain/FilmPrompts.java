@@ -39,19 +39,25 @@ public final class FilmPrompts {
      * The opening picture of a scene. Its reference pictures are the sheets of the scene's characters, in the order
      * of {@link Film.Scene#characterIds}, then the picture of its place. {@code note} is the change the member asked
      * of this picture and {@code all} the one asked of all scenes, each or {@code null}; {@code looks} are those of
-     * the sources in use. The rules come after all of them.
+     * the sources in use. The rules come after all of them. A card shows its place alone; its text is laid over the
+     * picture later and is not told here.
      */
     public static String scene(FilmStyle style, Film.Scene scene, List<Film.Cast> characters, String note,
             String all, List<Look> looks) {
         StringBuilder asked = new StringBuilder(asked("Change asked for this picture", note))
                 .append(asked("Change asked for every picture", all));
         looks.forEach(look -> asked.append(asked(look.name() + " now", look.note())));
+        String frame = style.drawing() + ". One frame of a film, " + scene.timeOfDay() + " light. " + scene.picture()
+                + asked;
+        if (scene.card()) {
+            return frame + " The reference picture shows the place. Draw that place empty. No people and no animals. "
+                    + "Keep the middle of the picture calm, without small details." + NO_TEXT;
+        }
         String names = String.join(", ", scene.characterIds().stream()
                 .flatMap(id -> characters.stream().filter(character -> character.id().equals(id)))
                 .map(Film.Cast::name)
                 .toList());
-        return style.drawing() + ". One frame of a film, " + scene.timeOfDay() + " light. " + scene.picture()
-                + asked + " The reference pictures show, in this order, the character sheets of " + names
+        return frame + " The reference pictures show, in this order, the character sheets of " + names
                 + " and last the place. Draw these characters only, each once and exactly as on its sheet, in that "
                 + "place." + NO_TEXT;
     }

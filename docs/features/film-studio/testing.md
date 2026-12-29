@@ -105,6 +105,11 @@ Danh mục ca tiêu biểu cho [UC-FS-01](README.md#uc-fs-01--từ-câu-chuyện
 | FS-UT-92 | Lượt nghe lỗi, mất, quá giờ, không bắt đầu được hoặc bị tắt không ném lỗi và không giữ câu khác; máy chủ dừng giữa chừng thì tìm lại cùng khóa | [FilmHearingTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/application/FilmHearingTest.java), [FilmDriverTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/application/FilmDriverTest.java) |
 | FS-UT-100 | Trang nhận liên kết tới bản nhạc của bộ hoặc nhạc của thành viên, không nhận gì khi nhạc đã mất; nhạc không ký được không làm hỏng việc đọc phim; phim mẫu và danh sách phim không có liên kết nhạc | [FilmViewsTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/application/FilmViewsTest.java), [FilmSamplesTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/application/FilmSamplesTest.java) |
 | FS-UT-63 | Phim được tính giá và quay bằng mô hình lúc bắt đầu dù mặc định đã đổi | [FilmPricesTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/application/FilmPricesTest.java), [FilmRunRequestsTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/application/FilmRunRequestsTest.java) |
+| FS-UT-110 | Phim 12 cảnh có 1 cảnh chữ quay 11 clip; bước ghép đọc hình của cảnh chữ đúng chỗ, chờ khi hình thiếu hoặc đang vẽ lại, và đóng hình sau khi ghép | [FilmSituationTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/domain/FilmSituationTest.java), [SceneTakesTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/domain/SceneTakesTest.java) |
+| FS-UT-111 | Cảnh chữ chỉ tốn giá hình; quay lại, vẽ thử và diện mạo sau khi quay không nhận nó và không trừ điểm | [FilmPricesTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/application/FilmPricesTest.java), [FilmActionsTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/application/FilmActionsTest.java) |
+| FS-UT-112 | Trang và danh sách không đếm cảnh chữ vào số cảnh phải quay | [FilmViewsTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/application/FilmViewsTest.java), [FilmLibraryTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/application/FilmLibraryTest.java) |
+| FS-UT-113 | Phim không có cảnh chữ gửi đúng yêu cầu ghép như trước; có thì thêm `cards`; lời vẽ không chứa chữ | [FilmRunRequestsTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/application/FilmRunRequestsTest.java) |
+| FS-IT-100 | Chữ được lưu và đọc lại, chữ trống bị từ chối; vẽ lại hình của cảnh chữ và bắt đầu ghép cùng lúc trên hai máy chủ: đúng một việc được lưu | [FilmStoreIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmStoreIT.java) |
 
 ## Worker
 
@@ -117,6 +122,8 @@ Danh mục ca tiêu biểu cho [UC-FS-01](README.md#uc-fs-01--từ-câu-chuyện
 | FS-WK-05 | Bước phụ đề không lưu ảnh xem trước khi được yêu cầu và cho biết độ dài | [test_the_preview_is_left_out_on_request_and_the_length_is_told_in_milliseconds](../../../worker/tests/test_caption_burn.py#L129) |
 | FS-WK-06 | Nhạc ngắn lặp đủ phim và tắt dần ở cuối | [test_short_music_fills_a_film_and_is_silent_at_its_end](../../../worker/tests/test_compose_dub.py#L879) |
 | FS-WK-07 | Nhạc không đọc được thì phim chỉ có giọng đọc | [test_a_film_leaves_out_music_it_cannot_read](../../../worker/tests/test_compose_dub.py#L846) |
+| FS-WK-08 | Cảnh chữ giữa hai clip: đúng số khung hình, chữ ở giữa trên mọi khung của nó và không ở khung nào khác, ở cả hai khung hình; mã hóa giống hai clip bên cạnh; phóng lỗi thì đứng yên; video và hình đưa nhầm bị từ chối hẳn | [test_concat_cards](../../../worker/tests/test_concat_cards.py) |
+| FS-WK-09 | Chữ được làm sạch, chia tối đa 3 dòng trong 80% chiều rộng, nhỏ lại khi dài; chữ phông không có bị từ chối | [test_caption_card](../../../worker/tests/test_caption_card.py) |
 
 ## Giao diện
 
@@ -189,6 +196,7 @@ Danh mục ca tiêu biểu cho [UC-FS-01](README.md#uc-fs-01--từ-câu-chuyện
 | FS-CT-121 | Câu bắt đầu không dừng nhạc của bảng; âm thanh khác dừng cả bảng; bảng dừng âm thanh khác khi phát hoặc bật tiếng lại; trang bị ẩn thì dừng; không gửi lệnh nào | [FilmBoardSound.test](../../../frontend/src/features/film/FilmBoardSound.test.tsx) |
 | FS-CT-122 | Thời gian của bảng: theo thời gian thật, chờ tiếng tải chậm rồi theo tiếng, bỏ qua tiếng không tới; tua vào giữa câu và tạm dừng giữ đúng chỗ | [FilmBoardSound.test](../../../frontend/src/features/film/FilmBoardSound.test.tsx) |
 | FS-CT-123 | Trang và phim chia phụ đề cùng một cách, với cùng ví dụ ở hai bên | [filmCaptions.test](../../../frontend/src/features/film/filmCaptions.test.ts), [CaptionsTest](../../../backend/modules/film/src/test/java/com/flowcortex/film/domain/CaptionsTest.java) |
+| FS-CT-130 | Cảnh chữ: dải cảnh, thẻ Cảnh và trình phát ghi chữ bằng chữ thật; nút duy nhất là vẽ lại hình, phim đã xong thì không có nút, còn trình phát có nút xem cả phim; không làm bảng phân cảnh thành phim đã quay và không được đếm khi thử diện mạo | [FilmCard.test](../../../frontend/src/features/film/FilmCard.test.tsx) |
 
 **Không kiểm tra được:** không ai kiểm tra câu trả lời «Không có» người thật có đúng hay không. Các ca trên chỉ chứng minh câu hỏi phải được trả lời và lời xác nhận được lưu.
 

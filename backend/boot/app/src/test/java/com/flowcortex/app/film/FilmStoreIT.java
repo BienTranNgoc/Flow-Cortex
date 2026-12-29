@@ -1264,4 +1264,72 @@ class FilmStoreIT extends AbstractPostgresBootTest {
         store.rest(first.id(), store.find(first.id()).orElseThrow().updatedAt());
         assertThat(store.findMoving(10_000, NOW.plusSeconds(3))).contains(second.id()).doesNotContain(first.id());
     }
+
+    /** A shot film of a cast scene and a card, each with its picture made. */
+    private record WithACard(Film.New film, Film.Scene cast, Film.Scene card, UUID castPicture, UUID cardPicture) {
+    }
+
+    private WithACard withACard() {
+        Film.New film = film(UUID.randomUUID(), "k");
+        store.insert(film);
+        Film.Cast girl = new Film.Cast(UUID.randomUUID(), 1, "girl", "Na", "look", "v1");
+        Film.Place yard = new Film.Place(UUID.randomUUID(), 1, "yard", "Sân", "look");
+        Film.Scene cast = new Film.Scene(UUID.randomUUID(), 1, yard.id(), 5, "night", "summary", "picture",
+                "motion", List.of(girl.id()));
+        Film.Scene card = new Film.Scene(UUID.randomUUID(), 2, yard.id(), 3, "night", "summary", "picture", "",
+                List.of(), "Nửa đêm, nước sông dâng cao.");
+        UUID claim = UUID.randomUUID();
+        store.claimWriting(film.id(), claim, NOW, NOW.minusSeconds(60));
+        store.saveStoryboard(film.id(), claim, new Layout("Title", null, List.of(), "{}", List.of(girl),
+                List.of(yard), List.of(cast, card), List.of()), null, NOW);
+        UUID castPicture = madeImage(film, FilmTake.Kind.PICTURE, cast.id());
+        UUID cardPicture = madeImage(film, FilmTake.Kind.PICTURE, card.id());
+        assertThat(store.markShootStarted(film.ownerId(), film.id(), 200, seen(film), NOW.plusSeconds(1))).isTrue();
+        return new WithACard(film, cast, card, castPicture, cardPicture);
+    }
+
+    @Test
+    void aCardIsReadBackWithItsTextAndACastSceneWithoutOne() {
+        WithACard made = withACard();
+
+        assertThat(store.read(made.film().id()).orElseThrow().scenes()).containsExactly(made.cast(), made.card());
+        assertThatThrownBy(() -> jdbc.update("UPDATE film_scene SET card_text = ' ' WHERE id = ?", made.card().id()))
+                .hasStackTraceContaining("card_text");
+    }
+
+    @Test
+    void ofARedrawnCardAndAJoinAtTheSameMomentOneIsStoredAndTheJoinWaitsForTheNewPicture() throws Exception {
+        WithACard made = withACard();
+        Film.New film = made.film();
+        Instant read = seen(film);
+        List<FilmStore.Wish> redraw = List.of(after(made.cardPicture(), FilmTake.Status.SUCCEEDED, null));
+
+        List<Boolean> stored = atOnce(2, i -> i == 0
+                ? store.changeShot(film.id(), 60L, read, redraw, NOW.plusSeconds(2))
+                : store.startTake(film.id(), FilmTake.Kind.JOIN, film.id(), 1, null, NOW.plusSeconds(3)).isPresent());
+
+        assertThat(stored).containsExactlyInAnyOrder(true, false);
+        assertThat(found(film, made.cardPicture()).again()).isEqualTo(stored.getFirst());
+    }
+
+    @Test
+    void theJoinIsHeldByACardBeingRedrawnAndNotByThePictureOfACastScene() {
+        WithACard made = withACard();
+        Film.New film = made.film();
+        assertThat(store.changeShot(film.id(), 60L, seen(film),
+                List.of(after(made.cardPicture(), FilmTake.Status.SUCCEEDED, null),
+                        after(made.castPicture(), FilmTake.Status.SUCCEEDED, TRIED)), NOW.plusSeconds(2))).isTrue();
+        assertThat(store.startTake(film.id(), FilmTake.Kind.JOIN, film.id(), 1, null, NOW.plusSeconds(3))).isEmpty();
+
+        UUID drawing = store.startTake(film.id(), FilmTake.Kind.PICTURE, made.card().id(), 2, null,
+                NOW.plusSeconds(4)).orElseThrow();
+        store.takeRunning(drawing, UUID.randomUUID(), NOW.plusSeconds(5));
+        assertThat(store.startTake(film.id(), FilmTake.Kind.JOIN, film.id(), 1, null, NOW.plusSeconds(6))).isEmpty();
+        store.settleTake(drawing, FilmTake.Settled.succeeded(
+                new FilmTake.Output("media", "k/image-1.png", "image/png"), null, 1L), NOW.plusSeconds(7));
+
+        assertThat(found(film, made.castPicture()).again()).isTrue();
+        assertThat(store.startTake(film.id(), FilmTake.Kind.JOIN, film.id(), 1, null, NOW.plusSeconds(8)))
+                .isPresent();
+    }
 }

@@ -61,12 +61,15 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
                 .toList();
     }
 
-    /** The clips in scene order, then the steps of the finishing. */
+    /** The clips in scene order, then the steps of the finishing. A card has no clip. */
     public static List<Item> shootItems(Film.Content content) {
-        return Stream.concat(
-                        content.scenes().stream().map(scene -> new Item(FilmTake.Kind.CLIP, scene.id())),
-                        finishingItems(content).stream())
+        return Stream.concat(content.castScenes().stream().map(FilmSituation::shot), finishingItems(content).stream())
                 .toList();
+    }
+
+    /** What the film plays of a scene: its clip, or the picture of a card. */
+    public static Item shot(Film.Scene scene) {
+        return new Item(scene.card() ? FilmTake.Kind.PICTURE : FilmTake.Kind.CLIP, scene.id());
     }
 
     /** The steps of the finishing in the order they are made. */
@@ -112,8 +115,8 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
 
     /**
      * What an item is made from: for a scene picture its sheets, in the scene's order, then its place; for a clip
-     * its picture; for the voice track the lines; for the join the clips; for the mix the join and the voice track; for
-     * the finished film its mix, or the voice track and the clips when it has none. Empty for every other item.
+     * its picture; for the voice track the lines; for the join the shots; for the mix the join and the voice track; for
+     * the finished film its mix, or the voice track and the shots when it has none. Empty for every other item.
      */
     public static List<Item> sources(Film.Content content, Item item) {
         return switch (item.kind()) {
@@ -126,17 +129,17 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
                     .toList();
             case CLIP -> List.of(new Item(FilmTake.Kind.PICTURE, item.id()));
             case TRACK -> content.lines().stream().map(line -> new Item(FilmTake.Kind.LINE, line.id())).toList();
-            case JOIN -> clips(content);
+            case JOIN -> shots(content);
             case MIX -> List.of(new Item(FilmTake.Kind.JOIN, item.id()), new Item(FilmTake.Kind.TRACK, item.id()));
             case CUT -> content.film().captioned() ? List.of(new Item(FilmTake.Kind.MIX, item.id()))
-                    : Stream.concat(Stream.of(new Item(FilmTake.Kind.TRACK, item.id())), clips(content).stream())
+                    : Stream.concat(Stream.of(new Item(FilmTake.Kind.TRACK, item.id())), shots(content).stream())
                             .toList();
             case CHARACTER, PLACE, LINE -> List.of();
         };
     }
 
-    private static List<Item> clips(Film.Content content) {
-        return content.scenes().stream().map(scene -> new Item(FilmTake.Kind.CLIP, scene.id())).toList();
+    private static List<Item> shots(Film.Content content) {
+        return content.scenes().stream().map(FilmSituation::shot).toList();
     }
 
     /** Whether the film was put together once: from then on it can be watched, whatever is made again. */
@@ -225,17 +228,24 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
 
     /**
      * Whether a scene picture at rest was drawn from another sheet or place picture than the one in use now. Never
-     * once the scene has its clip.
+     * once the shoot has used it.
      */
     public static boolean behind(Film.Content content, Item item) {
         if (item.kind() != FilmTake.Kind.PICTURE || state(content, item) != ItemState.DONE
-                || made(content, FilmTake.Kind.CLIP, item.id())) {
+                || pictureUsed(content, item)) {
             return false;
         }
         FilmTake picture = result(content, item).orElseThrow();
         return sources(content, item).stream().anyMatch(source -> result(content, source)
                 .filter(now -> !drawnFrom(content, picture, now))
                 .isPresent());
+    }
+
+    /** Whether the shoot has used a scene picture: its clip is made or, for a card, the film was joined. */
+    private static boolean pictureUsed(Film.Content content, Item picture) {
+        boolean card = content.scenes().stream().anyMatch(scene -> scene.card() && scene.id().equals(picture.id()));
+        return card ? finished(content) || made(content, FilmTake.Kind.JOIN, content.film().id())
+                : made(content, FilmTake.Kind.CLIP, picture.id());
     }
 
     /**
@@ -360,8 +370,7 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
             case CHARACTER, PLACE, LINE -> true;
             case PICTURE, CLIP, JOIN, CUT -> sources(content, item).stream()
                     .allMatch(source -> usable(content, source));
-            case TRACK -> content.scenes().stream()
-                    .allMatch(scene -> made(content, FilmTake.Kind.CLIP, scene.id()))
+            case TRACK -> shots(content).stream().allMatch(shot -> result(content, shot).isPresent())
                     && sources(content, item).stream().noneMatch(line -> changing(content, line));
             // Also no line under the voice track: the captions come from the mix and name what was read.
             case MIX -> sources(content, item).stream().allMatch(source -> usable(content, source))
@@ -443,12 +452,12 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
     }
 
     /**
-     * A picture whose scene has no clip yet, or a line while the voice track is not made. The lines of a finished film
+     * A picture the shoot has not used yet, or a line while the voice track is not made. The lines of a finished film
      * are open again, for its next rebuild, but not while it is put together.
      */
     private static boolean unused(Film.Content content, Item item) {
         return switch (item.kind()) {
-            case PICTURE -> !made(content, FilmTake.Kind.CLIP, item.id());
+            case PICTURE -> !pictureUsed(content, item);
             case LINE -> finished(content) ? !building(content)
                     : !made(content, FilmTake.Kind.TRACK, content.film().id());
             default -> false;
@@ -543,7 +552,7 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
         } else if (finished) {
             // A wished step whose source went out of date meanwhile can never start by itself: it holds the film no
             // longer and is part of the next rebuild.
-            boolean sourcesRest = shoot && clips(content).stream().noneMatch(clip -> changing(content, clip));
+            boolean sourcesRest = shoot && shots(content).stream().noneMatch(source -> changing(content, source));
             boolean held = building(content) && sourcesRest && shootPrice != null
                     && content.takes().stream().noneMatch(FilmSituation::unsettled);
             boolean rests = sourcesRest && !building(content) || held;

@@ -469,6 +469,29 @@
   font-size: var(--fs-sm);
 }
 
+/* The words of a card, in the middle as in the finished film. */
+.film-card-text {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  text-align: center;
+  pointer-events: none;
+}
+
+.film-card-text span {
+  max-width: 80%;
+  padding: 0.4em 0.7em;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--nodi-ink) 85%, transparent);
+  color: var(--nodi-eye);
+  font-size: clamp(1.1rem, 2.6vw, 1.75rem);
+  font-weight: 600;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
 .film-controls {
   display: flex;
   flex-wrap: wrap;

@@ -607,4 +607,64 @@ class FilmViewsTest {
     private String pictureUrl(FilmViews server) {
         return server.of(film.content()).characters().getFirst().picture().url();
     }
+
+    @Test
+    void aCardShowsItsWordsAndNoClipToMakeAndCountsInNoCounterOfTheShoot() {
+        signs();
+        when(prices.one(any(), any(), anyBoolean())).thenReturn(40L);
+        film.done(FilmTake.Kind.PICTURE, film.card(3, "Nửa đêm.").id());
+        film.storyboard();
+
+        FilmView board = views.of(film.content());
+
+        assertThat(board.scenes()).extracting(FilmView.Scene::cardText).containsExactly(null, null, "Nửa đêm.");
+        FilmView.Scene card = board.scenes().getLast();
+        assertThat(card.picture().url()).isEqualTo("INLINE/scene-3.png");
+        assertThat(card.picture().retryCredits()).isEqualTo(40L);
+        assertThat(card.clip()).isEqualTo(new FilmView.Item(FilmSituation.ItemState.DONE, null, null, null, null, 0,
+                null, false, null));
+        assertThat(board.progress()).isEqualTo(new FilmView.Progress(7, 7, 0, 2));
+    }
+
+    @Test
+    void aCardOfAFinishedFilmIsClosedAndLeftOutOfWhatWasShot() {
+        signs();
+        when(prices.one(any(), any(), anyBoolean())).thenReturn(40L);
+        when(prices.clip(any(), anyBoolean())).thenReturn(200L);
+        film.recipeVersion = 2;
+        film.done(FilmTake.Kind.PICTURE, film.card(3, "Nửa đêm.").id());
+        film.finished();
+        film.take(FilmTake.Kind.PLACE, film.yard.id(), 2, FilmTake.Status.SUCCEEDED, 40L, null);
+
+        FilmView view = views.of(film.content());
+
+        assertThat(view.status()).isEqualTo(FilmSituation.Status.DONE);
+        assertThat(view.progress().clipsDone()).isEqualTo(2);
+        assertThat(view.progress().clipsTotal()).isEqualTo(2);
+        FilmView.Scene card = view.scenes().getLast();
+        assertThat(card.picture().url()).isEqualTo("INLINE/scene-3.png");
+        assertThat(card.picture().retryCredits()).isNull();
+        assertThat(card.picture().behind()).isFalse();
+        assertThat(card.clip().retryCredits()).isNull();
+        assertThat(card.takes()).isEmpty();
+        assertThat(card.preview()).isNull();
+        assertThat(card.changeCredits()).isNull();
+        assertThat(card.newLooks()).as("nothing of a card can take the new look along").isEmpty();
+        assertThat(firstScene().newLooks()).containsExactly(film.yard.id());
+        assertThat(firstScene().changeCredits()).isEqualTo(40L);
+    }
+
+    @Test
+    void theLookOfAPlaceAfterTheShootIsPricedWithoutTheCardsAndNotOfferedForAPlaceOnlyTheyShow() {
+        signs();
+        when(prices.one(any(), any(), anyBoolean())).thenReturn(40L);
+        var river = film.place("river");
+        film.done(FilmTake.Kind.PLACE, river.id());
+        film.done(FilmTake.Kind.PICTURE, film.card(3, "Nửa đêm.").id());
+        film.done(FilmTake.Kind.PICTURE, film.card(river, 3, "Sáng hôm sau.").id());
+        film.finished();
+
+        assertThat(views.of(film.content()).places()).extracting(FilmView.Entry::lookCredits)
+                .containsExactly(120L, null);
+    }
 }

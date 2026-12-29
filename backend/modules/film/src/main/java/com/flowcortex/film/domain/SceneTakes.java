@@ -135,6 +135,18 @@ public final class SceneTakes {
                 .or(() -> FilmSituation.result(content, subject));
     }
 
+    /** The scene pictures that another look of a character or place of a finished film is tried on: those of no card. */
+    public static List<Item> lookPictures(Film.Content content, Item subject) {
+        return FilmSituation.showing(content, subject).stream()
+                .filter(picture -> content.castScenes().stream().anyMatch(scene -> scene.id().equals(picture.id())))
+                .toList();
+    }
+
+    /** False for a place that only cards show: its new picture could reach no part of a finished film. */
+    public static boolean lookable(Film.Content content, Item subject) {
+        return FilmSituation.showing(content, subject).isEmpty() || !lookPictures(content, subject).isEmpty();
+    }
+
     /** Whether changes can be tried on the pictures of the film: it is finished and is not put together again. */
     public static boolean previewable(Film.Content content, Long storyboardPrice) {
         return FilmSituation.finished(content) && !FilmSituation.building(content)
@@ -147,7 +159,7 @@ public final class SceneTakes {
      */
     public static boolean begun(Film.Content content) {
         return FilmSituation.finished(content) || content.film().shootStartedAt() != null
-                && content.scenes().stream().allMatch(scene -> !made(content, scene.id()).isEmpty())
+                && content.castScenes().stream().allMatch(scene -> !made(content, scene.id()).isEmpty())
                 && FilmSituation.finishingItems(content).stream()
                         .anyMatch(step -> FilmSituation.state(content, step) == ItemState.FAILED);
     }

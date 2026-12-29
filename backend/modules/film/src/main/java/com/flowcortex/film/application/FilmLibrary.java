@@ -66,7 +66,7 @@ public class FilmLibrary {
                 .filter(Objects::nonNull)
                 .findFirst().orElse(null);
         return new Card(film.id(), film.title(), now.status(), picture, FilmViews.clipsDone(content),
-                content.scenes().size());
+                content.castScenes().size());
     }
 
     /**

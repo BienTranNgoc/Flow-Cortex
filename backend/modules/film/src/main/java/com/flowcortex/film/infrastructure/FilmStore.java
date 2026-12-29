@@ -62,6 +62,9 @@ public class FilmStore {
     private static final Duration STARTING_COUNTED_FOR = Duration.ofMinutes(2);
     /** The steps that put a film together, as SQL. */
     private static final String FINISHING_KINDS = "'track', 'join', 'mix', 'cut'";
+    /** Whether the try {@code src} is one of the picture of a card, as SQL. */
+    private static final String CARD_PICTURE = "src.item_kind = 'picture' AND EXISTS (SELECT 1 FROM film_scene s "
+            + "WHERE s.id = src.item_id AND s.card_text IS NOT NULL)";
     /** A waiting film that has not asked for this long no longer comes before others. */
     private static final Duration TURN_KEPT_FOR = Duration.ofSeconds(60);
 
@@ -118,7 +121,7 @@ public class FilmStore {
             rs.getInt("position"), rs.getObject("place_id", UUID.class), rs.getInt("seconds"),
             rs.getString("time_of_day"), rs.getString("summary"), rs.getString("picture_description"),
             rs.getString("motion_description"),
-            Arrays.asList(JSON.readValue(rs.getString("character_ids"), UUID[].class)));
+            Arrays.asList(JSON.readValue(rs.getString("character_ids"), UUID[].class)), rs.getString("card_text"));
 
     private static final RowMapper<Film.Line> LINES = (rs, i) -> new Film.Line(rs.getObject("id", UUID.class),
             rs.getObject("scene_id", UUID.class), rs.getInt("position"), rs.getObject("speaker_id", UUID.class),
@@ -456,14 +459,15 @@ public class FilmStore {
                         .addValue("look", place.look()).addValue("reference", place.referenceId())));
         layout.scenes().forEach(scene -> jdbc.update("""
                 INSERT INTO film_scene (id, film_id, position, place_id, seconds, time_of_day, summary,
-                                        picture_description, motion_description, character_ids)
+                                        picture_description, motion_description, character_ids, card_text)
                 VALUES (:id, :film, :position, :place, :seconds, :time, :summary, :picture, :motion,
-                        CAST(:characters AS jsonb))""",
+                        CAST(:characters AS jsonb), :card)""",
                 params("film", filmId).addValue("id", scene.id()).addValue("position", scene.position())
                         .addValue("place", scene.placeId()).addValue("seconds", scene.seconds())
                         .addValue("time", scene.timeOfDay()).addValue("summary", scene.summary())
                         .addValue("picture", scene.picture()).addValue("motion", scene.motion())
-                        .addValue("characters", JSON.writeValueAsString(scene.characterIds()))));
+                        .addValue("characters", JSON.writeValueAsString(scene.characterIds()))
+                        .addValue("card", scene.cardText())));
         layout.lines().forEach(line -> jdbc.update("""
                 INSERT INTO film_line (id, film_id, scene_id, position, speaker_id, words, manner)
                 VALUES (:id, :film, :scene, :position, :speaker, :words, :manner)""",
@@ -849,9 +853,9 @@ public class FilmStore {
 
     /**
      * Whether something the item is made from is being made or is wished to be made again: the sheets and place of a
-     * scene picture, the picture of a clip, the lines of the voice track, the clips of the join, for the mix its join,
-     * its voice track and the lines under that, and for the finished film its mix, or the voice track and the clips
-     * of a film without one.
+     * scene picture, the picture of a clip, the lines of the voice track, the clips and the pictures of the cards of
+     * the join, for the mix its join, its voice track and the lines under that, and for the finished film its mix, or
+     * the voice track and the shots of a film without one.
      */
     private boolean sourceChanging(UUID filmId, FilmTake.Kind kind, UUID itemId) {
         String source = switch (kind) {
@@ -861,9 +865,9 @@ public class FilmStore {
                         AND (src.item_kind = 'place' AND src.item_id = s.place_id
                              OR src.item_kind = 'character' AND jsonb_exists(s.character_ids, src.item_id::text)))""";
             case TRACK -> "src.item_kind = 'line'";
-            case JOIN -> "src.item_kind = 'clip'";
+            case JOIN -> "src.item_kind = 'clip' OR " + CARD_PICTURE;
             case MIX -> "src.item_kind IN ('line', 'track', 'join')";
-            case CUT -> "src.item_kind IN ('mix', 'track', 'clip')";
+            case CUT -> "src.item_kind IN ('mix', 'track', 'clip') OR " + CARD_PICTURE;
             case CHARACTER, PLACE, LINE -> null;
         };
         if (source == null) {

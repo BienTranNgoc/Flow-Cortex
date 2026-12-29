@@ -267,24 +267,35 @@ final class FilmRunRequests {
         return run(film, new Step("voices", "timeline_audio", config), null, sources);
     }
 
-    /** The clips in scene order as sources, each under the name it takes in the join. */
-    private static List<Map<String, Object>> clips(Film.Content content, FilmTake.With with, List<Source> sources) {
+    /** The shots in scene order as sources, each under the name it takes in the join. */
+    private static List<Map<String, Object>> shots(Film.Content content, FilmTake.With with, List<Source> sources) {
         List<Map<String, Object>> inputs = new ArrayList<>();
         for (Film.Scene scene : content.scenes()) {
             String name = "clip_" + (inputs.size() + 1);
-            sources.add(output(name, used(content, new Item(FilmTake.Kind.CLIP, scene.id()), with)));
+            sources.add(output(name, used(content, FilmSituation.shot(scene), with)));
             inputs.add(Map.of("source", name, "as", name));
         }
         return inputs;
     }
 
-    /** The clips cut to their scenes and joined without their sound. */
+    /** The shots cut to their scenes and joined without their sound; the cards are named with their texts, if any. */
     private static SystemRunRequest silentJoin(Film.Content content, FilmTake.With with) {
         Film film = content.film();
         List<Source> sources = new ArrayList<>();
-        String config = json("runInput", clips(content, with, sources), "fit", "cover", "aspectRatio", film.frame(),
-                "clipSeconds", content.scenes().stream().map(Film.Scene::seconds).toList(), "dropAudio", true);
-        return run(film, new Step("join", "concat_video", config), null, sources);
+        Map<String, Object> config = new LinkedHashMap<>();
+        config.put("runInput", shots(content, with, sources));
+        config.put("fit", "cover");
+        config.put("aspectRatio", film.frame());
+        config.put("clipSeconds", content.scenes().stream().map(Film.Scene::seconds).toList());
+        config.put("dropAudio", true);
+        List<Map<String, Object>> cards = IntStream.range(0, content.scenes().size())
+                .filter(i -> content.scenes().get(i).card())
+                .mapToObj(i -> Map.<String, Object>of("clip", i + 1, "text", content.scenes().get(i).cardText()))
+                .toList();
+        if (!cards.isEmpty()) {
+            config.put("cards", cards);
+        }
+        return run(film, new Step("join", "concat_video", JSON.writeValueAsString(config)), null, sources);
     }
 
     /** The voice track, brought to the film's loudness, and the music if any, under the joined picture. */
@@ -337,14 +348,14 @@ final class FilmRunRequests {
     }
 
     /**
-     * The finished film of the first recipe: the clips cut to their scenes, under the voice track. The join takes only
-     * the narration's sound, so the clips' own sound is dropped; a muted join ({@code dropAudio}) would drop the
-     * narration too.
+     * The finished film of the first recipe, which knows no cards: the clips cut to their scenes, under the voice
+     * track. The join takes only the narration's sound, so the clips' own sound is dropped; a muted join
+     * ({@code dropAudio}) would drop the narration too.
      */
     private static SystemRunRequest join(Film.Content content, FilmTake.With with) {
         Film film = content.film();
         List<Source> sources = new ArrayList<>();
-        List<Map<String, Object>> inputs = clips(content, with, sources);
+        List<Map<String, Object>> inputs = shots(content, with, sources);
         sources.add(output(NARRATION, used(content, new Item(FilmTake.Kind.TRACK, film.id()), with)));
         inputs.add(Map.of("source", NARRATION, "as", NARRATION));
         String config = json("runInput", inputs, "fit", "cover", "aspectRatio", film.frame(), "durationPolicy",

@@ -66,7 +66,7 @@ def fit_chain(
     picture is zoomed and overlaid on black (`cover`, `contain`) or on the blurred copy
     (`contain_blur`, blurred once). The black background needs `r=fps`: `color` defaults to 25 fps
     and `overlay` takes its frame rate from the background."""
-    identity = offset_x == 0.0 and offset_y == 0.0 and zoom == 1.0
+    identity = (offset_x, offset_y, zoom) == (0.0, 0.0, 1.0)
     if fit in ("cover", "contain"):
         if fit == "cover":
             fitted = (
@@ -123,7 +123,7 @@ def prints_text(plan: TimelinePlan, chunk: Chunk) -> bool:
     )
 
 
-def _escape_filter_path(path: str) -> str:
+def escape_filter_path(path: str) -> str:
     return path.replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'")
 
 
@@ -286,7 +286,7 @@ def chunk_command(
         src = add_input(*_ASSET_INPUT, "-i", files[overlay.asset_id])
         filters, video_cur = image_overlay_filters(overlay, window, src, video_cur, j, width, fps)
         parts += filters
-    parts.append(f"{video_cur}ass='{_escape_filter_path(ass_path)}'[vout]")
+    parts.append(f"{video_cur}ass='{escape_filter_path(ass_path)}'[vout]")
     parts.append(f"{audio_cur}anull[aout]")
 
     profile = PROFILES[plan.profile]

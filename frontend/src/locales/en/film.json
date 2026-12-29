@@ -222,6 +222,7 @@
     "time": "{{current}} of {{total}}",
     "whole": "Watch the whole film",
     "board": "Storyboard, scene {{n}}",
+    "boardCard": "Storyboard, scene {{n}}, text: “{{text}}”",
     "film": "Whole film",
     "clip": "Clip of scene {{n}}",
     "noPicture": "No picture yet"
@@ -229,6 +230,7 @@
   "strip": {
     "label": "Scenes",
     "scene": "Scene {{n}}",
+    "card": "Text scene",
     "drawing": "Drawing",
     "drawFailed": "Not drawn",
     "behind": "Earlier version",
@@ -276,6 +278,9 @@
     "cast": "Cast and places"
   },
   "panel": {
+    "card": "Scene {{n}}: text scene",
+    "cardText": "Text on the picture:",
+    "cardHelp": "A text scene shows its picture with a slow zoom, so there is no clip to pay for.",
     "lines": "Lines",
     "noLines": "This scene has no lines.",
     "narrator": "Narrator",
@@ -404,6 +409,7 @@
     "wait": "Wait until everything being made is finished before shooting.",
     "waitShot": "Wait until the change is made before pressing this.",
     "usedAtShoot": "A new picture is only used when this scene is shot.",
+    "usedAtJoin": "A new picture is used when the film is put together.",
     "done": {
       "sheet": "The sample picture of {{who}} was drawn again.",
       "look": "The look of {{who}} was changed in the scenes.",

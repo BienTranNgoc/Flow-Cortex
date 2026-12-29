@@ -140,7 +140,7 @@ public record FilmView(
      * {@code preview} is {@code null} when no change is tried, and {@code changeCredits}, the price of trying one, when
      * that is not offered; {@code newLooks} are the characters and the place whose look in use the picture of a shot
      * scene does not show yet: a preview takes them along; {@code lineFit} is {@code null} until every line of the
-     * scene has its sound.
+     * scene has its sound; {@code cardText} is set for a card alone, whose {@code clip} is done and has no address.
      */
     @Schema(name = "FilmScene")
     public record Scene(
@@ -158,7 +158,8 @@ public record FilmView(
             Long changeCredits,
             @Schema(requiredMode = RequiredMode.REQUIRED) List<UUID> newLooks,
             @Schema(requiredMode = RequiredMode.REQUIRED) List<Line> lines,
-            LineTrack.Fit lineFit) {
+            LineTrack.Fit lineFit,
+            String cardText) {
     }
 
     /**

@@ -139,10 +139,11 @@ interface BoardScreenProps {
   readonly scenes: readonly FilmScene[];
   readonly musicUrl: string | null | undefined;
   readonly onExpired: () => void;
+  readonly extra?: ReactNode;
 }
 
 /** The storyboard played as pictures, each for its scene's length, with its lines and captions. */
-function BoardScreen({ film, scenes, musicUrl, onExpired }: BoardScreenProps) {
+function BoardScreen({ film, scenes, musicUrl, onExpired, extra }: BoardScreenProps) {
   const { t } = useTranslation();
   const timed = scenes.map((scene) => ({ ...scene, ...boardTimes(scene) }));
   const length = timed.reduce((sum, scene) => sum + scene.seconds, 0);
@@ -181,9 +182,17 @@ function BoardScreen({ film, scenes, musicUrl, onExpired }: BoardScreenProps) {
       <div
         className="film-screen"
         role="img"
-        aria-label={t('film.player.board', { n: scene.position })}
+        aria-label={t(scene.cardText ? 'film.player.boardCard' : 'film.player.board', {
+          n: scene.position,
+          text: scene.cardText,
+        })}
       >
         <FilmPicture key={scene.id} item={scene.picture} onExpired={onExpired} />
+        {scene.cardText && (
+          <p className="film-card-text">
+            <span lang={filmLang(film)}>{scene.cardText}</span>
+          </p>
+        )}
         {line && (
           <p className="film-caption" aria-hidden="true">
             <span lang={filmLang(film)}>
@@ -232,7 +241,9 @@ function BoardScreen({ film, scenes, musicUrl, onExpired }: BoardScreenProps) {
         }}
         onMute={() => setMuted((value) => !value)}
         onSeek={seek}
-      />
+      >
+        {extra}
+      </FilmControls>
     </>
   );
 }
@@ -250,6 +261,11 @@ export function FilmPlayer({ film, picked, onWhole, onExpired }: FilmPlayerProps
   const { t } = useTranslation();
   const scene = picked === null ? undefined : film.scenes[picked];
   const whole = scene ? undefined : film.film;
+  const back = film.film && (
+    <button type="button" className="cortex-btn cortex-btn--secondary" onClick={onWhole}>
+      {t('film.player.whole')}
+    </button>
+  );
   let screen: ReactNode;
   if (whole) {
     screen = (
@@ -272,13 +288,7 @@ export function FilmPlayer({ film, picked, onWhole, onExpired }: FilmPlayerProps
         label={t('film.player.clip', { n: scene.position })}
         seconds={scene.seconds}
         onExpired={onExpired}
-        extra={
-          film.film && (
-            <button type="button" className="cortex-btn cortex-btn--secondary" onClick={onWhole}>
-              {t('film.player.whole')}
-            </button>
-          )
-        }
+        extra={back}
       />
     );
   } else {
@@ -289,6 +299,7 @@ export function FilmPlayer({ film, picked, onWhole, onExpired }: FilmPlayerProps
         scenes={scene ? [scene] : film.scenes}
         musicUrl={scene ? undefined : film.musicUrl}
         onExpired={onExpired}
+        extra={back}
       />
     );
   }

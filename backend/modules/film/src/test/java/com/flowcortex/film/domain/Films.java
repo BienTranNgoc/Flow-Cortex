@@ -41,12 +41,32 @@ public final class Films {
     public String style = "3d";
     public String frame = "16:9";
     private final List<Film.Scene> more = new ArrayList<>();
+    private final List<Film.Place> otherPlaces = new ArrayList<>();
 
     /** A further scene without a line, after the two. */
     public Film.Scene scene(int seconds) {
         Film.Scene scene = scene(3 + more.size(), seconds);
         more.add(scene);
         return scene;
+    }
+
+    /** A place that no scene shows yet. */
+    public Film.Place place(String name) {
+        Film.Place place = new Film.Place(UUID.randomUUID(), 2 + otherPlaces.size(), name, name, "A place");
+        otherPlaces.add(place);
+        return place;
+    }
+
+    /** A further scene that is a card, in the yard. */
+    public Film.Scene card(int seconds, String text) {
+        return card(yard, seconds, text);
+    }
+
+    public Film.Scene card(Film.Place place, int seconds, String text) {
+        Film.Scene card = new Film.Scene(UUID.randomUUID(), 3 + more.size(), place.id(), seconds, "night", "summary",
+                "a dark river", "", List.of(), text);
+        more.add(card);
+        return card;
     }
 
     private Film.Scene scene(int position, int seconds) {
@@ -61,7 +81,8 @@ public final class Films {
                 NOW, NOW, turnSince, musicTrack, deletedAt, ownMusic, ownMusicGone);
         return new Film.Content(film,
                 List.of(new Film.Cast(girl.id(), 1, girl.key(), girl.name(), girl.look(), girl.voice(), girlFrom)),
-                List.of(new Film.Place(yard.id(), 1, yard.key(), yard.name(), yard.look(), yardFrom)),
+                Stream.concat(Stream.of(new Film.Place(yard.id(), 1, yard.key(), yard.name(), yard.look(), yardFrom)),
+                        otherPlaces.stream()).toList(),
                 Stream.concat(Stream.of(first, second), more.stream()).toList(), List.of(line, told),
                 List.copyOf(takes), List.copyOf(hearings));
     }
