@@ -14,7 +14,7 @@ class VoicesTest {
 
     private static Script.Scene scene(String... speakers) {
         List<Script.Line> lines = Arrays.stream(speakers).map(who -> new Script.Line(who, "Dạ.", "")).toList();
-        return new Script.Scene("p", 5, "night", "s", List.of("a"), "picture", "motion", lines);
+        return new Script.Scene("p", 5, "night", "s", List.of("a"), "picture", "motion", lines, null);
     }
 
     private static Script script(String narratorVoice, Script.Scene... scenes) {

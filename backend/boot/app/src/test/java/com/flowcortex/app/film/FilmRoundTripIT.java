@@ -82,6 +82,8 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.S3Object;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * A story becomes a finished film over HTTP, with this test as the speech, clip and media workers and fake script and
@@ -645,6 +647,63 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         assertThat(runsLike(owner, "film:%:CUT:%")).isEqualTo(2);
         assertThat(done.path("spentCredits").asLong()).isEqualTo(stopped.path("spentCredits").asLong() + 50);
         assertThat(ledger(owner)).isEqualTo(done.path("spentCredits").asLong());
+    }
+
+    /** {@link #SCRIPT} with a card of four seconds, over which the narrator speaks, as the third of five scenes. */
+    private static String scriptWithACard() {
+        ObjectNode script = (ObjectNode) JSON.readTree(SCRIPT);
+        ObjectNode card = ((ArrayNode) script.path("scenes")).insertObject(2).put("place", "yard").put("seconds", 4)
+                .put("time", "night").put("summary", "Đêm xuống").put("picture", "A dark empty yard")
+                .put("motion", "").put("cardText", " {Nửa đêm} 🌅 hôm ấy");
+        card.putArray("cast");
+        card.putArray("lines").addObject().put("speaker", "narrator").put("text", "Đêm đã khuya lắm rồi.");
+        return script.toString();
+    }
+
+    @Test
+    void aWrittenCardIsDrawnAndJoinedWithItsWordsAndNeverShot() throws Exception {
+        when(llm.generateJson(any(LlmSlotRequest.class)))
+                .thenReturn(new LlmJsonResult.Answered(scriptWithACard(), "fake", 1, 1));
+        UserView owner = fundedMember("film-card", 100_000);
+        String token = loginAs(owner);
+        long highest = read(get("/api/v1/films/estimate", token, String.class)).path("highestCredits").asLong();
+
+        JsonNode board = work(token, create(token, Map.of("requestKey", "card", "story", "Bà làm đèn cho Na.",
+                "ceilingCredits", highest)), film -> offers(film, "SHOOT"));
+        String id = board.path("id").asString();
+
+        // Two sheets, two places, five pictures and five lines.
+        assertThat(board.path("progress").path("storyboardDone").asInt()).isEqualTo(14);
+        assertThat(board.path("progress").path("clipsTotal").asInt()).isEqualTo(4);
+        assertThat(board.path("spentCredits").asLong()).isPositive().isLessThanOrEqualTo(highest);
+        assertThat(board.path("scenes").get(2).path("cardText").asString()).isEqualTo("Nửa đêm hôm ấy");
+        assertThat(board.path("scenes").get(2).path("characterIds").size()).isZero();
+        assertThat(board.path("scenes").get(1).path("cardText").isString()).isFalse();
+        assertThat(ledger(owner)).isEqualTo(board.path("spentCredits").asLong());
+
+        assertThat(post("/api/v1/films/" + id + "/shoot", token,
+                Map.of("credits", board.path("shootCredits").asLong()), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode done = work(token, id, film -> "DONE".equals(film.path("status").asString()));
+
+        assertThat(done.path("seconds").asInt()).isEqualTo(27);
+        assertThat(done.path("progress").path("clipsDone").asInt()).isEqualTo(4);
+        assertThat(runsLike(owner, "film:%:CLIP:%")).isEqualTo(4);
+        assertThat(runsLike(owner, "film:%:PICTURE:%")).isEqualTo(5);
+        assertThat(done.path("spentCredits").asLong()).isEqualTo(
+                board.path("spentCredits").asLong() + board.path("shootCredits").asLong());
+        assertThat(ledger(owner)).isEqualTo(done.path("spentCredits").asLong());
+
+        JsonNode join = job("concat_video");
+        assertThat(join.path("params").path("clipSeconds")).extracting(JsonNode::asInt)
+                .containsExactly(6, 5, 4, 4, 8);
+        assertThat(join.path("params").path("cards")).singleElement().satisfies(card -> {
+            assertThat(card.path("clip").asInt()).isEqualTo(3);
+            assertThat(card.path("text").asString()).isEqualTo("Nửa đêm hôm ấy");
+        });
+        assertThat(join.path("inputs")).extracting(input -> input.path("key").asString())
+                .containsExactly("clip_1", "clip_2", "clip_3", "clip_4", "clip_5");
+        assertThat(job("timeline_audio").path("params").path("clips").size()).isEqualTo(5);
     }
 
     @Test

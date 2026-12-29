@@ -1,5 +1,6 @@
 package com.flowcortex.film.domain;
 
+import static com.flowcortex.film.domain.ScriptRules.MAX_CARDS;
 import static com.flowcortex.film.domain.ScriptRules.MAX_CHARACTERS;
 import static com.flowcortex.film.domain.ScriptRules.MAX_DESCRIPTION;
 import static com.flowcortex.film.domain.ScriptRules.MAX_KEY;
@@ -13,6 +14,7 @@ import static com.flowcortex.film.domain.ScriptRules.MAX_SCENES;
 import static com.flowcortex.film.domain.ScriptRules.MAX_SCENE_SECONDS;
 import static com.flowcortex.film.domain.ScriptRules.MAX_SUMMARY;
 import static com.flowcortex.film.domain.ScriptRules.MAX_TITLE;
+import static com.flowcortex.film.domain.ScriptRules.MIN_CARD_SECONDS;
 import static com.flowcortex.film.domain.ScriptRules.MIN_SCENES;
 import static com.flowcortex.film.domain.ScriptRules.MIN_SCENE_SECONDS;
 import static com.flowcortex.film.domain.ScriptRules.NARRATOR;
@@ -104,6 +106,7 @@ public final class ScriptCheck {
                 "A script has " + MIN_SCENES + " to " + MAX_SCENES + " scenes, not " + scenes.size() + ".");
         int lines = scenes.stream().mapToInt(scene -> scene.lines().size()).sum();
         require(lines >= 1 && lines <= MAX_LINES, "A script has 1 to " + MAX_LINES + " lines, not " + lines + ".");
+        requireCardsApart(scenes);
         requireSaved(characters, places, scenes);
         List<String> leftOut = new ArrayList<>();
         for (JsonNode entry : root.path("leftOut")) {
@@ -116,6 +119,18 @@ public final class ScriptCheck {
         String mood = text(root, "mood");
         return new Script(title, characters, places, blankToNull(text(root, "narratorVoice")), List.copyOf(scenes),
                 List.copyOf(leftOut), ScriptRules.MOODS.contains(mood) ? mood : ScriptRules.CALM);
+    }
+
+    private void requireCardsApart(List<Script.Scene> scenes) {
+        int cards = 0;
+        for (int i = 0; i < scenes.size(); i++) {
+            if (scenes.get(i).cardText() != null) {
+                cards++;
+                require(i > 0 && i < scenes.size() - 1 && scenes.get(i - 1).cardText() == null, "Scene " + (i + 1)
+                        + ": a card is never the first or the last scene and never comes right after another card.");
+            }
+        }
+        require(cards <= MAX_CARDS, "A script has at most " + MAX_CARDS + " cards, not " + cards + ".");
     }
 
     /** Neither rule holds an id or a name: both may come from the member's words. */
@@ -166,10 +181,16 @@ public final class ScriptCheck {
         String label = "Scene " + number + ": ";
         String place = text(scene, "place");
         require(places.contains(place), label + "its place must be the id of one of the places.");
+        String cardText = cardText(scene, label);
+        boolean card = cardText != null;
         JsonNode length = scene.path("seconds");
         int seconds = length.isIntegralNumber() && length.canConvertToInt() ? length.intValue() : 0;
-        require(seconds >= MIN_SCENE_SECONDS && seconds <= MAX_SCENE_SECONDS,
-                label + "it lasts a whole number of seconds, " + MIN_SCENE_SECONDS + " to " + MAX_SCENE_SECONDS + ".");
+        int least = card && scene.path("lines").isEmpty() ? MIN_CARD_SECONDS : MIN_SCENE_SECONDS;
+        String usual = MIN_SCENE_SECONDS + " to " + MAX_SCENE_SECONDS + ".";
+        require(seconds >= least && seconds <= MAX_SCENE_SECONDS, label + (card
+                ? "a card lasts a whole number of seconds, " + MIN_CARD_SECONDS + " to " + MAX_SCENE_SECONDS
+                        + ", and with a line " + usual
+                : "it lasts a whole number of seconds, " + usual));
         String time = text(scene, "time");
         require(ScriptRules.TIMES.contains(time),
                 label + "its time is one of " + String.join(", ", ScriptRules.TIMES) + ".");
@@ -182,15 +203,36 @@ public final class ScriptCheck {
                 cast.add(clean(member.asString()));
             }
         }
-        require(!cast.isEmpty(), label + "its cast names at least one of the characters.");
+        if (card) {
+            require(cast.isEmpty(), label + "a card names no character in its cast; a scene that is no card has no "
+                    + "cardText.");
+        } else {
+            require(!cast.isEmpty(), label + "its cast names at least one of the characters, unless it is a card "
+                    + "with a cardText.");
+        }
         String picture = cut(text(scene, "picture"), MAX_DESCRIPTION);
         String motion = cut(text(scene, "motion"), MAX_DESCRIPTION);
-        require(!picture.isEmpty() && !motion.isEmpty(), label + "it needs a picture and a motion description.");
+        require(!picture.isEmpty() && (card || !motion.isEmpty()),
+                label + (card ? "it needs a picture description." : "it needs a picture and a motion description."));
         List<Script.Line> lines = new ArrayList<>();
         for (JsonNode line : scene.path("lines")) {
             lines.add(line(line, label, characters));
         }
-        return new Script.Scene(place, seconds, time, summary, List.copyOf(cast), picture, motion, List.copyOf(lines));
+        require(!card || lines.stream().allMatch(line -> NARRATOR.equals(line.speaker())),
+                label + "only " + NARRATOR + " speaks over a card.");
+        return new Script.Scene(place, seconds, time, summary, List.copyOf(cast), picture, motion,
+                List.copyOf(lines), cardText);
+    }
+
+    /** The text of a card, or {@code null} for a cast scene: models also fill in an optional field with nothing. */
+    private String cardText(JsonNode scene, String label) {
+        if (text(scene, "cardText").isEmpty()) {
+            return null;
+        }
+        // From the answer itself: a cleaned text shows no line break any more.
+        CardText card = CardText.of(scene.path("cardText").asString());
+        card.broken().forEach(rule -> require(false, label + rule));
+        return card.text();
     }
 
     private Script.Line line(JsonNode line, String label, Set<String> characters) {

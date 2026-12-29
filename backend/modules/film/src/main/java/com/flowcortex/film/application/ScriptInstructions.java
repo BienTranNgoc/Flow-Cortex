@@ -2,6 +2,8 @@ package com.flowcortex.film.application;
 
 import static com.flowcortex.film.domain.ScriptRules.HIGHEST_WISHED_SECONDS;
 import static com.flowcortex.film.domain.ScriptRules.LOWEST_WISHED_SECONDS;
+import static com.flowcortex.film.domain.ScriptRules.MAX_CARDS;
+import static com.flowcortex.film.domain.ScriptRules.MAX_CARD_TEXT;
 import static com.flowcortex.film.domain.ScriptRules.MAX_CHARACTERS;
 import static com.flowcortex.film.domain.ScriptRules.MAX_LINE;
 import static com.flowcortex.film.domain.ScriptRules.MAX_LINES;
@@ -10,6 +12,7 @@ import static com.flowcortex.film.domain.ScriptRules.MAX_PLACES;
 import static com.flowcortex.film.domain.ScriptRules.MAX_SCENES;
 import static com.flowcortex.film.domain.ScriptRules.MAX_SCENE_SECONDS;
 import static com.flowcortex.film.domain.ScriptRules.MAX_SUMMARY;
+import static com.flowcortex.film.domain.ScriptRules.MIN_CARD_SECONDS;
 import static com.flowcortex.film.domain.ScriptRules.MIN_SCENES;
 import static com.flowcortex.film.domain.ScriptRules.MIN_SCENE_SECONDS;
 import static com.flowcortex.film.domain.ScriptRules.MOODS;
@@ -61,8 +64,9 @@ final class ScriptInstructions {
                         + "these rules.",
                 "Story:",
                 "- Keep every plot point of the story, in its order, and its ending.",
-                "- Write the title, the names, the summaries, the lines, the manners and leftOut in the language of "
-                        + "the story (Vietnamese or English). Write every look, picture and motion in English.",
+                "- Write the title, the names, the summaries, the lines, the manners, every cardText and leftOut in "
+                        + "the language of the story (Vietnamese or English). Write every look, picture and motion in "
+                        + "English.",
                 "- Show no gore. Make no health or medical claim: leave such a claim out and say in leftOut what you "
                         + "left out. Use no character, logo or product of a brand, film or game.",
                 "Cast and places:",
@@ -76,13 +80,26 @@ final class ScriptInstructions {
                         + "different one for each while the list lasts.",
                 "Scenes:",
                 "- " + MIN_SCENES + " to " + MAX_SCENES + " scenes, each a whole number of seconds from "
-                        + MIN_SCENE_SECONDS + " to " + MAX_SCENE_SECONDS + ".",
-                "- Each scene has one place, a time that is one of " + String.join(", ", TIMES) + ", a summary of one "
-                        + "sentence of at most " + MAX_SUMMARY + " characters, and a cast of at least one character "
-                        + "that names exactly the characters seen in it.",
+                        + MIN_SCENE_SECONDS + " to " + MAX_SCENE_SECONDS + "; only a card may be shorter.",
+                "- Each scene has one place, a time that is one of " + String.join(", ", TIMES) + " and a summary of "
+                        + "one sentence of at most " + MAX_SUMMARY + " characters.",
+                "- Every scene but a card has a cast of at least one character that names exactly the characters seen "
+                        + "in it.",
                 "- picture describes the single opening frame: who is where, doing what, seen from where.",
                 "- motion describes one continuous movement from that frame, without a cut.",
                 "- A picture or motion never asks for written words, numbers, signs or charts.",
+                "Cards:",
+                "- A card is a scene that shows a place without people and a few words of text over it. Use one only "
+                        + "where the viewer would else miss a jump in time or place. A film needs none.",
+                "- A scene is a card when it has a cardText; leave cardText out of every other scene. cardText is one "
+                        + "line of 1 to " + MAX_CARD_TEXT + " characters: letters, digits and plain punctuation, no "
+                        + "emoji.",
+                "- At most " + MAX_CARDS + " cards, never the first scene, never the last and never two in a row.",
+                "- A card has an empty cast, an empty motion and " + MIN_CARD_SECONDS + " to " + MAX_SCENE_SECONDS
+                        + " seconds. Only the narrator may speak over a card, and such a card lasts at least "
+                        + MIN_SCENE_SECONDS + " seconds.",
+                "- The picture of a card describes its place without people or animals and with a calm middle. The "
+                        + "text is laid over it later, so the picture does not mention it.",
                 "Music:",
                 "- mood is the one feeling of the quiet music under the whole film: one of "
                         + String.join(", ", MOODS) + ".",

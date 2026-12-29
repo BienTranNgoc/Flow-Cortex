@@ -25,17 +25,21 @@ def box(script: str) -> tuple[int, int]:
     return int(found.group(1)), int(found.group(2))
 
 
-@pytest.mark.parametrize(
-    ("text", "left"),
-    [
-        ("  Sáng\nhôm\tsau  ", "Sáng hôm sau"),
-        ("Sáng\u2028hôm sau", "Sáng hôm sau"),
-        ("{\\an8}Sáng \\N sau}", "an8Sáng N sau"),
-        ("Sáng 🌅 hôm sau 👨\u200d👩\u200d👧 ❤\ufe0f 👍🏽 1\ufe0f\u20e3", "Sáng hôm sau 1"),
-        ("Sa\u0301ng", "Sáng"),
-        ("Trời 38°", "Trời 38°"),
-    ],
-)
+# The server cleans a text in the same way before it is stored: the table of `CardTextTest.java`.
+# Change both together.
+CLEANED = [
+    ("  Sáng\nhôm\tsau  ", "Sáng hôm sau"),
+    ("Sáng\u2028hôm\u00a0sau", "Sáng hôm sau"),
+    ("Sáng\u001fhôm\u0085sau", "Sáng hôm sau"),
+    ("{\\an8}Sáng \\N sau}", "an8Sáng N sau"),
+    ("Sáng 🌅 hôm sau 👨\u200d👩\u200d👧 ❤\ufe0f 👍🏽 1\ufe0f\u20e3", "Sáng hôm sau 1"),
+    ("Sa\u0301ng", "Sáng"),
+    ("Sá\u0007ng\u00ad h\u200bôm\ufeff", "Sáng hôm"),
+    ("Trời 38°", "Trời 38°"),
+]
+
+
+@pytest.mark.parametrize(("text", "left"), CLEANED)
 def test_a_text_is_one_line_of_words_without_commands_or_emoji(text: str, left: str) -> None:
     script = card.build_card(text, 1280, 720)
 

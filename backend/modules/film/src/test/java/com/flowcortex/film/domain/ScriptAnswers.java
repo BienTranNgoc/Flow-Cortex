@@ -52,4 +52,14 @@ public final class ScriptAnswers {
         scene.putArray("lines").addObject().put("speaker", speaker).put("text", words).put("manner", "warm");
         return scene;
     }
+
+    /** A card without a line, put in as the scene at {@code index}. */
+    public static ObjectNode card(ObjectNode script, int index, int seconds, String cardText) {
+        ObjectNode card = ((ArrayNode) script.path("scenes")).insertObject(index).put("place", "yard")
+                .put("seconds", seconds).put("time", "night").put("summary", "The river rises")
+                .put("picture", "A dark river without people").put("motion", "").put("cardText", cardText);
+        card.putArray("cast");
+        card.putArray("lines");
+        return card;
+    }
 }

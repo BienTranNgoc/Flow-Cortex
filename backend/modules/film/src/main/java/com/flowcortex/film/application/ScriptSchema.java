@@ -41,13 +41,15 @@ final class ScriptSchema {
         ObjectNode scene = object("place", "seconds", "time", "summary", "cast", "picture", "motion", "lines");
         put(scene, "place", string());
         put(scene, "seconds", JSON.createObjectNode().put("type", "INTEGER")
-                .put("minimum", ScriptRules.MIN_SCENE_SECONDS).put("maximum", ScriptRules.MAX_SCENE_SECONDS));
+                .put("minimum", ScriptRules.MIN_CARD_SECONDS).put("maximum", ScriptRules.MAX_SCENE_SECONDS));
         ObjectNode time = string();
         ArrayNode times = time.putArray("enum");
         ScriptRules.TIMES.forEach(times::add);
         put(scene, "time", time);
         put(scene, "summary", string());
-        put(scene, "cast", array(string(), 1, ScriptRules.MAX_CHARACTERS));
+        put(scene, "cardText", string());
+        // None in a card.
+        put(scene, "cast", array(string(), 0, ScriptRules.MAX_CHARACTERS));
         put(scene, "picture", string());
         put(scene, "motion", string());
         put(scene, "lines", array(line, 0, ScriptRules.MAX_LINES));
