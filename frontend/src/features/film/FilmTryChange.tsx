@@ -1,7 +1,8 @@
 import type { Film, FilmEntry, FilmScene } from '@flow-cortex/api-client';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { drawingOf, isMaking, redoFailureText, showing } from './filmModel';
+import { triedLook, tryBusy } from './filmChanges';
+import { isMaking, redoFailureText } from './filmModel';
 import { FilmPicture } from './FilmPicture';
 import { PaidButton } from './FilmRedoParts';
 import type { useFilmPress } from './useFilm';
@@ -33,7 +34,6 @@ export function FilmTryChange({ film, scene, pressing, drafts, onExpired }: Film
   const tryKey = `try:${scene.id}`;
   const applyKey = `apply:${scene.id}`;
   const drawing = drawn !== undefined && isMaking(drawn);
-  const shooting = isMaking(clip);
   const draft = drafts.values[tryKey];
   // Kept after the press, so that a failed preview is asked for again with it, until one has it.
   const settled = drawn?.state === 'DONE' && !drawn.failureCode && plain(draft) === drawn.note;
@@ -45,10 +45,7 @@ export function FilmTryChange({ film, scene, pressing, drafts, onExpired }: Film
   const looks = [...film.characters, ...film.places]
     .filter((entry) => scene.newLooks.includes(entry.id))
     .map((entry) => entry.name);
-  let busy: string | undefined;
-  if (drawing) busy = 'film.try.drawing';
-  else if (shooting) busy = 'film.try.shooting';
-  else if (film.status === 'FINISHING') busy = 'film.try.building';
+  const busy = tryBusy(film, scene);
   const waits = busy ?? (plain(text) ? undefined : 'film.try.empty');
   /** A scene at rest offers both presses always, so without a price the price is not known. */
   const priceOf = (key: string, credits: number | null | undefined) =>
@@ -157,7 +154,7 @@ export function FilmTryLook({ film, entry, place, pressing, drafts }: FilmTryLoo
   const { t } = useTranslation();
   const { picture, name } = entry;
   const key = `look:${entry.id}`;
-  const scenes = showing(film, entry.id).filter((scene) => !scene.cardText);
+  const { scenes, busy, replaces } = triedLook(film, entry);
   const draft = drafts.values[key];
   const settled = picture.state === 'DONE' && !picture.failureCode;
   const taken = settled && !!picture.note && plain(draft) === picture.note;
@@ -167,11 +164,7 @@ export function FilmTryLook({ film, entry, place, pressing, drafts }: FilmTryLoo
   if (scenes.length === 0) return null;
 
   const text = draft ?? picture.note ?? '';
-  const drawing = isMaking(picture) || scenes.some((scene) => isMaking(drawingOf(scene)));
-  let busy: string | undefined;
-  if (drawing) busy = 'film.try.lookDrawing';
-  else if (scenes.some((scene) => isMaking(scene.clip))) busy = 'film.try.lookShooting';
-  else if (film.status === 'FINISHING') busy = 'film.try.building';
+  const drawing = busy === 'film.try.lookDrawing';
   let waits = busy;
   if (!waits && !plain(text)) waits = 'film.look.empty';
   else if (!waits && plain(text).toLowerCase() === plain(picture.note).toLowerCase()) {
@@ -198,7 +191,7 @@ export function FilmTryLook({ film, entry, place, pressing, drafts }: FilmTryLoo
       <p id={`${id}-help`} className="film-muted">
         {t('film.redo.used', { used: text.length, max: MAX_CHANGE })}
         {` · ${t('film.try.lookHelp', { count: scenes.length })}`}
-        {scenes.some((scene) => scene.preview?.id) && ` ${t('film.try.lookReplaces')}`}
+        {replaces && ` ${t('film.try.lookReplaces')}`}
       </p>
       <PaidButton
         label={drawing ? t('film.try.drawingNow') : t('film.try.look', { count: scenes.length })}

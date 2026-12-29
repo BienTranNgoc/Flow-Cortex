@@ -36,7 +36,9 @@ export function PaidButton({ label, of, price, held, sending, onPay }: PaidButto
         </span>
         {price != null && (
           <span className="film-btn__price">
-            {t('film.action.points', { price: formatCredits(price, activeLocale()) })}
+            {price === 0
+              ? t('film.card.free')
+              : t('film.action.points', { price: formatCredits(price, activeLocale()) })}
           </span>
         )}
       </button>

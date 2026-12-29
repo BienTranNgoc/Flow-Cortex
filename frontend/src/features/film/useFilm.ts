@@ -107,7 +107,7 @@ function isFree(press: Press) {
 }
 
 /** What a press works on, as `keyItems` reads it; `undefined` for the film's own offer. */
-function pressKey(press: Press): string | undefined {
+export function pressKey(press: Press): string | undefined {
   switch (press.action) {
     case 'RESHOOT':
       return `${press.preview ? 'apply' : 'clip'}:${press.sceneId}`;

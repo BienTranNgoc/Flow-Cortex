@@ -7,6 +7,7 @@ import { BusyRegion } from '../../app/BusyRegion';
 import { Skeleton } from '../../app/Skeleton';
 import { StatusBlock } from '../../app/StatusBlock';
 import { invalidateBalance } from '../credits/useBalance';
+import { FilmAssistant } from './FilmAssistant';
 import { FilmCost } from './FilmCost';
 import { FilmDraftingCard } from './FilmDraftingCard';
 import { FilmHeader } from './FilmHeader';
@@ -25,8 +26,10 @@ import { FilmPanel } from './FilmPanel';
 import { FilmPlayer } from './FilmPlayer';
 import { FilmStopNotes } from './FilmStopNotes';
 import { FilmStrip } from './FilmStrip';
+import { useAssistantColumn, useColumnTop } from './useAssistantColumn';
 import { stopOthers } from './useBoardStop';
 import { useFilmDrafts } from './useFilmDrafts';
+import { useFilmTalk } from './useFilmTalk';
 import { isGone, useFilmPress, useFilmQuery, type Press, type RedoNews } from './useFilm';
 import './film.css';
 
@@ -137,6 +140,14 @@ function FilmView({ film, read }: Readonly<{ film: Film; read: () => Promise<Fil
     },
   };
 
+  // The talk lives here, above both places the assistant can stand in.
+  const talk = useFilmTalk(film, () => void read());
+  const column = useAssistantColumn();
+  const work = useColumnTop(board && column);
+  const assistant = (
+    <FilmAssistant film={film} pressing={panelPressing} talk={talk} picked={picked} />
+  );
+
   return (
     <div
       className={film.frame === '9:16' ? 'film-page film-page--upright' : 'film-page'}
@@ -179,7 +190,7 @@ function FilmView({ film, read }: Readonly<{ film: Film; read: () => Promise<Fil
         <FilmStopNotes film={priced} />
       )}
       {board && (
-        <div className="film-work">
+        <div ref={work} className={column ? 'film-work film-work--assisted' : 'film-work'}>
           <div className="film-stage">
             <div ref={player}>
               <FilmPlayer
@@ -201,7 +212,9 @@ function FilmView({ film, read }: Readonly<{ film: Film; read: () => Promise<Fil
             selected={picked ?? 0}
             onOpen={pick}
             onExpired={onExpired}
+            assistant={column ? undefined : assistant}
           />
+          {column && <div className="film-card film-column">{assistant}</div>}
         </div>
       )}
     </div>

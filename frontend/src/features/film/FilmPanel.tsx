@@ -1,6 +1,6 @@
 import type { Film, FilmEntry, FilmScene } from '@flow-cortex/api-client';
 import { formatDateTime } from '@flow-cortex/i18n';
-import { useState, type KeyboardEvent } from 'react';
+import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { activeLocale } from '../../lib/i18n';
 import { formatCredits } from '../credits/formatCredits';
@@ -26,7 +26,7 @@ import { FilmVoiceChange } from './FilmVoiceChange';
 import type { useFilmPress } from './useFilm';
 import type { Drafts } from './useFilmDrafts';
 
-const TABS = ['scene', 'script', 'cast'] as const;
+const TABS = ['scene', 'script', 'cast', 'assistant'] as const;
 type Tab = (typeof TABS)[number];
 
 interface PanelProps {
@@ -307,6 +307,8 @@ interface FilmPanelProps extends PanelProps {
   readonly changing: boolean;
   readonly selected: number;
   readonly onOpen: (index: number) => void;
+  /** The assistant, while it has no column of its own. */
+  readonly assistant: ReactNode | undefined;
 }
 
 export function FilmPanel({
@@ -318,16 +320,19 @@ export function FilmPanel({
   selected,
   onOpen,
   onExpired,
+  assistant,
 }: FilmPanelProps) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<Tab>('scene');
+  const [chosen, setTab] = useState<Tab>('scene');
+  const tabs = TABS.filter((key) => key !== 'assistant' || assistant);
+  const tab = tabs.includes(chosen) ? chosen : 'scene';
   const scene = film.scenes[selected];
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
     if (!step) return;
     event.preventDefault();
-    const next = TABS[(TABS.indexOf(tab) + step + TABS.length) % TABS.length] ?? 'scene';
+    const next = tabs[(tabs.indexOf(tab) + step + tabs.length) % tabs.length] ?? 'scene';
     setTab(next);
     document.getElementById(`film-tab-${next}`)?.focus();
   };
@@ -340,7 +345,7 @@ export function FilmPanel({
         aria-label={t('film.tabs.label')}
         onKeyDown={onKeyDown}
       >
-        {TABS.map((key) => (
+        {tabs.map((key) => (
           <button
             key={key}
             type="button"
@@ -361,6 +366,7 @@ export function FilmPanel({
         role="tabpanel"
         aria-labelledby={`film-tab-${tab}`}
       >
+        {tab === 'assistant' && assistant}
         {tab === 'scene' && scene && (
           <SceneTab
             key={scene.id}

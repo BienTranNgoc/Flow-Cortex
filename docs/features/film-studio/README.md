@@ -102,7 +102,7 @@ Chủ phim của một phim đã xong bấm để một mô hình AI xem 4 khung
 
 ### Trợ lý phim
 
-Chủ phim hỏi về phim bằng lời của mình. Trợ lý trả lời và, khi điều mong muốn phải viết thành lời, đề xuất đúng lệnh bấm đang có trên trang. Miễn phí với thành viên; công ty trả tiền gọi mô hình. **Hiện mới có phần máy chủ,** trang phim chưa có cột trợ lý.
+Chủ phim hỏi về phim bằng lời của mình. Trợ lý trả lời và, khi điều mong muốn phải viết thành lời, đề xuất đúng lệnh bấm đang có trên trang. Miễn phí với thành viên; công ty trả tiền gọi mô hình.
 
 - **Hỏi** — `POST /api/v1/films/{id}/assistant` nhận `question` (dài quá 600 ký tự thì cắt), `sceneId` nếu thành viên chọn một cảnh (cảnh lạ bị bỏ qua) và `earlier`, các lượt nói trước (8 lượt cuối, mỗi lượt 300 ký tự). Trả 200 với `reply` (tối đa 600 ký tự, chữ thường không liên kết), `proposals` (tối đa 3) và `dropped` khi có đề xuất bị bỏ. Máy chủ không lưu câu hỏi hay câu trả lời.
 - **Đề xuất** — Có sáu loại: vẽ lại hình cảnh `PICTURE`, đổi diện mạo `LOOK` (không có `id` là mọi hình cảnh), sửa lời một câu `LINE`, thử một thay đổi trên cảnh đã quay `TRY`, quay lại một cảnh `CLIP`, đổi chữ trên cảnh chữ `CARD`. Mô hình chỉ chọn tên trong danh sách mà máy chủ lập từ đúng các trường trang phim dùng để vẽ nút; mã, số lần làm và giới hạn chữ do máy chủ điền. Mô hình được cho biết danh sách đó, không được cho biết giá.
@@ -112,6 +112,12 @@ Chủ phim hỏi về phim bằng lời của mình. Trợ lý trả lời và, 
 - **Giới hạn** — Mỗi thành viên 20 câu mỗi phút trên mọi máy chủ (429 `FILM_ASKS_PER_MINUTE`) và 100 câu mỗi ngày theo giờ Việt Nam (cài đặt `film.assistant.per_day`, 429 `FILM_ASKS_PER_DAY`), kèm `limit` và `reopensAt`. Câu hỏi được đếm trước khi gọi mô hình và vẫn tính khi không có trả lời; không đếm được thì không gọi.
 - **Khi lỗi** — Câu trống thì 422 `FILM_QUESTION`. Mô hình chưa cấu hình được, chậm quá 20 giây, từ chối hoặc trả lời không đọc được thì 503 `FILM_ASSISTANT_UNAVAILABLE`, không tự hỏi lại. Mô hình: `FLOWCORTEX_FILM_ASSISTANT_MODELS`.
 - **Riêng tư** — Gửi tới nhà cung cấp mô hình: câu hỏi, các lượt trước, tên phim, phong cách, tên nhân vật và bối cảnh, tóm tắt cảnh, lời thoại, ghi chú đang dùng và trạng thái từng phần. Không gửi câu chuyện gốc, ảnh, liên kết, số dư hay thông tin tài khoản. Mọi chữ nằm giữa các dấu mà chính nó không đóng được. Nhật ký chỉ có mã phim, tên mô hình, số token, loại đề xuất, mã bị bỏ và loại lỗi.
+- **Trên trang** — Từ 1.180 px là một cột riêng, hẹp hơn là thẻ thứ tư «Trợ lý»; mỗi lúc chỉ ở một nơi, cuộc trò chuyện và câu đang gõ ở lại khi đổi nơi. Không có trong lúc làm bảng phân cảnh lần đầu và trên trang phim mẫu. Cảnh đang chọn được gửi kèm; chưa chọn cảnh nào thì hỏi về cả phim. Enter gửi, Shift+Enter xuống dòng, mỗi lúc một câu, chờ tối đa 30 giây.
+- **Nút của đề xuất** — Trang tự vẽ nút từ phim đang hiện: cùng nhãn, giá, lệnh gửi và lời từ chối như nút có sẵn của trang; chữ sẽ gửi hiện đủ. Đổi chữ trên cảnh chữ ghi «Miễn phí». Đổi diện mạo của phim đã xong nói trước rằng hình vẽ thử đang có bị thay. Đề xuất không mang giá riêng.
+- **Đề xuất được giữ** — `kind`, `id`, `words`, `after` và điều trang thấy lúc có trả lời: `finished` (phim đã xong chưa), tổng số lần vẽ mọi hình cảnh làm `after` của đổi mọi cảnh, và với đề xuất không có chữ thì ghi chú đang dùng làm `words` cùng dấu `kept`. Lệnh gửi đúng ghi chú đã hiện, trừ clip lỗi của lần quay đầu, vốn không nhận chỉ dẫn. Không giữ giá. Mục cũ thiếu `finished` hiện là đã đổi.
+- **Trạng thái của đề xuất** — Tính từ phim mỗi lần hiện, không lưu. Cùng số lần làm và có giá: nút bấm được. Đang làm với đúng chữ đó: «Đang làm». Đã làm với đúng chữ đó: «Đã làm xong.» Đã làm với chữ khác, hoặc bị lỗi: «Mục này đã đổi từ lúc hỏi.» Còn lại: «Hiện chưa làm được.» Cảnh chữ không đếm số lần nên xét theo chữ; đổi mọi cảnh xét theo các hình chưa mang thay đổi đó và là đã đổi khi có hình được vẽ lại từ lúc hỏi. Đổi diện mạo đề xuất trước khi quay mà chưa bấm thì là đã đổi khi phim xong, vì lúc đó là lệnh khác với giá khác. Vẽ lại hình mà giữ ghi chú thì không còn ghi «Đã làm xong.» khi phim đã xong, vì lúc đó số lần vẽ tính cả hình vẽ thử. Trước khi quay, vẽ lại một cảnh vì lý do khác làm diện mạo đã đổi xong ghi «Đang làm» trong lúc vẽ.
+- **Câu chưa có trả lời** — Ở lại trong cuộc trò chuyện với lý do và nút «Hỏi lại», cả sau khi tải lại trang; không tự hỏi lại. Hết lượt thì trang nói lúc nào hỏi lại được.
+- **Giữ cuộc trò chuyện** — 60 mục cuối trong bộ nhớ của thẻ trình duyệt, theo tài khoản và phim. Mất khi đóng thẻ, đăng xuất hoặc tài khoản khác đăng nhập; mục hỏng bị bỏ.
 - **Chưa đo** — Mô hình có chọn đúng nút và có giữ ghi chú cũ hay không.
 
 ### Vẽ thử một thay đổi
@@ -224,6 +230,6 @@ Câu thoại của phim đã xong được đọc lại, sửa lời và đổi 
 
 ## Chưa có
 
-Bài nhạc trong bộ nhạc, hiệu ứng, cột trợ lý trên trang phim và nơi tạo ra cảnh chữ. Đây là các phần dự kiến. Chưa có màn hình quản trị để đánh dấu phim mẫu.
+Bài nhạc trong bộ nhạc, hiệu ứng và nơi tạo ra cảnh chữ. Đây là các phần dự kiến. Chưa có màn hình quản trị để đánh dấu phim mẫu.
 
 [Ca kiểm thử](testing.md)

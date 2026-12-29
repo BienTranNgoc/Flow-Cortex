@@ -275,7 +275,36 @@
     "label": "Film details",
     "scene": "Scene",
     "script": "Script",
-    "cast": "Cast and places"
+    "cast": "Cast and places",
+    "assistant": "Assistant"
+  },
+  "assistant": {
+    "title": "Film assistant",
+    "free": "Asking is free",
+    "talk": "Talk with the assistant",
+    "start": "Ask about the film, or say what you want to change. For example: make the lamp in scene 2 red.",
+    "aboutScene": "Asking about scene {{n}}",
+    "aboutFilm": "Asking about the whole film",
+    "placeholder": "What would you like to know or change?",
+    "send": "Send",
+    "proposes": "The assistant only suggests. Nothing is made or charged until you press a button.",
+    "sent": "Your question and the content of the film are sent to an outside AI provider.",
+    "you": "You:",
+    "it": "Assistant:",
+    "answering": "The assistant is answering.",
+    "dropped": "No button could be made for a part of this request.",
+    "keeps": "Keeps the note in use:",
+    "unanswered": "This question has no answer yet.",
+    "failed": "The assistant could not answer. Your question is kept.",
+    "again": "Ask again",
+    "perMinute": "You have reached {{limit, number}} questions in one minute. You can ask again at {{time}}.",
+    "perDay": "You have reached {{limit, number}} questions for today. You can ask again from {{time}}.",
+    "state": {
+      "making": "Being made",
+      "done": "Done.",
+      "changed": "This has changed since you asked. Please ask again.",
+      "closed": "This cannot be done right now."
+    }
   },
   "panel": {
     "card": "Scene {{n}}: text scene",

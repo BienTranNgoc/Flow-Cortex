@@ -13,6 +13,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { setToken, signOut } from '@flow-cortex/api-client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { clearFilmTalks } from '../../features/film/filmTalk';
 import { requestReplay } from '../../features/onboarding/onboardingSession';
 import { useOnboardingStatus } from '../../features/onboarding/useOnboarding';
 import { useImageFailure } from '../../features/profile/useImageFailure';
@@ -105,6 +106,7 @@ export function UserMenu({
     } finally {
       setToken(null);
       clearDubDrafts();
+      clearFilmTalks();
       queryClient.clear();
       setSigningOut(false);
       navigate('/login', { replace: true });
