@@ -65,6 +65,9 @@ import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
+import org.springframework.boot.restclient.RestTemplateBuilder;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
@@ -1635,8 +1638,15 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         assertThat(checkUsage(owner, "input_tokens")).isPositive();
     }
 
+    /** Asks once: the default Apache client sends a request again after a 503 or a 429. */
     private ResponseEntity<String> ask(String token, String film, String question) {
-        return post("/api/v1/films/" + film + "/assistant", token, Map.of("question", question), String.class);
+        TestRestTemplate once = new TestRestTemplate(new RestTemplateBuilder()
+                .requestFactoryBuilder(ClientHttpRequestFactoryBuilder.jdk())
+                .rootUri(restTemplate.getRootUri()));
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        return once.exchange("/api/v1/films/" + film + "/assistant", HttpMethod.POST,
+                new HttpEntity<>(Map.of("question", question), headers), String.class);
     }
 
     /** What the film assistant is answered with; what it was asked is among the {@code looked} ones. */
