@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.flowcortex.film.application.FilmCheckLimitException;
 import com.flowcortex.film.application.FilmPriceChangedException;
 import com.flowcortex.film.application.FilmScriptLimitException;
 import java.time.Instant;
@@ -64,6 +65,17 @@ class FilmProblemHandlerTest {
         mvc().perform(get("/refused"))
                 .andExpect(status().isConflict())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("\"credits\":null")));
+    }
+
+    @Test
+    void theLimitOnChecksSendsItsCodeItsNumberAndWhenItReopens() throws Exception {
+        thrown = BeanUtils.instantiateClass(FilmCheckLimitException.class.getDeclaredConstructor(int.class,
+                Instant.class), 100, Instant.parse(REOPENS));
+        mvc().perform(get("/refused"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("FILM_CHECKS_PER_DAY"))
+                .andExpect(jsonPath("$.limit").value(100))
+                .andExpect(jsonPath("$.reopensAt").value(REOPENS));
     }
 
     @Test

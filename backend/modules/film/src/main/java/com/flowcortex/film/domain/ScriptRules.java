@@ -39,6 +39,8 @@ public final class ScriptRules {
     public static final int MAX_NAME = 80;
     public static final int MAX_DESCRIPTION = 800;
     public static final int MAX_LEFT_OUT = 10;
+    /** Of a change asked of a picture and of the direction of a clip. */
+    public static final int MAX_NOTE = 300;
 
     /** The most syllables of one line in a scene of 4, 5, 6, 7 and 8 seconds; one fewer for each further line. */
     public static final List<Integer> SYLLABLES = List.of(8, 10, 12, 15, 17);

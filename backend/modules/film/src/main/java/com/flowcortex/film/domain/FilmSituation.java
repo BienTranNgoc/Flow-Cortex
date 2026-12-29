@@ -259,9 +259,16 @@ public record FilmSituation(Status status, Move move, List<Item> next, List<Offe
                     .filter(take -> take.status() == FilmTake.Status.SUCCEEDED)
                     .noneMatch(take -> take.tryNumber() < source.tryNumber());
         }
-        return sources.contains(source.id()) || content.takes().stream()
-                .filter(take -> take.kind() == FilmTake.Kind.PICTURE && sources.contains(take.id()))
-                .anyMatch(from -> drawnFrom(content, from, source));
+        return sources.contains(source.id())
+                || drawnOn(content, picture).anyMatch(from -> drawnFrom(content, from, source));
+    }
+
+    /** The scene picture a change was tried on; none for a picture drawn from sheets and a place. */
+    static Stream<FilmTake> drawnOn(Film.Content content, FilmTake picture) {
+        List<UUID> sources = picture.madeWith() == null || picture.madeWith().sources() == null ? List.of()
+                : picture.madeWith().sources();
+        return content.takes().stream()
+                .filter(take -> take.kind() == FilmTake.Kind.PICTURE && sources.contains(take.id()));
     }
 
     /** What the next try of the item is made with, its sources as they are in this reading. */

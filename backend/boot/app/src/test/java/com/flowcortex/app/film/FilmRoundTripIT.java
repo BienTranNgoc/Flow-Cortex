@@ -47,6 +47,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -156,6 +157,10 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
     private UUID failHearingOf;
     /** What the voice adds to every line. */
     private String heardToo = "";
+    /** The next clip whose frames are asked for has no picture. */
+    private boolean noFramesOnce;
+    /** What the model was asked about clips. */
+    private final List<LlmSlotRequest> looked = new CopyOnWriteArrayList<>();
     private Object properties;
 
     @Autowired
@@ -199,13 +204,13 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         QUEUES.forEach(queue -> amqpAdmin.purgeQueue(queue, false));
         // A cached context of another class may run a live job runner over the shared database; only this test sweeps.
         jdbc.update("UPDATE scheduled_job SET next_run_at = now() + interval '1 day', lease_token = NULL, "
-                + "lease_owner = NULL, lease_until = NULL WHERE name = 'film.drive'");
+                + "lease_owner = NULL, lease_until = NULL WHERE name IN ('film.drive', 'film.check')");
     }
 
     @AfterEach
     void switchBackOn() {
         ReflectionTestUtils.setField(films, "properties", properties);
-        jdbc.update("UPDATE scheduled_job SET next_run_at = now() WHERE name = 'film.drive'");
+        jdbc.update("UPDATE scheduled_job SET next_run_at = now() WHERE name IN ('film.drive', 'film.check')");
     }
 
     @Test
@@ -255,7 +260,7 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         assertThat(post("/api/v1/films/" + id + "/resume", token, Map.of("credits", left), String.class)
                 .getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
         ReflectionTestUtils.setField(films, "properties", new FilmProperties(false, "nano-banana-2-lite",
-                "vertical_ad_clip_v2", "720p", "vi_voice_v1", List.of(), 3, 4, 2, 2, 20, true));
+                "vertical_ad_clip_v2", "720p", "vi_voice_v1", List.of(), 3, 4, 2, 2, 20, true, 100));
         assertThat(get("/api/v1/films/" + id, token, String.class).getStatusCode())
                 .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
         assertThat(post("/api/v1/films", token, Map.of("requestKey", "off", "story", "s"), String.class)
@@ -853,6 +858,7 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
                 "/shoot", Map.of("credits", credits),
                 "/resume", Map.of("credits", credits),
                 "/rebuild", Map.of("after", 4, "credits", credits),
+                "/checks", Map.of(),
                 "/scenes/reshoot", Map.of("scenes", List.of(Map.of("sceneId", picture, "after", 1)), "credits",
                         credits),
                 "/items/" + picture + "/redo", Map.of("kind", "PICTURE", "after", 1, "credits", credits),
@@ -1398,6 +1404,180 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         again.put("note", direction);
         return call(HttpMethod.POST, "/api/v1/films/" + film.path("id").asString() + "/scenes/reshoot", token,
                 Map.of("scenes", List.of(again), "credits", clip.path("retryCredits").asLong()));
+    }
+
+    /** Answers each question about a clip with the next of these, the last one from then on. */
+    private void seesInClips(LlmJsonResult... answers) {
+        AtomicInteger asked = new AtomicInteger();
+        when(llm.generateJson(any(LlmSlotRequest.class))).thenAnswer(call -> {
+            LlmSlotRequest request = call.getArgument(0);
+            assertThat(request.slot()).isEqualTo("film-scene-check");
+            looked.add(request);
+            // Several clips are looked at at the same moment.
+            return answers[Math.min(asked.getAndIncrement(), answers.length - 1)];
+        });
+    }
+
+    private static LlmJsonResult seen(boolean extraPeople) {
+        return new LlmJsonResult.Answered("{\"seen\":[\"A girl on a porch\"],\"framesReadable\":true,"
+                + "\"extraPeople\":" + extraPeople + ",\"panelsOrCut\":false,\"photorealPerson\":false,"
+                + "\"drawnText\":false}", "a-model", 3000, 90);
+    }
+
+    private HttpStatusCode check(String token, String film) {
+        return call(HttpMethod.POST, "/api/v1/films/" + film + "/checks", token, null);
+    }
+
+    /** What is told of the clip in use of every scene, in film order; "" for one never asked for. */
+    private static List<String> clipChecks(JsonNode film) {
+        List<String> states = new ArrayList<>();
+        film.path("scenes").forEach(scene -> scene.path("takes").forEach(take -> {
+            if (take.path("inUse").asBoolean()) {
+                states.add(take.path("check").path("state").asString(""));
+            }
+        }));
+        return states;
+    }
+
+    private long checkUsage(UserView owner, String column) {
+        return count("SELECT COALESCE(SUM(" + column + "), 0) FROM film_check_usage WHERE owner_id = ?", owner.id());
+    }
+
+    /** The film and its tries as they are stored, without the time of the last sweep. */
+    private String storedFilm(JsonNode film) {
+        UUID id = UUID.fromString(film.path("id").asString());
+        return jdbc.queryForObject("SELECT (to_jsonb(f) - 'swept_at')::text FROM film f WHERE id = ?", String.class, id)
+                + jdbc.queryForObject("SELECT jsonb_agg(to_jsonb(t) ORDER BY t.id)::text FROM film_take t "
+                        + "WHERE film_id = ?", String.class, id);
+    }
+
+    @Test
+    void clipsAreLookedAtOnceForNothingAndASceneIsShotAgainWithTheDirectionShown() throws Exception {
+        UserView owner = fundedMember("film-check", 100_000);
+        String token = loginAs(owner);
+        JsonNode done = shot(token, storyboard(token));
+        String id = done.path("id").asString();
+        // Every step is charged and the film at rest before anything is compared.
+        workUntil(() -> ledger(owner) == done.path("spentCredits").asLong()
+                && count("SELECT count(*) FROM film WHERE owner_id = ? AND moving", owner.id()) == 0);
+        assertThat(done.path("checkable").asInt()).isEqualTo(SECONDS.size());
+        String before = storedFilm(done);
+        jdbc.update("UPDATE credit_wallet SET balance = 0 WHERE user_id = ?", owner.id());
+        seesInClips(seen(true), seen(false));
+        noFramesOnce = true;
+
+        assertThat(check(token, id)).isEqualTo(HttpStatus.ACCEPTED);
+        assertThat(check(token, id)).as("a second press").isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode checked = work(token, id, film -> clipChecks(film).stream()
+                .allMatch(state -> state.equals("CLEAR") || state.equals("PROBLEM")));
+
+        assertThat(clipChecks(checked)).containsExactlyInAnyOrder("PROBLEM", "PROBLEM", "CLEAR", "CLEAR");
+        assertThat(checked.path("checkable").asInt()).isZero();
+        assertThat(looked).hasSize(3).allSatisfy(request -> assertThat(request.images()).hasSize(2));
+        assertThat(runsLike(owner, "film:%:CHECK:%")).isEqualTo(4);
+        assertThat(checkUsage(owner, "checks")).isEqualTo(4);
+        assertThat(checkUsage(owner, "input_tokens")).isEqualTo(9000);
+        assertThat(storedFilm(checked)).isEqualTo(before);
+        assertThat(checked.path("offers")).isEqualTo(done.path("offers"));
+        assertThat(checked.path("spentCredits")).isEqualTo(done.path("spentCredits"));
+        assertThat(ledger(owner)).isEqualTo(done.path("spentCredits").asLong());
+        assertThat(count("SELECT count(*) FROM credit_ledger l JOIN workflow_run r ON r.id = l.run_id "
+                + "WHERE r.owner_id = ? AND r.request_key LIKE 'film:%:CHECK:%'", owner.id())).isZero();
+
+        Map<String, JsonNode> problems = new HashMap<>();
+        checked.path("scenes").forEach(scene -> scene.path("takes").get(0).path("check").path("findings")
+                .forEach(finding -> problems.put(finding.asString(), scene)));
+        assertThat(problems).containsOnlyKeys("EXTRA_PEOPLE", "NO_PICTURE");
+        assertThat(problems.get("NO_PICTURE").path("takes").get(0).path("check").path("direction").isString())
+                .isFalse();
+        JsonNode crowded = problems.get("EXTRA_PEOPLE");
+        String direction = crowded.path("takes").get(0).path("check").path("direction").asString();
+        assertThat(direction).startsWith("Trong cảnh chỉ có B").endsWith("từ đầu đến cuối.");
+
+        jdbc.update("UPDATE credit_wallet SET balance = 100000 WHERE user_id = ?", owner.id());
+        long price = crowded.path("clip").path("retryCredits").asLong();
+        received.clear();
+        assertThat(reshoot(token, checked, crowded, direction)).isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode again = work(token, id, film -> offers(film, "REBUILD"));
+        JsonNode takes = again.path("scenes").get(crowded.path("position").asInt() - 1).path("takes");
+        assertThat(takes).extracting(take -> take.path("inUse").asBoolean()).containsExactly(false, true);
+        assertThat(takes.get(1).path("note").asString()).isEqualTo(direction);
+        assertThat(job("generate_video").path("params").path("payload").path("prompt").asString())
+                .contains("<<<" + direction + ">>>");
+        assertThat(takes.get(0).path("check").path("state").asString()).isEqualTo("PROBLEM");
+        assertThat(again.path("checkable").asInt()).as("the new clip").isEqualTo(1);
+        assertThat(again.path("spentCredits").asLong()).isEqualTo(done.path("spentCredits").asLong() + price);
+        assertThat(looked).as("nothing is looked at by itself").hasSize(3);
+    }
+
+    @Test
+    void aClipNoModelJudgedIsNeverClearAndIsAskedForThreeTimesAtMost() throws Exception {
+        UserView owner = fundedMember("film-check-down", 100_000);
+        String token = loginAs(owner);
+        JsonNode board = storyboard(token);
+        String id = board.path("id").asString();
+        assertThat(check(token, id)).as("not finished").isEqualTo(HttpStatus.CONFLICT);
+        shot(token, board);
+        String stranger = loginAs(newUser("film-check-stranger"));
+        assertThat(check(stranger, id)).isEqualTo(HttpStatus.NOT_FOUND);
+        when(llm.canServe("film-scene-check")).thenReturn(false);
+        assertThat(check(token, id)).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        when(llm.canServe("film-scene-check")).thenReturn(true);
+        seesInClips(new LlmJsonResult.Failed(LlmJsonResult.Kind.UPSTREAM));
+
+        for (int press = 1; press <= 3; press++) {
+            assertThat(check(token, id)).isEqualTo(HttpStatus.ACCEPTED);
+            JsonNode tried = work(token, id, film -> clipChecks(film).stream().allMatch("UNKNOWN"::equals));
+            assertThat(looked).hasSize(press * SECONDS.size());
+            assertThat(tried.path("checkable").asInt()).isEqualTo(press < 3 ? SECONDS.size() : 0);
+            if (press == 1) {
+                jdbc.update("UPDATE film_check_usage SET checks = 98 WHERE owner_id = ?", owner.id());
+                assertThat(check(token, id)).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+                jdbc.update("UPDATE film_check_usage SET checks = 4 WHERE owner_id = ?", owner.id());
+            }
+        }
+        assertThat(check(token, id)).as("nothing left to ask").isEqualTo(HttpStatus.ACCEPTED);
+
+        assertThat(clipChecks(read(get("/api/v1/films/" + id, token, String.class)))).containsOnly("UNKNOWN");
+        assertThat(checkUsage(owner, "checks")).isEqualTo(12);
+        assertThat(checkUsage(owner, "input_tokens")).isZero();
+        assertThat(runsLike(owner, "film:%:CHECK:%")).isEqualTo(12);
+    }
+
+    @Test
+    void aFilmDeletedWhileItsClipsAreLookedAtKeepsNoResultAndWhatTheAnswerCostStaysCounted() throws Exception {
+        UserView owner = fundedMember("film-check-deleted", 100_000);
+        String token = loginAs(owner);
+        String id = shot(token, storyboard(token)).path("id").asString();
+        CountDownLatch asked = new CountDownLatch(1);
+        CountDownLatch answer = new CountDownLatch(1);
+        when(llm.generateJson(any(LlmSlotRequest.class))).thenAnswer(call -> {
+            asked.countDown();
+            answer.await();
+            return seen(true);
+        });
+        try {
+            assertThat(check(token, id)).isEqualTo(HttpStatus.ACCEPTED);
+            workUntil(() -> asked.getCount() == 0);
+            assertThat(call(HttpMethod.DELETE, "/api/v1/films/" + id, token, null)).isEqualTo(HttpStatus.NO_CONTENT);
+            assertThat(check(token, id)).isEqualTo(HttpStatus.NOT_FOUND);
+        } finally {
+            answer.countDown();
+        }
+        workUntil(() -> checkUsage(owner, "input_tokens") > 0);
+        String rows = "SELECT count(*) FROM film_scene_check c JOIN film f ON f.id = c.film_id WHERE f.owner_id = ?";
+        assertThat(count(rows, owner.id())).isZero();
+
+        ItemRef trashed = new ItemRef("film", id);
+        assertThat(trash.restore(owner.id(), trashed).status()).isEqualTo(TrashItemActions.Status.SUCCEEDED);
+        JsonNode back = read(get("/api/v1/films/" + id, token, String.class));
+        assertThat(clipChecks(back)).containsOnly("");
+        assertThat(back.path("checkable").asInt()).isEqualTo(SECONDS.size());
+        assertThat(count(rows, owner.id())).as("no check starts by itself").isZero();
+
+        assertThat(call(HttpMethod.DELETE, "/api/v1/films/" + id, token, null)).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(trash.purge(owner.id(), trashed).status()).isEqualTo(TrashItemActions.Status.SUCCEEDED);
+        assertThat(checkUsage(owner, "input_tokens")).isPositive();
     }
 
     private HttpStatusCode choose(String token, JsonNode film, JsonNode scene, JsonNode take) {
@@ -1989,7 +2169,8 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
     /** Answers every job that arrives, and sweeps as the job runner does, until the condition holds. */
     private void workUntil(java.util.function.BooleanSupplier reached) throws Exception {
         Instant deadline = Instant.now().plus(WAIT);
-        ClusterJob sweep = jobs.stream().filter(job -> job.name().equals("film.drive")).findFirst().orElseThrow();
+        List<ClusterJob> sweeps = jobs.stream().filter(job -> job.name().startsWith("film.")).toList();
+        assertThat(sweeps).hasSize(2);
         Instant swept = Instant.now();
         while (!reached.getAsBoolean()) {
             assertThat(Instant.now()).isBefore(deadline);
@@ -2001,7 +2182,7 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
             }
             // A failed run publishes no event, so only the sweep sees it.
             if (swept.plusSeconds(2).isBefore(Instant.now())) {
-                sweep.run();
+                sweeps.forEach(ClusterJob::run);
                 swept = Instant.now();
             }
         }
@@ -2080,6 +2261,13 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
                         ? "," + stored(job, "preview.png", "image/png") : "";
                 publish("media", job, "completed", "\"outputs\":[" + stored(job, "video.mp4", "video/mp4") + preview
                         + "],\"data\":{\"durationMs\":23000}");
+            }
+            case "clip_frames" -> {
+                boolean none = noFramesOnce;
+                noFramesOnce = false;
+                publish("media", job, "completed", "\"outputs\":["
+                        + (none ? "" : stored(job, "frames.jpg", "image/jpeg")) + "],\"data\":{\"frames\":"
+                        + (none ? 0 : 4) + "}");
             }
             default -> throw new AssertionError("Unexpected job " + capability);
         }

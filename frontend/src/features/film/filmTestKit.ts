@@ -86,6 +86,7 @@ export function film(over: Partial<Film> = {}): Film {
     musicUrl: NONE,
     rebuild: NONE,
     choosable: false,
+    checkable: 0,
     ...over,
   };
 }

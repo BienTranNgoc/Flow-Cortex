@@ -21,6 +21,7 @@ public final class Films {
     public final Film.Line told = new Film.Line(UUID.randomUUID(), second.id(), 2, null, "Trời tối.", "");
     public final List<FilmTake> takes = new ArrayList<>();
     public final List<LineHearing> hearings = new ArrayList<>();
+    public final List<SceneCheck> checks = new ArrayList<>();
 
     public Film.ScriptState scriptState = Film.ScriptState.WRITTEN;
     public Long ceiling = 1000L;
@@ -84,7 +85,29 @@ public final class Films {
                 Stream.concat(Stream.of(new Film.Place(yard.id(), 1, yard.key(), yard.name(), yard.look(), yardFrom)),
                         otherPlaces.stream()).toList(),
                 Stream.concat(Stream.of(first, second), more.stream()).toList(), List.of(line, told),
-                List.copyOf(takes), List.copyOf(hearings));
+                List.copyOf(takes), List.copyOf(hearings), List.copyOf(checks));
+    }
+
+    /** The clip in use of the scene. */
+    public FilmTake clip(Film.Scene scene) {
+        return FilmSituation.result(content(), new FilmSituation.Item(FilmTake.Kind.CLIP, scene.id())).orElseThrow();
+    }
+
+    /** The clip asked for once at {@code askedAt}, with a run and without a result. */
+    public SceneCheck checking(FilmTake clip, Instant askedAt) {
+        return checked(new SceneCheck(clip.id(), askedAt, 1, UUID.randomUUID(), null, 0, null, null));
+    }
+
+    /** The clip asked for once with these findings; {@code null} when it could not be judged. */
+    public SceneCheck checked(FilmTake clip, List<SceneCheck.Finding> findings) {
+        return checked(new SceneCheck(clip.id(), NOW, 1, UUID.randomUUID(), null, 0, NOW, findings));
+    }
+
+    /** Stores the check in place of an earlier one of the same clip. */
+    public SceneCheck checked(SceneCheck check) {
+        checks.removeIf(other -> other.takeId().equals(check.takeId()));
+        checks.add(check);
+        return check;
     }
 
     /** The sound in use of the line. */

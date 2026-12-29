@@ -85,6 +85,21 @@ Khi phim đã xong, chủ phim quay thêm được từng cảnh hoặc nhiều 
 - **Thùng rác** — Xóa phim bỏ các lần quay chưa bắt đầu và giá đã đồng ý, giữ các lần quay và lựa chọn. Khôi phục không tự chạy gì.
 - **Triển khai** — Mọi máy chủ phải chạy phiên bản này trước khi bật công tắc `filmStudio`. Máy chủ cũ không đọc `film_take.chosen_over` nên sẽ dùng clip mới nhất thay cho clip được chọn.
 
+### Soát cảnh
+
+Chủ phim của một phim đã xong bấm để một mô hình AI xem 4 khung hình của mỗi clip đang dùng và nói clip nào có thể có lỗi. Miễn phí với thành viên; công ty trả tiền gọi mô hình. **Hiện mới có phần máy chủ,** trang phim chưa có nút.
+
+- **Khi nào** — Chỉ khi chủ phim bấm (`POST /api/v1/films/{id}/checks`, trả 202 và phim). Không gì tự soát, kể cả clip vừa quay lại. Phim chưa xong thì 409 `FILM_ACTION_NOT_OFFERED`; mô hình không gọi được thì 503. `checkable` là số clip mà lần bấm sẽ soát; bằng 0 thì bấm không làm gì. Cảnh chữ không có clip nên không được soát.
+- **Cách soát** — Lấy khung hình ở 10, 35, 60 và 85% của cảnh, rồi hỏi mô hình một lần kèm hình mở đầu của clip. Mô hình chỉ trả lời có hoặc không cho từng câu hỏi; máy chủ kết luận.
+- **Kết quả** — Nằm ở `check` của từng lần quay: `CHECKING`, `CLEAR` (không thấy lỗi trong 4 khung hình), `PROBLEM` (có thể có lỗi), `UNKNOWN` (chưa soát được). `findings`: `EXTRA_PEOPLE` thừa người, `PANELS_OR_CUT` khung bị chia hoặc cảnh bị cắt, `PHOTOREAL_PERSON` người như ảnh chụp trong phim vẽ (không hỏi với phim người đóng), `DRAWN_TEXT` có chữ, `NO_PICTURE` clip không có hình. Chỉ câu trả lời đọc được và đủ của mô hình mới cho `CLEAR`; mọi trục trặc, và khung hình đen hoặc nhòe tới mức không nhìn ra gì, là `UNKNOWN`. `NO_PICTURE` do worker kết luận, không gọi mô hình.
+- **Một clip soát một lần** — Kết quả ở lại với clip đó, kể cả khi clip được thay rồi dùng lại. Clip `UNKNOWN` được soát lại khi bấm, tối đa 3 lần tất cả. Hai lần bấm, hai trang hay hai máy chủ cùng lúc vẫn chỉ hỏi mô hình một lần; máy chủ dừng giữa chừng thì hỏi thêm nhiều nhất một lần. Quá 10 phút thì `UNKNOWN`.
+- **Không đổi phim** — Soát không ghi vào phim hay lần làm nào, không giữ hay trừ điểm, không đổi giá, lời mời hay lần bấm đang chờ. Lượt chạy lấy khung hình được đồng ý ở giá 0: có giá thì bị từ chối.
+- **Quay lại** — Clip đang dùng có thể có lỗi thì `direction` là chỉ dẫn viết sẵn cho lần quay sau: chỉ dẫn cũ của clip (khi đủ chỗ) và một câu cho mỗi lỗi. Câu do máy chủ viết theo ngôn ngữ của lời thoại, tối đa 300 ký tự, chỉ tả điều cần thấy và không nêu lỗi, vì mô hình quay vẽ cả điều được nhắc tới. Gửi đúng chữ đó ở lệnh quay thêm một lần, giá như thường. Không gì tự quay lại.
+- **Giới hạn** — Mỗi phim 3 clip cùng lúc, mọi phim cộng lại 4 lần hỏi mô hình cùng lúc, mỗi thành viên 100 clip mỗi ngày theo giờ Việt Nam (cài đặt `film.check.per_day`, thấp nhất 21 là số cảnh nhiều nhất của một phim). Lần bấm vượt giới hạn ngày thì 429 `FILM_CHECKS_PER_DAY` kèm `limit` và `reopensAt`, không clip nào được soát. Mô hình: `FLOWCORTEX_FILM_SCENE_CHECK_MODELS`.
+- **Thùng rác** — Phim trong Thùng rác không được soát; lượt đang soát mất, kết quả đã có thì ở lại. Khôi phục không tự soát, các clip đang soát dở coi như chưa từng hỏi. Số token đã trả vẫn được đếm, kể cả sau khi xóa vĩnh viễn. Token của câu trả lời bị nhà cung cấp chặn hoặc bị cổng gọi mô hình loại vì không dùng được thì không có trong `film_check_usage`, vì cổng này không trả về số đó.
+- **Riêng tư** — Gửi tới nhà cung cấp mô hình: hình mở đầu, 4 khung hình, phong cách, diện mạo nhân vật, mô tả và chỉ dẫn của cảnh. Nhật ký chỉ có mã clip, mã kết quả và tên mô hình. Phim mẫu không nói gì về việc soát.
+- **Triển khai** — `worker` cần năng lực `clip_frames` trước máy chủ; worker cũ từ chối thì clip là `UNKNOWN`. Chưa đo tỉ lệ báo nhầm trên clip thật.
+
 ### Vẽ thử một thay đổi
 
 Khi phim đã xong, chủ phim xem một thay đổi trên hình của cảnh trước, ưng rồi mới quay lại cảnh từ hình đó.
@@ -162,7 +177,7 @@ Câu thoại của phim đã xong được đọc lại, sửa lời và đổi 
 
 ### Máy chủ
 
-- `POST /api/v1/films`, `GET /api/v1/films/estimate`, `GET /api/v1/films/{id}`, `POST /api/v1/films/{id}/storyboard`, `/shoot`, `/resume`, `/rebuild`, `/scenes/reshoot`, `/scenes/{sceneId}/change`, `/items/{itemId}/redo`, `/looks`; `PUT /api/v1/films/{id}/lines/{lineId}`, `/speakers/{who}/voice`, `/scenes/{sceneId}/take`; `GET /api/v1/films`, `PATCH` và `DELETE /api/v1/films/{id}`, `GET /api/v1/films/samples` và `/samples/{id}`. Hợp đồng: [OpenAPI](../../openapi.yaml). Dữ liệu: [ERD](../../ERD.md).
+- `POST /api/v1/films`, `GET /api/v1/films/estimate`, `GET /api/v1/films/{id}`, `POST /api/v1/films/{id}/storyboard`, `/shoot`, `/resume`, `/rebuild`, `/scenes/reshoot`, `/scenes/{sceneId}/change`, `/items/{itemId}/redo`, `/looks`, `/checks`; `PUT /api/v1/films/{id}/lines/{lineId}`, `/speakers/{who}/voice`, `/scenes/{sceneId}/take`; `GET /api/v1/films`, `PATCH` và `DELETE /api/v1/films/{id}`, `GET /api/v1/films/samples` và `/samples/{id}`. Hợp đồng: [OpenAPI](../../openapi.yaml). Dữ liệu: [ERD](../../ERD.md).
 - Phim của người khác được trả lời như phim không tồn tại.
 - `GET /api/v1/admin/films/{id}/people-confirmation` cho quản trị viên có quyền `content.film_confirmation.view` đọc ai đã xác nhận, lúc nào, đúng câu chữ và ngôn ngữ đã hiện, và mã các ảnh. Mỗi lần đọc được ghi vào nhật ký kiểm toán. Quyền này chưa gán sẵn cho vai trò nào. Xác nhận được giữ cả khi phim đã xóa vĩnh viễn; trang phim không hiện nó.
 - Địa chỉ file của phim (hình, tiếng, clip, phim hoàn chỉnh) là liên kết ký sẵn giữ nguyên trong một ngày theo giờ Việt Nam, trên mọi máy chủ, và sống 25 giờ tính từ đầu ngày: đọc lại phim trong ngày không làm trình phát tải lại. Đổi lại, ai có được liên kết thì mở được đúng file đó tối đa 25 giờ. Kho file không dùng khóa cố định (quyền theo vai trò) thì trả liên kết ngắn hạn như thường, 15 phút. Các file khác của hệ thống vẫn dùng liên kết 15 phút.
