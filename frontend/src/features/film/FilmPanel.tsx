@@ -328,7 +328,7 @@ export function FilmPanel({
   const tab = tabs.includes(chosen) ? chosen : 'scene';
   const scene = film.scenes[selected];
 
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
     if (!step) return;
     event.preventDefault();
@@ -339,12 +339,7 @@ export function FilmPanel({
 
   return (
     <section className="film-card film-panel">
-      <div
-        className="film-tabs"
-        role="tablist"
-        aria-label={t('film.tabs.label')}
-        onKeyDown={onKeyDown}
-      >
+      <div className="film-tabs" role="tablist" aria-label={t('film.tabs.label')}>
         {tabs.map((key) => (
           <button
             key={key}
@@ -355,6 +350,7 @@ export function FilmPanel({
             aria-controls="film-tabpanel"
             tabIndex={tab === key ? 0 : -1}
             onClick={() => setTab(key)}
+            onKeyDown={onKeyDown}
           >
             {t(`film.tabs.${key}`)}
           </button>
