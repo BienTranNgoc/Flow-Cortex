@@ -66,7 +66,7 @@ def fit_chain(
     picture is zoomed and overlaid on black (`cover`, `contain`) or on the blurred copy
     (`contain_blur`, blurred once). The black background needs `r=fps`: `color` defaults to 25 fps
     and `overlay` takes its frame rate from the background."""
-    identity = offset_x == 0.0 and offset_y == 0.0 and zoom == 1.0
+    identity = (offset_x, offset_y, zoom) == (0.0, 0.0, 1.0)
     if fit in ("cover", "contain"):
         if fit == "cover":
             fitted = (
