@@ -362,6 +362,10 @@ export function FilmPanel({
         role="tabpanel"
         aria-labelledby={`film-tab-${tab}`}
       >
+        {/* What these tabs show are parts of the tab; the others start with a heading of their own. */}
+        {(tab === 'script' || tab === 'cast') && (
+          <h2 className="visually-hidden">{t(`film.tabs.${tab}`)}</h2>
+        )}
         {tab === 'assistant' && assistant}
         {tab === 'scene' && scene && (
           <SceneTab

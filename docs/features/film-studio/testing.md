@@ -241,6 +241,7 @@ Danh mục ca tiêu biểu cho [UC-FS-01](README.md#uc-fs-01--từ-câu-chuyện
 | FS-CT-164 | Không trả lời được thì câu hỏi ở lại với «Hỏi lại» và không tự gửi; hết lượt phút hoặc ngày thì nói lúc mở lại; phim đã xóa thì trang nói không có phim | [FilmAssistant.test](../../../frontend/src/features/film/FilmAssistant.test.tsx) |
 | FS-CT-165 | Giữ 60 mục cuối theo tài khoản và phim, bỏ mục hỏng; tải lại khi đang hỏi thì hiện câu với «Hỏi lại»; tài khoản khác không thấy chữ nào, kể cả câu trả lời tới muộn; đăng xuất thì mất | [filmTalk.test](../../../frontend/src/features/film/filmTalk.test.ts), [FilmAssistant.test](../../../frontend/src/features/film/FilmAssistant.test.tsx), [AccountCacheReset.test](../../../frontend/src/app/AccountCacheReset.test.tsx), [đăng xuất](../../../frontend/src/features/auth/useAuth.test.ts) |
 | FS-CT-166 | Thẻ thứ tư khi hẹp, cột riêng khi rộng, câu đang gõ ở lại khi đổi nơi; cột cao từ chỗ nó bắt đầu tới mép dưới cửa sổ; không có khi đang làm bảng phân cảnh; chỉ câu trả lời được trình đọc màn hình đọc lên | [FilmAssistant.test](../../../frontend/src/features/film/FilmAssistant.test.tsx), [filmNarrow.test](../../../frontend/src/features/film/filmNarrow.test.ts) |
+| FS-CT-167 | Tiêu đề trong từng thẻ của một phim đã xong không nhảy cấp, để trình đọc màn hình đi được theo tiêu đề. | [FilmPage.test](../../../frontend/src/features/film/FilmPage.test.tsx) |
 
 **Không kiểm tra được:** không ai kiểm tra câu trả lời «Không có» người thật có đúng hay không. Các ca trên chỉ chứng minh câu hỏi phải được trả lời và lời xác nhận được lưu.
 
