@@ -13,6 +13,7 @@ dependencies {
     implementation(project(":modules:trash"))
     implementation(project(":shared:web"))
     implementation(project(":shared:security"))
+    implementation(project(":shared:ratelimit"))
 
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     // Gradle exposes a project dependency's `implementation` deps at runtime only,

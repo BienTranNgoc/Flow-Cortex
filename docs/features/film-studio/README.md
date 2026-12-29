@@ -100,6 +100,20 @@ Chủ phim của một phim đã xong bấm để một mô hình AI xem 4 khung
 - **Riêng tư** — Gửi tới nhà cung cấp mô hình: hình mở đầu, 4 khung hình, phong cách, diện mạo nhân vật, mô tả và chỉ dẫn của cảnh. Nhật ký chỉ có mã clip, mã kết quả và tên mô hình. Phim mẫu không nói gì về việc soát.
 - **Triển khai** — `worker` cần năng lực `clip_frames` trước máy chủ; worker cũ từ chối thì clip là `UNKNOWN`. Chưa đo tỉ lệ báo nhầm trên clip thật.
 
+### Trợ lý phim
+
+Chủ phim hỏi về phim bằng lời của mình. Trợ lý trả lời và, khi điều mong muốn phải viết thành lời, đề xuất đúng lệnh bấm đang có trên trang. Miễn phí với thành viên; công ty trả tiền gọi mô hình. **Hiện mới có phần máy chủ,** trang phim chưa có cột trợ lý.
+
+- **Hỏi** — `POST /api/v1/films/{id}/assistant` nhận `question` (dài quá 600 ký tự thì cắt), `sceneId` nếu thành viên chọn một cảnh (cảnh lạ bị bỏ qua) và `earlier`, các lượt nói trước (8 lượt cuối, mỗi lượt 300 ký tự). Trả 200 với `reply` (tối đa 600 ký tự, chữ thường không liên kết), `proposals` (tối đa 3) và `dropped` khi có đề xuất bị bỏ. Máy chủ không lưu câu hỏi hay câu trả lời.
+- **Đề xuất** — Có sáu loại: vẽ lại hình cảnh `PICTURE`, đổi diện mạo `LOOK` (không có `id` là mọi hình cảnh), sửa lời một câu `LINE`, thử một thay đổi trên cảnh đã quay `TRY`, quay lại một cảnh `CLIP`, đổi chữ trên cảnh chữ `CARD`. Mô hình chỉ chọn tên trong danh sách mà máy chủ lập từ đúng các trường trang phim dùng để vẽ nút; mã, số lần làm và giới hạn chữ do máy chủ điền. Mô hình được cho biết danh sách đó, không được cho biết giá.
+- **Chữ của đề xuất** — `words` thay toàn bộ ghi chú đang dùng, nên mô hình được dặn viết lại cả phần cũ. Chữ trả về đã được làm sạch và cắt như lệnh bấm sẽ gửi; `null` là giữ ghi chú đang dùng. Cảnh lỗi của lần quay đầu không nhận chỉ dẫn.
+- **Không gì tự chạy** — Hỏi không đổi phim, giá, sổ điểm hay `updated_at`. Đề xuất chỉ chạy khi thành viên bấm, qua cùng route, giá và lời từ chối như nút của trang.
+- **Bị bỏ** — `NOT_OFFERED` ngoài danh sách, `NO_WORDS` thiếu chữ hoặc chữ không dùng được, `WORDS_LEFT_OUT` nút vẫn có nhưng không nhận chữ đã viết, `SAME_WORDS` trùng chữ đang dùng, `SAME_ITEM` trùng mục, `TOO_MANY` quá 3. Trang chỉ được biết là có phần bị bỏ; mã nằm trong nhật ký.
+- **Giới hạn** — Mỗi thành viên 20 câu mỗi phút trên mọi máy chủ (429 `FILM_ASKS_PER_MINUTE`) và 100 câu mỗi ngày theo giờ Việt Nam (cài đặt `film.assistant.per_day`, 429 `FILM_ASKS_PER_DAY`), kèm `limit` và `reopensAt`. Câu hỏi được đếm trước khi gọi mô hình và vẫn tính khi không có trả lời; không đếm được thì không gọi.
+- **Khi lỗi** — Câu trống thì 422 `FILM_QUESTION`. Mô hình chưa cấu hình được, chậm quá 20 giây, từ chối hoặc trả lời không đọc được thì 503 `FILM_ASSISTANT_UNAVAILABLE`, không tự hỏi lại. Mô hình: `FLOWCORTEX_FILM_ASSISTANT_MODELS`.
+- **Riêng tư** — Gửi tới nhà cung cấp mô hình: câu hỏi, các lượt trước, tên phim, phong cách, tên nhân vật và bối cảnh, tóm tắt cảnh, lời thoại, ghi chú đang dùng và trạng thái từng phần. Không gửi câu chuyện gốc, ảnh, liên kết, số dư hay thông tin tài khoản. Mọi chữ nằm giữa các dấu mà chính nó không đóng được. Nhật ký chỉ có mã phim, tên mô hình, số token, loại đề xuất, mã bị bỏ và loại lỗi.
+- **Chưa đo** — Mô hình có chọn đúng nút và có giữ ghi chú cũ hay không.
+
 ### Vẽ thử một thay đổi
 
 Khi phim đã xong, chủ phim xem một thay đổi trên hình của cảnh trước, ưng rồi mới quay lại cảnh từ hình đó.
@@ -179,7 +193,7 @@ Câu thoại của phim đã xong được đọc lại, sửa lời và đổi 
 
 ### Máy chủ
 
-- `POST /api/v1/films`, `GET /api/v1/films/estimate`, `GET /api/v1/films/{id}`, `POST /api/v1/films/{id}/storyboard`, `/shoot`, `/resume`, `/rebuild`, `/scenes/reshoot`, `/scenes/{sceneId}/change`, `/items/{itemId}/redo`, `/looks`, `/checks`; `PUT /api/v1/films/{id}/lines/{lineId}`, `/speakers/{who}/voice`, `/scenes/{sceneId}/take`, `/scenes/{sceneId}/card`; `GET /api/v1/films`, `PATCH` và `DELETE /api/v1/films/{id}`, `GET /api/v1/films/samples` và `/samples/{id}`. Hợp đồng: [OpenAPI](../../openapi.yaml). Dữ liệu: [ERD](../../ERD.md).
+- `POST /api/v1/films`, `GET /api/v1/films/estimate`, `GET /api/v1/films/{id}`, `POST /api/v1/films/{id}/storyboard`, `/shoot`, `/resume`, `/rebuild`, `/scenes/reshoot`, `/scenes/{sceneId}/change`, `/items/{itemId}/redo`, `/looks`, `/checks`, `/assistant`; `PUT /api/v1/films/{id}/lines/{lineId}`, `/speakers/{who}/voice`, `/scenes/{sceneId}/take`, `/scenes/{sceneId}/card`; `GET /api/v1/films`, `PATCH` và `DELETE /api/v1/films/{id}`, `GET /api/v1/films/samples` và `/samples/{id}`. Hợp đồng: [OpenAPI](../../openapi.yaml). Dữ liệu: [ERD](../../ERD.md).
 - Phim của người khác được trả lời như phim không tồn tại.
 - `GET /api/v1/admin/films/{id}/people-confirmation` cho quản trị viên có quyền `content.film_confirmation.view` đọc ai đã xác nhận, lúc nào, đúng câu chữ và ngôn ngữ đã hiện, và mã các ảnh. Mỗi lần đọc được ghi vào nhật ký kiểm toán. Quyền này chưa gán sẵn cho vai trò nào. Xác nhận được giữ cả khi phim đã xóa vĩnh viễn; trang phim không hiện nó.
 - Địa chỉ file của phim (hình, tiếng, clip, phim hoàn chỉnh) là liên kết ký sẵn giữ nguyên trong một ngày theo giờ Việt Nam, trên mọi máy chủ, và sống 25 giờ tính từ đầu ngày: đọc lại phim trong ngày không làm trình phát tải lại. Đổi lại, ai có được liên kết thì mở được đúng file đó tối đa 25 giờ. Kho file không dùng khóa cố định (quyền theo vai trò) thì trả liên kết ngắn hạn như thường, 15 phút. Các file khác của hệ thống vẫn dùng liên kết 15 phút.
@@ -210,6 +224,6 @@ Câu thoại của phim đã xong được đọc lại, sửa lời và đổi 
 
 ## Chưa có
 
-Bài nhạc trong bộ nhạc, hiệu ứng, trợ lý và nơi tạo ra cảnh chữ. Đây là các phần dự kiến. Chưa có màn hình quản trị để đánh dấu phim mẫu.
+Bài nhạc trong bộ nhạc, hiệu ứng, cột trợ lý trên trang phim và nơi tạo ra cảnh chữ. Đây là các phần dự kiến. Chưa có màn hình quản trị để đánh dấu phim mẫu.
 
 [Ca kiểm thử](testing.md)

@@ -1,6 +1,7 @@
 package com.flowcortex.film.web;
 
 import com.flowcortex.film.application.FilmActions;
+import com.flowcortex.film.application.FilmAssistant;
 import com.flowcortex.film.application.FilmLibrary;
 import com.flowcortex.film.application.FilmPrices;
 import com.flowcortex.film.application.FilmService;
@@ -112,12 +113,14 @@ class FilmController {
     private final FilmViews views;
     private final FilmLibrary library;
     private final SceneChecks checks;
+    private final FilmAssistant assistant;
 
     FilmController(FilmService films, FilmActions actions, FilmViews views, FilmLibrary library,
-            SceneChecks checks) {
+            SceneChecks checks, FilmAssistant assistant) {
         this.films = films;
         this.actions = actions;
         this.checks = checks;
+        this.assistant = assistant;
         this.views = views;
         this.library = library;
     }
@@ -243,6 +246,14 @@ class FilmController {
     FilmView check(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         checks.press(owner(jwt), id);
         return view(owner(jwt), id);
+    }
+
+    /** Answers a question about the film, for nothing. It changes nothing: what it proposes the member presses. */
+    @PostMapping("/{id}/assistant")
+    @Operation(operationId = "askFilmAssistant")
+    FilmAssistant.Answer ask(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+            @RequestBody FilmAssistant.Question question) {
+        return assistant.ask(owner(jwt), id, question);
     }
 
     @PostMapping("/{id}/looks")

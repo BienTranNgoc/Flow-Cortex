@@ -1,6 +1,7 @@
 package com.flowcortex.film.web;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.flowcortex.film.application.FilmAskLimitException;
 import com.flowcortex.film.application.FilmCheckLimitException;
 import com.flowcortex.film.application.FilmPriceChangedException;
 import com.flowcortex.film.application.FilmScriptLimitException;
@@ -23,6 +24,7 @@ class FilmProblemHandler {
     private static final URI CONFLICT = URI.create("https://flow-cortex.dev/problems/conflict");
     private static final URI SCRIPT_LIMIT = URI.create("https://flow-cortex.dev/problems/film-script-limit");
     private static final URI CHECK_LIMIT = URI.create("https://flow-cortex.dev/problems/film-check-limit");
+    private static final URI ASK_LIMIT = URI.create("https://flow-cortex.dev/problems/film-ask-limit");
 
     private final MessageSource messages;
     private final LocaleResolver localeResolver;
@@ -77,6 +79,17 @@ class FilmProblemHandler {
                 messages.getMessage(e.detail(), localeResolver.resolveLocale(request)));
         detail.setType(CHECK_LIMIT);
         detail.setProperty("code", FilmCheckLimitException.CODE);
+        detail.setProperty("limit", e.limit());
+        detail.setProperty("reopensAt", e.reopensAt().toString());
+        return detail;
+    }
+
+    @ExceptionHandler(FilmAskLimitException.class)
+    ProblemDetail askLimit(FilmAskLimitException e, HttpServletRequest request) {
+        ProblemDetail detail = ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS,
+                messages.getMessage(e.detail(), localeResolver.resolveLocale(request)));
+        detail.setType(ASK_LIMIT);
+        detail.setProperty("code", e.code());
         detail.setProperty("limit", e.limit());
         detail.setProperty("reopensAt", e.reopensAt().toString());
         return detail;

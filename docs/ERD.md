@@ -1617,6 +1617,22 @@ erDiagram
 
 `film_check_usage` không có khóa ngoại, để số token đã trả còn lại khi phim bị xóa vĩnh viễn. Không dòng nào ở đây là điểm trừ của thành viên.
 
+### Số câu hỏi trợ lý phim mỗi ngày (`V2026.12.28.970`)
+
+```mermaid
+erDiagram
+  film_assistant_usage {
+    uuid owner_id PK
+    date day PK "ngày theo giờ Việt Nam"
+    int asks "số câu đã hỏi, cho giới hạn film.assistant.per_day"
+    bigint input_tokens
+    bigint output_tokens
+    numeric credits "giá token lúc trả lời, công ty trả"
+  }
+```
+
+Câu hỏi được đếm bằng một lệnh ghi có điều kiện trước khi hỏi mô hình, nên câu không có trả lời vẫn được đếm. Bảng không giữ mã phim hay chữ nào của câu hỏi và câu trả lời, và không dòng nào là điểm trừ của thành viên.
+
 ## Các bảng dự kiến
 
 | Bảng | Mục đích | Hạng mục triển khai |

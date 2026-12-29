@@ -287,7 +287,8 @@ public final class ScriptCheck {
         return text.codePointCount(0, text.length());
     }
 
-    private static String cut(String text, int most) {
+    /** At most the first {@code most} characters, each of them whole. */
+    public static String cut(String text, int most) {
         return length(text) <= most ? text : text.substring(0, text.offsetByCodePoints(0, most)).strip();
     }
 

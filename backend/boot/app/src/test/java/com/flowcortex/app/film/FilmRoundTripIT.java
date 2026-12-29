@@ -159,7 +159,7 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
     private String heardToo = "";
     /** The next clip whose frames are asked for has no picture. */
     private boolean noFramesOnce;
-    /** What the model was asked about clips. */
+    /** What the model was asked about clips, or by the film assistant. */
     private final List<LlmSlotRequest> looked = new CopyOnWriteArrayList<>();
     private Object properties;
 
@@ -911,6 +911,7 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
                 "/resume", Map.of("credits", credits),
                 "/rebuild", Map.of("after", 4, "credits", credits),
                 "/checks", Map.of(),
+                "/assistant", Map.of("question", "Phim gì?"),
                 "/scenes/reshoot", Map.of("scenes", List.of(Map.of("sceneId", picture, "after", 1)), "credits",
                         credits),
                 "/items/" + picture + "/redo", Map.of("kind", "PICTURE", "after", 1, "credits", credits),
@@ -1632,6 +1633,107 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         assertThat(call(HttpMethod.DELETE, "/api/v1/films/" + id, token, null)).isEqualTo(HttpStatus.NO_CONTENT);
         assertThat(trash.purge(owner.id(), trashed).status()).isEqualTo(TrashItemActions.Status.SUCCEEDED);
         assertThat(checkUsage(owner, "input_tokens")).isPositive();
+    }
+
+    private ResponseEntity<String> ask(String token, String film, String question) {
+        return post("/api/v1/films/" + film + "/assistant", token, Map.of("question", question), String.class);
+    }
+
+    /** What the film assistant is answered with; what it was asked is among the {@code looked} ones. */
+    private void answersTheAssistant(LlmJsonResult answer) {
+        when(llm.generateJson(any(LlmSlotRequest.class))).thenAnswer(call -> {
+            LlmSlotRequest request = call.getArgument(0);
+            assertThat(request.slot()).isEqualTo("film-assistant");
+            looked.add(request);
+            return answer;
+        });
+    }
+
+    private long askUsage(UserView owner, String column) {
+        return count("SELECT COALESCE(SUM(" + column + "), 0) FROM film_assistant_usage WHERE owner_id = ?",
+                owner.id());
+    }
+
+    @Test
+    void aQuestionChangesNothingAndWhatIsProposedIsPressedWithTheWordsShown() throws Exception {
+        UserView owner = fundedMember("film-assistant", 100_000);
+        String token = loginAs(owner);
+        JsonNode done = shot(token, storyboard(token));
+        String id = done.path("id").asString();
+        // Every step is charged and the film at rest before anything is compared.
+        workUntil(() -> ledger(owner) == done.path("spentCredits").asLong()
+                && count("SELECT count(*) FROM film WHERE owner_id = ? AND moving", owner.id()) == 0);
+        String before = storedFilm(done);
+        jdbc.update("UPDATE credit_wallet SET balance = 0 WHERE user_id = ?", owner.id());
+        answersTheAssistant(new LlmJsonResult.Answered("{\"actions\":[{\"pick\":\"TRY 1\",\"words\":\" áo   xanh "
+                + "[cười] \"},{\"pick\":\"PICTURE 1\",\"words\":\"áo xanh\"}],\"reply\":\"Bấm nút để thử.\"}",
+                "a-model", 4500, 90));
+
+        JsonNode answer = read(ask(token, id, "Cho áo màu xanh"));
+
+        assertThat(answer.path("reply").asString()).isEqualTo("Bấm nút để thử.");
+        assertThat(answer.path("dropped").asBoolean()).as("a finished film draws no picture again").isTrue();
+        assertThat(answer.path("proposals").size()).isEqualTo(1);
+        JsonNode proposal = answer.path("proposals").get(0);
+        assertThat(proposal.path("kind").asString()).isEqualTo("TRY");
+        assertThat(proposal.path("id").asString()).isEqualTo(firstScene(done).path("id").asString());
+        assertThat(proposal.path("after").asInt()).isEqualTo(firstScene(done).path("picture").path("tries").asInt());
+        String words = proposal.path("words").asString();
+        assertThat(words).isEqualTo("áo xanh");
+        assertThat(looked).hasSize(1);
+        assertThat(looked.getFirst().userText()).contains("Cho áo màu xanh", "TRY 1").doesNotContain(id, "http",
+                owner.id().toString(), owner.email());
+        assertThat(askUsage(owner, "asks")).isEqualTo(1);
+        assertThat(askUsage(owner, "input_tokens")).isEqualTo(4500);
+        assertThat(storedFilm(done)).isEqualTo(before);
+        assertThat(ledger(owner)).isEqualTo(done.path("spentCredits").asLong());
+
+        jdbc.update("UPDATE credit_wallet SET balance = 100000 WHERE user_id = ?", owner.id());
+        assertThat(preview(token, done, words)).isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode tried = work(token, id, FilmRoundTripIT::previewed);
+        assertThat(firstScene(tried).path("preview").path("drawing").path("note").asString()).isEqualTo(words);
+    }
+
+    @Test
+    void aQuestionIsRefusedForAStrangerWithoutWordsWithoutAModelAndAboveTheLimits() throws Exception {
+        UserView owner = fundedMember("film-assistant-refused", 100_000);
+        String token = loginAs(owner);
+        String id = storyboard(token).path("id").asString();
+        answersTheAssistant(new LlmJsonResult.Failed(LlmJsonResult.Kind.UPSTREAM));
+
+        assertThat(ask(loginAs(newUser("film-assistant-stranger")), id, "Phim gì?").getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        ResponseEntity<String> empty = ask(token, id, " ");
+        assertThat(empty.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        assertThat(JSON.readTree(empty.getBody()).path("code").asString()).isEqualTo("FILM_QUESTION");
+        when(llm.canServe("film-assistant")).thenReturn(false);
+        assertThat(ask(token, id, "Phim gì?").getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        when(llm.canServe("film-assistant")).thenReturn(true);
+        assertThat(askUsage(owner, "asks")).isZero();
+        assertThat(looked).isEmpty();
+
+        ResponseEntity<String> down = ask(token, id, "Phim gì?");
+        assertThat(down.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(JSON.readTree(down.getBody()).path("code").asString()).isEqualTo("FILM_ASSISTANT_UNAVAILABLE");
+        assertThat(looked).as("not asked again").hasSize(1);
+        assertThat(askUsage(owner, "asks")).isEqualTo(1);
+
+        jdbc.update("UPDATE film_assistant_usage SET asks = 100 WHERE owner_id = ?", owner.id());
+        ResponseEntity<String> tomorrow = ask(token, id, "Phim gì?");
+        assertThat(tomorrow.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        JsonNode limit = JSON.readTree(tomorrow.getBody());
+        assertThat(limit.path("code").asString()).isEqualTo("FILM_ASKS_PER_DAY");
+        assertThat(limit.path("limit").asInt()).isEqualTo(100);
+        assertThat(Instant.parse(limit.path("reopensAt").asString())).isAfter(Instant.now());
+        assertThat(looked).hasSize(1);
+
+        // One question more is let through every three seconds, so a slow run needs more than twenty.
+        String code = "";
+        for (int question = 0; question < 40 && !code.equals("FILM_ASKS_PER_MINUTE"); question++) {
+            code = JSON.readTree(ask(token, id, "Phim gì?").getBody()).path("code").asString();
+        }
+        assertThat(code).isEqualTo("FILM_ASKS_PER_MINUTE");
+        assertThat(askUsage(owner, "asks")).isEqualTo(100);
     }
 
     private HttpStatusCode choose(String token, JsonNode film, JsonNode scene, JsonNode take) {

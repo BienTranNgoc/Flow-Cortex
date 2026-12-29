@@ -6522,6 +6522,31 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Film"
+  /api/v1/films/{id}/assistant:
+    post:
+      tags:
+      - film-controller
+      operationId: askFilmAssistant
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilmQuestion"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FilmAssistantAnswer"
   /api/v1/entities:
     get:
       tags:
@@ -23610,6 +23635,67 @@ components:
       required:
       - after
       - credits
+      - kind
+    FilmQuestion:
+      type: object
+      properties:
+        question:
+          type: string
+        sceneId:
+          type: string
+          format: uuid
+        earlier:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmTurn"
+      required:
+      - question
+    FilmTurn:
+      type: object
+      properties:
+        mine:
+          type: boolean
+        text:
+          type: string
+      required:
+      - mine
+      - text
+    FilmAssistantAnswer:
+      type: object
+      properties:
+        reply:
+          type: string
+        proposals:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilmProposal"
+        dropped:
+          type: boolean
+      required:
+      - dropped
+      - proposals
+      - reply
+    FilmProposal:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - PICTURE
+          - LOOK
+          - LINE
+          - TRY
+          - CLIP
+          - CARD
+        id:
+          type: string
+          format: uuid
+        words:
+          type: string
+        after:
+          type: integer
+          format: int32
+      required:
       - kind
     CreateEntityRequest:
       type: object

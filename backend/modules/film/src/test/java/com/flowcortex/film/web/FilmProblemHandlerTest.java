@@ -5,10 +5,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.flowcortex.film.application.FilmAskLimitException;
 import com.flowcortex.film.application.FilmCheckLimitException;
 import com.flowcortex.film.application.FilmPriceChangedException;
 import com.flowcortex.film.application.FilmScriptLimitException;
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.BeanUtils;
@@ -76,6 +78,19 @@ class FilmProblemHandlerTest {
                 .andExpect(jsonPath("$.code").value("FILM_CHECKS_PER_DAY"))
                 .andExpect(jsonPath("$.limit").value(100))
                 .andExpect(jsonPath("$.reopensAt").value(REOPENS));
+    }
+
+    @Test
+    void eachLimitOnQuestionsSendsItsCodeItsNumberAndWhenItReopens() throws Exception {
+        for (String limit : List.of("perMinute", "perDay")) {
+            thrown = ReflectionTestUtils.invokeMethod(FilmAskLimitException.class, limit, 20, Instant.parse(REOPENS));
+            mvc().perform(get("/refused"))
+                    .andExpect(status().isTooManyRequests())
+                    .andExpect(jsonPath("$.code").value("perDay".equals(limit) ? "FILM_ASKS_PER_DAY"
+                            : "FILM_ASKS_PER_MINUTE"))
+                    .andExpect(jsonPath("$.limit").value(20))
+                    .andExpect(jsonPath("$.reopensAt").value(REOPENS));
+        }
     }
 
     @Test
