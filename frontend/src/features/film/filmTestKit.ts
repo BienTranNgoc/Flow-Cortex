@@ -26,6 +26,7 @@ export function scene(position: number, over: Partial<FilmScene> = {}): FilmScen
     takes: [],
     newLooks: [],
     lineFit: NONE,
+    cardTextOpen: false,
     lines: [
       {
         id: `l${position}`,

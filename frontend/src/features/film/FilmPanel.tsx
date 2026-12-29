@@ -14,6 +14,7 @@ import {
   shootBegan,
   showing,
 } from './filmModel';
+import { FilmCardWords } from './FilmCardWords';
 import { FilmLineRow } from './FilmLineRow';
 import { FilmAllScenes, FilmLookChange } from './FilmLookChange';
 import { FilmPicture } from './FilmPicture';
@@ -23,7 +24,7 @@ import { FilmTakes } from './FilmTakes';
 import { FilmTryChange, FilmTryLook } from './FilmTryChange';
 import { FilmVoiceChange } from './FilmVoiceChange';
 import type { useFilmPress } from './useFilm';
-import { useFilmDrafts, type Drafts } from './useFilmDrafts';
+import type { Drafts } from './useFilmDrafts';
 
 const TABS = ['scene', 'script', 'cast'] as const;
 type Tab = (typeof TABS)[number];
@@ -151,6 +152,7 @@ function SceneTab({
       <h2>{t(scene.cardText ? 'film.panel.card' : 'film.strip.scene', { n: scene.position })}</h2>
       <SceneFacts film={film} scene={scene} />
       {scene.cardText && <p className="film-muted">{t('film.panel.cardHelp')}</p>}
+      <FilmCardWords film={film} scene={scene} pressing={pressing} drafts={drafts} />
       {wordsOpen && scene.lineFit === 'FASTER' && (
         <div className="film-note film-note--warn">
           <p>{t('film.panel.faster')}</p>
@@ -300,6 +302,7 @@ function CastList({
 
 interface FilmPanelProps extends PanelProps {
   readonly pressing: ReturnType<typeof useFilmPress>;
+  readonly drafts: Drafts;
   readonly onReshoot: (index: number, sceneId: string, credits: number) => void;
   readonly changing: boolean;
   readonly selected: number;
@@ -309,6 +312,7 @@ interface FilmPanelProps extends PanelProps {
 export function FilmPanel({
   film,
   pressing,
+  drafts,
   onReshoot,
   changing,
   selected,
@@ -317,7 +321,6 @@ export function FilmPanel({
 }: FilmPanelProps) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<Tab>('scene');
-  const drafts = useFilmDrafts();
   const scene = film.scenes[selected];
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {

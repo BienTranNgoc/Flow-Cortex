@@ -816,6 +816,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Film"
+  /api/v1/films/{id}/scenes/{sceneId}/card:
+    put:
+      tags:
+      - film-controller
+      operationId: rewriteFilmCard
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sceneId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilmCardWords"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Film"
   /api/v1/films/{id}/lines/{lineId}:
     put:
       tags:
@@ -19230,7 +19261,10 @@ components:
           - CUT_WORDS
         cardText:
           type: string
+        cardTextOpen:
+          type: boolean
       required:
+      - cardTextOpen
       - characterIds
       - clip
       - id
@@ -19311,6 +19345,13 @@ components:
           format: uuid
       required:
       - takeId
+    FilmCardWords:
+      type: object
+      properties:
+        text:
+          type: string
+      required:
+      - text
     FilmWords:
       type: object
       properties:

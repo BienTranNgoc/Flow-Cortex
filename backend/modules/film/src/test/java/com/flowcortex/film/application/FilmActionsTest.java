@@ -13,6 +13,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.flowcortex.credit.api.CreditAccounts;
@@ -29,9 +30,13 @@ import com.flowcortex.shared.web.ConflictException;
 import com.flowcortex.shared.web.UnprocessableEntityException;
 import com.flowcortex.workflow.api.ClipRegionBlockedException;
 import com.flowcortex.workflow.api.SystemRuns;
+import java.text.Normalizer;
+import java.text.Normalizer.Form;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -1051,5 +1056,160 @@ class FilmActionsTest {
                 FilmTake.Status.SUCCEEDED, new FilmTake.With(null, null, "a red moon")))), any());
         verify(store, never()).changeShoot(any(), anyLong(), any(), any(), any());
         verifyNoInteractions(runs);
+    }
+
+    /** A whole storyboard with a card, not shot. */
+    private Film.Scene boardWithACard() {
+        Film.Scene card = film.card(3, "Nửa đêm.");
+        film.done(FilmTake.Kind.PICTURE, card.id());
+        film.storyboard();
+        when(store.rewriteCard(any(), any(), any(), any(), any())).thenReturn(true);
+        return card;
+    }
+
+    /** The film as it is, with other words on its card. */
+    private Film.Content withWords(Film.Scene card, String words) {
+        Film.Content now = film.content();
+        List<Film.Scene> scenes = now.scenes().stream().map(scene -> !scene.id().equals(card.id()) ? scene
+                : new Film.Scene(scene.id(), scene.position(), scene.placeId(), scene.seconds(), scene.timeOfDay(),
+                        scene.summary(), scene.picture(), scene.motion(), scene.characterIds(), words)).toList();
+        return new Film.Content(now.film(), now.characters(), now.places(), scenes, now.lines(), now.takes());
+    }
+
+    private void write(Film.Scene card, String words) {
+        actions.rewriteCard(film.owner, film.id, card.id(), words);
+    }
+
+    @Test
+    void theWordsOfACardAreStoredAsTheFilmWillShowThemForNothingAndStartNothing() {
+        Film.Scene card = boardWithACard();
+        film.take(FilmTake.Kind.PICTURE, film.first.id(), 2, FilmTake.Status.RUNNING, null, null);
+        read();
+
+        write(card, "  {Sáng}  hôm sau 🌅 ");
+
+        verify(store).rewriteCard(eq(film.id), eq(card.id()), eq("Sáng hôm sau"), eq(Films.NOW), any());
+        verifyNoMoreInteractions(store);
+        verifyNoInteractions(prices, credits, runs, runner);
+    }
+
+    @Test
+    void theSameWordsOfACardStoreNothing() {
+        Film.Scene card = boardWithACard();
+        read();
+
+        for (String same : List.of("Nửa đêm.", "  Nửa   đêm. ", Normalizer.normalize("Nửa đêm.", Form.NFD))) {
+            write(card, same);
+        }
+        verify(store, never()).rewriteCard(any(), any(), any(), any(), any());
+
+        write(card, "nửa đêm.");
+        verify(store).rewriteCard(eq(film.id), eq(card.id()), eq("nửa đêm."), eq(Films.NOW), any());
+    }
+
+    @Test
+    void aTextACardCannotShowIsRefusedWithItsRuleAndWithoutItsWords() {
+        Film.Scene card = boardWithACard();
+        read();
+        Map<String, String> refusals = new LinkedHashMap<>();
+        refusals.put("Sông\nnúi", "film.card.oneLine");
+        refusals.put("🌅 …", "film.card.word");
+        refusals.put(" ", "film.card.word");
+        refusals.put(null, "film.card.word");
+        refusals.put("ế".repeat(61), "film.card.length [60]");
+        refusals.put("Sông 日本", "film.card.characters");
+
+        refusals.forEach((words, message) -> assertThatThrownBy(() -> write(card, words))
+                .isInstanceOfSatisfying(UnprocessableEntityException.class, refused -> {
+                    assertThat(refused.getCode()).isEqualTo("FILM_CARD_TEXT");
+                    assertThat(refused.getMessage()).isEqualTo(message);
+                }));
+
+        verify(store, never()).rewriteCard(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void theWordsOfACastSceneOfAnUnmadeStoryboardAndOfAShotFilmAreNotChanged() {
+        Film.Scene card = boardWithACard();
+        read();
+        assertCode(() -> write(film.first, "Sáng hôm sau"), "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> actions.rewriteCard(film.owner, film.id, UUID.randomUUID(), "Sáng hôm sau"),
+                "FILM_ACTION_NOT_OFFERED");
+
+        Film.Scene added = film.scene(5);
+        read();
+        assertCode(() -> write(card, "Sáng hôm sau"), "FILM_ACTION_NOT_OFFERED");
+
+        film.done(FilmTake.Kind.PICTURE, added.id());
+        film.shootAgreed = 500L;
+        read();
+        assertCode(() -> write(card, "Sáng hôm sau"), "FILM_ACTION_NOT_OFFERED");
+        assertCode(() -> write(card, "Nửa đêm."), "FILM_ACTION_NOT_OFFERED");
+
+        verify(store, never()).rewriteCard(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void wordsForACardThatFindTheFilmChangedAreDecidedOnTheFilmOfNow() {
+        Film.Scene card = boardWithACard();
+        Film.Content before = film.content();
+        Film.Content other = withWords(card, "Ba năm sau");
+        film.shootAgreed = 500L;
+        Film.Content shot = film.content();
+
+        when(films.get(film.owner, film.id)).thenReturn(before, other);
+        when(store.rewriteCard(any(), any(), any(), any(), any())).thenReturn(false, true);
+        write(card, "Sáng hôm sau");
+        verify(store, times(2)).rewriteCard(eq(film.id), eq(card.id()), eq("Sáng hôm sau"), eq(Films.NOW), any());
+
+        when(films.get(film.owner, film.id)).thenReturn(before, shot);
+        when(store.rewriteCard(any(), any(), any(), any(), any())).thenReturn(false);
+        assertCode(() -> write(card, "Một năm sau"), "FILM_ACTION_NOT_OFFERED");
+        verify(store).rewriteCard(eq(film.id), eq(card.id()), eq("Một năm sau"), eq(Films.NOW), any());
+    }
+
+    @Test
+    void aShootWhoseCardGotOtherWordsMeanwhileDoesNotStart() {
+        Film.Scene card = boardWithACard();
+        Film.Content before = film.content();
+        Film.Content rewritten = withWords(card, "Sáng hôm sau");
+        when(films.get(film.owner, film.id)).thenReturn(before, rewritten);
+        when(store.markShootStarted(any(), any(), anyLong(), any(), any())).thenReturn(false, true);
+
+        assertThatThrownBy(() -> actions.shoot(film.owner, film.id, 500L))
+                .isInstanceOfSatisfying(ConflictException.class, refused -> {
+                    assertThat(refused.getCode()).isEqualTo("FILM_BUSY");
+                    assertThat(refused.getDetail().code()).isEqualTo("film.card.changed");
+                });
+
+        verify(store).markShootStarted(any(), any(), anyLong(), any(), any());
+        verifyNoInteractions(runner);
+    }
+
+    @Test
+    void aShootThatFindsAnotherChangeStillDecidesAgain() {
+        boardWithACard();
+        read();
+        when(store.markShootStarted(any(), any(), anyLong(), any(), any())).thenReturn(false, true);
+
+        actions.shoot(film.owner, film.id, 500L);
+
+        verify(store, times(2)).markShootStarted(any(), any(), anyLong(), any(), any());
+        verify(runner).advance(film.id);
+    }
+
+    @Test
+    void aShootStartedElsewhereWithOtherWordsIsJoined() {
+        Film.Scene card = boardWithACard();
+        Film.Content before = film.content();
+        film.shootAgreed = 500L;
+        Film.Content started = withWords(card, "Sáng hôm sau");
+        when(films.get(film.owner, film.id)).thenReturn(before, started);
+        when(store.markShootStarted(any(), any(), anyLong(), any(), any())).thenReturn(false);
+
+        actions.shoot(film.owner, film.id, 500L);
+
+        verify(store).markShootStarted(any(), any(), anyLong(), any(), any());
+        verifyNoInteractions(runner);
     }
 }

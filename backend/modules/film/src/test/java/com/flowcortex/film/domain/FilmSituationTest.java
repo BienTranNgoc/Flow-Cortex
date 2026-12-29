@@ -718,6 +718,25 @@ class FilmSituationTest {
     }
 
     @Test
+    void theWordsOfACardAreOpenFromTheFirstWholeStoryboardOnAndClosedOnceTheShootBegan() {
+        Film.Scene card = film.card(3, "Nửa đêm.");
+        film.storyboard();
+        assertThat(FilmSituation.cardTextOpen(film.content(), card)).as("its picture is not made").isFalse();
+
+        film.done(Kind.PICTURE, card.id());
+        assertThat(FilmSituation.cardTextOpen(film.content(), card)).isTrue();
+        assertThat(FilmSituation.cardTextOpen(film.content(), film.first)).as("a cast scene").isFalse();
+
+        film.ceiling = null;
+        assertThat(FilmSituation.cardTextOpen(film.content(), card)).as("back from the Trash").isTrue();
+        film.take(Kind.PICTURE, card.id(), 2, FilmTake.Status.RUNNING, null, null);
+        assertThat(FilmSituation.cardTextOpen(film.content(), card)).as("no picture holds the words").isTrue();
+
+        film.shootAgreed = 0L;
+        assertThat(FilmSituation.cardTextOpen(film.content(), card)).as("the shoot began").isFalse();
+    }
+
+    @Test
     void aFinishedFilmWithACardIsDoneAndOffersNothing() {
         Film.Scene card = shotWithACard();
         for (Kind step : List.of(Kind.TRACK, Kind.JOIN, Kind.MIX, Kind.CUT)) {

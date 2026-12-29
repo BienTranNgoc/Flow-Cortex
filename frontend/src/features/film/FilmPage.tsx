@@ -19,12 +19,14 @@ import {
   shotChanging,
   speakerName,
   statusText,
+  unsavedCard,
 } from './filmModel';
 import { FilmPanel } from './FilmPanel';
 import { FilmPlayer } from './FilmPlayer';
 import { FilmStopNotes } from './FilmStopNotes';
 import { FilmStrip } from './FilmStrip';
 import { stopOthers } from './useBoardStop';
+import { useFilmDrafts } from './useFilmDrafts';
 import { isGone, useFilmPress, useFilmQuery, type Press, type RedoNews } from './useFilm';
 import './film.css';
 
@@ -77,6 +79,7 @@ function FilmView({ film, read }: Readonly<{ film: Film; read: () => Promise<Fil
   const [choice, setChoice] = useState<number | null>();
   const picked = choice === undefined ? failedScene(film) : choice;
   const pressing = useFilmPress(film);
+  const drafts = useFilmDrafts();
   // With the price of a refused press, until a read catches up.
   const priced = pressing.film;
   const title = useRef<HTMLHeadingElement>(null);
@@ -146,6 +149,7 @@ function FilmView({ film, read }: Readonly<{ film: Film; read: () => Promise<Fil
         pressing={pressing}
         waiting={waiting}
         changing={changing}
+        unsavedCard={unsavedCard(film, drafts.values)?.position}
         onRead={read}
       />
       <p className="visually-hidden" role="status">
@@ -191,6 +195,7 @@ function FilmView({ film, read }: Readonly<{ film: Film; read: () => Promise<Fil
           <FilmPanel
             film={film}
             pressing={panelPressing}
+            drafts={drafts}
             onReshoot={reshoot}
             changing={changing}
             selected={picked ?? 0}

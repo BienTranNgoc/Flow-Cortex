@@ -260,7 +260,7 @@ public class FilmViews {
                 !scene.card() && FilmSituation.finished(content)
                         ? SceneTakes.unseen(content, scene.id()).stream().map(FilmTake::itemId).toList() : List.of(),
                 lines, sounds.size() == spoken.size() ? LineTrack.fit(scene.seconds(), sounds) : null,
-                scene.cardText());
+                scene.cardText(), FilmSituation.cardTextOpen(content, scene));
     }
 
     /** The scene's picture; once the scene has a clip, that of its clip in use, which no preview changes. */

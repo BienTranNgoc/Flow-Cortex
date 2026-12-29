@@ -64,6 +64,15 @@ class FilmController {
     record FilmTakeChoice(@Schema(requiredMode = RequiredMode.REQUIRED) UUID takeId) {
     }
 
+    record FilmCardWords(@Schema(requiredMode = RequiredMode.REQUIRED) String text) {
+
+        /** Without the member's words, so that no log line holds them. */
+        @Override
+        public String toString() {
+            return "FilmCardWords[]";
+        }
+    }
+
     /**
      * Change how the character or place {@code subjectId} looks, {@code after} being the tries the page shows for it,
      * or with no subject give one change to all scenes.
@@ -207,6 +216,14 @@ class FilmController {
     FilmView choose(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @PathVariable UUID sceneId,
             @RequestBody FilmTakeChoice choice) {
         actions.choose(owner(jwt), id, sceneId, choice.takeId());
+        return view(owner(jwt), id);
+    }
+
+    @PutMapping("/{id}/scenes/{sceneId}/card")
+    @Operation(operationId = "rewriteFilmCard")
+    FilmView rewriteCard(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @PathVariable UUID sceneId,
+            @RequestBody FilmCardWords words) {
+        actions.rewriteCard(owner(jwt), id, sceneId, words.text());
         return view(owner(jwt), id);
     }
 

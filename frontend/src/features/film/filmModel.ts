@@ -88,7 +88,7 @@ export function showing(film: Film, id: string) {
  * The items a press is judged by: `picture:`, `clip:`, `try:` for a change tried or `apply:` for a
  * clip shot from it with a scene's id, `line:`, `voice:`, `sheet:` or `look:` with a subject's id,
  * or `all` for the scene pictures already tried. The choice of a take, `take:`, is judged by
- * `takeInUse`.
+ * `takeInUse` and the words of a card, `card:`, by `cardTextOf`.
  */
 export function keyItems(film: Film, key: string): FilmItem[] {
   const [kind, id = ''] = key.split(':');
@@ -111,6 +111,23 @@ export function keyItems(film: Film, key: string): FilmItem[] {
 
 export function takeInUse(film: Film, sceneId: string): string | undefined {
   return film.scenes.find((scene) => scene.id === sceneId)?.takes.find((take) => take.inUse)?.id;
+}
+
+export function cardTextOf(film: Film, sceneId: string): string | null | undefined {
+  return film.scenes.find((scene) => scene.id === sceneId)?.cardText;
+}
+
+/** The first card whose typed words, kept under `card:` and its id, the server does not have yet. */
+export function unsavedCard(film: Film, typed: Readonly<Record<string, string>>) {
+  return film.scenes.find((scene) => {
+    const text = typed[`card:${scene.id}`];
+    return scene.cardTextOpen && text !== undefined && plainText(text) !== scene.cardText;
+  });
+}
+
+/** What was typed as the server keeps it when it takes it whole: composed accents, single spaces. */
+export function plainText(typed: string): string {
+  return typed.normalize('NFC').replace(/\s+/g, ' ').trim();
 }
 
 /** The items a finished press is announced by: a look is done once its pictures are drawn too. */

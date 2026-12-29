@@ -10,6 +10,7 @@ import {
   redoFilmItem,
   reshootFilmScenes,
   resumeFilm,
+  rewriteFilmCard,
   rewriteFilmLine,
   shootFilm,
   startFilmStoryboard,
@@ -23,7 +24,16 @@ import { useTranslation } from 'react-i18next';
 import { activeLocale } from '../../lib/i18n';
 import { invalidateBalance } from '../credits/useBalance';
 import { startProblem } from '../workflow/startProblem';
-import { isMaking, keyItems, newsItems, POLL_MS, pollInterval, takeInUse } from './filmModel';
+import {
+  cardTextOf,
+  isMaking,
+  keyItems,
+  newsItems,
+  plainText,
+  POLL_MS,
+  pollInterval,
+  takeInUse,
+} from './filmModel';
 
 const READ_LIMIT_MS = 30_000;
 const filmKey = (id: string) => ['films', id] as const;
@@ -69,6 +79,8 @@ export type ItemPress =
   | { action: 'TRY'; credits: number; sceneId: string; after: number; change: string }
   /** A made clip put in use, for nothing. */
   | { action: 'USE'; credits: 0; sceneId: string; takeId: string }
+  /** Other words for a card, for nothing. */
+  | { action: 'CARD'; credits: 0; sceneId: string; text: string }
   | {
       action: 'REDO';
       credits: number;
@@ -87,6 +99,12 @@ export type ItemPress =
 export type Press = FilmOffer | ItemPress;
 
 const TAKE_KEY = 'take:';
+const CARD_KEY = 'card:';
+
+/** A free press makes nothing: it is done with its answer. */
+function isFree(press: Press) {
+  return press.action === 'USE' || press.action === 'CARD';
+}
 
 /** What a press works on, as `keyItems` reads it; `undefined` for the film's own offer. */
 function pressKey(press: Press): string | undefined {
@@ -97,6 +115,8 @@ function pressKey(press: Press): string | undefined {
       return `try:${press.sceneId}`;
     case 'USE':
       return `${TAKE_KEY}${press.sceneId}`;
+    case 'CARD':
+      return `${CARD_KEY}${press.sceneId}`;
     case 'REDO': {
       const { kind, itemId } = press;
       if (kind === 'PICTURE' || kind === 'LINE') return `${kind.toLowerCase()}:${itemId}`;
@@ -129,6 +149,8 @@ async function send(film: Film, press: Press, credits: number, options: RequestI
     }
     case 'USE':
       return chooseFilmTake(id, press.sceneId, { takeId: press.takeId }, options);
+    case 'CARD':
+      return rewriteFilmCard(id, press.sceneId, { text: press.text }, options);
     case 'REDO': {
       const { itemId, kind, note, after } = press;
       const body = { kind, ...(note !== undefined && { note }), after, credits };
@@ -183,6 +205,7 @@ interface Refusal {
  */
 function stamp(film: Film, key?: string): string {
   if (key?.startsWith(TAKE_KEY)) return takeInUse(film, key.slice(TAKE_KEY.length)) ?? '';
+  if (key?.startsWith(CARD_KEY)) return cardTextOf(film, key.slice(CARD_KEY.length)) ?? '';
   if (key) {
     return keyItems(film, key)
       .map((item) => [item.state, item.tries, item.failureCode, item.retryCredits == null].join())
@@ -339,10 +362,14 @@ export function useFilmPress(film: Film) {
       setProblem({ key, message, lost: before });
       return false;
     }
-    if (key && offer.action === 'USE') {
-      const used = takeInUse(fresh, offer.sceneId) === offer.takeId;
-      if (used) tell([key, false]);
-      return used;
+    if (key && (offer.action === 'USE' || offer.action === 'CARD')) {
+      const done =
+        offer.action === 'USE'
+          ? takeInUse(fresh, offer.sceneId) === offer.takeId
+          : cardTextOf(fresh, offer.sceneId) === plainText(offer.text);
+      if (done) tell([key, false]);
+      else if (offer.action === 'CARD') setProblem({ key, message: t('film.action.unknown') });
+      return done;
     }
     const taken = key !== undefined && wasTaken(film, fresh, key);
     if (!taken) forget();
@@ -359,9 +386,9 @@ export function useFilmPress(film: Film) {
     setSending(offer);
     const key = pressKey(offer);
     if (key) setStarted((held) => new Set(held).add(key));
-    // The first clip of a scene is not announced, and a chosen take at once.
+    // The first clip of a scene is not announced, and what a free press did at once.
     const first = offer.action === 'RESHOOT' && !takeInUse(film, offer.sceneId);
-    if (key && !first && offer.action !== 'USE') {
+    if (key && !first && !isFree(offer)) {
       const tries = newsItems(film, key).map((item) => item.tries);
       watched.current.set(key, tries);
     }
@@ -377,7 +404,7 @@ export function useFilmPress(film: Film) {
       // A read that began before the answer must not bring the older state back.
       await queryClient.cancelQueries({ queryKey: filmKey(id) });
       queryClient.setQueryData(filmKey(id), answer);
-      if (key && offer.action === 'USE') tell([key, false]);
+      if (key && isFree(offer)) tell([key, false]);
       return true;
     } catch (error) {
       return await explain(error, offer);

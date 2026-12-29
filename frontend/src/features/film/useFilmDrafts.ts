@@ -13,7 +13,14 @@ export function useFilmDrafts() {
       else next[key] = value;
       return next;
     });
-  return { values, set };
+  /** Forgets what was sent, but not what was typed since. */
+  const sent = (key: string, value: string) =>
+    setValues((held) => {
+      if (held[key] !== value) return held;
+      const { [key]: _, ...next } = held;
+      return next;
+    });
+  return { values, set, sent };
 }
 
 export type Drafts = ReturnType<typeof useFilmDrafts>;
