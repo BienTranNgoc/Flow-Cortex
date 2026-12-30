@@ -3482,6 +3482,41 @@ export interface FilmRedo {
   credits: number;
 }
 
+export interface FilmTurn {
+  mine: boolean;
+  text: string;
+}
+
+export interface FilmQuestion {
+  question: string;
+  sceneId?: string;
+  earlier?: FilmTurn[];
+}
+
+export type FilmProposalKind = (typeof FilmProposalKind)[keyof typeof FilmProposalKind];
+
+export const FilmProposalKind = {
+  PICTURE: 'PICTURE',
+  LOOK: 'LOOK',
+  LINE: 'LINE',
+  TRY: 'TRY',
+  CLIP: 'CLIP',
+  CARD: 'CARD',
+} as const;
+
+export interface FilmProposal {
+  kind: FilmProposalKind;
+  id?: string;
+  words?: string;
+  after?: number;
+}
+
+export interface FilmAssistantAnswer {
+  reply: string;
+  proposals: FilmProposal[];
+  dropped: boolean;
+}
+
 export type CreateEntityRequestKind =
   (typeof CreateEntityRequestKind)[keyof typeof CreateEntityRequestKind];
 
@@ -21503,6 +21538,52 @@ export const checkFilmScenes = async (
   return customFetch<checkFilmScenesResponse>(getCheckFilmScenesUrl(id), {
     ...options,
     method: 'POST',
+  });
+};
+
+export type askFilmAssistantResponse200 = {
+  data: FilmAssistantAnswer;
+  status: 200;
+};
+
+export type askFilmAssistantResponseSuccess = askFilmAssistantResponse200 & {
+  headers: Headers;
+};
+export type askFilmAssistantResponse = askFilmAssistantResponseSuccess;
+
+export const getAskFilmAssistantUrl = (id: string) => {
+  return `/api/v1/films/${id}/assistant`;
+};
+
+export const askFilmAssistant = async (
+  id: string,
+  filmQuestion: FilmQuestion,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<askFilmAssistantResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<askFilmAssistantResponse>(getAskFilmAssistantUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(filmQuestion),
   });
 };
 
