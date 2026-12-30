@@ -14,9 +14,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.flowcortex.credit.api.InsufficientCreditsException;
+import com.flowcortex.film.domain.Film;
 import com.flowcortex.film.domain.FilmSituation;
 import com.flowcortex.film.domain.FilmTake;
 import com.flowcortex.film.domain.Films;
@@ -36,7 +39,9 @@ import java.io.ByteArrayInputStream;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -168,6 +173,79 @@ class FilmDriverTest {
     }
 
     @Test
+    void aFilmWithoutAWrittenScriptIsLeftAsItIs() {
+        for (Film.ScriptState state : List.of(Film.ScriptState.FAILED, Film.ScriptState.WRITING)) {
+            film.scriptState = state;
+
+            driver.advance(film.id);
+        }
+
+        verify(store, times(2)).read(film.id);
+        verifyNoMoreInteractions(store);
+        verifyNoInteractions(runs, prices);
+    }
+
+    /** Each try as the store would keep it, and the key of each started run by its id. */
+    private Map<UUID, String> storeRuns() {
+        storeTakes();
+        when(store.takeRunning(any(), any(), any())).thenAnswer(call -> {
+            film.takes.replaceAll(take -> !take.id().equals(call.getArgument(0)) ? take
+                    : new FilmTake(take.id(), take.kind(), take.itemId(), take.tryNumber(), FilmTake.Status.RUNNING,
+                            call.getArgument(1), null, null, null, null, null, take.createdAt(), null, false, null,
+                            null));
+            return true;
+        });
+        when(store.settleTake(any(), any(), any())).thenAnswer(call -> {
+            FilmTake.Settled end = call.getArgument(1);
+            film.takes.replaceAll(take -> !take.id().equals(call.getArgument(0)) ? take
+                    : new FilmTake(take.id(), take.kind(), take.itemId(), take.tryNumber(), end.status(),
+                            take.runId(), end.failureCode(), end.failureMessage(), end.output(), end.durationMs(),
+                            end.credits(), take.createdAt(), call.getArgument(2), false, null, null));
+            return true;
+        });
+        Map<UUID, String> started = new LinkedHashMap<>();
+        when(runs.start(eq(film.owner), any(), eq(7L), anyString())).thenAnswer(call -> {
+            UUID id = UUID.randomUUID();
+            started.put(id, call.getArgument(3));
+            return run(id);
+        });
+        return started;
+    }
+
+    /** The run ended well, with the file its item needs. */
+    private static SystemRunState made(UUID run, String key) {
+        boolean line = key.contains(":LINE:");
+        return new SystemRunState(run, "completed", null, null, 7, Films.NOW, Films.NOW,
+                List.of(new SystemRunState.Step(1, line ? "generate_speech" : "image.gen", "completed", null,
+                        line ? "{\"durationMs\":1500}" : null, List.of(new RunResultView.Output(
+                                line ? "speech.wav" : "image-1.png", "media", key, "application/octet-stream", 3)))));
+    }
+
+    @Test
+    void aPlaceThatFailedOnceIsMadeAgainAndThePicturesThatWaitedForItStartWithoutAPress() {
+        Map<UUID, String> started = storeRuns();
+        String place = "film:" + film.id + ":PLACE:" + film.yard.id();
+        when(runs.states(eq(film.owner), any())).thenAnswer(call -> {
+            UUID run = call.<List<UUID>>getArgument(1).getFirst();
+            String key = started.get(run);
+            return List.of(!key.equals(place + ":1") ? made(run, key) : new SystemRunState(run, "error",
+                    "provider_error", "no", 0, Films.NOW, Films.NOW, List.of()));
+        });
+
+        driver.advance(film.id);
+        assertThat(started).hasSize(4).containsValue(place + ":1");
+
+        driver.advance(film.id);
+        assertThat(started.values()).as("the failed place alone, and no picture yet").hasSize(5).endsWith(place + ":2");
+
+        driver.advance(film.id);
+        assertThat(started.values()).hasSize(7).endsWith(
+                "film:" + film.id + ":PICTURE:" + film.first.id() + ":1",
+                "film:" + film.id + ":PICTURE:" + film.second.id() + ":1");
+        verify(store, never()).rest(any(), any());
+    }
+
+    @Test
     void anItemThatEndsWhileAnotherIsTakenIsNotCountedTwiceAgainstTheAgreedPrice() {
         film.ceiling = 100L;
         FilmTake running = film.take(FilmTake.Kind.CHARACTER, film.girl.id(), 1, FilmTake.Status.RUNNING, null, null);
@@ -292,6 +370,19 @@ class FilmDriverTest {
         ArgumentCaptor<SystemRunRequest> request = ArgumentCaptor.forClass(SystemRunRequest.class);
         verify(runs).start(any(), request.capture(), anyLong(), anyString());
         return request.getValue();
+    }
+
+    @Test
+    void aTrackOfTheSetIsPlayedUnderTheMix() {
+        film.musicTrack = "calm-a";
+        mixTaken();
+        when(media.hasStockSound("content/film-music/calm-a.mp3")).thenReturn(true);
+
+        driver.advance(film.id);
+
+        assertThat(started().sources().getLast())
+                .isEqualTo(SystemRunRequest.Source.stock("music", "content/film-music/calm-a.mp3"));
+        verify(store, never()).dropMusic(any(), anyString());
     }
 
     @Test

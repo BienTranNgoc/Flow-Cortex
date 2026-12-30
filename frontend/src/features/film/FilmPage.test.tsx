@@ -1,11 +1,11 @@
 import type { Film } from '@flow-cortex/api-client';
 import { formatDateTime } from '@flow-cortex/i18n';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderRoute, stubApi, type Handler } from '../../test/fakeApi';
 import { pollInterval } from './filmModel';
 import { FilmPage } from './FilmPage';
-import { film, FILM_PATH, finishedFilm, scene } from './filmTestKit';
+import { film, FILM_PATH, finishedFilm, NONE, scene } from './filmTestKit';
 
 const ok = (body: Film) => () => ({ status: 200, body });
 
@@ -35,11 +35,41 @@ describe('FilmPage', () => {
   });
 
   it('shows only the progress while the storyboard is being made', async () => {
-    open(ok(film({ status: 'DRAFTING', scenes: [], characters: [], places: [], offers: [] })));
+    const nothing = { scenes: [], characters: [], places: [], offers: [], spentCredits: 0 };
+    open(ok(film({ status: 'DRAFTING', ...nothing })));
 
     expect(await screen.findByText('Writing the script')).toBeInTheDocument();
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Spent:/)).not.toBeInTheDocument();
   });
+
+  it.each(['RUNNING', 'PENDING'] as const)(
+    'counts what is made in place of the board while a place is %s',
+    async (state) => {
+      const waiting = { state: 'PENDING', tries: 0, behind: false } as const;
+      open(
+        ok(
+          film({
+            status: 'DRAFTING',
+            offers: [],
+            places: [{ id: 'p1', name: 'Bến Sậy', picture: { ...waiting, state } }],
+            scenes: [scene(1), scene(2, { picture: waiting })],
+          }),
+        ),
+      );
+
+      const steps = (await screen.findByText('Writing the script')).closest('ol');
+      expect([...(steps?.children ?? [])].map((step) => step.textContent)).toEqual([
+        'Writing the scriptDone',
+        'Drawing the characters1/1',
+        'Drawing the places0/1',
+        'Drawing the scenes1/2',
+        'Reading the lines2/2',
+      ]);
+      expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+      expect(screen.queryByRole('list', { name: 'Scenes' })).not.toBeInTheDocument();
+    },
+  );
 
   it('shows the storyboard with scenes, lines, price and the shoot button', async () => {
     open(ok(film()));
@@ -49,8 +79,60 @@ describe('FilmPage', () => {
     expect(screen.getByText('Đèn ơi 1')).toHaveAttribute('lang', 'vi');
     expect(
       screen.getByRole('button', { name: 'Listen to the line of Mây, scene 1' }),
-    ).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /^Scene \d/ })).toHaveLength(2);
+    ).not.toHaveAttribute('aria-pressed');
+    const tiles = screen.getAllByRole('button', { name: /^Scene \d/ });
+    expect(tiles).toHaveLength(2);
+    // The ring of the button goes round the picture too.
+    expect(tiles[0]?.querySelector('img')).not.toBeNull();
+    expect(screen.getByText('Spent: 130 credits')).toBeInTheDocument();
+    const panel = within(screen.getByRole('tabpanel'));
+    expect(panel.getByText('Mây cầm đèn ra bến 1')).toBeInTheDocument();
+    expect(panel.getByText('night')).toBeInTheDocument();
+    expect(panel.getByText('Bến Sậy, Mây')).toBeInTheDocument();
+  });
+
+  it('reads as a story on the script tab', async () => {
+    const { user } = open(ok(film()));
+
+    await user.click(await screen.findByRole('tab', { name: 'Script' }));
+
+    const parts = within(screen.getByRole('tabpanel'))
+      .getAllByRole('heading', { level: 3 })
+      .map((heading) => heading.closest('section'));
+    expect(parts).toHaveLength(2);
+    expect(parts[0]).toHaveTextContent(/^Scene 1.*Mây cầm đèn ra bến 1.*Đèn ơi 1/);
+    expect(parts[1]).toHaveTextContent(/^Scene 2.*Mây cầm đèn ra bến 2.*Đèn ơi 2/);
+  });
+
+  it.each([
+    ['Scene', ['Mây', 'Bến Sậy, Mây', 'Mây cầm đèn ra bến 1', 'Đèn ơi 1']],
+    [
+      'Script',
+      [
+        'Mây',
+        'Bến Sậy, Mây',
+        'Mây cầm đèn ra bến 1',
+        'Mây cầm đèn ra bến 2',
+        'Đèn ơi 1',
+        'Đèn ơi 2',
+      ],
+    ],
+    ['Cast and places', ['Mây', 'Bến Sậy']],
+  ])('is English but for the words of the film on the tab %s', async (name, words) => {
+    const { user } = open(ok(film()));
+
+    await user.click(await screen.findByRole('tab', { name }));
+
+    const marked = new Set(
+      [...document.body.querySelectorAll('[lang="vi"]')].map((element) => element.textContent),
+    );
+    expect(marked).toEqual(new Set(['Ngọn đèn bến sông', 'Mây: Đèn ơi 1', ...words]));
+    const page = document.body.cloneNode(true) as HTMLElement;
+    page.querySelectorAll('[lang="vi"]').forEach((element) => element.remove());
+    // Names stand in English sentences and labels too.
+    expect(page.innerHTML.replace(/Mây|Bến Sậy|Trúc Ly/g, '')).not.toMatch(
+      /[\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u1EF9]/,
+    );
   });
 
   it('does not let the shoot be pressed without a price', async () => {
@@ -80,37 +162,69 @@ describe('FilmPage', () => {
     expect(screen.getByText('Shot 1 of 2 scenes')).toBeInTheDocument();
   });
 
+  it('plays a made clip while the others are shot', async () => {
+    const shooting = film({ status: 'SHOOTING', offers: [], scenes: clips('DONE', 'RUNNING') });
+    const { user } = open(ok(shooting));
+
+    await user.click(await screen.findByRole('button', { name: /^Scene 1/ }));
+
+    expect(screen.getByLabelText('Clip of scene 1')).toHaveAttribute(
+      'src',
+      'https://files.test/scene-1.mp4?sig=1',
+    );
+  });
+
   it('says that the film is being put together', async () => {
     open(ok(film({ status: 'FINISHING', offers: [], scenes: clips('DONE', 'DONE') })));
 
     expect(await screen.findByText('Putting the film together')).toBeInTheDocument();
+    expect(screen.getByText('Putting together')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /^(Shoot|Continue|Put|Rebuild|Download)/ }),
+    ).not.toBeInTheDocument();
   });
 
   it('plays a finished film and downloads it with its newest link', async () => {
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-    const { calls, user } = open(
-      ok(
+    const saved: string[][] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      saved.push([this.href, this.download]);
+    });
+    let reads = 0;
+    const { calls, user } = open(() => {
+      reads += 1;
+      return ok(
         film({
           status: 'DONE',
           offers: [],
           scenes: clips('DONE', 'DONE'),
           film: {
-            playUrl: 'https://files.test/film.mp4?sig=1',
-            downloadUrl: 'https://files.test/film.mp4?dl=1',
+            playUrl: `https://files.test/film.mp4?sig=${reads}`,
+            downloadUrl: `https://files.test/film.mp4?dl=${reads}`,
           },
         }),
-      ),
-    );
+      )();
+    });
 
     await user.click(await screen.findByRole('button', { name: 'Download the film' }));
 
     await waitFor(() => expect(click).toHaveBeenCalled());
+    expect(saved).toEqual([['https://files.test/film.mp4?dl=2', 'Ngọn đèn bến sông.mp4']]);
     expect(calls.filter((call) => call.path === FILM_PATH)).toHaveLength(2);
     expect(document.querySelector('video')).toHaveAttribute(
       'src',
       'https://files.test/film.mp4?sig=1',
     );
     click.mockRestore();
+  });
+
+  it('plays a finished film without a download address and offers no download', async () => {
+    const playUrl = 'https://files.test/film.mp4?sig=1';
+    open(ok(finishedFilm({ film: { playUrl, downloadUrl: NONE } })));
+
+    expect(await screen.findByLabelText('Whole film')).toHaveAttribute('src', playUrl);
+    expect(screen.queryByRole('button', { name: /^Download/ })).not.toBeInTheDocument();
   });
 
   it('offers a resume with the reason when the script failed', async () => {
@@ -129,7 +243,9 @@ describe('FilmPage', () => {
 
     expect(await screen.findByText(/writer refused this story/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Write the script again' })).toBeInTheDocument();
+    expect(screen.getByText('Not finished')).toBeInTheDocument();
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(screen.queryByText('Making the storyboard')).not.toBeInTheDocument();
   });
 
   it('says so when there is no such film and offers a new one', async () => {
@@ -143,10 +259,16 @@ describe('FilmPage', () => {
   });
 
   it('offers a retry when the first read fails', async () => {
-    const { calls } = open({ status: 500 });
+    let fails = true;
+    const { calls, user } = open(() => (fails ? { status: 500 } : { status: 200, body: film() }));
 
-    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    const retry = await screen.findByRole('button', { name: 'Try again' });
     expect(calls.filter((call) => call.path === FILM_PATH)).toHaveLength(1);
+    fails = false;
+    await user.click(retry);
+
+    expect(await screen.findByRole('list', { name: 'Scenes' })).toBeInTheDocument();
+    expect(calls.filter((call) => call.path === FILM_PATH)).toHaveLength(2);
   });
 
   it.each([
@@ -225,6 +347,119 @@ describe('FilmPage', () => {
   });
 });
 
+describe('FilmPage reading by itself', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+  const reads = (calls: { path: string }[]) =>
+    calls.filter((call) => call.path === FILM_PATH).length;
+
+  it.each(['DRAFTING', 'STORYBOARD', 'SHOOTING', 'FINISHING'] as const)(
+    'goes on while the film is %s',
+    async (status) => {
+      const { calls } = open(ok(film({ status, offers: [] })));
+      await screen.findByRole('heading', { level: 1 });
+      const before = reads(calls);
+
+      await pass(4000);
+
+      await waitFor(() => expect(reads(calls)).toBeGreaterThan(before));
+    },
+  );
+
+  it('opens the board once the storyboard is made', async () => {
+    let current = film({ status: 'DRAFTING', scenes: [], offers: [] });
+    open(() => ({ status: 200, body: current }));
+    await screen.findByText('Writing the script');
+
+    current = film();
+    await pass(4000);
+
+    expect(await screen.findByRole('list', { name: 'Scenes' })).toBeInTheDocument();
+    expect(screen.queryByText('Writing the script')).not.toBeInTheDocument();
+  });
+
+  it('shows the film once it is done and then stops', async () => {
+    let current = film({ status: 'FINISHING', offers: [], scenes: clips('DONE', 'DONE') });
+    const { calls } = open(() => ({ status: 200, body: current }));
+    await screen.findByText('Putting the film together');
+
+    current = finishedFilm();
+    await pass(4000);
+    expect(await screen.findByLabelText('Whole film')).toBeInTheDocument();
+    const before = reads(calls);
+    await pass(20_000);
+
+    expect(reads(calls)).toBe(before);
+  });
+
+  it('stops at a film that can no longer be read', async () => {
+    let gone = false;
+    const { calls } = open(() => (gone ? { status: 404 } : { status: 200, body: film() }));
+    await screen.findByRole('list', { name: 'Scenes' });
+
+    gone = true;
+    await pass(4000);
+    expect(await screen.findByText('There is no such film.')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Scenes' })).not.toBeInTheDocument();
+    const before = reads(calls);
+    await pass(20_000);
+
+    expect(reads(calls)).toBe(before);
+  });
+
+  it.each([
+    ['fails', 500],
+    ['is refused', 403],
+  ])('does not begin when the first read %s', async (_, status) => {
+    const { calls } = open({ status });
+    await screen.findByRole('button', { name: 'Try again' });
+
+    await pass(60_000);
+
+    expect(reads(calls)).toBe(1);
+  });
+});
+
+describe('FilmPage bringing the player into view', () => {
+  const shown: [Element, unknown][] = [];
+
+  beforeEach(() => {
+    shown.length = 0;
+    // jsdom has no layout, so it has no scrollIntoView either.
+    Object.assign(Element.prototype, {
+      scrollIntoView(this: Element, options: unknown) {
+        shown.push([this, options]);
+      },
+    });
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    vi.restoreAllMocks();
+  });
+
+  it('does so for a picked scene, not for a line that is played or a press on text', async () => {
+    const { user } = open(ok(film()));
+
+    await user.click(await screen.findByRole('button', { name: /^Listen to the line of Mây/ }));
+    await user.click(screen.getByText('Mây cầm đèn ra bến 1'));
+    expect(shown).toEqual([]);
+
+    await user.click(screen.getByRole('button', { name: /^Scene 2/ }));
+
+    expect(shown).toHaveLength(1);
+    expect(shown[0]?.[0]).toContainElement(screen.getByRole('region', { name: 'Film player' }));
+    // A player in sight stays where it is.
+    expect(shown[0]?.[1]).toEqual({ block: 'nearest' });
+  });
+});
+
 describe('FilmPage while something of the storyboard is made again', () => {
   const redrawing = film({
     offers: [],
@@ -246,6 +481,7 @@ describe('FilmPage while something of the storyboard is made again', () => {
     expect(screen.getByText('Total, at most')).toBeInTheDocument();
     await user.click(shoot);
 
+    expect(shoot).toHaveFocus();
     expect(calls.filter((call) => call.method === 'POST')).toEqual([]);
   });
 

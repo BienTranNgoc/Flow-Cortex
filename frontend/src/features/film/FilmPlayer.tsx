@@ -174,7 +174,8 @@ function BoardScreen({ film, scenes, musicUrl, onExpired, extra }: BoardScreenPr
   const line = scene.lines[shown];
   const lineFrom = scene.starts[shown] ?? 0;
   const lineLength = scene.lengths[shown] ?? 0;
-  const who = line && (speakerName(film, line.speakerId) ?? t('film.panel.narrator'));
+  const speaker = line && speakerName(film, line.speakerId);
+  const who = speaker ?? t('film.panel.narrator');
   const offset = Math.max(0, cue.at - start - lineFrom);
   voiceFrom.current = start + lineFrom;
   return (
@@ -202,8 +203,9 @@ function BoardScreen({ film, scenes, musicUrl, onExpired, extra }: BoardScreenPr
         )}
       </div>
       {line && (
-        <p className="visually-hidden" lang={filmLang(film)}>
-          {`${who}: ${line.words}`}
+        <p className="visually-hidden">
+          {!speaker && `${who}: `}
+          <span lang={filmLang(film)}>{speaker ? `${who}: ${line.words}` : line.words}</span>
         </p>
       )}
       <div ref={sound}>

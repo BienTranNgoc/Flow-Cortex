@@ -100,6 +100,17 @@ class LineCheckTest {
     }
 
     @Test
+    void aSignBetweenTwoWordsWithoutASpaceSplitsThem() {
+        assertThat(LineCheck.of("Đèn,trăng…sao-mưa!", "đèn trăng", VI)).isEqualTo(new LineCheck(BAD, 0, 2));
+    }
+
+    @Test
+    void anotherWordInThePlaceOfOneIsNotCounted() {
+        assertThat(LineCheck.of("Bà làm đèn cho cháu đây.", "bà làm góc cho cháu đây", VI))
+                .isEqualTo(new LineCheck(GOOD, 0, 0));
+    }
+
+    @Test
     void laughterHeardShorterByTwoIsBadAndByOneIsNot() {
         assertThat(vi("Ha ha ha ha, vui quá bà ơi!", "Ha ha vui quá bà ơi")).isEqualTo(BAD);
         assertThat(vi("Ha ha ha, vui quá bà ơi!", "Ha ha vui quá bà ơi")).isEqualTo(GOOD);

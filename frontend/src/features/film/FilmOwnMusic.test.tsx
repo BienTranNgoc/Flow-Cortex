@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route } from 'react-router-dom';
 import en from '../../locales/en/film.json';
@@ -81,11 +81,43 @@ describe('own music of a new film', () => {
 
   it('sends no field for music when none was picked', async () => {
     const { calls, user } = open();
+    // Neither the music nor a note to the writer shows: the story is the only field.
+    expect(screen.queryByText(RIGHTS)).not.toBeInTheDocument();
+    expect(screen.getAllByRole('textbox')).toHaveLength(1);
     await user.click(start());
 
     expect(await screen.findByText('film page')).toBeInTheDocument();
     expect(starts(calls)).toHaveLength(1);
     expect(starts(calls)[0]).not.toHaveProperty('music');
+  });
+
+  it('counts the field for music in the length of what is sent', async () => {
+    const { calls, input, user } = open();
+    await user.upload(input, song());
+    await uploaded(1);
+    await waitFor(() => expect(start()).toHaveAttribute('aria-disabled', 'false'));
+    const others = JSON.stringify({
+      requestKey: 'k'.repeat(36),
+      story: '',
+      style: '3d',
+      frame: '16:9',
+      pictures: [],
+      characters: [],
+      realPeople: null,
+      note: null,
+      wishedSecondsMin: null,
+      wishedSecondsMax: null,
+      ceilingCredits: 300,
+    });
+    // Without the music this story would just fit.
+    const story = 'a'.repeat(50_000 - others.length);
+    fireEvent.change(screen.getByLabelText('Story'), { target: { value: story } });
+
+    await user.click(start());
+
+    const over = ',"music":"up1"'.length;
+    expect(await screen.findByRole('alert')).toHaveTextContent(`Cut ${over} characters.`);
+    expect(starts(calls)).toEqual([]);
   });
 
   it('says nothing when the music is removed while it uploads, and stops the upload', async () => {
@@ -150,10 +182,11 @@ describe('own music of a new film', () => {
 
     expect(removal()).toBeDisabled();
     expect(input).toBeDisabled();
+    expect(starts(calls)).toEqual([]);
     act(() => answer());
 
     expect(await screen.findByText('film page')).toBeInTheDocument();
-    expect(starts(calls)).toEqual([expect.objectContaining({ music: 'up1' })]);
+    expect(starts(calls)).toEqual([expect.objectContaining({ music: 'up1', ceilingCredits: 300 })]);
   });
 
   it('makes no film of music that was taken back after a lost answer', async () => {

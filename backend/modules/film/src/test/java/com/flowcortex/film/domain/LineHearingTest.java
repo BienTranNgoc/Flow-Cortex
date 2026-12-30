@@ -45,6 +45,27 @@ class LineHearingTest {
         film.takes.removeIf(take -> take.kind() == FilmTake.Kind.LINE);
         film.take(FilmTake.Kind.LINE, film.told.id(), 1, FilmTake.Status.SUCCEEDED, 10L, null);
         assertThat(LineHearing.toHear(film.content(), film.now)).isEmpty();
+        assertThat(check()).as("a line without a sound says nothing").isNull();
+        assertThat(LineHearing.check(film.content(), film.told, true, film.now)).as("a sound without a length")
+                .isNull();
+    }
+
+    @Test
+    void aRewrittenLineIsHeardAgainAndJudgedByItsNewWords() {
+        film.storyboard();
+        film.with(film.sound(film.line), SAID, false, null);
+        film.heardAs(film.line, "bà làm đèn cho cháu đây");
+        film.heardAs(film.told, "trời tối");
+        assertThat(check()).isEqualTo(State.GOOD);
+
+        FilmTake rewritten = film.with(film.readAgain(film.line),
+                new FilmTake.With("Trăng lên rồi, mình về nhà nhé.", "v1", null), false, null);
+
+        assertThat(LineHearing.toHear(film.content(), film.now)).containsExactly(rewritten);
+        film.heardAs(film.line, "trăng lên rồi mình về nhà nhé");
+        assertThat(check()).isEqualTo(State.GOOD);
+        film.heardAs(film.line, "bà làm đèn cho cháu đây");
+        assertThat(check()).as("the earlier words").isEqualTo(State.UNKNOWN);
     }
 
     @Test

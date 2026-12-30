@@ -424,6 +424,11 @@
   background: var(--chrome-hover);
 }
 
+.film-stage__player {
+  /* A player under the sticky topbar counts as out of sight when a scene is picked. */
+  scroll-margin-block-start: var(--topbar-h);
+}
+
 .film-player {
   overflow: hidden;
 }

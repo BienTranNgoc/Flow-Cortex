@@ -55,10 +55,15 @@ describe('the price card before the shoot', () => {
         ],
         shootClipCredits: 240,
         shootFinishCredits: 60,
+        progress: { storyboardDone: 6, storyboardTotal: 6, clipsDone: 1, clipsTotal: 2 },
       }),
     );
 
     expect(await screen.findByText('Clips: 1, 6 seconds in all')).toBeInTheDocument();
+    expect(screen.getByText('Shot 1 of 2 scenes')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Continue shooting/ })).toHaveTextContent(
+      '300 credits',
+    );
   });
 
   it.each([

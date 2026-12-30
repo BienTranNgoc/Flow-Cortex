@@ -14,6 +14,7 @@ import com.flowcortex.workflow.api.SystemRunRequest;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -98,6 +99,63 @@ class FilmRunRequestsTest {
                 .containsExactly(redrawn.runId(), place.runId());
         assertThat(prompt(now)).containsSubsequence("<<<a moon>>>", "<<<at dusk>>>", "Na now: <<<a red dress>>>",
                 "these characters only", "No text");
+    }
+
+    @Test
+    void theFirstPictureOfASceneOfFiveIsDrawnFromTheirSheetsInItsOrderAndThenItsOwnPlace() {
+        List<Film.Cast> cast = IntStream.range(0, 5)
+                .mapToObj(i -> new Film.Cast(UUID.randomUUID(), i + 1, "c" + i, "C" + i, "look", "v1")).toList();
+        List<Film.Cast> shown = cast.reversed();
+        Film.Place river = film.place("Sông");
+        cast.forEach(character -> film.done(FilmTake.Kind.CHARACTER, character.id()));
+        film.done(FilmTake.Kind.PLACE, film.yard.id());
+        film.done(FilmTake.Kind.PLACE, river.id());
+        Film.Scene crowded = new Film.Scene(UUID.randomUUID(), 1, river.id(), 5, "night", "summary", "picture",
+                "motion", shown.stream().map(Film.Cast::id).toList());
+        Film.Content stored = film.content();
+        Film.Content content = new Film.Content(stored.film(), cast, stored.places(), List.of(crowded), List.of(),
+                stored.takes());
+
+        SystemRunRequest first = FilmRunRequests.of(content, new Item(FilmTake.Kind.PICTURE, crowded.id()),
+                UUID.randomUUID(), List.of(), null);
+
+        assertThat(first.sources()).extracting(SystemRunRequest.Source::name)
+                .containsExactly("sheet_1", "sheet_2", "sheet_3", "sheet_4", "sheet_5", "place");
+        assertThat(first.sources()).extracting(SystemRunRequest.Source::runId).containsExactlyElementsOf(Stream.concat(
+                        shown.stream().map(character -> new Item(FilmTake.Kind.CHARACTER, character.id())),
+                        Stream.of(new Item(FilmTake.Kind.PLACE, river.id())))
+                .map(source -> FilmSituation.newest(content, source).orElseThrow().runId()).toList());
+        assertThat(prompt(first)).contains("C4, C3, C2, C1, C0");
+    }
+
+    @Test
+    void aLaterNoteOfAPictureReplacesTheEarlierOne() {
+        film.storyboard();
+        Item opening = new Item(FilmTake.Kind.PICTURE, film.first.id());
+        film.with(FilmSituation.newest(film.content(), opening).orElseThrow(),
+                new FilmTake.With(null, null, "a moon"), true, new FilmTake.With(null, null, "a kite"));
+
+        assertThat(prompt(picture(FilmSituation.toMake(film.content(), opening))))
+                .contains("<<<a kite>>>").doesNotContain("a moon");
+    }
+
+    @Test
+    void anotherLookOfASubjectReplacesItsEarlierOneAndStandsBesideThatOfAnotherSubject() {
+        film.storyboard();
+        drawnAgain(FilmTake.Kind.CHARACTER, film.girl.id(), 2, "a red dress");
+        drawnAgain(FilmTake.Kind.PLACE, film.yard.id(), 2, "in the rain");
+        drawnAgain(FilmTake.Kind.CHARACTER, film.girl.id(), 3, "a blue coat");
+
+        FilmTake.With with = FilmSituation.toMake(film.content(), new Item(FilmTake.Kind.PICTURE, film.first.id()));
+
+        assertThat(prompt(picture(with)))
+                .containsSubsequence("Na now: <<<a blue coat>>>", "Sân now: <<<in the rain>>>")
+                .doesNotContain("a red dress");
+    }
+
+    private void drawnAgain(FilmTake.Kind kind, UUID item, int number, String look) {
+        film.with(film.take(kind, item, number, FilmTake.Status.SUCCEEDED, 10L, null),
+                new FilmTake.With(null, null, look), false, null);
     }
 
     private SystemRunRequest picture(FilmTake.With with) {
@@ -195,6 +253,45 @@ class FilmRunRequestsTest {
         assertThat(join.sources().getLast().outputName()).isEqualTo("timeline.mp3");
     }
 
+    @Test
+    void eachPlaceOnTheVoiceTrackPlaysTheSoundOfItsOwnLine() {
+        Film.Line silent = spoken(film.first, 2);
+        Film.Line third = spoken(film.second, 3);
+        Film.Line fourth = spoken(film.second, 4);
+        // Made in another order than they are heard in, so that no order of the tries gives the right answer.
+        FilmTake last = sound(fourth, 1, 900);
+        FilmTake middle = sound(third, 1, 1200);
+        film.take(FilmTake.Kind.LINE, silent.id(), 1, FilmTake.Status.SUCCEEDED, 10L, null);
+        sound(film.line, 1, 4000);
+        FilmTake opening = sound(film.line, 2, 1000);
+        Film.Content stored = film.content();
+        Film.Content content = new Film.Content(stored.film(), stored.characters(), stored.places(), stored.scenes(),
+                List.of(film.line, silent, third, fourth), stored.takes());
+
+        SystemRunRequest track = FilmRunRequests.of(content, new Item(FilmTake.Kind.TRACK, film.id),
+                UUID.randomUUID(), List.of(), null);
+
+        assertThat(track.sources()).containsExactly(
+                SystemRunRequest.Source.output("voice_1", opening.runId(), 1, "speech.wav"),
+                SystemRunRequest.Source.output("voice_2", middle.runId(), 1, "speech.wav"),
+                SystemRunRequest.Source.output("voice_3", last.runId(), 1, "speech.wav"));
+        // The scenes last 5 and 6 seconds.
+        assertThat(config(track)).isEqualTo(JSON.readTree("""
+                {"runInput":[{"source":"voice_1","as":"clip_1"},{"source":"voice_2","as":"clip_2"},
+                             {"source":"voice_3","as":"clip_3"}],"trackSec":11,
+                 "clips":[{"input":"clip_1","start":0.25,"speedUp":1.0},
+                          {"input":"clip_2","start":5.25,"speedUp":1.0},
+                          {"input":"clip_3","start":6.65,"speedUp":1.0}]}"""));
+    }
+
+    private static Film.Line spoken(Film.Scene scene, int position) {
+        return new Film.Line(UUID.randomUUID(), scene.id(), position, null, "Trời tối.", "");
+    }
+
+    private FilmTake sound(Film.Line line, int number, int durationMs) {
+        return film.take(FilmTake.Kind.LINE, line.id(), number, FilmTake.Status.SUCCEEDED, 10L, durationMs);
+    }
+
     /** A step of the finishing taken as the driver takes it, then recorded as made. */
     private FilmTake finished(FilmTake.Kind kind) {
         FilmTake.With with = FilmSituation.toMake(film.content(), new Item(kind, film.id));
@@ -288,6 +385,19 @@ class FilmRunRequestsTest {
 
         assertThat(config.path("profile").asString()).isEqualTo("older-clip");
         assertThat(config.path("payloadDefaults").path("resolution").asString()).isEqualTo("480p");
+    }
+
+    @Test
+    void everyClipIsAskedForAtExactlyTheSecondsOfItsOwnScene() {
+        for (int seconds = ScriptRules.MIN_SCENE_SECONDS; seconds <= ScriptRules.MAX_SCENE_SECONDS; seconds++) {
+            film.done(FilmTake.Kind.PICTURE, film.scene(seconds).id());
+        }
+        film.storyboard();
+
+        for (Film.Scene scene : film.content().scenes()) {
+            assertThat(config(request(FilmTake.Kind.CLIP, scene.id())).path("payloadDefaults")
+                    .path("durationSeconds").asInt()).as("scene %s", scene.position()).isEqualTo(scene.seconds());
+        }
     }
 
     /** The run of the clip taken with {@code with}. */

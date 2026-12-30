@@ -199,6 +199,19 @@ describe('the sound of the storyboard', () => {
     expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
   });
 
+  it('leaves another sound alone once it is paused', async () => {
+    const { other } = open();
+    press('Play');
+    press('Pause');
+
+    await act(() => other.play());
+    pass(500);
+
+    expect(other.paused).toBe(false);
+    expect(music()?.paused).toBe(true);
+    expect(at()).toBe(0);
+  });
+
   it('stops with its music when something else starts, or when the page is hidden', async () => {
     const { other } = open();
     press('Play');
@@ -229,6 +242,7 @@ describe('the sound of the storyboard', () => {
     expect(voice('a')?.paused).toBe(false);
     expect(at()).toBeLessThan(0.4);
     expect(music()?.paused).toBe(false);
+    expect(music()?.volume).toBeCloseTo(LEVEL);
 
     voice('a')!.currentTime = 1.2;
     pass(100);
@@ -325,6 +339,21 @@ describe('the sound of the storyboard', () => {
 });
 
 describe('the storyboard on the film page', () => {
+  it('sounds one line of the list at a time', async () => {
+    stubApi({ [`GET ${FILM_PATH}`]: { status: 200, body: board() } });
+    renderRoute('/films/:id', '/films/f1', <FilmPage />);
+    const listen = await screen.findAllByRole('button', { name: /^Listen to the line of/ });
+    const inList = (id: string) =>
+      document.querySelector<HTMLAudioElement>(`.film-line [src*="/${id}.mp3"]`);
+
+    fireEvent.click(listen[0]!);
+    expect(inList('a')?.paused).toBe(false);
+    fireEvent.click(listen[1]!);
+
+    expect(inList('b')?.paused).toBe(false);
+    expect(inList('a')?.paused).toBe(true);
+  });
+
   it('keeps its music when a line starts and stops it for another sound', async () => {
     const calls = stubApi({ [`GET ${FILM_PATH}`]: () => ({ status: 200, body: board() }) });
     renderRoute('/films/:id', '/films/f1', <FilmPage />);

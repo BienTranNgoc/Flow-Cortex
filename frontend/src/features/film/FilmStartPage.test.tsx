@@ -1,7 +1,8 @@
 import { screen, waitFor } from '@testing-library/react';
 
 import userEvent from '@testing-library/user-event';
-import { Route } from 'react-router-dom';
+import { Route, useLocation } from 'react-router-dom';
+import i18n from '../../lib/i18n';
 import { renderRoute, stubApi, type Handler } from '../../test/fakeApi';
 import { FilmStartPage } from './FilmStartPage';
 
@@ -40,6 +41,67 @@ describe('FilmStartPage', () => {
 
     expect(posts(calls)).toEqual([]);
     expect(screen.getByText(/sent to a hosted model provider/)).toBeInTheDocument();
+    // An English page is English throughout, its labels too.
+    expect(document.body.innerHTML).not.toMatch(/[\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u1EF9]/);
+  });
+
+  describe('in Vietnamese', () => {
+    beforeEach(async () => {
+      await i18n.changeLanguage('vi');
+    });
+    afterEach(async () => {
+      await i18n.changeLanguage('en');
+    });
+
+    it('opens empty with 3D, 16:9 and the button off', () => {
+      open();
+
+      expect(screen.getByRole('textbox', { name: 'Câu chuyện' })).toHaveValue('');
+      expect(screen.getByRole('button', { name: 'Phong cách: Hoạt hình 3D' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Khung hình: Ngang 16:9' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Làm bảng phân cảnh/ })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+    });
+  });
+
+  describe('with values handed over', () => {
+    function Entry() {
+      return <p data-testid="entry">{JSON.stringify(useLocation().state)}</p>;
+    }
+    function handed(state: unknown) {
+      stubApi({ 'GET /api/v1/films/estimate': ESTIMATE });
+      renderRoute(
+        '/films',
+        { pathname: '/films', state },
+        <>
+          <FilmStartPage />
+          <Entry />
+        </>,
+      );
+    }
+
+    it.each([
+      ['unknown values', { story: 'A train', style: 'oil', frame: '4:3' }, 'A train'],
+      ['values of another shape', { story: 'A train', style: 7, frame: null }, 'A train'],
+      ['a story of another shape', { story: 5 }, ''],
+      ['no object at all', 'A train', ''],
+    ])('ignores %s', (_, state, text) => {
+      handed(state);
+
+      expect(story()).toHaveValue(text);
+      expect(styleButton()).toHaveAccessibleName('Style: 3D animation');
+      expect(frameButton()).toHaveAccessibleName('Frame: Landscape 16:9');
+    });
+
+    it('takes them off the address, so that a reload opens an empty form', async () => {
+      handed({ story: 'A train', style: 'folk', frame: '9:16' });
+
+      await waitFor(() => expect(screen.getByTestId('entry')).toHaveTextContent('null'));
+      expect(story()).toHaveValue('A train');
+      expect(styleButton()).toHaveAccessibleName('Style: Folk print');
+    });
   });
 
   it('shows no price for an estimate that is null and can still start', async () => {
@@ -98,13 +160,21 @@ describe('FilmStartPage', () => {
     answer(CREATED);
 
     expect(await screen.findByText('film page')).toBeInTheDocument();
-    expect(posts(calls)).toEqual([
-      expect.objectContaining({
+    // Every field that is sent, and no other.
+    expect(posts(calls)).toStrictEqual([
+      {
+        requestKey: expect.any(String),
         story: 'Một ngọn đèn',
         style: '3d',
         frame: '16:9',
+        pictures: [],
+        characters: [],
+        realPeople: null,
+        note: null,
+        wishedSecondsMin: null,
+        wishedSecondsMax: null,
         ceilingCredits: 300,
-      }),
+      },
     ]);
   });
 
@@ -133,8 +203,20 @@ describe('FilmStartPage', () => {
   it('says so when the second try is lost too', async () => {
     const { calls } = await press({ [`POST ${FILMS}`]: LOST });
 
+    // `findByRole` also fails on a second message.
     expect(await screen.findByRole('alert')).toHaveTextContent(/never makes two films/);
     expect(posts(calls)).toHaveLength(2);
+    await waitFor(() => expect(start()).toHaveAttribute('aria-disabled', 'false'));
+  });
+
+  it.each([
+    ['closed', 503, 'Film studio is not open for this account.'],
+    ['too long', 422, 'The story is too long.'],
+  ])('says %s in the words of the server and sends once', async (_, status, detail) => {
+    const { calls } = await press({ [`POST ${FILMS}`]: { status, body: { status, detail } } });
+
+    expect((await screen.findByRole('alert')).textContent).toBe(detail);
+    expect(posts(calls)).toHaveLength(1);
   });
 
   it('opens the first film when the story was edited after a lost answer', async () => {
@@ -218,6 +300,18 @@ describe('FilmStartPage', () => {
 
     expect(await screen.findByText('film page')).toBeInTheDocument();
     expect(posts(calls)).toEqual([expect.objectContaining({ style: '2d', frame: '9:16' })]);
+  });
+
+  it('sends the folk style by its name in the recipe', async () => {
+    const { calls, user } = open({ [`POST ${FILMS}`]: CREATED });
+    await user.type(story(), 'Một ngọn đèn');
+    await user.click(styleButton());
+    await user.click(tile(/Folk print/));
+
+    await user.click(start());
+
+    expect(await screen.findByText('film page')).toBeInTheDocument();
+    expect(posts(calls)).toEqual([expect.objectContaining({ style: 'folk' })]);
   });
 
   it('sends another frame with a new key after a refused press', async () => {

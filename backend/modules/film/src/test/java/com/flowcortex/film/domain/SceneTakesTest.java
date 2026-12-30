@@ -136,6 +136,18 @@ class SceneTakesTest {
     }
 
     @Test
+    void anotherClipOfOneSceneLeavesTheOtherScenesTheirs() {
+        captioned();
+        film.shotAgain(film.first);
+        FilmTake other = film.shotAgain(film.second);
+
+        film.choose(take(1));
+
+        assertThat(FilmSituation.toMake(film.content(), finishing(Kind.JOIN)).sources())
+                .containsExactly(take(1).id(), other.id());
+    }
+
+    @Test
     void aNewClipAndAnOldOnePutBackOfferTheRebuildAndTheOneOfTheFilmOffersNothing() {
         captioned();
         film.shotAgain(film.first);

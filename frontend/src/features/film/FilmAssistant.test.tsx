@@ -124,6 +124,16 @@ describe('the film assistant', () => {
       find: (user) => openCast(user, 'Look of Mây', 'Áo xanh'),
     },
     {
+      name: 'a look of a place',
+      shown: castFilm(),
+      proposal: { kind: 'LOOK', id: 'p1', words: 'Thêm lau', after: 1 },
+      button: /^Change it in scenes: 2 of Bến Sậy/,
+      price: '36 credits',
+      route: `POST ${FILM_PATH}/looks`,
+      body: { subjectId: 'p1', change: 'Thêm lau', after: 1, credits: 36 },
+      find: (user) => openCast(user, 'Look of Bến Sậy', 'Thêm lau'),
+    },
+    {
       name: 'a look of a finished film',
       shown: lookFilm,
       proposal: { kind: 'LOOK', id: 'c1', words: 'Áo xanh', after: 1 },

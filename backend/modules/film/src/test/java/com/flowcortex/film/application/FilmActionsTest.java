@@ -38,8 +38,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 /** Each press: what it refuses, what it records and that a repeat adds nothing. */
 class FilmActionsTest {
@@ -101,7 +104,10 @@ class FilmActionsTest {
         assertCode(() -> actions.shoot(film.owner, film.id, 499L), "FILM_PRICE_CHANGED");
         when(credits.balance(film.owner)).thenReturn(499L);
         assertThatThrownBy(() -> actions.shoot(film.owner, film.id, 500L))
-                .isInstanceOf(InsufficientCreditsException.class);
+                .isInstanceOfSatisfying(InsufficientCreditsException.class, refused -> {
+                    assertThat(refused.balance()).isEqualTo(499);
+                    assertThat(refused.required()).isEqualTo(500);
+                });
         when(credits.balance(film.owner)).thenReturn(500L);
         doThrow(new ClipRegionBlockedException()).when(runs).requireClipRegion();
         assertThatThrownBy(() -> actions.shoot(film.owner, film.id, 500L))
@@ -137,6 +143,66 @@ class FilmActionsTest {
         actions.shoot(film.owner, film.id, 500L);
 
         verify(store).markShootStarted(eq(film.owner), eq(film.id), eq(500L), eq(Films.NOW), any());
+    }
+
+    /** The film as read, now with this many scenes of 8 seconds, each with its picture, and no line. */
+    private void readWithScenesOfEightSeconds(int count) {
+        film.done(FilmTake.Kind.CHARACTER, film.girl.id());
+        film.done(FilmTake.Kind.PLACE, film.yard.id());
+        List<Film.Scene> scenes = IntStream.rangeClosed(1, count)
+                .mapToObj(position -> new Film.Scene(UUID.randomUUID(), position, film.yard.id(), 8, "night",
+                        "summary", "picture", "motion", List.of(film.girl.id())))
+                .toList();
+        scenes.forEach(scene -> film.done(FilmTake.Kind.PICTURE, scene.id()));
+        Film.Content now = film.content();
+        when(films.get(film.owner, film.id)).thenReturn(new Film.Content(now.film(), now.characters(), now.places(),
+                scenes, List.of(), now.takes()));
+    }
+
+    @Test
+    void aFilmOfTwentyOneScenesOfEightSecondsIsShot() {
+        readWithScenesOfEightSeconds(21);
+
+        actions.shoot(film.owner, film.id, 500L);
+
+        verify(store).markShootStarted(eq(film.owner), eq(film.id), eq(500L), eq(Films.NOW), any());
+    }
+
+    @Test
+    void anOlderFilmOfTwentyFourScenesIsMeasuredByItsOwnScenes() {
+        readWithScenesOfEightSeconds(24);
+
+        assertThatThrownBy(() -> actions.shoot(film.owner, film.id, 500L))
+                .isInstanceOfSatisfying(ConflictException.class, refused -> {
+                    assertThat(refused.getCode()).isEqualTo("FILM_TOO_LONG");
+                    assertThat(refused.getMessage()).contains("192", "170");
+                });
+
+        verifyNoInteractions(store, runs, runner);
+    }
+
+    @ParameterizedTest
+    @EnumSource(names = {"CHARACTER", "PLACE"})
+    void aSheetOrPlaceBeingDrawnAgainHoldsTheShoot(FilmTake.Kind kind) {
+        film.storyboard();
+        film.take(kind, kind == FilmTake.Kind.PLACE ? film.yard.id() : film.girl.id(), 2, FilmTake.Status.RUNNING,
+                null, null);
+        read();
+
+        assertCode(() -> actions.shoot(film.owner, film.id, 500L), "FILM_NOT_READY");
+
+        verifyNoInteractions(store, runs, runner);
+    }
+
+    @Test
+    void anItemNeverMadeIsNotMadeAgain() {
+        film.done(FilmTake.Kind.CHARACTER, film.girl.id());
+        film.failed(FilmTake.Kind.PLACE, film.yard.id(), 2, "run_timeout", true, false);
+        read();
+
+        assertCode(() -> redo(film.first.id(), FilmActions.Redone.PICTURE, null, 0, 7L), "FILM_ITEM_RUNNING");
+
+        verifyNoInteractions(store, runner);
     }
 
     @Test
@@ -316,10 +382,13 @@ class FilmActionsTest {
         assertThatThrownBy(() -> redo(film.line.id(), FilmActions.Redone.LINE, "slower", 1, 7L))
                 .isInstanceOfSatisfying(UnprocessableEntityException.class,
                         refused -> assertThat(refused.getCode()).isEqualTo("FILM_NOTE_NOT_TAKEN"));
-        for (String same : new String[] {" ", "[khẽ]", "  dạ. "}) {
+        for (String same : new String[] {" ", "[khẽ]", "Dạ.", "  dạ. "}) {
             assertThatThrownBy(() -> actions.rewrite(film.owner, film.id, film.line.id(), same, 1, 7L))
-                    .isInstanceOfSatisfying(UnprocessableEntityException.class,
-                            refused -> assertThat(refused.getCode()).isEqualTo("FILM_WORDS_UNCHANGED"));
+                    .isInstanceOfSatisfying(UnprocessableEntityException.class, refused -> {
+                        assertThat(refused.getCode()).isEqualTo("FILM_WORDS_UNCHANGED");
+                        // Its sentence says what to do next.
+                        assertThat(refused.getDetail().code()).isEqualTo("film.words.unchanged");
+                    });
         }
         film.take(FilmTake.Kind.PICTURE, picture, 2, FilmTake.Status.RUNNING, null, null);
         read();
@@ -365,6 +434,31 @@ class FilmActionsTest {
 
         verify(store).change(eq(film.id), eq(67L), eq(Films.NOW), eq(List.of(new FilmStore.Wish(told.id(),
                 FilmTake.Status.SUCCEEDED, new FilmTake.With("Trời tối.", "v3", null)))), any());
+    }
+
+    @Test
+    void anotherVoiceReadsEveryLineOfTheSpeakerThatHasAnotherOneInOnePress() {
+        film.storyboard();
+        Film.Line second = new Film.Line(UUID.randomUUID(), film.second.id(), 3, null, "Gió lên.", "");
+        Film.Line already = new Film.Line(UUID.randomUUID(), film.second.id(), 4, null, "Mưa rơi.", "");
+        film.done(FilmTake.Kind.LINE, second.id());
+        film.with(film.take(FilmTake.Kind.LINE, already.id(), 1, FilmTake.Status.SUCCEEDED, 10L, 1500),
+                new FilmTake.With("Mưa rơi.", "v3", null), false, null);
+        Film.Content now = film.content();
+        when(films.get(film.owner, film.id)).thenReturn(new Film.Content(now.film(), now.characters(), now.places(),
+                now.scenes(), List.of(film.line, film.told, second, already), now.takes()));
+        when(prices.remaining(any(), eq(false), anyBoolean())).thenReturn(0L);
+
+        assertCode(() -> actions.voice(film.owner, film.id, "narrator", "v3", 7L), "FILM_PRICE_CHANGED");
+        actions.voice(film.owner, film.id, "narrator", "v3", 14L);
+
+        // Eighty spent, nothing left to make, two lines of seven.
+        verify(store).change(eq(film.id), eq(94L), eq(Films.NOW), eq(List.of(
+                new FilmStore.Wish(result(FilmTake.Kind.LINE, film.told.id()).id(), FilmTake.Status.SUCCEEDED,
+                        new FilmTake.With("Trời tối.", "v3", null)),
+                new FilmStore.Wish(result(FilmTake.Kind.LINE, second.id()).id(), FilmTake.Status.SUCCEEDED,
+                        new FilmTake.With("Gió lên.", "v3", null)))), any());
+        verify(runner).advance(film.id);
     }
 
     private static FilmStore.Wish again(FilmTake made, String note, String all) {

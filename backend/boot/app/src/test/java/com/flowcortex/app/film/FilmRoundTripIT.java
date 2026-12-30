@@ -247,8 +247,10 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
 
         failNextClip = true;
         for (int press = 0; press < 2; press++) {
-            assertThat(post("/api/v1/films/" + id + "/shoot", token, Map.of("credits", shoot), String.class)
-                    .getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+            ResponseEntity<String> pressed = post("/api/v1/films/" + id + "/shoot", token, Map.of("credits", shoot),
+                    String.class);
+            assertThat(pressed.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+            assertThat(JSON.readTree(pressed.getBody()).path("status").asString()).isEqualTo("SHOOTING");
         }
         JsonNode stopped = work(token, id, film -> offers(film, "RESUME"));
         assertThat(stopped.path("status").asString()).isEqualTo("STORYBOARD");
@@ -1250,6 +1252,8 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
                 .containsExactly("Bé Na đợi bà.");
         assertThat(read.path("scenes").get(0).path("lines").get(0).path("words").asString())
                 .isEqualTo("Bé Na đợi bà.");
+        assertThat(jdbc.queryForObject("SELECT manner FROM film_line WHERE id = ?", String.class,
+                UUID.fromString(line.path("id").asString()))).isEqualTo("warm");
         assertThat(ledger(owner)).isEqualTo(read.path("spentCredits").asLong());
     }
 
@@ -1524,7 +1528,10 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
         seesInClips(seen(true), seen(false));
         noFramesOnce = true;
 
-        assertThat(check(token, id)).isEqualTo(HttpStatus.ACCEPTED);
+        ResponseEntity<String> pressed = post("/api/v1/films/" + id + "/checks", token, null, String.class);
+        assertThat(pressed.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+        // No clip can be judged yet: the jobs for its frames are answered below.
+        assertThat(clipChecks(JSON.readTree(pressed.getBody()))).hasSize(SECONDS.size()).containsOnly("CHECKING");
         assertThat(check(token, id)).as("a second press").isEqualTo(HttpStatus.ACCEPTED);
         JsonNode checked = work(token, id, film -> clipChecks(film).stream()
                 .allMatch(state -> state.equals("CLEAR") || state.equals("PROBLEM")));

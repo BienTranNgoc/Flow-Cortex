@@ -17,6 +17,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -394,8 +395,59 @@ class FilmStoreIT extends AbstractPostgresBootTest {
     }
 
     private static Film.New film(UUID owner, String key) {
+        return film(owner, key, NOW);
+    }
+
+    private static Film.New film(UUID owner, String key, Instant createdAt) {
         return new Film.New(UUID.randomUUID(), owner, key, "{\"story\":\"s\"}", new Film.Input("s", "", null, null),
-                "3d", "16:9", new Film.Models("image", "clip", "720p", "voice"), 1, 50L, NOW);
+                "3d", "16:9", new Film.Models("image", "clip", "720p", "voice"), 1, 50L, createdAt);
+    }
+
+    private Film.New writtenAt(UUID owner, String key, Instant createdAt) {
+        Film.New film = film(owner, key, createdAt);
+        assertThat(store.insert(film)).isTrue();
+        written(film);
+        return film;
+    }
+
+    @Test
+    void theListHoldsExactlyTheMembersFilmsOutsideTheTrashNewestFirstEachWithItsOwnParts() {
+        UUID owner = UUID.randomUUID();
+        // Stored oldest first, so that only the order asked for gives the newest first.
+        Film.New older = writtenAt(owner, "older", NOW.minusSeconds(60));
+        Film.New newer = writtenAt(owner, "newer", NOW.minusSeconds(30));
+        Film.New trashed = writtenAt(owner, "trashed", NOW);
+        Film.New foreign = writtenAt(UUID.randomUUID(), "foreign", NOW);
+        store.trash(owner, trashed.id(), NOW.plusSeconds(1));
+
+        List<Film.Content> listed = store.readNewest(owner, 24);
+
+        assertThat(listed).containsExactly(store.read(newer.id()).orElseThrow(),
+                store.read(older.id()).orElseThrow());
+        assertThat(store.readNewest(owner, 1)).extracting(content -> content.film().id())
+                .containsExactly(newer.id());
+        assertThat(store.readNewest(foreign.ownerId(), 24)).extracting(content -> content.film().id())
+                .containsExactly(foreign.id());
+    }
+
+    @Test
+    void samplesAreReadInTheOrderTheyWereMarkedAndWithoutThoseInTheTrash() {
+        UUID owner = UUID.randomUUID();
+        Film.New second = writtenAt(owner, "second", NOW);
+        Film.New first = writtenAt(owner, "first", NOW);
+        Film.New trashed = writtenAt(owner, "trashed", NOW);
+        store.markSample(first.id(), owner, "First", NOW.minusSeconds(20));
+        store.markSample(second.id(), owner, "Second", NOW.minusSeconds(10));
+        store.markSample(trashed.id(), owner, "Trashed", NOW.minusSeconds(30));
+        store.trash(owner, trashed.id(), NOW);
+        // Marked once more it keeps its place.
+        store.markSample(first.id(), owner, "First again", NOW);
+
+        // Films of other classes may be samples too.
+        assertThat(store.readSamples(10_000)).filteredOn(sample -> sample.content().film().ownerId().equals(owner))
+                .extracting(FilmStore.Sample::name).containsExactly("First again", "Second");
+        store.unmarkSample(first.id());
+        store.unmarkSample(second.id());
     }
 
     private static Layout layout() {
@@ -462,6 +514,21 @@ class FilmStoreIT extends AbstractPostgresBootTest {
         assertThat(back.deletedAt()).isNull();
         assertThat(back.ceilingCredits()).isNull();
         assertThat(back.failureCode()).isEqualTo("film_deleted");
+    }
+
+    @Test
+    void ofTwoServersThatClaimAScriptAtTheSameMomentOneWritesIt() throws Exception {
+        Film.New film = film(UUID.randomUUID(), "k");
+        store.insert(film);
+        List<UUID> claims = List.of(UUID.randomUUID(), UUID.randomUUID());
+
+        List<OptionalInt> won = atOnce(2,
+                i -> store.claimWriting(film.id(), claims.get(i), NOW, NOW.minusSeconds(60)));
+
+        assertThat(won).containsExactlyInAnyOrder(OptionalInt.of(1), OptionalInt.empty());
+        int winner = won.getFirst().isPresent() ? 0 : 1;
+        assertThat(store.saveStoryboard(film.id(), claims.get(1 - winner), layout(), null, NOW)).isFalse();
+        assertThat(store.saveStoryboard(film.id(), claims.get(winner), layout(), null, NOW)).isTrue();
     }
 
     @Test
@@ -1157,9 +1224,10 @@ class FilmStoreIT extends AbstractPostgresBootTest {
     @Test
     void aFilmRestsWithAnOpenHearingAndIsStillSweptAndToldOfItsRunUntilThatEnds() {
         Film.New film = writtenFilm();
-        UUID sound = made(film, UUID.randomUUID());
+        UUID sound = made(film, store.read(film.id()).orElseThrow().lines().getFirst().id());
         Instant seen = seen(film);
         UUID run = UUID.randomUUID();
+        Film.Content before = store.read(film.id()).orElseThrow();
 
         assertThat(hearings.take(film.id(), sound, 3, NOW.plusSeconds(1))).isTrue();
         assertThat(store.findAwaiting(film.ownerId(), run)).as("its run is not stored yet").containsExactly(film.id());
@@ -1178,6 +1246,8 @@ class FilmStoreIT extends AbstractPostgresBootTest {
         assertThat(hearings.failed(sound, "not_heard_in_time", NOW.plusSeconds(3))).isFalse();
         assertThat(hearings(film)).containsExactly(new LineHearing(sound, run, NOW.plusSeconds(1),
                 NOW.plusSeconds(2), null, words));
+        assertThat(store.read(film.id()).orElseThrow().lines()).isEqualTo(before.lines());
+        assertThat(takes(film)).isEqualTo(before.takes());
         assertThat(store.findMoving(10_000, NOW)).doesNotContain(film.id());
         assertThat(store.findAwaiting(film.ownerId(), run)).isEmpty();
     }

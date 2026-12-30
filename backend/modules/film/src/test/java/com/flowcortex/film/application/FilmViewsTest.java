@@ -12,10 +12,12 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.flowcortex.film.domain.Film;
 import com.flowcortex.film.domain.FilmSituation;
 import com.flowcortex.film.domain.FilmTake;
 import com.flowcortex.film.domain.Films;
 import com.flowcortex.film.domain.LineCheck;
+import com.flowcortex.film.domain.LineTrack;
 import com.flowcortex.film.domain.SceneCheck;
 import com.flowcortex.film.domain.SceneTakes;
 import com.flowcortex.film.domain.Voice;
@@ -35,7 +37,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
 
 class FilmViewsTest {
 
@@ -198,6 +202,10 @@ class FilmViewsTest {
         assertThat(failed.failureCode()).isEqualTo("lease_expired");
         assertThat(failed.retryCredits()).isEqualTo(200L);
         assertThat(failed.heardAt()).isEqualTo(Films.NOW);
+        assertThat(failed.state()).isEqualTo(FilmSituation.ItemState.FAILED);
+        assertThat(failed.url()).isNull();
+        assertThat(view.scenes().getFirst().picture().state()).isEqualTo(FilmSituation.ItemState.DONE);
+        assertThat(view.scenes().getFirst().picture().url()).isEqualTo("INLINE/scene-1.png");
         assertThat(view.scenes().getLast().clip().heardAt()).isEqualTo(heard);
         assertThat(view.scenes().getLast().clip().retryCredits()).isNull();
         assertThat(view.waitingForTurn()).isFalse();
@@ -262,6 +270,7 @@ class FilmViewsTest {
     @Test
     void aFailedItemShowsItsCodeAndTheFilmWhatItSpent() {
         signs();
+        when(prices.one(any(), any(), anyBoolean())).thenReturn(9L);
         film.done(FilmTake.Kind.CHARACTER, film.girl.id());
         film.take(FilmTake.Kind.PLACE, film.yard.id(), 2, FilmTake.Status.FAILED, 0L, null);
         film.done(FilmTake.Kind.LINE, film.line.id());
@@ -275,10 +284,240 @@ class FilmViewsTest {
         assertThat(view.characters().getFirst().picture().url()).isEqualTo("INLINE/Na.png");
         assertThat(view.places().getFirst().picture().failureCode()).isEqualTo("run_timeout");
         assertThat(view.scenes().getFirst().picture().state()).isEqualTo(FilmSituation.ItemState.PENDING);
+        assertThat(view.places().getFirst().picture().retryCredits()).isEqualTo(9L);
+        assertThat(view.scenes().getFirst().picture().retryCredits()).as("never made").isNull();
         assertThat(view.seconds()).isEqualTo(11);
         assertThat(view.spentCredits()).isEqualTo(30);
         assertThat(view.offers()).containsExactly(new FilmView.Offer(FilmSituation.Action.RESUME, 0L));
         assertThat(view.film()).isNull();
+    }
+
+    @Test
+    void aFilmBeingWrittenIsDraftingWithoutScenesAndOneWhoseScriptFailedTellsWhy() {
+        signs();
+        film.scriptState = Film.ScriptState.WRITING;
+        FilmView writing = views.of(new Film.Content(film.content().film(), List.of(), List.of(), List.of(),
+                List.of(), List.of()));
+        assertThat(writing.status()).isEqualTo(FilmSituation.Status.DRAFTING);
+        assertThat(writing.scenes()).isEmpty();
+        assertThat(writing.characters()).isEmpty();
+        assertThat(writing.progress()).isEqualTo(new FilmView.Progress(0, 0, 0, 0));
+        assertThat(writing.shootCredits()).isNull();
+        assertThat(writing.offers()).isEmpty();
+
+        film.scriptState = Film.ScriptState.FAILED;
+        FilmView failed = views.of(new Film.Content(film.content().film(), List.of(), List.of(), List.of(),
+                List.of(), List.of()));
+        assertThat(failed.status()).isEqualTo(FilmSituation.Status.FAILED);
+        assertThat(failed.failureCode()).isEqualTo("writer_busy");
+        assertThat(failed.offers()).containsExactly(new FilmView.Offer(FilmSituation.Action.RESUME, 0L));
+    }
+
+    private void assertDrafting(int made) {
+        FilmView view = views.of(film.content());
+        assertThat(view.status()).isEqualTo(FilmSituation.Status.DRAFTING);
+        assertThat(view.progress()).isEqualTo(new FilmView.Progress(made, 6, 0, 2));
+        assertThat(view.scenes()).extracting(FilmView.Scene::position, FilmView.Scene::summary)
+                .containsExactly(tuple(1, "summary"), tuple(2, "summary"));
+        assertThat(view.failureCode()).isNull();
+        assertThat(view.offers()).isEmpty();
+    }
+
+    @Test
+    void aStoryboardIsDraftingWithItsCountsFromBeforeItsFirstItemUntilAnItemFailedTwice() {
+        signs();
+        assertDrafting(0);
+
+        film.done(FilmTake.Kind.CHARACTER, film.girl.id());
+        film.done(FilmTake.Kind.LINE, film.line.id());
+        film.done(FilmTake.Kind.LINE, film.told.id());
+        FilmTake running = film.take(FilmTake.Kind.PLACE, film.yard.id(), 1, FilmTake.Status.RUNNING, null, null);
+        assertDrafting(3);
+
+        film.takes.remove(running);
+        film.failed(FilmTake.Kind.PLACE, film.yard.id(), 1, "run_timeout", true, false);
+        assertDrafting(3);
+
+        film.failed(FilmTake.Kind.PLACE, film.yard.id(), 2, "run_timeout", true, false);
+        assertThat(views.of(film.content()).status()).isEqualTo(FilmSituation.Status.STORYBOARD);
+    }
+
+    @Test
+    void aPictureAndAVoiceThatFailedTwiceKeepTheirPlaceWithTheirRedoAndTheOthersStay() {
+        signs();
+        when(prices.one(any(), any(), anyBoolean())).thenReturn(9L);
+        film.storyboard();
+        film.takes.removeIf(take -> take.itemId().equals(film.first.id()) || take.itemId().equals(film.line.id()));
+        film.failed(FilmTake.Kind.PICTURE, film.first.id(), 2, "image_refused", true, false);
+        film.failed(FilmTake.Kind.LINE, film.line.id(), 2, "run_timeout", true, false);
+
+        FilmView view = views.of(film.content());
+
+        FilmView.Scene scene = view.scenes().getFirst();
+        assertThat(scene.picture()).isEqualTo(new FilmView.Item(FilmSituation.ItemState.FAILED, null,
+                "image_refused", 9L, null, 2, null, false, null));
+        assertThat(scene.lines()).singleElement().satisfies(line -> {
+            assertThat(line.words()).isEqualTo("Dạ.");
+            assertThat(line.sound()).isEqualTo(new FilmView.Item(FilmSituation.ItemState.FAILED, null,
+                    "run_timeout", 9L, null, 2, null, false, null));
+            assertThat(line.durationMs()).isNull();
+        });
+        FilmView.Scene other = view.scenes().getLast();
+        assertThat(other.picture().url()).isEqualTo("INLINE/scene-2.png");
+        assertThat(other.lines().getFirst().sound().url()).isEqualTo("INLINE/line-2.wav");
+        assertThat(other.lines().getFirst().durationMs()).isEqualTo(1500);
+        assertThat(view.progress()).isEqualTo(new FilmView.Progress(4, 6, 0, 2));
+    }
+
+    @Test
+    void oneLineWithoutSoundIsCountedAndHoldsTheShoot() {
+        signs();
+        film.storyboard();
+        film.takes.removeIf(take -> take.itemId().equals(film.told.id()));
+        film.failed(FilmTake.Kind.LINE, film.told.id(), 2, "run_timeout", true, false);
+
+        FilmView view = views.of(film.content());
+
+        assertThat(view.status()).isEqualTo(FilmSituation.Status.STORYBOARD);
+        assertThat(view.offers()).containsExactly(new FilmView.Offer(FilmSituation.Action.RESUME, 0L));
+        assertThat(view.progress()).isEqualTo(new FilmView.Progress(5, 6, 0, 2));
+    }
+
+    @Test
+    void aPictureBeingDrawnAgainHoldsTheShootUntilItWentQuietAndItsRedoIsOfferedAgain() {
+        signs();
+        when(prices.one(any(), any(), anyBoolean())).thenReturn(9L);
+        film.storyboard();
+        FilmTake running = film.take(FilmTake.Kind.PICTURE, film.first.id(), 2, FilmTake.Status.RUNNING, null, null);
+        assertThat(firstScene().picture().state()).isEqualTo(FilmSituation.ItemState.RUNNING);
+        assertThat(firstScene().picture().retryCredits()).isNull();
+        assertThat(views.of(film.content()).offers()).isEmpty();
+
+        film.takes.remove(running);
+        film.failed(FilmTake.Kind.PICTURE, film.first.id(), 2, "lease_expired", true, false);
+
+        assertThat(firstScene().picture().failureCode()).isEqualTo("lease_expired");
+        assertThat(firstScene().picture().retryCredits()).isEqualTo(9L);
+        assertThat(views.of(film.content()).offers())
+                .containsExactly(new FilmView.Offer(FilmSituation.Action.SHOOT, 0L));
+    }
+
+    /** The address of a file is its key, so that two files of one name differ. */
+    private void signsByKey() {
+        signs();
+        when(files.signForDay(anyString(), anyString(), any(), anyString(), any()))
+                .thenAnswer(call -> new AssetFileLink(call.getArgument(1), Films.NOW.plus(Duration.ofMinutes(15))));
+    }
+
+    @Test
+    void theNewestSoundOfALineGivesItsFileItsLengthItsWordsAndItsVoice() {
+        signsByKey();
+        film.storyboard();
+        FilmTake newest = film.with(
+                film.take(FilmTake.Kind.LINE, film.line.id(), 2, FilmTake.Status.SUCCEEDED, 10L, 2300),
+                new FilmTake.With("Vâng ạ.", "v2", null), false, null);
+
+        FilmView.Line line = firstScene().lines().getFirst();
+
+        assertThat(line.sound().url()).isEqualTo(newest.output().objectKey());
+        assertThat(line.durationMs()).isEqualTo(2300);
+        assertThat(line.words()).isEqualTo("Vâng ạ.");
+        assertThat(line.voice()).isEqualTo("v2");
+    }
+
+    private void assertSpeakersAndCast() {
+        List<FilmView.Scene> scenes = views.of(film.content()).scenes();
+        assertThat(scenes).flatExtracting(FilmView.Scene::lines)
+                .extracting(FilmView.Line::speakerId, FilmView.Line::voice, FilmView.Line::words)
+                .containsExactly(tuple(film.girl.id(), "v1", "Dạ."), tuple(null, "v2", "Trời tối."));
+        assertThat(scenes).allSatisfy(scene -> {
+            assertThat(scene.characterIds()).containsExactly(film.girl.id());
+            assertThat(scene.placeId()).isEqualTo(film.yard.id());
+        });
+    }
+
+    @Test
+    void eachLineNamesItsSpeakerAndVoiceAndEachSceneItsCastBeforeAndAfterTheShoot() {
+        signs();
+        film.storyboard();
+        assertSpeakersAndCast();
+
+        film.takes.clear();
+        film.finished();
+        assertSpeakersAndCast();
+    }
+
+    /** How lines of these lengths sit in the first scene, which lasts 5 seconds. */
+    private LineTrack.Fit fit(int... soundsMs) {
+        film.takes.clear();
+        List<Film.Line> lines = IntStream.rangeClosed(1, soundsMs.length)
+                .mapToObj(position -> new Film.Line(UUID.randomUUID(), film.first.id(), position, null, "Dạ.", ""))
+                .toList();
+        for (int i = 0; i < soundsMs.length; i++) {
+            film.take(FilmTake.Kind.LINE, lines.get(i).id(), 1, FilmTake.Status.SUCCEEDED, 10L, soundsMs[i]);
+        }
+        Film.Content now = film.content();
+        return views.of(new Film.Content(now.film(), now.characters(), now.places(), now.scenes(), lines,
+                now.takes())).scenes().getFirst().lineFit();
+    }
+
+    @Test
+    void aSceneTellsWhetherItsLinesFitAndCountsTheGapBetweenTwoOfThem() {
+        signs();
+        assertThat(firstScene().lineFit()).as("a line without its sound").isNull();
+
+        assertThat(fit(4600)).isEqualTo(LineTrack.Fit.FITS);
+        assertThat(fit(2300, 2300)).isEqualTo(LineTrack.Fit.FASTER);
+        assertThat(fit(5500)).isEqualTo(LineTrack.Fit.FASTER);
+        assertThat(fit(2750, 2750)).isEqualTo(LineTrack.Fit.CUT_WORDS);
+    }
+
+    @Test
+    void eightScenesAreReadInOrderWithTheirSecondsAndPicturesAndWithClipsOnlyAfterTheShoot() {
+        signs();
+        List<Integer> seconds = List.of(5, 6, 4, 8, 7, 5, 6, 4);
+        film.storyboard();
+        seconds.stream().skip(2).forEach(length -> film.done(FilmTake.Kind.PICTURE, film.scene(length).id()));
+
+        List<FilmView.Scene> before = views.of(film.content()).scenes();
+        film.shootAgreed = 1000L;
+        List<FilmView.Scene> approved = views.of(film.content()).scenes();
+        assertThat(views.of(film.content()).status()).isEqualTo(FilmSituation.Status.SHOOTING);
+        film.content().scenes().forEach(scene -> film.done(FilmTake.Kind.CLIP, scene.id()));
+        List<FilmView.Scene> after = views.of(film.content()).scenes();
+
+        for (List<FilmView.Scene> scenes : List.of(before, approved, after)) {
+            assertThat(scenes).extracting(FilmView.Scene::position).containsExactly(1, 2, 3, 4, 5, 6, 7, 8);
+            assertThat(scenes).extracting(FilmView.Scene::seconds).isEqualTo(seconds);
+            assertThat(scenes).allSatisfy(scene -> assertThat(scene.picture().url())
+                    .isEqualTo("INLINE/scene-" + scene.position() + ".png"));
+        }
+        for (List<FilmView.Scene> scenes : List.of(before, approved)) {
+            assertThat(scenes).allSatisfy(scene -> {
+                assertThat(scene.clip().state()).isEqualTo(FilmSituation.ItemState.PENDING);
+                assertThat(scene.clip().url()).isNull();
+                assertThat(scene.takes()).isEmpty();
+            });
+        }
+        assertThat(after).allSatisfy(scene -> {
+            assertThat(scene.clip().url()).isEqualTo("INLINE/scene-" + scene.position() + ".mp4");
+            assertThat(scene.takes()).extracting(FilmView.Take::pictureUrl).containsExactly(scene.picture().url());
+        });
+    }
+
+    @Test
+    void theAnswerHoldsAddressesAndNoKeyOrBucketOfAFile() {
+        signs();
+        film.recipeVersion = 2;
+        film.finished();
+        film.preview(film.first, "a red coat");
+
+        String answer = JsonMapper.builder().build().writeValueAsString(views.of(film.content()));
+
+        assertThat(answer).contains("INLINE/scene-1.mp4", "INLINE/scene-1-preview.png", "ATTACHMENT/Đèn.mp4");
+        // Every stored file lies under this folder.
+        assertThat(film.takes).allSatisfy(take -> assertThat(take.output().objectKey()).startsWith("runs/"));
+        assertThat(answer).doesNotContain("runs/", "\"media\"").doesNotContainIgnoringCase("objectKey");
     }
 
     @Test

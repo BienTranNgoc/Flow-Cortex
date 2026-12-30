@@ -192,7 +192,7 @@ function FilmView({ film, read }: Readonly<{ film: Film; read: () => Promise<Fil
       {board && (
         <div ref={work} className={column ? 'film-work film-work--assisted' : 'film-work'}>
           <div className="film-stage">
-            <div ref={player}>
+            <div ref={player} className="film-stage__player">
               <FilmPlayer
                 film={film}
                 picked={picked}

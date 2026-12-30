@@ -1,6 +1,7 @@
 import type { Film } from '@flow-cortex/api-client';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import en from '../../locales/en/film.json';
 import { renderRoute, stubApi } from '../../test/fakeApi';
 import { FilmPage } from './FilmPage';
 import { film, FILM_PATH, NONE, scene, shootingWithAFailure } from './filmTestKit';
@@ -74,6 +75,32 @@ describe('a film that rests on a failed scene', () => {
     });
     expect(before(reason, screen.getByRole('region', { name: 'Film player' }))).toBe(true);
     expect(document.querySelectorAll('.film-note--bad')).toHaveLength(1);
+  });
+
+  it.each([
+    [
+      'provider_timeout',
+      'The AI service took too long on this step. Try running again in a few minutes.',
+    ],
+    ['lease_expired', 'The media engine stopped responding. Try running again.'],
+    ['never_heard_of', 'This step stopped with an error.'],
+  ])('tells %s in its own or the general sentence, with the code', async (code, sentence) => {
+    open(resting({ failureCode: code, scenes: [scene(1), scene(2)] }));
+
+    expect(await screen.findByText(`${sentence} Error code: ${code}.`)).toBeInTheDocument();
+  });
+
+  it.each([
+    'script_rejected',
+    'writer_busy',
+    'writer_unavailable',
+    'pictures_gone',
+    'film_deleted',
+  ] as const)('tells %s in its own sentence without a code', async (code) => {
+    open(film({ status: 'FAILED', failureCode: code, scenes: [], offers: [] }));
+
+    expect(await screen.findByText(en.failure[code])).toBeInTheDocument();
+    expect(screen.queryByText(/Error code/)).not.toBeInTheDocument();
   });
 
   it('says above the player that it stopped', async () => {
@@ -199,5 +226,10 @@ describe('the poster of a video', () => {
     await user.click(sceneButton(2));
 
     expect(poster()).toBe('https://files.test/scene-2.png?sig=1');
+    expect(screen.getByLabelText('Clip of scene 2')).toBeInTheDocument();
+    await user.click(sceneButton(2));
+
+    expect(screen.getByLabelText('Whole film')).toBeInTheDocument();
+    expect(poster()).toBe('https://files.test/scene-1.png?sig=1');
   });
 });

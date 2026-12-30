@@ -1,12 +1,25 @@
 package com.flowcortex.film.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.flowcortex.film.application.AssistantChoices.Choice;
 import com.flowcortex.film.application.FilmAssistant.Kind;
 import com.flowcortex.film.domain.Film;
 import com.flowcortex.film.domain.FilmTake;
 import com.flowcortex.film.domain.Films;
+import com.flowcortex.film.domain.Voice;
+import com.flowcortex.media.api.AssetFileLink;
+import com.flowcortex.media.api.AssetFiles;
+import com.flowcortex.media.api.MediaJobs;
+import com.flowcortex.workflow.api.SystemRuns;
+import java.time.Clock;
+import java.time.ZoneOffset;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -58,6 +71,36 @@ class AssistantChoicesTest {
         film.wished(FilmTake.Kind.PICTURE, film.first.id());
 
         assertThat(names()).containsExactly("LINE 1", "PICTURE 2", "LINE 2");
+    }
+
+    /** The view while the engine gives no price. */
+    private FilmView withoutPrices() {
+        AssetFiles files = mock(AssetFiles.class);
+        when(files.serves("media")).thenReturn(true);
+        when(files.signForDay(anyString(), anyString(), any(), anyString(), any()))
+                .thenReturn(new AssetFileLink(ViewedFilms.LINK, Films.NOW.plusSeconds(900)));
+        // Without an answer of its own a mock gives 0 for a price, which is one.
+        FilmPrices prices = mock(FilmPrices.class, call -> null);
+        doReturn(new FilmPrices.ShootPrice(null, null)).when(prices).shoot(any(), anyBoolean());
+        FilmProperties properties = new FilmProperties(true, "nano-banana-2-lite", "clip", "720p", "voice",
+                List.of(new Voice("v1", "a girl", "female"), new Voice("v2", "a man", "male")), 3, 4, 2, 2, 20, true,
+                100);
+        return new FilmViews(files, prices, mock(SystemRuns.class), properties, FilmMusicTest.set(),
+                mock(MediaJobs.class), "media", Clock.fixed(Films.NOW, ZoneOffset.UTC)).of(film.content());
+    }
+
+    @Test
+    void withoutPricesOnlyTheWordsOfACardAreOfferedWhichCostNothing() {
+        Film.Scene card = film.card(3, "Nửa đêm");
+        film.storyboard();
+        film.done(FilmTake.Kind.PICTURE, card.id());
+        assertThat(AssistantChoices.of(withoutPrices())).extracting(Choice::name).containsExactly("CARD 3");
+
+        film.takes.clear();
+        film.done(FilmTake.Kind.PICTURE, card.id());
+        film.finished();
+        assertThat(withoutPrices().film()).isNotNull();
+        assertThat(AssistantChoices.of(withoutPrices())).isEmpty();
     }
 
     @Test

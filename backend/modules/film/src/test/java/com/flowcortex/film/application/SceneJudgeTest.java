@@ -30,6 +30,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -126,10 +127,53 @@ class SceneJudgeTest {
     void whomThePictureTextOrTheDirectionAsksForIsNoExtraPerson() {
         judge();
 
-        String question = request().systemInstruction().lines().filter(line -> line.startsWith("extraPeople: "))
-                .findFirst().orElseThrow();
-        assertThat(question).contains("Everybody in the opening picture belongs in the shot",
+        assertThat(question("extraPeople")).contains("Everybody in the opening picture belongs in the shot",
                 "everybody whom PICTURE, MOVEMENT or DIRECTION asks for");
+    }
+
+    /** What the model was asked under this field. */
+    private String question(String field) {
+        return request().systemInstruction().lines().filter(line -> line.startsWith(field + ": "))
+                .findFirst().orElseThrow();
+    }
+
+    @Test
+    void theModelIsToldThatTheGreyBetweenTheFramesIsOurs() {
+        judge();
+
+        assertThat(request().systemInstruction()).containsSubsequence("grey bars between the frames",
+                "grey field after the last one", "are ours and no part of the shot");
+    }
+
+    @Test
+    void theModelIsToldWhatOfACutAPersonAndATextIsNoFinding() {
+        judge();
+
+        assertThat(question("panelsOrCut")).containsSubsequence("jumps to another place or to other people",
+                "no split", "A moving camera", "no jump");
+        assertThat(question("photorealPerson")).containsSubsequence("three-dimensional animation",
+                "not photographic");
+        // The film's own captions are burned into the whole film and never into a clip.
+        assertThat(question("drawnText")).containsSubsequence("captions", "not in the opening picture",
+                "ornaments without letters", "not text");
+    }
+
+    @Test
+    void ofASceneOfTwoTheModelReadsBothLooksAndThatAnybodyElseIsAFinding() {
+        Film.Cast gran = new Film.Cast(UUID.randomUUID(), 2, "gran", "Bà", "An old woman", "v2");
+        Film.Cast absent = new Film.Cast(UUID.randomUUID(), 3, "man", "Ông", "A tall man", "v3");
+        Film.Content stored = film.content();
+        Film.Scene plain = stored.scenes().getFirst();
+        Film.Scene both = new Film.Scene(plain.id(), plain.position(), plain.placeId(), plain.seconds(),
+                plain.timeOfDay(), plain.summary(), plain.picture(), plain.motion(),
+                List.of(film.girl.id(), gran.id()));
+
+        judge(new Film.Content(stored.film(), List.of(stored.characters().getFirst(), gran, absent), stored.places(),
+                List.of(both, stored.scenes().getLast()), stored.lines(), stored.takes()));
+
+        assertThat(request().userText()).contains("Characters in the scene: 2.",
+                "<<<LOOKS>>>\n1. A girl\n2. An old woman\n<<<END LOOKS>>>").doesNotContain("A tall man");
+        assertThat(question("extraPeople")).contains("a person or character who does not belong in the shot");
     }
 
     @Test

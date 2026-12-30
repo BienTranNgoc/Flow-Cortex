@@ -130,6 +130,7 @@ class FilmAssistantTest {
         order.verify(usage).answered(film.owner, DAY, 4500, 90, new BigDecimal("0.25"));
         LlmSlotRequest request = request();
         assertThat(request.slot()).isEqualTo("film-assistant");
+        assertThat(request.temperature()).isZero();
         assertThat(request.deadline()).isEqualTo(Duration.ofSeconds(20));
         assertThat(request.systemInstruction()).isEqualTo(AssistantInstructions.INSTRUCTION);
         assertThat(request.userText()).contains("Cho Na áo khác", "LOOK 1");
@@ -237,6 +238,17 @@ class FilmAssistantTest {
         assertThat(ask().reply()).isEqualTo("Lời đáp bí mật.");
 
         assertThat(log.getAll()).contains("were not added to the day");
+    }
+
+    @Test
+    void anAnswerWithNothingLeftOutSaysSoInItsOneLineOfTheLog(CapturedOutput log) {
+        answers(new LlmJsonResult.Answered("{\"actions\":[{\"pick\":\"LOOK 1\",\"words\":\"áo xanh\"}],"
+                + "\"reply\":\"Bạn bấm nút bên dưới.\"}", "a-model", 4500, 90));
+
+        assertThat(ask().dropped()).isFalse();
+
+        assertThat(log.getAll()).containsOnlyOnce("film=" + film.id).contains("film=" + film.id + " model=a-model "
+                + "inputTokens=4500 outputTokens=90 proposed=[LOOK] dropped=[] error=null");
     }
 
     @Test
