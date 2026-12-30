@@ -19,7 +19,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.Test;
 
 /** The judge of the measurement, its cases and its report, with made-up answers: no model is asked. */
@@ -206,6 +209,90 @@ class AssistantScoreTest {
                 "| Right press for a wish (no answer is not right) | 1 of 1 |", "| 1 of 2 {TIMEOUT=1} |",
                 "| USD by the tokens told | 0.0020 |", "| USD at most for calls without a count | 0.4000 |",
                 "h01 [NO_ANSWER] film=lantern", "No answer: TIMEOUT").doesNotContain("w01 []");
+    }
+
+    /** Stands for the provider: each call costs what {@code price} makes of the most it can cost. */
+    private final class Purse {
+        final CountDownLatch four = new CountDownLatch(MeasureFilmAssistant.AT_ONCE);
+        final UnaryOperator<BigDecimal> price;
+        final Got got;
+        BigDecimal paid = BigDecimal.ZERO;
+        BigDecimal running = BigDecimal.ZERO;
+        BigDecimal highest = BigDecimal.ZERO;
+        List<Row> rows = List.of();
+        String note = "";
+
+        Purse(Got got, UnaryOperator<BigDecimal> price) {
+            this.got = got;
+            this.price = price;
+        }
+
+        Purse measured(String ceiling) {
+            MeasureFilmAssistant.measure(cases.all(), MeasureFilmAssistant.requests(cases),
+                    List.of("gemini-3.5-flash-lite", "gemini-3.8-flash"), new BigDecimal(ceiling),
+                    model -> (it, most) -> ask(model, it, most), (all, said) -> {
+                        rows = List.copyOf(all);
+                        note = said;
+                    });
+            return this;
+        }
+
+        private Row ask(String model, Case it, BigDecimal most) {
+            synchronized (this) {
+                running = running.add(most);
+                highest = highest.max(paid.add(running));
+            }
+            four.countDown();
+            try {
+                four.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            BigDecimal usd = price.apply(most);
+            synchronized (this) {
+                running = running.subtract(most);
+                paid = paid.add(usd);
+            }
+            return new Row(model, it, got, Set.of(), 1, 1, 1, usd, true);
+        }
+
+        List<String> asked(String model) {
+            return rows.stream().filter(row -> row.model().equals(model)).map(row -> row.it().id()).toList();
+        }
+    }
+
+    @Test
+    void fourAreAskedAtOnceEachCaseOnceAndTheCeilingHoldsForWhatIsStillRunning() {
+        // One call of the dear model holds half of it, so those go out one by one.
+        Purse purse = new Purse(got("Dạ."), most -> new BigDecimal("0.001")).measured("1");
+
+        assertThat(purse.four.getCount()).isZero();
+        String[] each = cases.all().stream().map(Case::id).toArray(String[]::new);
+        assertThat(purse.asked("gemini-3.5-flash-lite")).containsExactlyInAnyOrder(each);
+        assertThat(purse.asked("gemini-3.8-flash")).containsExactlyInAnyOrder(each);
+        assertThat(purse.highest).isLessThanOrEqualTo(new BigDecimal("1"));
+        assertThat(purse.note).isEmpty();
+    }
+
+    @Test
+    void noCallStartsThatCouldPassTheCeiling() {
+        Purse purse = new Purse(got("Dạ."), most -> most).measured("1");
+
+        assertThat(purse.paid).isEqualByComparingTo(purse.highest).isLessThanOrEqualTo(new BigDecimal("1"));
+        assertThat(purse.rows).isNotEmpty().hasSizeLessThan(cases.all().size());
+        assertThat(purse.note).contains("Stopped before ", "one more call could pass the ceiling");
+    }
+
+    @Test
+    void aModelThatDoesNotAnswerIsLeftAloneAndTheNextIsAsked() {
+        Purse purse = new Purse(new Got("TIMEOUT", "", List.of(), List.of()), most -> BigDecimal.ZERO).measured("2");
+
+        for (String model : List.of("gemini-3.5-flash-lite", "gemini-3.8-flash")) {
+            // Those already on their way when the last one fails still come in.
+            assertThat(purse.asked(model)).hasSizeBetween(MeasureFilmAssistant.SILENT,
+                    MeasureFilmAssistant.SILENT + MeasureFilmAssistant.AT_ONCE - 1);
+            assertThat(purse.note).containsOnlyOnce("No more calls to " + model);
+        }
     }
 
     @Test

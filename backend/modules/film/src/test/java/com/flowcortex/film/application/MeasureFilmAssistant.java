@@ -43,12 +43,19 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.ZoneOffset;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
+import java.util.concurrent.CompletionService;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorCompletionService;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import org.slf4j.LoggerFactory;
@@ -96,7 +103,9 @@ public final class MeasureFilmAssistant {
             "gemini-3.8-flash", new Price("1.50", "7.50")));
 
     /** So many calls without an answer in a row end the turn of a model: a wrong key or a provider that is down. */
-    private static final int SILENT = 5;
+    static final int SILENT = 5;
+    /** Few, so that the provider's limit for a minute is not what is measured. */
+    static final int AT_ONCE = 4;
     private static final JsonMapper JSON = JsonMapper.builder().build();
     /** Gradle runs both this program and the tests in the folder of the module. */
     private static final Path SETTINGS = Path.of("../../boot/app/src/main/resources/application.yml");
@@ -163,8 +172,7 @@ public final class MeasureFilmAssistant {
                 throw new IllegalStateException("The slot of the assistant cannot reach " + model);
             }
         }
-        List<LlmSlotRequest> requests = cases.all().stream()
-                .map(it -> ask(cases, it, request -> new LlmJsonResult.Blocked("not sent")).request()).toList();
+        List<LlmSlotRequest> requests = requests(cases);
         String plan = plan(models, requests, ceiling);
         System.out.println(plan);
         Files.createDirectories(OUT);
@@ -180,7 +188,8 @@ public final class MeasureFilmAssistant {
             throw new IllegalStateException("GEMINI_API_KEY is not set");
         }
         try {
-            measure(cases, requests, models, ceiling, key, (rows, note) -> write(plan, cases, rows, note));
+            measure(cases.all(), requests, models, ceiling, model -> line(cases, model, key),
+                    (rows, note) -> write(plan, cases, rows, note));
         } catch (RuntimeException e) {
             // Without its message, which may hold what was sent.
             throw new IllegalStateException("Stopped by " + e.getClass().getName() + " at "
@@ -189,50 +198,118 @@ public final class MeasureFilmAssistant {
     }
 
     @FunctionalInterface
-    private interface Written {
+    interface Written {
         void now(List<Row> rows, String note);
     }
 
-    /** One call after the other, none repeated. What was paid for is written after each. */
-    private static void measure(AssistantCases cases, List<LlmSlotRequest> requests, List<String> models,
-            BigDecimal ceiling, String key, Written written) {
+    /** Asks one case and tells what it cost, {@code most} when the provider told nothing. */
+    @FunctionalInterface
+    interface Line {
+        Row ask(Case it, BigDecimal most);
+    }
+
+    private record Done(Line line, BigDecimal most, Row row) {
+    }
+
+    /**
+     * One model after the other, up to {@link #AT_ONCE} calls at once, none repeated. A call starts only when the money
+     * spent, the most each running call can cost and the most it can cost itself stay within the ceiling. What was
+     * paid for is written after each.
+     *
+     * @param lines opens a line to a model; a line carries one call at a time
+     */
+    static void measure(List<Case> all, List<LlmSlotRequest> requests, List<String> models, BigDecimal ceiling,
+            Function<String, Line> lines, Written written) {
         List<Row> rows = new ArrayList<>();
-        List<Case> all = cases.all();
-        BigDecimal spent = BigDecimal.ZERO;
         StringBuilder note = new StringBuilder();
-        for (String model : models) {
-            Meter meter = new Meter();
-            SlotGateway gateway = gateway(settings(model, key), meter);
-            int silent = 0;
-            for (int i = 0; i < all.size() && silent < SILENT; i++) {
-                Case it = all.get(i);
-                BigDecimal most = most(model, requests.get(i));
-                if (spent.add(most).compareTo(ceiling) > 0) {
-                    note.append("\nStopped before ").append(it.id()).append(" of ").append(model)
+        BigDecimal spent = BigDecimal.ZERO;
+        try (ExecutorService threads = Executors.newFixedThreadPool(AT_ONCE)) {
+            CompletionService<Done> calls = new ExecutorCompletionService<>(threads);
+            for (String model : models) {
+                Deque<Line> free = new ArrayDeque<>();
+                for (int i = 0; i < AT_ONCE; i++) {
+                    free.add(lines.apply(model));
+                }
+                BigDecimal held = BigDecimal.ZERO;
+                boolean room = true;
+                int next = 0;
+                int silent = 0;
+                do {
+                    while (!free.isEmpty() && next < all.size() && silent < SILENT) {
+                        BigDecimal most = most(model, requests.get(next));
+                        room = spent.add(held).add(most).compareTo(ceiling) <= 0;
+                        if (!room) {
+                            break;
+                        }
+                        held = held.add(most);
+                        Case it = all.get(next++);
+                        Line line = free.remove();
+                        calls.submit(() -> new Done(line, most, line.ask(it, most)));
+                    }
+                    if (free.size() < AT_ONCE) {
+                        Done done = first(calls);
+                        free.add(done.line());
+                        held = held.subtract(done.most());
+                        room = true;
+                        Row row = done.row();
+                        spent = spent.add(row.usd());
+                        rows.add(row);
+                        System.out.println(model + " " + row.it().id() + " " + row.millis() + " ms " + row.faults()
+                                + (row.answered() ? "" : " " + row.got().trouble()) + ", spent at most "
+                                + rounded(spent));
+                        if (silent < SILENT) {
+                            silent = row.answered() ? 0 : silent + 1;
+                            if (silent == SILENT) {
+                                note.append("\nNo more calls to ").append(model).append(" after ")
+                                        .append(row.it().id()).append(": ").append(SILENT)
+                                        .append(" without an answer in a row.\n");
+                            }
+                        }
+                        written.now(rows, note.toString());
+                    }
+                } while (free.size() < AT_ONCE || room && next < all.size() && silent < SILENT);
+                if (!room && silent < SILENT) {
+                    note.append("\nStopped before ").append(all.get(next).id()).append(" of ").append(model)
                             .append(": one more call could pass the ceiling.\n");
                     written.now(rows, note.toString());
                     return;
                 }
-                meter.tokens = null;
-                long started = System.nanoTime();
-                Got got = ask(cases, it, gateway::generateJson).got();
-                long millis = Duration.ofNanos(System.nanoTime() - started).toMillis();
-                Tokens tokens = "UNREACHABLE".equals(got.trouble()) ? new Tokens(0, 0) : meter.tokens;
-                BigDecimal usd = tokens == null ? most : PRICES.get(model).of(tokens.in(), tokens.out());
-                spent = spent.add(usd);
-                Row row = new Row(model, it, got, AssistantScore.of(it, got), millis, tokens == null ? 0 : tokens.in(),
-                        tokens == null ? 0 : tokens.out(), usd, tokens != null);
-                rows.add(row);
-                System.out.println(model + " " + it.id() + " " + millis + " ms " + row.faults()
-                        + (got.trouble() == null ? "" : " " + got.trouble()) + ", spent at most " + rounded(spent));
-                silent = got.trouble() == null ? 0 : silent + 1;
-                if (silent == SILENT) {
-                    note.append("\nNo more calls to ").append(model).append(" after ").append(it.id()).append(": ")
-                            .append(SILENT).append(" without an answer in a row.\n");
-                }
-                written.now(rows, note.toString());
             }
         }
+    }
+
+    /** The call that ends first. */
+    private static Done first(CompletionService<Done> calls) {
+        try {
+            return calls.take().get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted");
+        } catch (ExecutionException e) {
+            throw e.getCause() instanceof RuntimeException failed ? failed : new IllegalStateException(e.getCause());
+        }
+    }
+
+    /** A line of its own meter: the gateway may send a call from another thread than the one that asks. */
+    private static Line line(AssistantCases cases, String model, String key) {
+        Meter meter = new Meter();
+        SlotGateway gateway = gateway(settings(model, key), meter);
+        return (it, most) -> {
+            meter.tokens = null;
+            long started = System.nanoTime();
+            Got got = ask(cases, it, gateway::generateJson).got();
+            long millis = Duration.ofNanos(System.nanoTime() - started).toMillis();
+            Tokens tokens = "UNREACHABLE".equals(got.trouble()) ? new Tokens(0, 0) : meter.tokens;
+            BigDecimal usd = tokens == null ? most : PRICES.get(model).of(tokens.in(), tokens.out());
+            return new Row(model, it, got, AssistantScore.of(it, got), millis, tokens == null ? 0 : tokens.in(),
+                    tokens == null ? 0 : tokens.out(), usd, tokens != null);
+        };
+    }
+
+    /** What each case sends, without sending it. */
+    static List<LlmSlotRequest> requests(AssistantCases cases) {
+        return cases.all().stream()
+                .map(it -> ask(cases, it, request -> new LlmJsonResult.Blocked("not sent")).request()).toList();
     }
 
     private static void write(String plan, AssistantCases cases, List<Row> rows, String note) {
@@ -336,7 +413,7 @@ public final class MeasureFilmAssistant {
 
     private static String plan(List<String> models, List<LlmSlotRequest> requests, BigDecimal ceiling) {
         StringBuilder text = new StringBuilder("## Film assistant, measured\n\nCalls planned: "
-                + models.size() * requests.size() + ", one after the other, none repeated. Ceiling: "
+                + models.size() * requests.size() + ", up to " + AT_ONCE + " at once, none repeated. Ceiling: "
                 + ceiling.toPlainString() + " USD: no call starts that could pass it.\n\n"
                 + "| Model | Calls | USD expected | USD if every answer had the greatest length |\n|---|---|---|---|\n");
         for (String model : models) {
