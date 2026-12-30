@@ -4,6 +4,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { writeDraft, writeQueue } from '../features/chat/chatStorage';
+import { keepFilmTalk, readFilmTalk } from '../features/film/filmTalk';
 import { SupportWidget } from '../features/support/SupportWidget';
 import { keepDubDraft, readDubDraft } from '../features/workflow/dubDraft';
 import { stubApi } from '../test/fakeApi';
@@ -69,6 +70,19 @@ describe('AccountCacheReset', () => {
     expect(readDubDraft('t1', 1)).toBeNull();
     act(() => setToken(jwt('a', 3), true));
     expect(readDubDraft('t1', 1)).toBeNull();
+  });
+
+  it('keeps the talk about a film when the session is lost, for the same member only', () => {
+    setToken(jwt('a'), true);
+    renderReset();
+    keepFilmTalk('a', 'f1', [{ id: 1, mine: true, text: 'Phim dài bao lâu?' }]);
+
+    act(() => setToken(null));
+    act(() => setToken(jwt('a', 2), true));
+    expect(readFilmTalk('a', 'f1')).toHaveLength(1);
+
+    act(() => setToken(jwt('b'), true));
+    expect(readFilmTalk('a', 'f1')).toEqual([]);
   });
 
   it('drops the cache when another account replaces the token', () => {

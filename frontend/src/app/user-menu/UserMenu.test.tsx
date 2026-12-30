@@ -166,10 +166,12 @@ describe('UserMenu', () => {
     stubApi({ 'POST /api/v1/auth/logout': { status: 204, body: null } });
     renderMenu();
     window.sessionStorage.setItem('flow-cortex:dub-draft:a:t1', '["Xin chào"]');
+    window.sessionStorage.setItem('flow-cortex:film-talk:a:f1', '[]');
     await user.click(screen.getByRole('button', { name: /open account menu/i }));
     await user.click(await screen.findByRole('button', { name: 'Sign out' }));
     expect(getToken()).toBeNull();
     expect(window.sessionStorage.getItem('flow-cortex:dub-draft:a:t1')).toBeNull();
+    expect(window.sessionStorage.getItem('flow-cortex:film-talk:a:f1')).toBeNull();
   });
 
   describe('Replay guide', () => {

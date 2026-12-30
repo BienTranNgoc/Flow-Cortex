@@ -275,7 +275,36 @@
     "label": "Chi tiết phim",
     "scene": "Cảnh",
     "script": "Kịch bản",
-    "cast": "Vai và bối cảnh"
+    "cast": "Vai và bối cảnh",
+    "assistant": "Trợ lý"
+  },
+  "assistant": {
+    "title": "Trợ lý phim",
+    "free": "Hỏi miễn phí",
+    "talk": "Trò chuyện với trợ lý",
+    "start": "Bạn hỏi về phim, hoặc nói muốn đổi gì. Ví dụ: cho ngọn đèn ở cảnh 2 màu đỏ.",
+    "aboutScene": "Đang hỏi về cảnh {{n}}",
+    "aboutFilm": "Đang hỏi về cả phim",
+    "placeholder": "Muốn biết hay đổi gì?",
+    "send": "Gửi",
+    "proposes": "Trợ lý chỉ đề xuất. Bấm nút thì mới làm và trừ điểm.",
+    "sent": "Câu hỏi và nội dung phim được gửi tới nhà cung cấp AI bên ngoài.",
+    "you": "Bạn:",
+    "it": "Trợ lý:",
+    "answering": "Trợ lý đang trả lời.",
+    "dropped": "Chưa tạo được nút cho một phần yêu cầu này.",
+    "keeps": "Giữ ghi chú đang dùng:",
+    "unanswered": "Câu hỏi này chưa có trả lời.",
+    "failed": "Trợ lý chưa trả lời được. Câu hỏi của bạn vẫn còn đây.",
+    "again": "Hỏi lại",
+    "perMinute": "Bạn đã hỏi đủ {{limit, number}} câu trong một phút. Hỏi lại được từ {{time}}.",
+    "perDay": "Bạn đã hỏi đủ {{limit, number}} câu của hôm nay. Hỏi lại được từ {{time}}.",
+    "state": {
+      "making": "Đang làm",
+      "done": "Đã làm xong.",
+      "changed": "Mục này đã đổi từ lúc hỏi. Bạn hỏi lại nhé.",
+      "closed": "Hiện chưa làm được."
+    }
   },
   "panel": {
     "card": "Cảnh {{n}}: cảnh chữ",

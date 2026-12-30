@@ -845,10 +845,119 @@ textarea.film-field {
   object-position: 85% 30%;
 }
 
+/* The assistant: in a column of its own the talk scrolls, in the tab the page does. */
+.film-page .film-assistant {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: stretch;
+  gap: var(--sp-3);
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.film-assistant h2,
+.film-assistant p {
+  margin: 0;
+}
+
+.film-assistant h2 {
+  font-size: var(--fs-lg);
+}
+
+.film-assistant__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.film-talk,
+.film-talk__reply,
+.film-proposal,
+.film-assistant__ask {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--sp-3);
+}
+
+.film-talk__reply,
+.film-proposal,
+.film-assistant__ask {
+  gap: var(--sp-2);
+  justify-items: start;
+}
+
+.film-talk__reply > .film-talk__reply {
+  justify-items: stretch;
+}
+
+.film-talk__mine,
+.film-talk__reply > p {
+  white-space: pre-wrap;
+}
+
+.film-talk__mine {
+  justify-self: end;
+  max-width: 88%;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--chrome-border);
+  border-radius: var(--radius-lg);
+  background: var(--primary-soft);
+}
+
+.film-proposal {
+  padding: var(--sp-3);
+  border: 1px solid var(--line-3);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+}
+
+.film-assistant__ask {
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--card-edge);
+}
+
+.film-work--assisted {
+  grid-template-columns: minmax(0, 1fr) 19.5rem;
+  align-items: start;
+}
+
+.film-column {
+  position: sticky;
+  top: calc(var(--topbar-h) + var(--sp-4));
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  /* Down to the lower edge of the window from where the column starts on the unscrolled page. */
+  height: calc(100dvh - var(--film-column-top, 12rem) - var(--sp-4));
+  min-height: 22rem;
+  padding: var(--sp-4);
+}
+
+.film-page .film-column .film-assistant {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+}
+
+.film-column .film-talk {
+  overflow-y: auto;
+}
+
 @media (min-width: 1360px) {
   .film-work {
     grid-template-columns: minmax(0, 1fr) minmax(21rem, 24.5rem);
     align-items: start;
+  }
+
+  .film-work--assisted {
+    grid-template-columns: minmax(0, 1fr) minmax(21rem, 24.5rem) 19.5rem;
+  }
+
+  .film-column {
+    grid-row: 1;
+    grid-column: 3;
   }
 }
 

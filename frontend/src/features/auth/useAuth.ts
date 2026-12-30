@@ -26,15 +26,20 @@ import type {
   TotpLinkChallengeResponse,
 } from '@flow-cortex/api-client';
 import type { TFunction } from 'i18next';
+import { clearFilmTalks } from '../film/filmTalk';
 import { clearDubDrafts } from '../workflow/dubDraft';
 
 export { useAuthToken, useSessionReady } from '@flow-cortex/api-client';
 export { accountLockedMessage } from '@flow-cortex/i18n';
 
-/** Signs out and forgets the unsent dub lines, which a session that merely expired keeps. */
+/**
+ * Signs out and forgets the unsent dub lines and the talks about films, which a session that merely
+ * expired keeps.
+ */
 export async function logout(): Promise<void> {
   await signOut();
   clearDubDrafts();
+  clearFilmTalks();
 }
 
 /**

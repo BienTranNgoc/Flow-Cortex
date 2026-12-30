@@ -20,6 +20,15 @@ describe('logout', () => {
     expect(getToken()).toBeNull();
   });
 
+  it('forgets the talks about films', async () => {
+    stubApi({ 'POST /api/v1/auth/logout': { status: 204 } });
+    window.sessionStorage.setItem('flow-cortex:film-talk:a:f1', '[]');
+
+    await logout();
+
+    expect(window.sessionStorage.getItem('flow-cortex:film-talk:a:f1')).toBeNull();
+  });
+
   it('clears the token when the server answers 5xx', async () => {
     stubApi({ 'POST /api/v1/auth/logout': { status: 500, body: { status: 500 } } });
 
