@@ -28,6 +28,20 @@ dependencies {
     // :boot:app brings springdoc at runtime, so compile-only here.
     compileOnly("org.springdoc:springdoc-openapi-starter-common:${providers.gradleProperty("springdocVersion").get()}")
     testCompileOnly("org.springdoc:springdoc-openapi-starter-common:${providers.gradleProperty("springdocVersion").get()}")
+
+    // MeasureFilmAssistant builds the llm module's gateway, whose telemetry takes a registry.
+    testImplementation("io.micrometer:micrometer-core")
+}
+
+// Asks real models the made-up questions of film-assistant-cases.json; run by hand only. Without MEASURE_PAID=true it
+// makes no call. MEASURE_MODELS, MEASURE_MAX_USD and GEMINI_API_KEY are read from the environment too.
+tasks.register<JavaExec>("measureFilmAssistant") {
+    group = "film"
+    description = "Measures how well a model serves the film assistant; without MEASURE_PAID=true it prints the plan"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.flowcortex.film.application.MeasureFilmAssistant")
+    maxHeapSize = "256m"
+    systemProperty("stdout.encoding", "UTF-8")
 }
 
 tasks.withType<Test>().configureEach {
