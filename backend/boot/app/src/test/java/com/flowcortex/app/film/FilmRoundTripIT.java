@@ -976,6 +976,9 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
                 .extracting(sample -> sample.path("id").asString()).contains(id);
         assertThat(get("/api/v1/films/" + id, viewer, String.class).getStatusCode())
                 .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(read(get("/api/v1/films", viewer, String.class)).path("films")).isEmpty();
+        assertThat(read(get("/api/v1/films", token, String.class)).path("films"))
+                .extracting(film -> film.path("id").asString()).containsExactly(id);
         assertThat(post("/api/v1/films/" + id + "/resume", viewer, Map.of("credits", 1), String.class)
                 .getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
 
@@ -990,6 +993,7 @@ class FilmRoundTripIT extends AbstractWorkflowHttpIT {
                 .isEqualTo("Chiếc đèn lồng của bà");
 
         assertThat(call(HttpMethod.DELETE, root, token, null)).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(read(get("/api/v1/films", token, String.class)).path("films")).isEmpty();
         assertThat(get("/api/v1/films/samples/" + id, viewer, String.class).getStatusCode())
                 .isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(call(HttpMethod.DELETE, mark, token, null)).isEqualTo(HttpStatus.NO_CONTENT);

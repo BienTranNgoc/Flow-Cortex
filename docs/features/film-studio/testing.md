@@ -18,8 +18,8 @@ Danh mục ca tiêu biểu cho [UC-FS-01](README.md#uc-fs-01--từ-câu-chuyện
 | FS-IT-11 | Phim chờ lâu nhất được chỗ trống; phim không hỏi, đang nghỉ hoặc có lượt chạy không khởi động được thì không giữ chỗ | [FilmStoreIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmStoreIT.java#L170) |
 | FS-IT-12 | Nhân vật, bối cảnh và hình cảnh dùng chung giới hạn 4 | [FilmStoreIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmStoreIT.java#L220) |
 | FS-IT-13 | Hai lệnh làm lại cùng lúc chỉ xin một lần làm mới | [FilmStoreIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmStoreIT.java#L233) |
-| FS-IT-14 | Lệnh quay và lệnh sửa quyết định trên cùng một lần đọc: đúng một lệnh được lưu; lệnh sửa lưu trước thì lệnh quay không đánh dấu | [FilmStoreIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmStoreIT.java#L481), [cùng lúc](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmStoreIT.java#L501) |
-| FS-IT-15 | Thiếu điểm thì bỏ các lần làm lại còn chờ, giữ kết quả cũ và vẫn mời quay | [FilmStoreIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmStoreIT.java#L544), [FilmRoundTripIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmRoundTripIT.java#L787) |
+| FS-IT-14 | Lệnh quay và lệnh sửa quyết định trên cùng một lần đọc: đúng một lệnh được lưu; lệnh sửa lưu trước thì lệnh quay không đánh dấu | [FilmStoreIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmStoreIT.java#L485), [cùng lúc](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmStoreIT.java#L505) |
+| FS-IT-15 | Thiếu điểm thì bỏ các lần làm lại còn chờ, giữ kết quả cũ và vẫn mời quay | [FilmStoreIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmStoreIT.java#L548), [FilmRoundTripIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmRoundTripIT.java#L787) |
 | FS-IT-16 | Vẽ lại hình với ghi chú: một lượt chạy, một lần trừ điểm; bấm lặp bị từ chối; hai hình bấm cùng lúc đều được làm | [FilmRoundTripIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmRoundTripIT.java#L690), [cùng lúc](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmRoundTripIT.java#L735) |
 | FS-IT-17 | Vẽ lại bị lỗi: hình cũ vẫn dùng, điểm được hoàn | [FilmRoundTripIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmRoundTripIT.java#L715) |
 | FS-IT-18 | Sửa lời một câu: chỉ câu đó được đọc lại, với lời mới | [FilmRoundTripIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmRoundTripIT.java#L761) |
@@ -146,7 +146,7 @@ Danh mục ca tiêu biểu cho [UC-FS-01](README.md#uc-fs-01--từ-câu-chuyện
 | FS-IT-151 | Hỏi khi hết điểm: phim và sổ điểm như cũ; bấm đề xuất vẽ thử với chữ đã trả về thì đúng chữ đó được lưu | [FilmRoundTripIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmRoundTripIT.java) |
 | FS-IT-152 | Người khác 404, câu trống 422, mô hình tắt hoặc lỗi 503, hết giới hạn ngày hoặc phút 429, mỗi loại có mã của nó | [FilmRoundTripIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmRoundTripIT.java) |
 | FS-IT-153 | Danh sách phim chỉ có phim của chính thành viên, không có phim trong Thùng rác, phim mới nhất đứng trước | [FilmStoreIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmStoreIT.java#L414) |
-| FS-IT-154 | Hai máy chủ nhận cùng một kịch bản cùng lúc: chỉ một máy viết và lưu được | [FilmStoreIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmStoreIT.java#L520) |
+| FS-IT-154 | Hai máy chủ nhận cùng một kịch bản cùng lúc: chỉ một máy viết và lưu được | [FilmStoreIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/film/FilmStoreIT.java#L524) |
 
 **Đo trợ lý với mô hình thật (chạy tay, tốn tiền):** Actions → `film-assistant-measure` → Run workflow. Để trống `paid` thì chỉ in kế hoạch, không gọi mô hình. Bật `paid` thì hỏi 82 câu trong [film-assistant-cases.json](../../../backend/modules/film/src/test/resources/film-assistant-cases.json) với mỗi mô hình, ước tính khoảng 1,2 USD cho cả hai và không vượt `max_usd` (mặc định 2). Khóa là secret `GEMINI_API_KEY` của environment `paid-measurement`. Bảng kết quả nằm ở phần tóm tắt của lần chạy, mọi câu trả lời ở tệp đính kèm; số liệu không làm lần chạy đỏ.
 
@@ -170,10 +170,10 @@ Danh mục ca tiêu biểu cho [UC-FS-01](README.md#uc-fs-01--từ-câu-chuyện
 |---|---|---|
 | FS-CT-01 | Công tắc tắt: một câu, không có nút | [FilmFeatureGate.test](../../../frontend/src/features/film/FilmFeatureGate.test.tsx#L17) |
 | FS-CT-02 | Câu chuyện trống: nút tắt, không gửi gì | [FilmStartPage.test](../../../frontend/src/features/film/FilmStartPage.test.tsx#L35) |
-| FS-CT-03 | Câu chuyện quá dài: báo số ký tự cần bớt | [FilmStartPage.test](../../../frontend/src/features/film/FilmStartPage.test.tsx#L139) |
-| FS-CT-04 | Bấm đúp chỉ tạo một phim | [FilmStartPage.test](../../../frontend/src/features/film/FilmStartPage.test.tsx#L150) |
-| FS-CT-05 | Mất phản hồi: tự gửi lại một lần; câu chuyện đã sửa vẫn mở phim đầu | [FilmStartPage.test](../../../frontend/src/features/film/FilmStartPage.test.tsx#L195) |
-| FS-CT-06 | Không đủ điểm: thông báo và liên kết nạp điểm | [FilmStartPage.test](../../../frontend/src/features/film/FilmStartPage.test.tsx#L348) |
+| FS-CT-03 | Câu chuyện quá dài: báo số ký tự cần bớt | [FilmStartPage.test](../../../frontend/src/features/film/FilmStartPage.test.tsx#L147) |
+| FS-CT-04 | Bấm đúp chỉ tạo một phim | [FilmStartPage.test](../../../frontend/src/features/film/FilmStartPage.test.tsx#L158) |
+| FS-CT-05 | Mất phản hồi: tự gửi lại một lần; câu chuyện đã sửa vẫn mở phim đầu | [FilmStartPage.test](../../../frontend/src/features/film/FilmStartPage.test.tsx#L203) |
+| FS-CT-06 | Không đủ điểm: thông báo và liên kết nạp điểm | [FilmStartPage.test](../../../frontend/src/features/film/FilmStartPage.test.tsx#L356) |
 | FS-CT-07 | Đang làm bảng phân cảnh: chỉ tiến độ | [FilmPage.test](../../../frontend/src/features/film/FilmPage.test.tsx#L37) |
 | FS-CT-08 | Bảng phân cảnh: cảnh, lời thoại, giá và nút quay | [FilmPage.test](../../../frontend/src/features/film/FilmPage.test.tsx#L74) |
 | FS-CT-09 | Đang quay và đang ghép | [FilmPage.test](../../../frontend/src/features/film/FilmPage.test.tsx#L149) |
@@ -191,7 +191,7 @@ Danh mục ca tiêu biểu cho [UC-FS-01](README.md#uc-fs-01--từ-câu-chuyện
 | FS-CT-27 | Phim dừng vì giá tăng có câu riêng | [FilmRest.test](../../../frontend/src/features/film/FilmRest.test.tsx#L191) |
 | FS-CT-15 | Đọc lại không đổi địa chỉ đang phát; bàn phím trên thanh tua | [FilmPlayer.test](../../../frontend/src/features/film/FilmPlayer.test.tsx#L7) |
 | FS-CT-16 | Quy tắc bố cục ở 375 px (đọc từ CSS, chưa đo trên trình duyệt) | [filmNarrow.test](../../../frontend/src/features/film/filmNarrow.test.ts#L11) |
-| FS-CT-17 | Giá chưa biết (máy chủ gửi `null`): không hiện giá; nút của từng đề nghị không bấm được | [FilmRest.test](../../../frontend/src/features/film/FilmRest.test.tsx#L51), [FilmStartPage.test](../../../frontend/src/features/film/FilmStartPage.test.tsx#L107) |
+| FS-CT-17 | Giá chưa biết (máy chủ gửi `null`): không hiện giá; nút của từng đề nghị không bấm được | [FilmRest.test](../../../frontend/src/features/film/FilmRest.test.tsx#L51), [FilmStartPage.test](../../../frontend/src/features/film/FilmStartPage.test.tsx#L115) |
 | FS-CT-20 | Bảng giá theo từng đề nghị, các phần của giá quay, câu ghi chú về mức trần | [FilmPrice.test](../../../frontend/src/features/film/FilmPrice.test.tsx#L15) |
 | FS-CT-21 | Bảng phân cảnh phát theo độ dài câu, câu chưa có tiếng có đủ thời gian đọc, câu dài hiện từng phần, và dừng khi có âm thanh khác | [FilmBoard.test](../../../frontend/src/features/film/FilmBoard.test.tsx) |
 | FS-CT-22 | Đọc lại số dư khi phim tiêu thêm; tiêu điểm chỉ chuyển khi phần tử đã rời trang | [FilmLive.test](../../../frontend/src/features/film/FilmLive.test.tsx#L26) |
@@ -210,8 +210,8 @@ Danh mục ca tiêu biểu cho [UC-FS-01](README.md#uc-fs-01--từ-câu-chuyện
 | FS-CT-40 | Hình theo bản cũ được đánh dấu ở dải cảnh và thẻ Cảnh, không chặn gì | [FilmLook.test](../../../frontend/src/features/film/FilmLook.test.tsx#L193) |
 | FS-CT-41 | Phim đã quay một phần: hình mới chỉ dùng khi cảnh được quay; đang sửa thì nút quay tiếp và quay lại chờ, không nói phim đang quay | [FilmShotChange.test](../../../frontend/src/features/film/FilmShotChange.test.tsx#L26), [chờ](../../../frontend/src/features/film/FilmShotChange.test.tsx#L32) |
 | FS-CT-42 | Trước khi bấm quay, bảng giá nói tâm trạng nhạc, nói «nhạc của bạn» hoặc nói phim không có nhạc nền | [FilmPrice.test](../../../frontend/src/features/film/FilmPrice.test.tsx#L72) |
-| FS-CT-50 | Bốn ô phong cách, hai ô ghi «Thử nghiệm»; phím mũi tên chuyển ô, Enter chọn, Escape đóng và giữ lựa chọn | [FilmStartPage.test](../../../frontend/src/features/film/FilmStartPage.test.tsx#L260) |
-| FS-CT-51 | Đổi khung hình sau lần bấm bị từ chối thì gửi với khóa mới; sau lần mất phản hồi thì hỏi phim đầu trước | [FilmStartPage.test](../../../frontend/src/features/film/FilmStartPage.test.tsx#L317) |
+| FS-CT-50 | Bốn ô phong cách, hai ô ghi «Thử nghiệm»; phím mũi tên chuyển ô, Enter chọn, Escape đóng và giữ lựa chọn | [FilmStartPage.test](../../../frontend/src/features/film/FilmStartPage.test.tsx#L268) |
+| FS-CT-51 | Đổi khung hình sau lần bấm bị từ chối thì gửi với khóa mới; sau lần mất phản hồi thì hỏi phim đầu trước | [FilmStartPage.test](../../../frontend/src/features/film/FilmStartPage.test.tsx#L325) |
 | FS-CT-52 | Trang phim lấy hình dạng theo khung; trình phát dọc không cao hơn màn hình | [FilmPage.test](../../../frontend/src/features/film/FilmPage.test.tsx#L26), [filmNarrow.test](../../../frontend/src/features/film/filmNarrow.test.ts#L30) |
 | FS-CT-60 | Chỉ gửi được khi ảnh đã tải xong, đã trả lời và đã xác nhận; thêm ảnh thì trả lời lại | [FilmReferences.test](../../../frontend/src/features/film/FilmReferences.test.tsx#L104), [thêm ảnh](../../../frontend/src/features/film/FilmReferences.test.tsx#L173) |
 | FS-CT-61 | Tối đa 6 ảnh; ảnh được thu về 1.536 px và không mang tên file của thành viên | [FilmReferences.test](../../../frontend/src/features/film/FilmReferences.test.tsx#L188), [thu ảnh](../../../frontend/src/features/film/FilmReferences.test.tsx#L96) |

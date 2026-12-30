@@ -95,6 +95,14 @@ describe('FilmStartPage', () => {
       expect(frameButton()).toHaveAccessibleName('Frame: Landscape 16:9');
     });
 
+    it('keeps the values that fit beside a story of another shape', () => {
+      handed({ story: 5, style: 'folk', frame: '9:16' });
+
+      expect(story()).toHaveValue('');
+      expect(styleButton()).toHaveAccessibleName('Style: Folk print');
+      expect(frameButton()).toHaveAccessibleName('Frame: Portrait 9:16');
+    });
+
     it('takes them off the address, so that a reload opens an empty form', async () => {
       handed({ story: 'A train', style: 'folk', frame: '9:16' });
 

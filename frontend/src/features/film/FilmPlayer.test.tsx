@@ -43,9 +43,12 @@ describe('FilmPlayer', () => {
 
     render(<FilmPlayer film={shown} picked={null} onWhole={() => {}} onExpired={() => {}} />);
 
-    const words = screen.getByText('Đèn ơi 1');
-    expect(words).toHaveAttribute('lang', 'vi');
-    expect(words.closest('p')).toHaveTextContent('Narrator: Đèn ơi 1');
-    expect(words.closest('p')).not.toHaveAttribute('lang');
+    const both = screen.getAllByText('Đèn ơi 1');
+    expect(both).toHaveLength(2);
+    for (const words of both) {
+      expect(words).toHaveAttribute('lang', 'vi');
+      expect(words.closest('p')).toHaveTextContent('Narrator: Đèn ơi 1');
+      expect(words.parentElement?.closest('[lang="vi"]')).toBeNull();
+    }
   });
 });

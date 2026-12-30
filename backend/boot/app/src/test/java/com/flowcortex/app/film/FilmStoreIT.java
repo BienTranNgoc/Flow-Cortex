@@ -443,11 +443,15 @@ class FilmStoreIT extends AbstractPostgresBootTest {
         // Marked once more it keeps its place.
         store.markSample(first.id(), owner, "First again", NOW);
 
-        // Films of other classes may be samples too.
-        assertThat(store.readSamples(10_000)).filteredOn(sample -> sample.content().film().ownerId().equals(owner))
-                .extracting(FilmStore.Sample::name).containsExactly("First again", "Second");
-        store.unmarkSample(first.id());
-        store.unmarkSample(second.id());
+        try {
+            // Films of other classes may be samples too.
+            assertThat(store.readSamples(10_000))
+                    .filteredOn(sample -> sample.content().film().ownerId().equals(owner))
+                    .extracting(FilmStore.Sample::name).containsExactly("First again", "Second");
+        } finally {
+            store.unmarkSample(first.id());
+            store.unmarkSample(second.id());
+        }
     }
 
     private static Layout layout() {

@@ -335,6 +335,15 @@ class FilmServiceTest {
     }
 
     @Test
+    void aStartThatIsTooLongIsToldSoInItsOwnWords() {
+        assertThatThrownBy(() -> service(true).start(OWNER, start("a".repeat(50_000))))
+                .isInstanceOfSatisfying(UnprocessableEntityException.class, refused -> {
+                    assertThat(refused.getCode()).isEqualTo("FILM_INPUT_TOO_LONG");
+                    assertThat(refused.getDetail().code()).isEqualTo("film.input.tooLong");
+                });
+    }
+
+    @Test
     void aPictureModelThatTakesTooFewReferencesStopsTheStartup() {
         assertThatThrownBy(
                 () -> new FilmProperties(true, "imagen-4", "clip", "720p", "voice", List.of(), 3, 4, 2, 2, 20, true,
