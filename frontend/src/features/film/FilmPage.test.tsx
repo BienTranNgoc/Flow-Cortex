@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { renderRoute, stubApi, type Handler } from '../../test/fakeApi';
 import { pollInterval } from './filmModel';
 import { FilmPage } from './FilmPage';
-import { film, FILM_PATH, scene } from './filmTestKit';
+import { film, FILM_PATH, finishedFilm, scene } from './filmTestKit';
 
 const ok = (body: Film) => () => ({ status: 200, body });
 
@@ -283,4 +283,17 @@ describe('FilmPage while something of the storyboard is made again', () => {
     const note = await screen.findByText(/the earlier one is still used/);
     expect(note).toHaveTextContent(reason);
   });
+
+  it.each(['Scene', 'Script', 'Cast and places', 'Assistant'])(
+    'leaves out no level between the headings of a finished film on the tab %s',
+    async (name) => {
+      const { user } = open(ok(finishedFilm()));
+
+      await user.click(await screen.findByRole('tab', { name }));
+
+      const levels = screen.getAllByRole('heading').map(({ tagName }) => Number(tagName[1]));
+      expect(levels.length).toBeGreaterThan(1);
+      expect(levels.filter((level, i) => level > (levels[i - 1] ?? 0) + 1)).toEqual([]);
+    },
+  );
 });
