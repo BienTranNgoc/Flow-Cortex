@@ -66,6 +66,9 @@ describe('FilmPage', () => {
         'Drawing the scenes1/2',
         'Reading the lines2/2',
       ]);
+      expect(
+        screen.getByText('Nothing is shot yet. You see the storyboard first.'),
+      ).toBeInTheDocument();
       expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
       expect(screen.queryByRole('list', { name: 'Scenes' })).not.toBeInTheDocument();
     },

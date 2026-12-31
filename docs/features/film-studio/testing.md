@@ -175,11 +175,11 @@ Danh mục ca tiêu biểu cho [UC-FS-01](README.md#uc-fs-01--từ-câu-chuyện
 | FS-CT-05 | Mất phản hồi: tự gửi lại một lần; câu chuyện đã sửa vẫn mở phim đầu | [FilmStartPage.test](../../../frontend/src/features/film/FilmStartPage.test.tsx#L203) |
 | FS-CT-06 | Không đủ điểm: thông báo và liên kết nạp điểm | [FilmStartPage.test](../../../frontend/src/features/film/FilmStartPage.test.tsx#L356) |
 | FS-CT-07 | Đang làm bảng phân cảnh: chỉ tiến độ | [FilmPage.test](../../../frontend/src/features/film/FilmPage.test.tsx#L37) |
-| FS-CT-08 | Bảng phân cảnh: cảnh, lời thoại, giá và nút quay | [FilmPage.test](../../../frontend/src/features/film/FilmPage.test.tsx#L74) |
-| FS-CT-09 | Đang quay và đang ghép | [FilmPage.test](../../../frontend/src/features/film/FilmPage.test.tsx#L149) |
-| FS-CT-10 | Phim xong: phát và tải bằng liên kết mới | [FilmPage.test](../../../frontend/src/features/film/FilmPage.test.tsx#L187) |
-| FS-CT-11 | Kịch bản lỗi: lý do và nút viết lại | [FilmPage.test](../../../frontend/src/features/film/FilmPage.test.tsx#L230) |
-| FS-CT-12 | Nhịp đọc lại theo trạng thái | [FilmPage.test](../../../frontend/src/features/film/FilmPage.test.tsx#L274) |
+| FS-CT-08 | Bảng phân cảnh: cảnh, lời thoại, giá và nút quay | [FilmPage.test](../../../frontend/src/features/film/FilmPage.test.tsx#L77) |
+| FS-CT-09 | Đang quay và đang ghép | [FilmPage.test](../../../frontend/src/features/film/FilmPage.test.tsx#L152) |
+| FS-CT-10 | Phim xong: phát và tải bằng liên kết mới | [FilmPage.test](../../../frontend/src/features/film/FilmPage.test.tsx#L190) |
+| FS-CT-11 | Kịch bản lỗi: lý do và nút viết lại | [FilmPage.test](../../../frontend/src/features/film/FilmPage.test.tsx#L233) |
+| FS-CT-12 | Nhịp đọc lại theo trạng thái | [FilmPage.test](../../../frontend/src/features/film/FilmPage.test.tsx#L277) |
 | FS-CT-13 | Bấm đúp nút quay chỉ gửi một lần; giá đổi chờ bấm lại | [FilmPagePress.test](../../../frontend/src/features/film/FilmPagePress.test.tsx#L52) |
 | FS-CT-14 | Mất phản hồi: đọc lại phim trước khi báo lỗi | [FilmPagePress.test](../../../frontend/src/features/film/FilmPagePress.test.tsx#L85) |
 | FS-CT-23 | Thông báo mất phản hồi tự mất khi lần đọc sau cho thấy phim đã quay; không đọc được thì báo chưa rõ, không báo lỗi; phim đang nghỉ vẫn được đọc lại | [FilmPagePress.test](../../../frontend/src/features/film/FilmPagePress.test.tsx#L112), [chưa rõ](../../../frontend/src/features/film/FilmPagePress.test.tsx#L124), [phim nghỉ](../../../frontend/src/features/film/FilmPagePress.test.tsx#L145) |
@@ -199,9 +199,9 @@ Danh mục ca tiêu biểu cho [UC-FS-01](README.md#uc-fs-01--từ-câu-chuyện
 | FS-CT-19 | Ảnh chờ của video phim và clip | [FilmRest.test](../../../frontend/src/features/film/FilmRest.test.tsx#L220) |
 | FS-CT-30 | Quay lại một cảnh lỗi khi cảnh khác đang quay: một lệnh, đúng giá, giữ tiêu điểm và cảnh đang chọn; giá bị từ chối và mất phản hồi xử lý như lệnh khác | [FilmPagePress.test](../../../frontend/src/features/film/FilmPagePress.test.tsx#L351) |
 | FS-CT-31 | Phim đang chạy không báo là đã dừng; hai cảnh lỗi cùng lý do đều nói lý do | [FilmRest.test](../../../frontend/src/features/film/FilmRest.test.tsx#L151), [cùng lý do](../../../frontend/src/features/film/FilmRest.test.tsx#L135) |
-| FS-CT-32 | Tín hiệu lần cuối, chờ máy, im từ lúc nào | [FilmPage.test](../../../frontend/src/features/film/FilmPage.test.tsx#L289), [im lặng](../../../frontend/src/features/film/FilmPage.test.tsx#L312) |
-| FS-CT-33 | Phim chờ tới lượt nói rằng tự chạy tiếp | [FilmPage.test](../../../frontend/src/features/film/FilmPage.test.tsx#L340) |
-| FS-CT-34 | Đang làm lại: bảng không đóng, nút quay chờ, nói lý do và không gửi gì; lời dài hơn cảnh được nói; làm lại lỗi thì phần đó nói bản cũ vẫn dùng | [FilmPage.test](../../../frontend/src/features/film/FilmPage.test.tsx#L474), [lời dài](../../../frontend/src/features/film/FilmPage.test.tsx#L488), [làm lại lỗi](../../../frontend/src/features/film/FilmPage.test.tsx#L509) |
+| FS-CT-32 | Tín hiệu lần cuối, chờ máy, im từ lúc nào | [FilmPage.test](../../../frontend/src/features/film/FilmPage.test.tsx#L292), [im lặng](../../../frontend/src/features/film/FilmPage.test.tsx#L315) |
+| FS-CT-33 | Phim chờ tới lượt nói rằng tự chạy tiếp | [FilmPage.test](../../../frontend/src/features/film/FilmPage.test.tsx#L343) |
+| FS-CT-34 | Đang làm lại: bảng không đóng, nút quay chờ, nói lý do và không gửi gì; lời dài hơn cảnh được nói; làm lại lỗi thì phần đó nói bản cũ vẫn dùng | [FilmPage.test](../../../frontend/src/features/film/FilmPage.test.tsx#L477), [lời dài](../../../frontend/src/features/film/FilmPage.test.tsx#L491), [làm lại lỗi](../../../frontend/src/features/film/FilmPage.test.tsx#L512) |
 | FS-CT-35 | Vẽ lại một hình: một lệnh với ghi chú, số lần làm và giá, giữ tiêu điểm; mất phản hồi được xét theo phần đó và thông báo khi xong; giá bị từ chối hiện trên nút | [FilmPagePress.test](../../../frontend/src/features/film/FilmPagePress.test.tsx#L497), [đã làm](../../../frontend/src/features/film/FilmPagePress.test.tsx#L734), [chưa làm](../../../frontend/src/features/film/FilmPagePress.test.tsx#L771), [giá](../../../frontend/src/features/film/FilmPagePress.test.tsx#L792) |
 | FS-CT-36 | Đổi giọng: giá là tổng các câu đang có giọng khác | [FilmPagePress.test](../../../frontend/src/features/film/FilmPagePress.test.tsx#L802) |
 | FS-CT-37 | Sửa lời: tiêu điểm, đếm ký tự, huỷ, lưu, giữ chữ khi bị từ chối | [FilmLineRow.test](../../../frontend/src/features/film/FilmLineRow.test.tsx#L25) |
