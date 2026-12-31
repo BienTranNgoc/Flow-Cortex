@@ -819,6 +819,14 @@ textarea.film-field {
   overflow-wrap: anywhere;
 }
 
+.film-take .film-take__check {
+  grid-column: 1 / -1;
+}
+
+.film-take__check p {
+  margin: 0;
+}
+
 .film-cast {
   display: grid;
   gap: var(--sp-3);

@@ -2,7 +2,7 @@ import type { Film, FilmScene } from '@flow-cortex/api-client';
 import { WarningCircle } from '@phosphor-icons/react/dist/csr/WarningCircle';
 import { useTranslation } from 'react-i18next';
 import { formatFactTime } from '../chat/memory/factTime';
-import { clipFailed, clipWaits, isMaking } from './filmModel';
+import { clipFailed, clipWaits, isMaking, sceneCheck } from './filmModel';
 import { FilmPicture } from './FilmPicture';
 
 const CLIP_STATES = { RUNNING: 'shooting', DONE: 'shot', FAILED: 'shootFailed' } as const;
@@ -40,6 +40,14 @@ function shownState(film: Film, scene: FilmScene) {
   return doubtful && calm ? 'listenAgain' : state;
 }
 
+/** The result of the clip in use; one without is named only beside others that have one. */
+function shownCheck(film: Film, scene: FilmScene) {
+  const state = sceneCheck(scene);
+  if (state || scene.takes.length === 0) return state;
+  const results = film.scenes.map(sceneCheck);
+  return results.some((it) => it && it !== 'CHECKING') ? 'NONE' : undefined;
+}
+
 const FAILED_STATES: ReadonlySet<string> = new Set([
   'againFailed',
   'tryFailed',
@@ -61,6 +69,7 @@ export function FilmStrip({ film, selected, onPick, onExpired }: FilmStripProps)
     <ol className="film-strip" aria-label={t('film.strip.label')}>
       {film.scenes.map((scene, index) => {
         const state = shownState(film, scene);
+        const check = shownCheck(film, scene);
         return (
           <li key={scene.id}>
             <button type="button" aria-pressed={selected === index} onClick={() => onPick(index)}>
@@ -79,6 +88,15 @@ export function FilmStrip({ film, selected, onPick, onExpired }: FilmStripProps)
               )}
               {state && !FAILED_STATES.has(state) && (
                 <span className="film-strip__meta">{t(`film.strip.${state}`)}</span>
+              )}
+              {check === 'PROBLEM' && (
+                <span className="film-strip__meta film-strip__meta--failed">
+                  <WarningCircle size={14} weight="fill" aria-hidden="true" />
+                  {t('film.sceneCheck.strip.PROBLEM')}
+                </span>
+              )}
+              {check && check !== 'PROBLEM' && (
+                <span className="film-strip__meta">{t(`film.sceneCheck.strip.${check}`)}</span>
               )}
               {scene.picture.behind && (
                 <span className="film-strip__meta">{t('film.strip.behind')}</span>

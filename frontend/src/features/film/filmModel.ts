@@ -1,4 +1,11 @@
-import type { Film, FilmItem, FilmOffer, FilmScene } from '@flow-cortex/api-client';
+import {
+  FilmSceneCheckState,
+  type Film,
+  type FilmItem,
+  type FilmOffer,
+  type FilmScene,
+  type FilmTake,
+} from '@flow-cortex/api-client';
 import type { TFunction } from 'i18next';
 import { activeLocale } from '../../lib/i18n';
 import { stepErrorSentence } from '../workflow/stepErrorMessages';
@@ -35,7 +42,26 @@ export function drawingOf(scene: FilmScene): FilmItem {
   return scene.preview?.drawing ?? scene.picture;
 }
 
-/** Every 4 s until the film is done or failed with nothing still being made and no line heard. */
+/**
+ * What the check of a clip came to; `undefined` for one never checked. A state of a newer server
+ * says nothing this page could tell, so the clip counts as one that could not be checked.
+ */
+export function checkState(take: FilmTake | undefined): FilmSceneCheckState | undefined {
+  const state = take?.check?.state;
+  return state && (state in FilmSceneCheckState ? state : 'UNKNOWN');
+}
+
+/** The result of the clip in use. */
+export function sceneCheck(scene: FilmScene): FilmSceneCheckState | undefined {
+  return checkState(scene.takes.find((take) => take.inUse));
+}
+
+/** A clip replaced meanwhile is still checked to its end. */
+export function isBeingChecked(film: Film): boolean {
+  return film.scenes.some((scene) => scene.takes.some((take) => checkState(take) === 'CHECKING'));
+}
+
+/** Every 4 s until the film is done or failed with nothing being made, heard or checked. */
 export function pollInterval(film: Film): number | false {
   const done = film.status === 'DONE';
   if (!done && film.status !== 'FAILED') return POLL_MS;
@@ -45,6 +71,7 @@ export function pollInterval(film: Film): number | false {
   if (film.scenes.some((scene) => scene.lines.some((line) => line.check === 'HEARING'))) {
     return POLL_MS;
   }
+  if (isBeingChecked(film)) return POLL_MS;
   // An item of a finished film that waits to be made again is on its way as well.
   const making = (item: FilmItem) =>
     item.state === 'RUNNING' || (done && item.tries > 0 && isMaking(item));

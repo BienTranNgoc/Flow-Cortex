@@ -255,6 +255,43 @@
     "BAD": "Giọng đọc có thể thừa hoặc thiếu chữ. Bạn nghe thử, cần thì đọc lại hoặc sửa lời.",
     "UNKNOWN": "Chưa kiểm tra được câu này. Bạn nghe thử nhé."
   },
+  "sceneCheck": {
+    "press": "Soát các cảnh đã quay · miễn phí",
+    "sent": "Máy xem 4 hình trong mỗi clip. Các hình này, hình mở đầu và phần mô tả cảnh được gửi tới nhà cung cấp AI bên ngoài.",
+    "nothing": "Không còn clip nào cần soát.",
+    "strip": {
+      "NONE": "Chưa soát",
+      "CHECKING": "Đang soát",
+      "CLEAR": "Không thấy lỗi",
+      "PROBLEM": "Có thể có lỗi",
+      "UNKNOWN": "Chưa soát được"
+    },
+    "take": {
+      "CHECKING": "Đang soát clip này.",
+      "CLEAR": "Không thấy lỗi trong 4 hình đã xem. Bạn vẫn nên xem lại cả clip.",
+      "PROBLEM": "Có thể có lỗi: {{what}}.",
+      "UNKNOWN": "Chưa soát được clip này. Bạn hãy tự xem lại."
+    },
+    "found": {
+      "EXTRA_PEOPLE": "có thêm người ngoài nhân vật của cảnh",
+      "PANELS_OR_CUT": "hình bị chia ô hoặc bị cắt sang cảnh khác",
+      "PHOTOREAL_PERSON": "có người trông như ảnh chụp",
+      "DRAWN_TEXT": "có chữ trong hình",
+      "NO_PICTURE": "clip gần như không có hình",
+      "OTHER": "clip có điểm khác thường"
+    },
+    "direction": "Chỉ dẫn gợi ý:",
+    "again": "Quay lại theo gợi ý",
+    "plain": "Muốn quay lại, bấm «Quay thêm một lần» ở dưới.",
+    "rebuild": "Quay xong, dựng lại phim tính điểm riêng.",
+    "ended": {
+      "done": "Đã soát xong.",
+      "problem": "{{count, number}} cảnh có thể có lỗi.",
+      "unknown": "{{count, number}} cảnh chưa soát được.",
+      "unchecked": "{{count, number}} cảnh chưa được soát.",
+      "clear": "Không thấy lỗi trong các hình đã xem."
+    }
+  },
   "mood": {
     "cheerful": "vui tươi",
     "warm": "ấm áp",

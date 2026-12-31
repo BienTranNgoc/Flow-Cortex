@@ -9,12 +9,14 @@ import { formatCredits } from '../credits/formatCredits';
 import { useBalance } from '../credits/useBalance';
 import { FilmMenu } from './FilmMenu';
 import { filmLang, offerLabel, statusText } from './filmModel';
-import type { useFilmPress } from './useFilm';
+import { CHECK_KEY, type useFilmPress } from './useFilm';
+import type { useSceneCheck } from './useSceneCheck';
 
 interface FilmHeaderProps {
   readonly film: Film;
   readonly titleRef: Ref<HTMLHeadingElement>;
   readonly pressing: ReturnType<typeof useFilmPress>;
+  readonly checks: ReturnType<typeof useSceneCheck>;
   /** Something is made again: the shoot button stays and waits. */
   readonly waiting: boolean;
   /** The same for a partly shot film: the button to go on stays and waits. */
@@ -92,7 +94,7 @@ export function FilmHeader(props: FilmHeaderProps) {
           {wallet && <strong>{t('film.page.balance', { price: price(wallet.balance) })}</strong>}
         </p>
       </div>
-      <FilmMenu film={film} />
+      <FilmMenu film={film} checks={props.checks} />
       <div className="film-head__action">
         <div className="film-head__buttons">
           {(offer || waiting || changing || held) && (
@@ -122,7 +124,9 @@ export function FilmHeader(props: FilmHeaderProps) {
           {waiting && t('film.redo.wait')}
           {changing && t('film.redo.waitShot')}
           {held && t('film.rebuild.wait')}
-          {pressing.sending && !pressing.sendingKey && t('film.action.sending')}
+          {pressing.sending &&
+            (!pressing.sendingKey || pressing.sendingKey === CHECK_KEY) &&
+            t('film.action.sending')}
         </p>
       </div>
     </header>

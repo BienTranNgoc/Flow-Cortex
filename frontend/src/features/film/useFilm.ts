@@ -26,6 +26,7 @@ import { invalidateBalance } from '../credits/useBalance';
 import { startProblem } from '../workflow/startProblem';
 import {
   cardTextOf,
+  isBeingChecked,
   isMaking,
   keyItems,
   newsItems,
@@ -100,6 +101,8 @@ export type Press = FilmOffer | ItemPress;
 
 const TAKE_KEY = 'take:';
 const CARD_KEY = 'card:';
+/** The check of the clips, which is no press of the film or an item. */
+export const CHECK_KEY = 'check';
 
 /** A free press makes nothing: it is done with its answer. */
 function isFree(press: Press) {
@@ -183,7 +186,7 @@ export interface PressProblem {
   readonly unpriced?: boolean;
 }
 
-const PRESS_LIMIT_MS = 60_000;
+export const PRESS_LIMIT_MS = 60_000;
 /** How long the price of a refusal stands against an older one from a read. */
 const REFUSED_PRICE_MS = 60_000;
 
@@ -203,7 +206,8 @@ interface Refusal {
  * Changes when what was pressed did; prices are left out, as servers may still differ on them. A
  * press of an item looks at that item only: others move on while it is sent.
  */
-function stamp(film: Film, key?: string): string {
+export function stamp(film: Film, key?: string): string {
+  if (key === CHECK_KEY) return [film.checkable, isBeingChecked(film)].join();
   if (key?.startsWith(TAKE_KEY)) return takeInUse(film, key.slice(TAKE_KEY.length)) ?? '';
   if (key?.startsWith(CARD_KEY)) return cardTextOf(film, key.slice(CARD_KEY.length)) ?? '';
   if (key) {
@@ -257,6 +261,7 @@ export function useFilmPress(film: Film) {
   const queryClient = useQueryClient();
   const busy = useRef(false);
   const [sending, setSending] = useState<Press | null>(null);
+  const [checking, setChecking] = useState(false);
   /** The items pressed from this page: their button stays while they are made. */
   const [started, setStarted] = useState<ReadonlySet<string>>(new Set());
   /** The redos to announce once finished, with the tries of their items before the press. */
@@ -415,6 +420,23 @@ export function useFilmPress(film: Film) {
     }
   };
 
+  /**
+   * Runs the check of the clips, which answers what went wrong. No press is sent meanwhile, nor the
+   * check while one is: the answers of two at once would put older films over each other.
+   */
+  const check = async (ask: () => Promise<PressProblem | null>) => {
+    if (busy.current) return;
+    busy.current = true;
+    setChecking(true);
+    setProblem(null);
+    try {
+      setProblem(await ask());
+    } finally {
+      busy.current = false;
+      setChecking(false);
+    }
+  };
+
   /** The price on an item's button: `undefined` when not offered, `null` when unknown. */
   const itemPrice = (key: string, price: number | null | undefined): number | null | undefined => {
     if (price == null) return undefined;
@@ -422,10 +444,13 @@ export function useFilmPress(film: Film) {
     return refused ? refusal.credits : price;
   };
 
+  const pressedKey = sending ? pressKey(sending) : undefined;
   return {
     press,
-    sending: sending !== null,
-    sendingKey: sending ? pressKey(sending) : undefined,
+    check,
+    read,
+    sending: sending !== null || checking,
+    sendingKey: checking ? CHECK_KEY : pressedKey,
     started,
     itemPrice,
     news,

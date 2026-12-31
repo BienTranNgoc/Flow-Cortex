@@ -28,6 +28,7 @@ import { FilmStrip } from './FilmStrip';
 import { stopOthers } from './useBoardStop';
 import { useFilmDrafts } from './useFilmDrafts';
 import { isGone, useFilmPress, useFilmQuery, type Press, type RedoNews } from './useFilm';
+import { useCheckAnnouncement, useSceneCheck } from './useSceneCheck';
 import './film.css';
 
 /**
@@ -86,6 +87,8 @@ function FilmView({ film, read }: Readonly<{ film: Film; read: () => Promise<Fil
   const player = useRef<HTMLDivElement>(null);
   const focused = useRef<Element | null>(null);
   const announcement = useAnnouncement(film);
+  const checks = useSceneCheck(film, pressing);
+  const checkAnnouncement = useCheckAnnouncement(film);
   const queryClient = useQueryClient();
   const done = film.status === 'DONE';
   const onExpired = () => void read();
@@ -147,6 +150,7 @@ function FilmView({ film, read }: Readonly<{ film: Film; read: () => Promise<Fil
         film={priced}
         titleRef={title}
         pressing={pressing}
+        checks={checks}
         waiting={waiting}
         changing={changing}
         unsavedCard={unsavedCard(film, drafts.values)?.position}
@@ -154,6 +158,9 @@ function FilmView({ film, read }: Readonly<{ film: Film; read: () => Promise<Fil
       />
       <p className="visually-hidden" role="status">
         {announcement}
+      </p>
+      <p className="visually-hidden" role="status">
+        {checkAnnouncement}
       </p>
       <RedoAnnouncement film={film} news={pressing.news} />
       {pressing.problem && (
@@ -164,6 +171,11 @@ function FilmView({ film, read }: Readonly<{ film: Film; read: () => Promise<Fil
               {t('film.action.addCredits')}
             </Link>
           )}
+        </div>
+      )}
+      {checks.nothing && (
+        <div role="status" className="film-note">
+          <p>{t('film.sceneCheck.nothing')}</p>
         </div>
       )}
       {film.leftOut.length > 0 && board && (

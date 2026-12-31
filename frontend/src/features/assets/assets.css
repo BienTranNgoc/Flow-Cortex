@@ -715,6 +715,16 @@
   cursor: not-allowed;
 }
 
+.assets-menu__noted {
+  max-width: 16rem;
+  padding: 0.5rem 0;
+}
+
+.assets-menu__noted small {
+  display: block;
+  font-size: var(--fs-sm);
+}
+
 /* ===== Groups ============================================================ */
 
 .assets-groups {
