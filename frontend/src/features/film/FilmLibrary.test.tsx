@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 
 import userEvent from '@testing-library/user-event';
 import { Route } from 'react-router-dom';
@@ -33,7 +33,12 @@ describe('film shelves, menu and samples', () => {
     stubApi({
       'GET /api/v1/films/samples': {
         status: 200,
-        body: { samples: [{ id: 'f9', name: 'Chuyến tàu', style: '2d', seconds: 44 }] },
+        body: {
+          samples: [
+            { id: 'f9', name: 'Chuyến tàu', style: '2d', seconds: 44 },
+            { id: 'f3', name: 'Áo mới', style: '3d', seconds: 30 },
+          ],
+        },
       },
       'GET /api/v1/films': {
         status: 200,
@@ -48,7 +53,30 @@ describe('film shelves, menu and samples', () => {
       'href',
       '/films/samples/f9',
     );
-    expect(screen.getByRole('link', { name: /Ngọn đèn/ })).toHaveAttribute('href', '/films/f1');
+    const samples = within(screen.getByRole('region', { name: 'Sample films' }));
+    expect(samples.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/films/samples/f9',
+      '/films/samples/f3',
+    ]);
+    expect(await screen.findByRole('link', { name: /Ngọn đèn/ })).toHaveAttribute(
+      'href',
+      '/films/f1',
+    );
+  });
+
+  it('has no section of samples while there are none', async () => {
+    stubApi({
+      'GET /api/v1/films/samples': { status: 200, body: { samples: [] } },
+      'GET /api/v1/films': {
+        status: 200,
+        body: { films: [{ id: 'f1', title: 'Đèn', status: 'DONE', clipsDone: 2, clipsTotal: 2 }] },
+      },
+    });
+    const { queryClient } = renderRoute('/films', '/films', <FilmStartPage />);
+    await settled(queryClient);
+
+    expect(await screen.findByRole('heading', { name: 'Your films' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Sample films' })).not.toBeInTheDocument();
   });
 
   it('warns before moving a film being shot to Trash and then leaves its page', async () => {
@@ -123,7 +151,13 @@ describe('film shelves, menu and samples', () => {
   });
 
   it('hands the story, style and frame of a sample to the start form', async () => {
-    stubApi({ 'GET /api/v1/films/samples/f9': { status: 200, body: SAMPLE } });
+    stubApi({
+      'GET /api/v1/films/samples/f9': { status: 200, body: SAMPLE },
+      'GET /api/v1/films/estimate': {
+        status: 200,
+        body: { expectedCredits: 130, highestCredits: 300, shootSecondCredits: 9 },
+      },
+    });
     renderRoute(
       '/films/samples/:id',
       '/films/samples/f9',
@@ -136,5 +170,10 @@ describe('film shelves, menu and samples', () => {
     expect(screen.getByRole('textbox', { name: 'Story' })).toHaveValue('A train at harvest time');
     expect(screen.getByRole('button', { name: 'Style: Folk print' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /9:16/ })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /^Make the storyboard/ })).toHaveTextContent(
+        '130 credits',
+      ),
+    );
   });
 });

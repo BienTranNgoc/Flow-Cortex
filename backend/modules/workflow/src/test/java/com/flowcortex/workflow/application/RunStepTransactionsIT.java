@@ -220,10 +220,17 @@ class RunStepTransactionsIT {
         RunStep leaseGone = claimed();
         transactions.recordPickup(leaseGone.getRunId(), leaseGone.getId(), (short) 1, NOW, NOW.minusSeconds(1), NOW.plusSeconds(300),
                 (short) 0);
+        RunStep heard = claimed();
+        transactions.recordPickup(heard.getRunId(), heard.getId(), (short) 1, NOW, NOW.plusSeconds(120),
+                NOW.plusSeconds(300), (short) 0);
+        RunStep finished = claimed();
+        transactions.recordPickup(finished.getRunId(), finished.getId(), (short) 1, NOW, NOW.minusSeconds(1),
+                NOW.plusSeconds(300), (short) 0);
+        transactions.complete(finished.getRunId(), finished.getId(), (short) 1, "{}", null, NOW);
 
         assertThat(runStepRepository.findReapable(NOW, PageRequest.of(0, 1000))).extracting(RunStep::getId)
                 .contains(overdue.getId(), leaseGone.getId())
-                .doesNotContain(fresh.getId());
+                .doesNotContain(fresh.getId(), heard.getId(), finished.getId());
     }
 
     @Test

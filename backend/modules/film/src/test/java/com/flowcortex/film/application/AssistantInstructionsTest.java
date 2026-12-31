@@ -63,7 +63,29 @@ class AssistantInstructionsTest {
         assertThat(material()).contains("no scene is shot.", "The main button at the top: go on where it stopped.",
                 "Clip failed: the service was too slow or not available, takes made: 0.",
                 "Clip failed: the page tells the reason, takes made: 0.", "CLIP 1 (takes no words)")
-                .doesNotContain("something_new", "run_timeout");
+                .doesNotContain("something_new", "run_timeout", "200").doesNotContainIgnoringCase("credit");
+    }
+
+    @Test
+    void whileAnItemIsMadeAgainTheModelIsToldSoAndOfferedOnlyWhatDoesNotMixWithIt() {
+        film.storyboard();
+        film.wished(FilmTake.Kind.PICTURE, film.first.id());
+
+        assertThat(material()).contains("Picture waiting to be made again.",
+                "<<<OFFERED>>>\nLINE 1\nPICTURE 2\nLINE 2\n<<<END OFFERED>>>");
+    }
+
+    @Test
+    void theModelIsToldToTakeOnlyWhatIsOfferedAndWhenWordsMayBeEmpty() {
+        assertThat(AssistantInstructions.INSTRUCTION).contains("When the wish has no press there, propose nothing",
+                "Leave them empty for one more try with the note in use",
+                "Leave them empty for one more try with the direction in use");
+    }
+
+    @Test
+    void theModelIsToldHowToDescribeAndToNameTheNearestThingThatIsPossible() {
+        assertThat(AssistantInstructions.INSTRUCTION).containsSubsequence("Say what is to be seen, concretely",
+                "say what is there in its place", "name the nearest thing");
     }
 
     @Test

@@ -1,12 +1,14 @@
-import type { Film } from '@flow-cortex/api-client';
+import type { Film, FilmItem } from '@flow-cortex/api-client';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { renderRoute, stubApi, type Handler } from '../../test/fakeApi';
+import { renderRoute, stubApi, type FakeReply, type Handler } from '../../test/fakeApi';
 import { FilmPage } from './FilmPage';
 import {
   failedAlone,
   film,
+  FILM_ID,
   FILM_PATH,
+  NONE,
   redoableFilm,
   redoableScene,
   scene,
@@ -467,14 +469,30 @@ describe('FilmPage redo of one item', () => {
   });
   const redraw = () => screen.findByRole('button', { name: /Draw the picture again scene 1/ });
 
-  function openRedo(read: () => Film, redo: Handler) {
+  function openRedo(read: () => Film, redo: Handler, id = 's1') {
     const calls = stubApi({
       [`GET ${FILM_PATH}`]: () => ({ status: 200, body: read() }),
-      [REDO]: redo,
+      [`POST ${FILM_PATH}/items/${id}/redo`]: redo,
     });
-    renderRoute('/films/:id', '/films/f1', <FilmPage />);
-    return { calls, user: userEvent.setup() };
+    const { queryClient } = renderRoute('/films/:id', '/films/f1', <FilmPage />);
+    const readAgain = () => act(() => queryClient.refetchQueries());
+    return { calls, readAgain, user: userEvent.setup() };
   }
+
+  /** The film with `change` on the picture of scene 1 or on the sound of its line. */
+  function withItem(item: 'picture' | 'line', change: Partial<FilmItem>, over: Partial<Film> = {}) {
+    const first = redoableScene(1);
+    const changed =
+      item === 'picture'
+        ? { ...first, picture: { ...first.picture, ...change } }
+        : {
+            ...first,
+            lines: first.lines.map((line) => ({ ...line, sound: { ...line.sound, ...change } })),
+          };
+    return redoableFilm({ scenes: [changed, redoableScene(2)], ...over });
+  }
+  const READ_AGAIN = /Read again line of Mây, scene 1/;
+  const NEVER_MADE = { state: 'FAILED', url: NONE, failureCode: 'image_refused' } as const;
 
   it('sends the note, the try seen and the price once and keeps the focus', async () => {
     let answer: (reply: { status: number; body: Film }) => void = () => {};
@@ -493,7 +511,224 @@ describe('FilmPage redo of one item', () => {
     await waitFor(() => expect(button).toHaveTextContent('Drawing the picture again'));
     expect(button).toHaveFocus();
     expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).not.toHaveAttribute('aria-pressed');
     expect(posts(calls)).toEqual([{ kind: 'PICTURE', note: 'Sáng hơn', after: 1, credits: 12 }]);
+    // No other scene and no line shows it, and the shoot waits.
+    expect(screen.getAllByText('Drawing')).toHaveLength(1);
+    expect(screen.queryByText('This line is being read again.')).toBeNull();
+    expect(screen.getByRole('button', { name: /Shoot 12 seconds/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+  });
+
+  it.each([
+    [
+      'picture',
+      's1',
+      /Draw the picture again scene 1/,
+      'Drawing the picture again',
+      'The picture of scene 1 was drawn again.',
+    ],
+    ['line', 'l1', READ_AGAIN, 'Reading again', 'The line of Mây, scene 1, was read again.'],
+  ] as const)(
+    'keeps the focus on the redo of a failed %s while it is made and after',
+    async (item, id, name, making, said) => {
+      let current = withItem(item, NEVER_MADE, { offers: [] });
+      const { readAgain, user } = openRedo(
+        () => current,
+        () => {
+          const running = { state: 'RUNNING', url: NONE, tries: 2, retryCredits: NONE } as const;
+          current = withItem(item, running, { status: 'DRAFTING', offers: [] });
+          return { status: 202, body: current };
+        },
+        id,
+      );
+      const button = await screen.findByRole('button', { name });
+
+      await user.click(button);
+
+      await waitFor(() => expect(button).toHaveTextContent(making));
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).toHaveFocus();
+
+      current = withItem(item, { tries: 2 });
+      await readAgain();
+
+      expect(await screen.findByText(said)).toBeInTheDocument();
+      expect(button).toHaveAccessibleName(name);
+      expect(button).toHaveFocus();
+    },
+  );
+
+  it('shows a picture and a line never made with their reason and a redo each', async () => {
+    const [first, second] = withItem('line', NEVER_MADE).scenes;
+    const picture = { ...first!.picture, ...NEVER_MADE };
+    const failed = redoableFilm({
+      failureCode: 'image_refused',
+      offers: [{ action: 'RESUME', credits: 15 }],
+      scenes: [{ ...first!, picture }, second!],
+    });
+    openRedo(() => failed, { status: 500 });
+
+    expect(await redraw()).toHaveTextContent('12 credits');
+    expect(await redraw()).toHaveAttribute('aria-disabled', 'false');
+    const reread = screen.getByRole('button', { name: READ_AGAIN });
+    expect(reread).toHaveTextContent('3 credits');
+    expect(reread).toHaveAttribute('aria-disabled', 'false');
+    const panel = within(screen.getByRole('tabpanel'));
+    expect(panel.getAllByText('The AI service refused this content.')).toHaveLength(2);
+    const strip = within(screen.getByRole('list', { name: 'Scenes' }));
+    expect(strip.getByRole('button', { name: /^Scene 1/ })).toHaveTextContent('Not drawn');
+    expect(screen.queryByRole('button', { name: /^Shoot/ })).toBeNull();
+  });
+
+  it('waits while the press of the shoot is on its way', async () => {
+    const calls = stubApi({
+      [`GET ${FILM_PATH}`]: { status: 200, body: redoableFilm() },
+      [SHOOT]: () => new Promise(() => {}),
+      [REDO]: { status: 202, body: redrawing },
+    });
+    renderRoute('/films/:id', '/films/f1', <FilmPage />);
+    const user = userEvent.setup();
+
+    await user.click(await button());
+    const waiting = await redraw();
+    await waitFor(() => expect(waiting).toHaveAttribute('aria-disabled', 'true'));
+    await user.click(waiting);
+
+    expect(posts(calls)).toEqual([{ credits: 540 }]);
+  });
+
+  it('announces a second redo with the same words again', async () => {
+    let tries = 1;
+    const { calls, user } = openRedo(
+      () => withItem('picture', { tries }),
+      () => {
+        tries += 1;
+        return { status: 202, body: withItem('picture', { tries }) };
+      },
+    );
+    const said = () => screen.getByText('The picture of scene 1 was drawn again.');
+
+    await user.click(await redraw());
+    await waitFor(() => expect(said()).toBeInTheDocument());
+    const first = said();
+    await waitFor(async () => expect(await redraw()).toHaveAttribute('aria-disabled', 'false'));
+    await user.click(await redraw());
+
+    // A new node is read out, although its words are those of the last one.
+    await waitFor(() => expect(said()).not.toBe(first));
+    expect(posts(calls)).toMatchObject([{ after: 1 }, { after: 2 }]);
+  });
+
+  it.each([
+    ['FILM_ITEM_RUNNING', 'This is being made already. Wait until it is done, then try again.'],
+    ['FILM_BUSY', 'The film is busy with other changes. Try again in a moment.'],
+    ['FILM_ACTION_NOT_OFFERED', 'This is not possible for the film as it stands. Reload the page.'],
+  ])('says a refusal with %s in one sentence and reads the film', async (code, detail) => {
+    const { calls, user } = openRedo(() => redoableFilm(), {
+      status: 409,
+      body: { status: 409, code, detail },
+    });
+
+    await user.click(await redraw());
+
+    expect((await screen.findByRole('alert')).textContent).toBe(detail);
+    await waitFor(() =>
+      expect(calls.filter((call) => call.path === FILM_PATH).length).toBeGreaterThan(1),
+    );
+    expect(posts(calls)).toHaveLength(1);
+  });
+
+  it('hands the focus to the title when the redo is no longer offered', async () => {
+    let current = redoableFilm();
+    const { user } = openRedo(
+      () => current,
+      () => {
+        current = SHOOTING;
+        const detail = 'This is not possible for the film as it stands. Reload the page.';
+        return { status: 409, body: { status: 409, code: 'FILM_ACTION_NOT_OFFERED', detail } };
+      },
+    );
+
+    await user.click(await redraw());
+
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /Draw the picture again/ })).toBeNull(),
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(/not possible for the film as it stands/);
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus());
+  });
+
+  it('shows only the credit message when the balance is too low for it', async () => {
+    const { calls, user } = openRedo(() => redoableFilm(), {
+      status: 402,
+      body: { code: 'INSUFFICIENT_CREDITS', balance: 4, required: 12, shortfall: 8 },
+    });
+
+    await user.click(await redraw());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^Not enough credits: you have 4,/);
+    expect(screen.getByRole('link', { name: 'Add credits' })).toBeInTheDocument();
+    expect(posts(calls)).toHaveLength(1);
+  });
+
+  it('says once that it failed when it is not found while the film still reads', async () => {
+    const { calls, user } = openRedo(() => redoableFilm(), { status: 404, body: { status: 404 } });
+
+    await user.click(await redraw());
+
+    // `findByRole` also fails on a second one.
+    expect(await screen.findByRole('alert')).toHaveTextContent(/did not go through/);
+    expect(screen.getByRole('list', { name: 'Scenes' })).toBeInTheDocument();
+    expect(posts(calls)).toHaveLength(1);
+  });
+
+  it('shows that the film is gone, with nothing to press again', async () => {
+    let gone = false;
+    stubApi({
+      [`GET ${FILM_PATH}`]: () => (gone ? { status: 404 } : { status: 200, body: redoableFilm() }),
+      [REDO]: () => {
+        gone = true;
+        return { status: 404, body: { status: 404 } };
+      },
+    });
+    renderRoute('/films/:id', '/films/f1', <FilmPage />);
+
+    await userEvent.setup().click(await redraw());
+
+    expect(await screen.findByText('There is no such film.')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('is not undone by a read that began before it and ends after it', async () => {
+    let reads = 0;
+    let late: (reply: FakeReply) => void = () => {};
+    stubApi({
+      [`GET ${FILM_PATH}`]: () => {
+        reads += 1;
+        return reads === 1
+          ? { status: 200, body: redoableFilm() }
+          : new Promise<FakeReply>((resolve) => (late = resolve));
+      },
+      [REDO]: { status: 202, body: redrawing },
+    });
+    const { queryClient } = renderRoute('/films/:id', '/films/f1', <FilmPage />);
+    const pressed = await redraw();
+    act(() => {
+      void queryClient.refetchQueries({ queryKey: ['films', FILM_ID] });
+    });
+    await waitFor(() => expect(reads).toBe(2));
+
+    await userEvent.setup().click(pressed);
+    await waitFor(() => expect(pressed).toHaveTextContent('Drawing the picture again'));
+    await act(async () => {
+      late({ status: 200, body: redoableFilm() });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    expect(pressed).toHaveTextContent('Drawing the picture again');
   });
 
   it('announces a redo that was done although its answer was lost', async () => {
@@ -513,12 +748,45 @@ describe('FilmPage redo of one item', () => {
     expect(posts(calls)).toHaveLength(1);
   });
 
+  it('announces a line that was read although its answer was lost', async () => {
+    let current = redoableFilm();
+    const { calls, user } = openRedo(
+      () => current,
+      () => {
+        current = withItem('line', { tries: 2 });
+        return { status: 502 };
+      },
+      'l1',
+    );
+
+    await user.click(await screen.findByRole('button', { name: READ_AGAIN }));
+
+    expect(
+      await screen.findByText('The line of Mây, scene 1, was read again.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(posts(calls)).toHaveLength(1);
+  });
+
   it('says that a lost redo did not go through when the item stayed as it was', async () => {
-    const { user } = openRedo(() => redoableFilm(), { status: 502 });
+    const { calls, user } = openRedo(() => redoableFilm(), { status: 502 });
 
     await user.click(await redraw());
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/did not go through/);
+    await waitFor(async () => expect(await redraw()).toHaveAttribute('aria-disabled', 'false'));
+    expect(posts(calls)).toHaveLength(1);
+  });
+
+  it('gives the redo of a line back after it was lost', async () => {
+    const { calls, user } = openRedo(() => redoableFilm(), { status: 502 }, 'l1');
+    const reread = await screen.findByRole('button', { name: READ_AGAIN });
+
+    await user.click(reread);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/did not go through/);
+    await waitFor(() => expect(reread).toHaveAttribute('aria-disabled', 'false'));
+    expect(posts(calls)).toHaveLength(1);
   });
 
   it('shows the refused price on the button of that item', async () => {

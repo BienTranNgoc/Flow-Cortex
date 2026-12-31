@@ -45,6 +45,31 @@ describe('FilmPage look of a character or place', () => {
     );
   });
 
+  it('lists each character and place with its scenes, its picture and the price of a redo', async () => {
+    await openCast(() =>
+      castFilm({ scenes: [redoableScene(1), redoableScene(2, { characterIds: [] })] }),
+    );
+    const entry = (name: string) => {
+      const item = screen.getByRole('heading', { level: 4, name }).closest('li');
+      return {
+        scenes: item?.querySelector('h4 + p')?.textContent,
+        image: item?.querySelector('img'),
+      };
+    };
+
+    // Only the sheet of a character is cropped to its face.
+    expect(entry('Mây').scenes).toBe('Scenes 1');
+    expect(entry('Mây').image).toHaveAttribute('src', 'https://files.test/c.png');
+    expect(entry('Mây').image).toHaveClass('film-pic--face');
+    expect(entry('Bến Sậy').scenes).toBe('Scenes 1, 2');
+    expect(entry('Bến Sậy').image).toHaveAttribute('src', 'https://files.test/p.png');
+    expect(entry('Bến Sậy').image).not.toHaveClass('film-pic--face');
+    expect(only()).toHaveTextContent('12 credits');
+    expect(
+      screen.getByRole('button', { name: /Redraw only the sample picture of Bến Sậy/ }),
+    ).toHaveTextContent('12 credits');
+  });
+
   it('keeps the changes of each character and place behind its own summary', async () => {
     await openCast(() => castFilm());
 

@@ -134,6 +134,42 @@ describe('reference pictures of a new film', () => {
     expect(JSON.stringify(calls)).not.toContain('secret');
   });
 
+  it('uploads each picture once, shows it and sends them in the order they were picked', async () => {
+    const { calls, input, user } = open();
+    await user.upload(input, [image(), image(), image()]);
+    await waitFor(() => expect(FakeXhr.instances).toHaveLength(3));
+    // The last one arrives first.
+    for (const index of [2, 1, 0]) act(() => FakeXhr.instances[index]?.respond(200));
+
+    for (const number of [1, 2, 3]) {
+      const entry = (await screen.findByText(`Picture ${number}`)).closest('li');
+      expect(entry?.querySelector('img')).toHaveAttribute('src', 'blob:preview');
+    }
+    await user.click(screen.getByRole('radio', { name: 'No' }));
+    await waitFor(() => expect(start()).toHaveAttribute('aria-disabled', 'false'));
+    await user.click(start());
+
+    expect(await screen.findByText('film page')).toBeInTheDocument();
+    expect(calls.filter((call) => call.path === '/api/v1/uploads')).toHaveLength(3);
+    expect(starts(calls)).toEqual([
+      expect.objectContaining({ pictures: ['up1', 'up2', 'up3'], characters: [] }),
+    ]);
+  });
+
+  it('leaves out a file that is not a picture and does not upload it', async () => {
+    const { calls, input } = open();
+    // The file dialog of a browser can be told to show every kind.
+    const user = userEvent.setup({ applyAccept: false });
+
+    await user.upload(input, [new File(['x'], 'notes.txt', { type: 'text/plain' }), image()]);
+    await uploaded(1);
+
+    expect(await screen.findByText('Picture 1')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(en.references.type);
+    expect(screen.getAllByRole('button', { name: /^Remove Picture/ })).toHaveLength(1);
+    expect(calls.filter((call) => call.path === '/api/v1/uploads')).toHaveLength(1);
+  });
+
   it('takes the answer back when a picture is added', async () => {
     const { input, user } = open();
     await user.upload(input, image());

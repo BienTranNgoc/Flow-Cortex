@@ -77,10 +77,11 @@ class FilmSituationTest {
         film.failed(Kind.PLACE, film.yard.id(), 1, "run_timeout", true, false);
 
         assertThat(FilmSituation.state(film.content(), place())).isEqualTo(ItemState.PENDING);
-        assertThat(now().next()).contains(place());
+        film.done(Kind.CHARACTER, film.girl.id());
+        assertThat(now().next()).as("the place alone again, and no picture that shows it")
+                .containsExactly(place(), line(film.line), line(film.told));
 
         film.failed(Kind.PLACE, film.yard.id(), 2, "run_timeout", true, false);
-        film.done(Kind.CHARACTER, film.girl.id());
 
         assertThat(FilmSituation.state(film.content(), place())).isEqualTo(ItemState.FAILED);
         assertThat(now().next()).containsExactly(line(film.line), line(film.told));
@@ -91,6 +92,20 @@ class FilmSituationTest {
         assertThat(now().move()).isEqualTo(Move.REST);
         assertThat(now().status()).isEqualTo(Status.STORYBOARD);
         assertThat(now().offers()).containsExactly(new Offer(Action.RESUME, 100L));
+    }
+
+    @Test
+    void thePicturesThatWaitedStartOnceTheirFailedPlaceIsMadeAgain() {
+        film.done(Kind.CHARACTER, film.girl.id());
+        film.failed(Kind.PLACE, film.yard.id(), 1, "run_timeout", true, false);
+        film.failed(Kind.PLACE, film.yard.id(), 2, "run_timeout", true, true);
+        assertThat(now().next()).as("a press asked for the place again")
+                .containsExactly(place(), line(film.line), line(film.told));
+
+        film.take(Kind.PLACE, film.yard.id(), 3, FilmTake.Status.SUCCEEDED, 10L, null);
+
+        assertThat(now().next()).containsExactly(picture(film.first), picture(film.second), line(film.line),
+                line(film.told));
     }
 
     @Test

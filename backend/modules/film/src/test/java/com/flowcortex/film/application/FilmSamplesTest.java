@@ -3,6 +3,7 @@ package com.flowcortex.film.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -15,10 +16,16 @@ import com.flowcortex.film.domain.FilmTake;
 import com.flowcortex.film.domain.Films;
 import com.flowcortex.film.domain.SceneCheck;
 import com.flowcortex.film.infrastructure.FilmStore;
+import com.flowcortex.media.api.AssetFileLink;
+import com.flowcortex.media.api.AssetFiles;
+import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.UnprocessableEntityException;
+import com.flowcortex.workflow.api.SystemRuns;
 import java.lang.reflect.RecordComponent;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -53,6 +60,46 @@ class FilmSamplesTest {
 
         assertThat(samples.list()).extracting(FilmSamples.Card::name).containsExactly("Marked");
         assertThatThrownBy(() -> samples.get(board.id)).isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void aSampleShowsTheStoryStyleFrameCastScenesAndFilmItsMakerSees() {
+        Films film = finished();
+        film.style = "folk";
+        film.frame = "9:16";
+        AssetFiles files = mock(AssetFiles.class);
+        when(files.serves("media")).thenReturn(true);
+        // The address is that of the file: equal addresses are the same picture or film.
+        when(files.signForDay(any(), any(), any(), any(), any())).thenAnswer(call -> new AssetFileLink(
+                call.getArgument(1), Films.NOW.plus(Duration.ofMinutes(15))));
+        FilmPrices prices = mock(FilmPrices.class);
+        when(prices.shoot(any(), anyBoolean())).thenReturn(new FilmPrices.ShootPrice(0L, 0L));
+        FilmProperties properties = new FilmProperties(true, "nano-banana-2-lite", "clip", "720p", "voice",
+                List.of(), 3, 4, 2, 2, 20, true, 100);
+        FilmViews views = new FilmViews(files, prices, mock(SystemRuns.class), properties, FilmMusicTest.set(),
+                mock(MediaJobs.class), "media", Clock.fixed(Films.NOW, ZoneOffset.UTC));
+        when(store.readSample(film.id))
+                .thenReturn(Optional.of(new FilmStore.Sample("Marked", film.content())));
+
+        FilmSamples.Sample shown = new FilmSamples(mock(FilmService.class), store, views, clock).get(film.id);
+
+        FilmView maker = views.of(film.content());
+        assertThat(shown.story()).isEqualTo(film.content().film().input().story()).isEqualTo("s");
+        assertThat(shown.style()).isEqualTo("folk");
+        assertThat(shown.frame()).isEqualTo("9:16");
+        assertThat(shown.characters()).isEqualTo(sampled(maker.characters())).hasSize(1);
+        assertThat(shown.places()).isEqualTo(sampled(maker.places())).hasSize(1);
+        assertThat(shown.scenes()).containsExactly(
+                new FilmSamples.Scene(1, 5, "summary", maker.scenes().getFirst().picture().url(),
+                        List.of(new FilmSamples.Line("Na", "Dạ."))),
+                new FilmSamples.Scene(2, 6, "summary", maker.scenes().getLast().picture().url(),
+                        List.of(new FilmSamples.Line(null, "Trời tối."))));
+        assertThat(shown.film().playUrl()).isEqualTo(maker.film().playUrl()).isNotNull();
+    }
+
+    private static List<FilmSamples.Entry> sampled(List<FilmView.Entry> entries) {
+        return entries.stream()
+                .map(it -> new FilmSamples.Entry(it.id(), it.name(), it.picture().url())).toList();
     }
 
     @Test

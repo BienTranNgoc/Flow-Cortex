@@ -27,7 +27,8 @@ class AssistantAnswerTest {
             new Choice("PICTURE 5", Kind.PICTURE, SCENE, 3, 300, "đèn lồng đỏ"),
             new Choice("LINE 14", Kind.LINE, LINE, 1, 240, "Dạ."),
             new Choice("CLIP 6", Kind.CLIP, SCENE, 1, 0, null),
-            new Choice("CARD 3", Kind.CARD, SCENE, null, 60, "Nửa đêm"));
+            new Choice("CARD 3", Kind.CARD, SCENE, null, 60, "Nửa đêm"),
+            new Choice("TRY 2", Kind.TRY, SCENE, 4, 300, "trăng tròn"));
 
     private final ObjectNode answer = JSON.createObjectNode().put("reply", "Bạn bấm nút bên dưới.");
     private final ArrayNode actions = answer.putArray("actions");
@@ -81,6 +82,16 @@ class AssistantAnswerTest {
                 new Proposal(Kind.CLIP, SCENE, null, 1));
         assertThat(read.drops()).containsExactly(drop(Kind.CLIP, Reason.WORDS_LEFT_OUT),
                 drop(Kind.LOOK, Reason.NO_WORDS), drop(Kind.LINE, Reason.NO_WORDS), drop(Kind.CARD, Reason.NO_WORDS));
+    }
+
+    @Test
+    void aChangeOfAShotSceneNeedsWordsOtherThanThoseTriedLast() {
+        action("TRY 2", " ").action("TRY 2", "Trăng  tròn").action("TRY 2", "trăng khuyết");
+
+        AssistantAnswer read = read();
+
+        assertThat(read.proposals()).containsExactly(new Proposal(Kind.TRY, SCENE, "trăng khuyết", 4));
+        assertThat(read.drops()).containsExactly(drop(Kind.TRY, Reason.NO_WORDS), drop(Kind.TRY, Reason.SAME_WORDS));
     }
 
     @Test

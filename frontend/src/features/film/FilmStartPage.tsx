@@ -107,14 +107,18 @@ function askFor({ body }: Press, now: GivenFiles): Press['body'] {
 }
 
 /** What a sample hands over; it is taken off the history entry, so a reload starts empty. */
-function useHandedSample(): { story: string; style?: unknown; frame?: unknown } | undefined {
+function useHandedSample(): { story: string | undefined; style: unknown; frame: unknown } {
   const { pathname, search, state } = useLocation();
   const navigate = useNavigate();
   const handed = state as { story?: unknown; style?: unknown; frame?: unknown } | null;
   useEffect(() => {
     if (state) navigate({ pathname, search }, { replace: true, state: null });
   }, [state, pathname, search, navigate]);
-  return typeof handed?.story === 'string' ? { ...handed, story: handed.story } : undefined;
+  return {
+    story: typeof handed?.story === 'string' ? handed.story : undefined,
+    style: handed?.style,
+    frame: handed?.frame,
+  };
 }
 
 /** The value when the form offers it. */
@@ -129,14 +133,14 @@ export function FilmStartPage() {
   const [params] = useSearchParams();
   const handed = useHandedSample();
   const [story, setStory] = useState(
-    () => handed?.story ?? (params.get('story') ?? '').slice(0, MAX_ADDRESS_STORY),
+    () => handed.story ?? (params.get('story') ?? '').slice(0, MAX_ADDRESS_STORY),
   );
-  const [style, setStyle] = useState<string>(() => known(STYLES, handed?.style) ?? '3d');
+  const [style, setStyle] = useState<string>(() => known(STYLES, handed.style) ?? '3d');
   const [frame, setFrame] = useState<string>(
     () =>
       known(
         FRAMES.map(([value]) => value),
-        handed?.frame,
+        handed.frame,
       ) ?? '16:9',
   );
   const [sending, setSending] = useState(false);

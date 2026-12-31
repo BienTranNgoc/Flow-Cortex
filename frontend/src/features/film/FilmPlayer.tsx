@@ -134,6 +134,21 @@ function BoardSound(props: BoardSoundProps) {
   );
 }
 
+/** A line with who says it. A name is a word of the film, the word for the narrator is the page's. */
+function Said({
+  film,
+  speaker,
+  words,
+}: Readonly<{ film: Film; speaker: string | undefined; words: string }>) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {!speaker && `${t('film.panel.narrator')}: `}
+      <span lang={filmLang(film)}>{speaker ? `${speaker}: ${words}` : words}</span>
+    </>
+  );
+}
+
 interface BoardScreenProps {
   readonly film: Film;
   readonly scenes: readonly FilmScene[];
@@ -174,7 +189,7 @@ function BoardScreen({ film, scenes, musicUrl, onExpired, extra }: BoardScreenPr
   const line = scene.lines[shown];
   const lineFrom = scene.starts[shown] ?? 0;
   const lineLength = scene.lengths[shown] ?? 0;
-  const who = line && (speakerName(film, line.speakerId) ?? t('film.panel.narrator'));
+  const speaker = line && speakerName(film, line.speakerId);
   const offset = Math.max(0, cue.at - start - lineFrom);
   voiceFrom.current = start + lineFrom;
   return (
@@ -195,15 +210,19 @@ function BoardScreen({ film, scenes, musicUrl, onExpired, extra }: BoardScreenPr
         )}
         {line && (
           <p className="film-caption" aria-hidden="true">
-            <span lang={filmLang(film)}>
-              {`${who}: ${captionAt(line.words, (into - lineFrom) / lineLength)}`}
+            <span>
+              <Said
+                film={film}
+                speaker={speaker}
+                words={captionAt(line.words, (into - lineFrom) / lineLength)}
+              />
             </span>
           </p>
         )}
       </div>
       {line && (
-        <p className="visually-hidden" lang={filmLang(film)}>
-          {`${who}: ${line.words}`}
+        <p className="visually-hidden">
+          <Said film={film} speaker={speaker} words={line.words} />
         </p>
       )}
       <div ref={sound}>

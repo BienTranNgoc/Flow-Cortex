@@ -1,6 +1,6 @@
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { FilmPlayer } from './FilmPlayer';
-import { film } from './filmTestKit';
+import { film, NONE, scene } from './filmTestKit';
 import { useStableUrl } from './useStableUrl';
 
 describe('useStableUrl', () => {
@@ -34,5 +34,21 @@ describe('FilmPlayer', () => {
     fireEvent.keyDown(scrub, { key: 'Home' });
     expect(scrub).toHaveValue('0');
     expect(screen.getByRole('img', { name: 'Storyboard, scene 1' })).toBeInTheDocument();
+  });
+
+  it("marks a narrator's words as Vietnamese, but not the word for the narrator", () => {
+    const told = scene(1);
+    const [line] = told.lines;
+    const shown = film({ scenes: [{ ...told, lines: [{ ...line!, speakerId: NONE }] }] });
+
+    render(<FilmPlayer film={shown} picked={null} onWhole={() => {}} onExpired={() => {}} />);
+
+    const both = screen.getAllByText('Đèn ơi 1');
+    expect(both).toHaveLength(2);
+    for (const words of both) {
+      expect(words).toHaveAttribute('lang', 'vi');
+      expect(words.closest('p')).toHaveTextContent('Narrator: Đèn ơi 1');
+      expect(words.parentElement?.closest('[lang="vi"]')).toBeNull();
+    }
   });
 });

@@ -269,7 +269,7 @@ class FilmServiceTest {
         when(writer.available()).thenReturn(true);
         when(store.insertCounted(any(), any(), anyInt(), anyInt())).thenReturn(FilmStore.ScriptStart.STARTED);
 
-        FilmService.Started started = service(true).start(OWNER, start("Story"));
+        FilmService.Started started = service(true).start(OWNER, start(" \n Story  "));
 
         ArgumentCaptor<Film.New> film = ArgumentCaptor.forClass(Film.New.class);
         verify(store).insertCounted(film.capture(), any(), eq(2), eq(20));
@@ -278,7 +278,10 @@ class FilmServiceTest {
         assertThat(film.getValue().input().note()).isEmpty();
         assertThat(film.getValue().style()).isEqualTo("3d");
         assertThat(film.getValue().frame()).isEqualTo("16:9");
-        assertThat(film.getValue().models().imageModel()).isEqualTo("nano-banana-2-lite");
+        assertThat(film.getValue().models())
+                .isEqualTo(new Film.Models("nano-banana-2-lite", "clip", "720p", "voice"));
+        assertThat(film.getValue().input().story()).isEqualTo("Story");
+        assertThat(film.getValue().references()).isEmpty();
         assertThat(film.getValue().ceilingCredits()).isEqualTo(120L);
         verify(runner).write(film.getValue().id());
     }
@@ -329,6 +332,15 @@ class FilmServiceTest {
                     .isInstanceOf(UnprocessableEntityException.class);
         }
         verify(store, never()).insertCounted(any(), any(), anyInt(), anyInt());
+    }
+
+    @Test
+    void aStartThatIsTooLongIsToldSoInItsOwnWords() {
+        assertThatThrownBy(() -> service(true).start(OWNER, start("a".repeat(50_000))))
+                .isInstanceOfSatisfying(UnprocessableEntityException.class, refused -> {
+                    assertThat(refused.getCode()).isEqualTo("FILM_INPUT_TOO_LONG");
+                    assertThat(refused.getDetail().code()).isEqualTo("film.input.tooLong");
+                });
     }
 
     @Test

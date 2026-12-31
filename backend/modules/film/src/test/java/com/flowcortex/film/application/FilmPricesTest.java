@@ -3,6 +3,7 @@ package com.flowcortex.film.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -19,6 +20,8 @@ import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 
 class FilmPricesTest {
@@ -158,6 +161,82 @@ class FilmPricesTest {
                 .filteredOn(step -> List.of("image.gen", "generate_speech", "generate_video").contains(step.type()))
                 .isNotEmpty()
                 .allSatisfy(step -> assertThat(step.config()).contains("older-"));
+    }
+
+    /**
+     * A clip costs 100, or 200 at any other resolution than 480p; a picture 3 and one more for each of its reference
+     * pictures; everything else 2. A run with a step of {@code type} has no complete price.
+     */
+    private void quotesWithout(String type) {
+        doAnswer(call -> {
+            SystemRunRequest request = call.getArgument(1);
+            SystemRunRequest.Step step = request.steps().getFirst();
+            long credits = switch (step.type()) {
+                case "generate_video" -> step.config().contains("\"resolution\":\"480p\"") ? 100 : 200;
+                case "image.gen" -> 3 + request.sources().size();
+                default -> 2;
+            };
+            return new WorkflowEstimateView(credits, !step.type().equals(type), List.of());
+        }).when(runs).quote(any(), any());
+    }
+
+    private static final Film.Models AT_480 = new Film.Models("image", "clip", "480p", "voice");
+
+    @Test
+    void theEstimateAddsUpEveryStepOfAUsualAndOfTheLargestStoryboardAndPricesASecondAtTheFilmsResolution() {
+        quotesWithout("none");
+
+        // Usual: 6 sheets and places at 3, 12 pictures of three references at 6, 14 lines at 2.
+        // Largest: 14 sheets and places at 3, 21 pictures of seven references at 10, 40 lines at 2.
+        // A second: a sixth of a clip at 100, rounded up.
+        assertThat(prices.estimate(film.owner, AT_480)).isEqualTo(new FilmPrices.Estimate(118L, 332L, 17L));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"image.gen", "generate_speech"})
+    void aStoryboardStepWithoutAPriceLeavesNoStoryboardPriceAndTheSecondKeepsIts(String type) {
+        quotesWithout(type);
+
+        assertThat(prices.estimate(film.owner, AT_480)).isEqualTo(new FilmPrices.Estimate(null, null, 17L));
+        assertThat(prices.remaining(film.content(), false, true)).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"generate_video", "timeline_audio", "concat_video", "compose_dub", "caption_burn"})
+    void aShootWithOnePartWithoutAPriceHasNone(String type) {
+        quotesWithout(type);
+        film.recipeVersion = 2;
+        film.storyboard();
+
+        assertThat(prices.shoot(film.content(), true)).isEqualTo(new FilmPrices.ShootPrice(null, null));
+        assertThat(prices.remaining(film.content(), true, true)).isNull();
+    }
+
+    @Test
+    void aModelWithoutARateHasNoPriceUntilItHasOne() {
+        quotesWithout("generate_video");
+        assertThat(prices.clip(film.content().film(), false)).isNull();
+        assertThat(prices.estimate(film.owner, AT_480)).isEqualTo(new FilmPrices.Estimate(118L, 332L, null));
+
+        quotesWithout("none");
+        assertThat(prices.clip(film.content().film(), false)).as("at 720p").isEqualTo(200L);
+    }
+
+    @Test
+    void aPartlyShotFilmIsPricedForTheClipsLeftAndTheFinishing() {
+        quotesWithout("none");
+        film.models = AT_480;
+        film.recipeVersion = 2;
+        film.storyboard();
+        film.shootAgreed = 2000L;
+        for (int position = 3; position <= 12; position++) {
+            film.done(FilmTake.Kind.PICTURE, film.scene(5).id());
+        }
+        assertThat(prices.shoot(film.content(), true)).isEqualTo(new FilmPrices.ShootPrice(1200L, 8L));
+
+        film.content().scenes().stream().limit(7).forEach(scene -> film.done(FilmTake.Kind.CLIP, scene.id()));
+
+        assertThat(prices.shoot(film.content(), true)).isEqualTo(new FilmPrices.ShootPrice(500L, 8L));
     }
 
     @Test
